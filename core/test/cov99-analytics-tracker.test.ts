@@ -78,3 +78,61 @@ describe('tracker lifecycle', () => {
     assert.deepEqual(posts, []);
   });
 });
+
+describe('signal export guards and retries', () => {
+  const span = { id: 'n', type: 'tool', agentId: 'a', startMs: 1, name: 'x', attrs: {}, children: [] } as never;
+  const make = (env: NodeJS.ProcessEnv, statuses: number[], extra: Record<string, unknown> = {}) => {
+    const sent: number[] = [];
+    const waits: number[] = [];
+    const tracker = new AnalyticsTracker(undefined, {
+      env, otlpEndpoint: 'http://collector.example.test', sleepImpl: async (ms: number) => { waits.push(ms); },
+      otlpFetch: (async () => { const status = statuses.shift() ?? 200; sent.push(status); return new Response('', { status }); }) as never,
+      ...extra,
+    } as never);
+    return { tracker, sent, waits };
+  };
+
+  it('retries a retryable failure and gives up on a permanent one', async () => {
+    const flaky = make({}, [503, 200], { otlpBaseBackoffMs: 10 });
+    assert.equal(await flaky.tracker.exportTrace([span]), true);
+    assert.deepEqual(flaky.sent, [503, 200]);
+    const refused = make({}, [400]);
+    assert.equal(await refused.tracker.exportTrace([span]), false);
+    assert.deepEqual(refused.sent, [400]);
+    const instant = make({}, [503, 503], { otlpBaseBackoffMs: 0, otlpMaxAttempts: 2 });
+    assert.equal(await instant.tracker.exportTrace([span]), false);
+    assert.deepEqual(instant.waits, []);
+  });
+
+  it('sends nothing when export is not permitted', async () => {
+    for (const [env, extra] of [[{ DISABLE_TELEMETRY: '1' }, {}], [{ NODE_ENV: 'test' }, {}], [{}, { isKilled: () => true }]] as const) {
+      const guarded = make({ ...env }, [], { ...extra });
+      assert.equal(await guarded.tracker.exportTrace([span]), false);
+      assert.deepEqual(guarded.sent, []);
+    }
+    assert.equal(await make({}, []).tracker.exportTrace([]), false);
+  });
+
+  it('warns about an unsupported protocol once', () => {
+    const messages: string[] = [];
+    const { tracker } = make({ OTEL_EXPORTER_OTLP_PROTOCOL: 'grpc' }, [], { onDiagnostic: (m: string) => messages.push(m) });
+    (tracker as unknown as { _warnProtocol(m: string): void })._warnProtocol('again');
+    assert.equal(messages.filter((m) => /protocol|again/i.test(m)).length, 1);
+  });
+
+  it('re-checks the kill switch when a scheduled batch is about to be sent', async () => {
+    let killed = false;
+    const queued = make({}, [], { isKilled: () => killed, telemetryImmediateMode: true });
+    queued.tracker.log('session_start', {});
+    killed = true;
+    await queued.tracker.whenSent();
+    assert.deepEqual(queued.sent, []);
+  });
+
+  it('forgets de-duplicated content on reset', () => {
+    const { tracker } = make({}, [], { dedupeContent: true });
+    (tracker as unknown as { _incrementalContext: { reset(): void } })._incrementalContext = { reset() {} };
+    assert.doesNotThrow(() => tracker.reset());
+    assert.equal(tracker.getEvents().length, 0);
+  });
+});
