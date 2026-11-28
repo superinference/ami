@@ -216,7 +216,7 @@ export function languageIdForExtension(
  * downloaded and executed. Throws on a violating config.
  */
 export function assertNoAutoFetch(config: LspServerConfig): void {
-  const cmd = config.command.split(/[\\/]/).pop() ?? config.command;
+  const cmd = config.command.split(/[\\/]/).pop()!;
   if (cmd !== 'npx') return;
   const args = config.args ?? [];
   const guarded = args.includes('--no-install') || args.includes('--offline');

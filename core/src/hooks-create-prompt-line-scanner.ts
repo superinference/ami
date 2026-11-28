@@ -121,7 +121,7 @@ export function createPromptLineScanner(onRequest: (req: PromptRequest, rawLine:
     feed(chunk: string): void {
       buffer += chunk;
       const lines = buffer.split('\n');
-      buffer = lines.pop() ?? ''; // last element is an incomplete line
+      buffer = lines.pop()!; // last element is an incomplete line
       for (const line of lines) {
         const trimmed = line.trim();
         if (trimmed.length === 0) continue;

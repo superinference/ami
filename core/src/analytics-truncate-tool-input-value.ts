@@ -113,7 +113,7 @@ export const MAX_FILE_EXTENSION_LENGTH = 10;
  */
 export function getFileExtensionForAnalytics(filePath: string): string {
   if (!filePath) return '';
-  const base = filePath.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? '';
+  const base = filePath.replace(/[\\/]+$/, '').split(/[\\/]/).pop()!;
   const dot = base.lastIndexOf('.');
   if (dot <= 0) return ''; // no dot, or a leading-dot dotfile (".env")
   const ext = base.slice(dot + 1).toLowerCase();

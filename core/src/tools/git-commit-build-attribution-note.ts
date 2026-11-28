@@ -63,9 +63,9 @@ export function sanitizeModelName(raw: string | undefined): string | undefined {
   let name = raw.trim().toLowerCase();
   if (!name) return undefined;
   // Drop a provider prefix segment (last path/colon component wins).
-  name = name.split(/[/:]/).pop() ?? name;
+  name = name.split(/[/:]/).pop()!;
   // Bedrock/ARN style "us.anthropic.claude-…": keep the trailing model token.
-  name = name.split('.').pop() ?? name;
+  name = name.split('.').pop()!;
   // Strip a trailing date snapshot suffix (-YYYYMMDD or @anything).
   name = name.replace(/@.*$/, '').replace(/-\d{8}$/, '');
   // Drop a leading vendor-family prefix.

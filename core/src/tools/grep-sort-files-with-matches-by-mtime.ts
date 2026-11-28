@@ -288,7 +288,7 @@ export function splitStreamLines(
 ): { lines: string[]; remainder: string } {
   const data = remainder + chunk;
   const parts = data.split('\n');
-  const nextRemainder = parts.pop() ?? '';
+  const nextRemainder = parts.pop()!;
   return { lines: parts.map(stripTrailingCR), remainder: nextRemainder };
 }
 

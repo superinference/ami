@@ -153,7 +153,7 @@ export interface CacheEntry {
  */
 export function extensionForMimeType(mimeType: string | undefined): string {
   if (!mimeType) return 'bin';
-  const mt = (mimeType.split(';')[0] ?? '').trim().toLowerCase();
+  const mt = mimeType.split(';')[0].trim().toLowerCase();
   const MAP: Record<string, string> = {
     'application/pdf': 'pdf',
     'application/json': 'json',
@@ -196,7 +196,7 @@ export function extensionForMimeType(mimeType: string | undefined): string {
  */
 export function isBinaryContentType(contentType: string | undefined): boolean {
   if (!contentType) return false;
-  const mt = (contentType.split(';')[0] ?? '').trim().toLowerCase();
+  const mt = contentType.split(';')[0].trim().toLowerCase();
   if (mt.startsWith('text/')) return false;
   // Structured text delivered under an application/ type. Suffix or exact match
   // (not substring) so 'openxmlformats' office types stay binary.

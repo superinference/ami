@@ -527,7 +527,7 @@ export function detectUnsafeNewObject(command: string): PsDetection {
   let m: RegExpExecArray | null;
   while ((m = cmdletRe.exec(command)) !== null) {
     const rest = command.slice(m.index + m[0].length);
-    const segment = rest.split(/[;|\n\r]/)[0] ?? '';
+    const segment = rest.split(/[;|\n\r]/)[0];
     const args = (segment.match(/'[^']*'|"[^"]*"|\S+/g) ?? []).map((t) =>
       t.replace(/^['"]|['"]$/g, ''),
     );
@@ -633,7 +633,7 @@ export function detectStartProcessElevation(command: string): PsDetection {
   let m: RegExpExecArray | null;
   while ((m = cmdletRe.exec(command)) !== null) {
     const rest = command.slice(m.index + m[0].length);
-    const segment = rest.split(/[;|\n\r]/)[0] ?? '';
+    const segment = rest.split(/[;|\n\r]/)[0];
     const args = (segment.match(/'[^']*'|"[^"]*"|\S+/g) ?? []).map((t) =>
       t.replace(/^['"]|['"]$/g, ''),
     );
@@ -1022,7 +1022,7 @@ export function isReadOnlyPowerShellCommand(command: string): boolean {
     }
     // Strip an optional module qualifier (`Microsoft.PowerShell.Management\Get-…`)
     // and a Windows executable extension, then normalize case.
-    const name = (first.split(/[\\/]/).pop() ?? first)
+    const name = (first.split(/[\\/]/).pop()!)
       .toLowerCase()
       .replace(/\.(exe|cmd|bat|com|ps1)$/, '');
     if (!POWERSHELL_READONLY_CMDLETS.has(name)) {
@@ -1116,7 +1116,7 @@ export function isAcceptEditsPowerShellWrite(command: string): boolean {
   if (first.startsWith('-') || first.startsWith('/')) return false;
   // Strip a module qualifier (`Microsoft.PowerShell.Management\New-Item`) then
   // resolve aliases (`sc`/`ac`/`ni`) + `.exe` to the canonical cmdlet name.
-  const bare = (first.split(/[\\/]/).pop() ?? first);
+  const bare = (first.split(/[\\/]/).pop()!);
   const cmdlet = resolveToCanonical(bare);
   if (!POWERSHELL_ACCEPT_EDITS_WRITE_CMDLETS.has(cmdlet)) return false;
 

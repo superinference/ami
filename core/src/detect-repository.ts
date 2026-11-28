@@ -133,7 +133,7 @@ export function parseGitRemote(input: string): ParsedRepository | null {
     const at = authority.lastIndexOf('@');
     if (at >= 0) authority = authority.slice(at + 1);
     const hostWithPort = authority;
-    const hostWithoutPort = hostWithPort.split(':')[0] ?? '';
+    const hostWithoutPort = hostWithPort.split(':')[0];
     if (!looksLikeRealHostname(hostWithoutPort)) return null;
     // Path must be exactly owner/repo (optionally with a trailing .git).
     const segments = afterScheme.slice(firstSlash + 1).split('/');

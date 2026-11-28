@@ -379,7 +379,7 @@ export function extractBashReadPaths(command: string, cwd: string): string[] {
 }
 
 export function looksLikeHungPrompt(output: string): boolean {
-  const lastLine = output.trim().split('\n').pop() ?? '';
+  const lastLine = output.trim().split('\n').pop()!;
   return /\(y\/n\)|\[y\/n\]|\(yes\/no\)|password:|passphrase:|Press Enter|Continue\?|Overwrite\?|Are you sure/i.test(lastLine);
 }
 

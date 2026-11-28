@@ -62,7 +62,7 @@ export function argTokensAfter(command: string, cmdletRe: RegExp): string[] | un
   }
   const rest = command.slice(m.index + m[0].length);
   // Stop at the next top-level statement or pipeline boundary.
-  const segment = rest.split(/[;|\n\r]/)[0] ?? '';
+  const segment = rest.split(/[;|\n\r]/)[0];
   const raw = segment.match(/'[^']*'|"[^"]*"|\S+/g) ?? [];
   return raw.map((t) => t.replace(/^['"]|['"]$/g, ''));
 }

@@ -230,7 +230,7 @@ export function canonicalizePowerShellCommandName(
   stripModule: boolean,
 ): string {
   const raw = input.replace(/^\s+/, '');
-  const firstToken = raw.split(/\s+/)[0] ?? '';
+  const firstToken = raw.split(/\s+/)[0];
   if (firstToken.length === 0) return input;
   const nameForResolve = stripModule ? stripModulePrefix(firstToken) : firstToken;
   const canonical = resolveToCanonical(nameForResolve);

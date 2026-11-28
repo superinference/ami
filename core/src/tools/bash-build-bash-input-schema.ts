@@ -130,8 +130,8 @@ export function detectCompoundCdGit(command: string): string | null {
   const hasCd = segments.some(s => /^cd\s+(?![-~](?:\s|$))\S/.test(s));
   if (!hasCd) return null;
   const hasGit = segments.some(s => {
-    const first = s.replace(/^sudo\s+/, '').split(/\s+/)[0] ?? '';
-    return (first.split('/').pop() ?? '') === 'git';
+    const first = s.replace(/^sudo\s+/, '').split(/\s+/)[0];
+    return first.split('/').pop() === 'git';
   });
   if (!hasGit) return null;
   return 'This command runs `git` after `cd` into another directory. A '
