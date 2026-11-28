@@ -3955,9 +3955,7 @@ export function getSnapshotConfigValue<K extends keyof ProjectConfig>(
     coreLog('config', 'config snapshot read before capture — lazily capturing (startup-order bug)');
     captureConfigSnapshot(liveConfig);
   }
-  const snap = sessionConfigSnapshot;
-  if (snap === null) return undefined;
-  const v = snap[key];
+  const v = sessionConfigSnapshot![key];
   return v === undefined ? undefined : structuredClone(v);
 }
 
