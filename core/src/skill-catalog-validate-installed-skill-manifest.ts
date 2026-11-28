@@ -389,7 +389,7 @@ export function validateInstalledSkillManifest(raw: unknown): InstalledSkillMani
  */
 export function compareSemver(a: string, b: string): number {
   const parse = (v: string): number[] =>
-    v.trim().split(/[-+]/)[0].split('.').map(seg => {
+    v.trim().replace(/^[vV]/, '').split(/[-+]/)[0].split('.').map(seg => {
       const n = parseInt(seg, 10);
       return Number.isFinite(n) && n >= 0 ? n : 0;
     });
