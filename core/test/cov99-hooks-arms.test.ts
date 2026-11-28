@@ -162,3 +162,52 @@ describe('runtime hook registration', () => {
     assert.match(formatHttpHookBlockedMessage('file:///x', 'loopback'), /file:\/\/\/x/);
   });
 });
+
+describe('config hook bookkeeping', () => {
+  type Internals = {
+    removeConfigHook(event: string, fn: unknown): boolean;
+    runArmHook(config: unknown, cwd: string, data: string, signal: undefined, arr: unknown[], fn: unknown, event: string): Promise<string>;
+    runHookByType: (...args: unknown[]) => Promise<string>;
+    recordConfigError(file: string, err: unknown): void;
+  };
+
+  it('refuses to remove from an unknown event or a function never registered', () => {
+    const hm = new HookManager() as unknown as Internals;
+    assert.equal(hm.removeConfigHook('noSuchEvent', () => {}), false);
+    assert.equal(hm.removeConfigHook('preToolUse', () => {}), false);
+  });
+
+  it('prunes only hooks attributed to a plugin that is no longer enabled', () => {
+    const hm = new HookManager();
+    hm.registerConfigEntries([
+      { event: 'sessionStart', hook: { type: 'command', command: 'true' } },
+      { event: 'sessionStart', hook: { type: 'command', command: 'true' }, pluginName: 'p', pluginRoot: path.join(cwd, 'plugin') },
+    ], cwd);
+    assert.equal(hm.pruneRemovedPluginHooks([path.join(cwd, 'plugin')]), 0);
+    assert.equal(hm.pruneRemovedPluginHooks([]), 1);
+    assert.equal(hm.pruneRemovedPluginHooks([]), 0);
+  });
+
+  it('gives no env-file index to a hook that is no longer registered', async () => {
+    const hm = new HookManager() as unknown as Internals;
+    let hint: unknown = 'unset';
+    mock.method(hm, 'runHookByType', async (...args: unknown[]) => { hint = args[5]; return ''; });
+    assert.equal(await hm.runArmHook({ type: 'command', command: 'true' }, cwd, '{}', undefined, [], () => {}, 'sessionStart'), '');
+    assert.equal(hint, undefined);
+  });
+
+  it('records configuration errors that are not Error objects', () => {
+    const hm = new HookManager();
+    (hm as unknown as Internals).recordConfigError('hooks.json', 'plain failure');
+    assert.match(JSON.stringify(hm.getConfigErrors()), /plain failure/);
+  });
+
+  it('marks command output that exceeds the capture limit', async () => {
+    const script = path.join(cwd, 'flood.cjs');
+    fs.writeFileSync(script, "process.stdout.write('x'.repeat(9 * 1024 * 1024))");
+    const hm = new HookManager() as unknown as Internals;
+    const out = await hm.runArmHook({ type: 'command', command: `"${process.execPath}" flood.cjs` }, cwd, '{}', undefined, [], () => {}, 'sessionStart');
+    assert.ok(/truncated/i.test(out.slice(-400)), 'expected a truncation notice at the end');
+    assert.ok(out.length < 9 * 1024 * 1024);
+  });
+});
