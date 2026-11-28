@@ -1985,7 +1985,7 @@ ${TWO_STEP_SAVE_GUIDANCE}${driftCaveat}${extraGuidelinesBlock}`;
   describeProjectMemory(): { path: string; relativePath: string; checkedIn: boolean; description: string } | null {
     const found = this.findInstructionFile(path.resolve(this.cwd));
     if (!found) return null;
-    const relativePath = path.relative(this.cwd, found) || path.basename(found);
+    const relativePath = path.relative(this.cwd, found);
     const display = relativePath.startsWith('.') || path.isAbsolute(relativePath)
       ? relativePath
       : `./${relativePath}`;
@@ -2019,7 +2019,7 @@ ${TWO_STEP_SAVE_GUIDANCE}${driftCaveat}${extraGuidelinesBlock}`;
     const cwd = path.resolve(this.cwd);
     const existingProject = this.findInstructionFile(cwd);
     const projectPath = existingProject ?? path.join(cwd, canonical);
-    const projectRel = path.relative(this.cwd, projectPath) || path.basename(projectPath);
+    const projectRel = path.relative(this.cwd, projectPath);
     return [
       { scope: 'user', path: userPath, relativePath: abbreviateHome(userPath), exists: existingUser !== null },
       { scope: 'project', path: projectPath, relativePath: projectRel, exists: existingProject !== null },
