@@ -522,10 +522,14 @@ describe('FlowManager', () => {
     it('scheduleEviction(id, 0) makes a terminal flow immediately evictable', () => {
       const id = fm.createFlow('dismiss');
       fm.addAgent(id, 'a'); fm.updateFlowStatus(id, () => 'completed');
-      const now = Date.now();
+      const before = Date.now();
       assert.equal(fm.scheduleEviction(id, 0), true, 'returns true for a terminal flow');
-      assert.ok(fm.getFlow(id)!.evictAfter! <= now, 'deadline is now (immediate dismiss)');
-      assert.deepEqual(fm.pruneExpired(now + 1), [id], 'immediately eligible for eviction');
+      // Bracket the call: the deadline is stamped from the clock inside it, which
+      // may have ticked past a single reading taken beforehand.
+      const after = Date.now();
+      const deadline = fm.getFlow(id)!.evictAfter!;
+      assert.ok(deadline >= before && deadline <= after, 'deadline is now (immediate dismiss)');
+      assert.deepEqual(fm.pruneExpired(after), [id], 'immediately eligible for eviction');
     });
 
     it('scheduleEviction defaults to the grace window and rejects active/unknown flows', () => {
