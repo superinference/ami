@@ -126,7 +126,7 @@ describe('symbol search ordering', () => {
       fs.mkdirSync(repo);
       for (const f of ['b.ts', 'a.ts']) fs.writeFileSync(path.join(repo, f), 'export function same() {}\n');
       const indexer = new WorkspaceIndexer(repo);
-      await indexer.buildIndex();
+      for (const f of ['b.ts', 'a.ts']) await indexer.indexFile(path.join(repo, f));
       assert.deepEqual(indexer.searchSymbols('same').map((s) => path.basename(s.filePath)), ['a.ts', 'b.ts']);
     });
   });
