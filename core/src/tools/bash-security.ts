@@ -84,7 +84,6 @@ function stripSafeWrappers(command: string): string {
   while (changed) {
     changed = false;
     const tokens = remaining.split(/\s+/);
-    if (tokens.length === 0) break;
     const first = tokens[0];
     if (!SAFE_WRAPPERS.has(first)) break;
 
