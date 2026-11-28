@@ -18,7 +18,6 @@ export function isGitInvocationReadOnly(tokens: string[]): boolean {
   if (tokens[0] !== 'git') return true; // not a git invocation — not our concern
 
   // Skip git global options (and the value they consume) to reach the subcommand.
-  const valueGlobals = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace']);
   // Globals that change git's EXECUTION CONTEXT — a different repo/worktree
   // (`-C`, `--git-dir`, `--work-tree`, `--namespace`) whose on-disk config can run
   // arbitrary code during a "read" (e.g. a malicious `core.fsmonitor`), or an
@@ -35,7 +34,6 @@ export function isGitInvocationReadOnly(tokens: string[]): boolean {
     if (!t.startsWith('-')) break;
     const bare = t.includes('=') ? t.slice(0, t.indexOf('=')) : t;
     if (execContextGlobals.has(bare)) return false; // exec-context change / config injection
-    if (valueGlobals.has(t)) { i += 2; continue; } // `--opt value`
     i += 1;                                         // flag or `--opt=value`
   }
   const sub = tokens[i];
