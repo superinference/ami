@@ -214,7 +214,6 @@ Usage:
     }
     const unreadable = assertReadableTarget(resolved);
     if (unreadable) return unreadable;
-    if (!pattern || pattern.length < 1) return { output: 'Error: pattern is required.', isError: true };
 
     // Strip common grep flags the model sometimes embeds in the pattern string
     // (e.g. "-l pattern" or "-r -c pattern"). We handle these via our own args.
