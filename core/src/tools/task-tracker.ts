@@ -494,7 +494,7 @@ function completionHints(completedId: number): string {
   if (visible.length >= 3 && visible.every(t => t.status === 'completed') && !visible.some(t => /verif/i.test(t.subject))) {
     lines.push('All tasks are completed and none covers verification — consider adding a task to verify the work (tests/build/review) before finishing.');
   }
-  return lines.length > 0 ? `\n\n${lines.join('\n')}` : '';
+  return `\n\n${lines.join('\n')}`;
 }
 
 // Keys the schema accepts; anything else is a malformed call and is rejected so
