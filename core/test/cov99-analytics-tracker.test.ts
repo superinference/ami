@@ -66,7 +66,10 @@ describe('tracker lifecycle', () => {
 
   it('accepts a cleared batch byte limit on reconfiguration', () => {
     const { tracker } = make();
-    assert.doesNotThrow(() => tracker.reconfigureTelemetry({ maxBatchBytes: null as never, immediateMode: true, maxBatchSize: 5, flushIntervalMs: 10 }));
+    tracker.reconfigureTelemetry({ maxBatchBytes: null as never, immediateMode: true, maxBatchSize: 5, flushIntervalMs: 10 });
+    const state = tracker as unknown as { _telemetryMaxBatchBytes?: number; _telemetryMaxBatchSize?: number; _immediate: boolean };
+    assert.deepEqual([state._telemetryMaxBatchBytes, state._telemetryMaxBatchSize, state._immediate], [undefined, 5, true]);
+    assert.equal(tracker.getExportIntervalMs(), 10);
   });
 
   it('keeps a mid-session batch queued while the exporter is killed', async () => {

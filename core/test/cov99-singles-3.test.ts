@@ -38,8 +38,11 @@ describe('credential and log files', () => {
     withTemp((dir) => {
       const bare = new Error('no stack here');
       bare.stack = '';
-      for (const failure of ['text failure', bare]) logMcpError('srv', failure, { baseDir: dir, cwd: dir } as never);
-      assert.ok(dir);
+      for (const failure of ['text failure', bare]) logMcpError('srv', failure, { configDir: dir, cwd: dir });
+      const logged = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
+        .map((e) => fs.readFileSync(path.join(e.parentPath, e.name), 'utf-8')).join('');
+      assert.match(logged, /text failure/);
+      assert.match(logged, /no stack here/);
     });
   });
 
@@ -89,7 +92,8 @@ describe('record predicates', () => {
 
 describe('construction defaults and messages', () => {
   it('builds a keyring store without touching the keyring', () => {
-    assert.doesNotThrow(() => createLibsecretStorage({ service: 's', account: 'a' }));
+    const storage = createLibsecretStorage({ service: 's', account: 'a' }) as unknown as Record<string, unknown>;
+    assert.ok(Object.values(storage).some((member) => typeof member === 'function'));
   });
 
   it('records an injected fault that names its error type', () => {

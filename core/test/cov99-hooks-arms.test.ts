@@ -143,12 +143,15 @@ describe('runtime hook registration', () => {
     let seen: unknown;
     const id = hm.addFunctionHook('stop', async (messages) => { seen = messages; return true; }, 'nope',
       { matcher: '*', skillRoot: cwd, sessionId: 's', statusMessage: 'checking', id: 'fn-1' });
-    assert.ok(id !== undefined);
+    assert.equal(id, 'fn-1');
     await hm.executeCallbacks('stop', null, '*');
     assert.deepEqual(seen, []);
     assert.equal(hm.removeFunctionHook('fn-1'), true);
     const off = hm.addSessionHook('s', 'stop', (async () => undefined) as never, { matcher: 'x', skillRoot: cwd });
-    assert.ok(off !== undefined);
+    const registered = () => (hm as unknown as { _callbackHooks: Map<string, unknown[]> })._callbackHooks.get('stop')?.length ?? 0;
+    assert.equal(registered(), 1);
+    off();
+    assert.equal(registered(), 0);
   });
 
   it('normalises an absent HTTP policy to an empty one', () => {

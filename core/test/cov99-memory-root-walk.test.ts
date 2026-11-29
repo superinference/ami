@@ -22,8 +22,10 @@ afterEach(() => {
 describe('instruction discovery from the filesystem root', () => {
   it('visits the root once and stops', async () => {
     const memory = new MemoryManager(path.parse(home).root);
-    assert.equal(typeof memory.loadProjectInstructions(), 'string');
-    assert.ok(Array.isArray(memory.buildMemoryDiagnostics()));
-    assert.ok(Array.isArray(await memory.collectInstructionSources()));
+    assert.doesNotThrow(() => memory.loadProjectInstructions());
+    const diagnosed = memory.buildMemoryDiagnostics().map((d) => `${d.file}:${d.message}`);
+    assert.equal(new Set(diagnosed).size, diagnosed.length, 'no directory is reported twice');
+    const sources = (await memory.collectInstructionSources()).map((s) => s.path);
+    assert.equal(new Set(sources).size, sources.length, 'no directory is visited twice');
   });
 });

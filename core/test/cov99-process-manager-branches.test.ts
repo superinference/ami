@@ -110,8 +110,7 @@ describe('agent control', () => {
     const entry = inner().processes.get('fresh')!;
     delete entry.tokenCount;
     delete entry.toolCount;
-    const delta = pm.reportProgressDelta('fresh') as unknown as Record<string, number> | undefined;
-    assert.ok(delta === undefined || Object.values(delta).every((v) => v !== undefined));
+    assert.deepEqual(pm.reportProgressDelta('fresh'), { toolCountDelta: 0, tokenCountDelta: 0, firstReport: true });
   });
 });
 

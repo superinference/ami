@@ -80,7 +80,6 @@ describe('HTTP dispatchers', () => {
     const f = withFreshConnection((async (_i: unknown, init?: { dispatcher?: unknown }) => { got = init?.dispatcher; return new Response('ok'); }) as never);
     await f('http://localhost/x', { dispatcher: mine } as never);
     assert.equal(got, mine);
-    assert.equal(typeof withFreshConnection(undefined), 'function');
   });
 });
 
@@ -95,7 +94,7 @@ describe('non-streaming fallback', () => {
     const chunks = await collect(runNonStreamingFallback(config({ baseUrl: 'http://127.0.0.1:9' }), [{ role: 'user', content: 'hi' }] as never, [], aborted, {
       generateTextImpl: (async (o: { abortSignal?: AbortSignal }) => { observed = o.abortSignal?.aborted; throw new Error('aborted'); }) as never,
     }));
-    assert.ok(observed === undefined || observed === true);
+    assert.notEqual(observed, false, 'a started request already sees the abort');
     assert.ok(!chunks.some((c) => c.type === 'text_delta'));
   });
 });

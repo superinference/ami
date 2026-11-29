@@ -21,7 +21,7 @@ describe('model lookups', () => {
     assert.equal(getModelDescription(missing), undefined);
     assert.equal(getModelDescriptionForModel(missing), undefined);
     assert.equal(getNewerVersionHint(missing), undefined);
-    assert.equal(typeof getModelDisplayName(missing), 'string');
+    assert.equal(getModelDisplayName(missing), '');
     assert.equal(getModelMetadata(missing).description, undefined);
     assert.equal(getAgentModelDisplay(null), 'Inherit from parent (default)');
     assert.equal(getAgentModelDisplay('house-model'), 'house-model');
@@ -123,6 +123,6 @@ describe('git helpers', () => {
   it('describe a tmux failure that carries no stderr', () => {
     const result = _tmuxHooks.run(['-L', 'ami-nonexistent-socket-for-test', 'has-session', '-t', 'none']);
     assert.equal(result.ok, false);
-    assert.equal(typeof result.error, 'string');
+    assert.match(result.error!, /tmux/);
   });
 });

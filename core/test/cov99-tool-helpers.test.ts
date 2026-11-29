@@ -35,7 +35,7 @@ describe('unified diffs', () => {
   it('reports a pure deletion tail and zero-length sides', () => {
     assert.match(buildUnifiedDiff('a\nb\nc', 'a', 'f', { ignoreWhitespace: false }), /-b\n-c/);
     const added = buildStructuredPatch('', 'x\ny');
-    assert.ok(added.length > 0);
+    assert.deepEqual(added[0].lines, ['-', '+x', '+y']);
   });
 
   it('uses the linear differ for huge inputs and sees identical ones', () => {
@@ -65,7 +65,7 @@ describe('edit validation helpers', () => {
     assert.match(validateAmiSettingsSchema(file, '{}', { modle: 'x' })!.output, /unknown key "modle"/);
     assert.deepEqual(collectPermissionRuleWarnings({ permissions: [] }), []);
     assert.equal(validatePermissionSettingsEdit(path.join(root, '.claude', 'settings.json'), 'nope', { permissions: { allow: ['('] } }), undefined);
-    assert.equal(typeof isTeamMemoryTarget(undefined as never, root), 'boolean');
+    assert.equal(isTeamMemoryTarget(undefined as never, root), false);
   });
 });
 
@@ -89,7 +89,7 @@ describe('sandbox egress requests', () => {
   it('keeps the grant for this run when it cannot be written down', () => {
     fs.writeFileSync(path.join(root, 'data'), 'a file, not a directory');
     assert.doesNotThrow(() => persistSandboxHostGrant('a.test'));
-    assert.equal(typeof isSandboxHostGranted('a.test'), 'boolean');
+    assert.equal(isSandboxHostGranted('a.test'), true);
   });
 });
 

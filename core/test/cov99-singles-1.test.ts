@@ -90,7 +90,7 @@ describe('list normalisation', () => {
   it('skips junk model rows when restoring metrics', () => {
     const metrics = new TurnMetrics();
     metrics.restore({ byModel: { a: null as never, b: {} as never } });
-    assert.ok(metrics);
+    assert.deepEqual(Object.keys(metrics.snapshot().byModel), ['b']);
   });
 });
 
@@ -116,16 +116,16 @@ describe('hang watchdog and lineage', () => {
     const loop = createHangWatchdogDetectionLoop({
       now: () => now, checkIntervalMs: 10, timeoutMs: 100, stallMs: 20,
       onWatchdogGap: (gap: number) => gaps.push(gap), onStallEndedBySleep: () => { ended++; },
-      onHang: () => {}, onStall: () => {}, onHangResolved: () => {}, onStallMissed: () => {},
+      onHangDetected: () => {}, onStallDetected: () => {}, onHangResolved: () => {}, onStallMissed: () => {},
     } as never);
     now = 25;
     loop.tick();
     now = 500;
     loop.recordHeartbeat();
-    assert.ok(ended <= 1);
+    assert.deepEqual([gaps, ended], [[475], 1]);
     now = 1000;
     loop.tick();
-    assert.ok(gaps.length >= 1);
+    assert.deepEqual(gaps, [475, 500]);
   });
 
   it('stops walking ancestors at an unknown parent', () => {

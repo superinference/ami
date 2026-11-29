@@ -67,14 +67,17 @@ describe('merging a worktree back', () => {
     git(tree, 'checkout', '-q', '--detach');
     setWorktreeSession(null);
     const result = await exitWorktreeTool.execute({ action: 'keep' }, context(tree));
-    assert.equal(typeof result.output, 'string');
+    assert.match(result.output, /^Worktree kept: your work is saved at /);
+    assert.doesNotMatch(result.output, /\(branch /);
+    assert.ok(fs.existsSync(tree));
   });
 
   it('removes a worktree that has no tracked session', async () => {
     const tree = await enter('orphan');
     setWorktreeSession(null);
     const result = await exitWorktreeTool.execute({ action: 'remove', discard_changes: true }, context(tree));
-    assert.equal(typeof result.output, 'string');
+    assert.match(result.output, /nothing to remove\. No filesystem changes made/);
+    assert.ok(fs.existsSync(tree), 'an untracked worktree is never deleted');
   });
 });
 

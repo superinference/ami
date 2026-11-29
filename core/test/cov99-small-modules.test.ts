@@ -84,7 +84,8 @@ describe('config layering', () => {
 
   it('has the environment applier wired after module load', () => {
     const target: NodeJS.ProcessEnv = {};
-    assert.doesNotThrow(() => configEnvHooks.applyConfigEnv({} as never, target));
+    configEnvHooks.applyConfigEnv({} as never, target);
+    assert.deepEqual(target, {}, 'empty layers set nothing');
   });
 });
 
@@ -95,7 +96,7 @@ describe('telemetry batching', () => {
     sender.reconfigure({ maxBatchBytes: 100, maxQueueSize: 0, immediateMode: true });
     (sender as unknown as { _emit(): void })._emit();
     assert.deepEqual(batches, []);
-    assert.equal(typeof shouldIncludeTelemetryAttr('session.id', {}), 'boolean');
+    assert.equal(shouldIncludeTelemetryAttr('session.id', {}), true);
     assert.equal(shouldIncludeTelemetryAttr('unlisted', {}), true);
   });
 });
@@ -126,7 +127,7 @@ describe('network path and redirect classification', () => {
 
   it('treats an empty redirect target as harmless and leaves delimiter-less heredocs alone', () => {
     assert.equal(redirectTargetIsDangerousExpansion(''), false);
-    assert.equal(typeof stripSafeHeredocSubstitutions("echo $(cat <<'' x)"), 'object');
+    assert.equal(stripSafeHeredocSubstitutions("echo $(cat <<'' x)"), null);
   });
 });
 

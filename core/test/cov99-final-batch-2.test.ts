@@ -28,7 +28,7 @@ describe('flag and path extraction', () => {
 
   it('treats everything after the option terminator as operands', () => {
     assert.deepEqual(extractJqPaths(['.', '--', '-a', 'b']), ['-a', 'b']);
-    assert.ok(extractTrPaths(['--delete', 'abc', 'f']).length >= 0);
+    assert.deepEqual(extractTrPaths(['--delete', 'abc', 'f']), ['f']);
     assert.equal(getGlobBaseDirectory('/*'), '/');
     assert.deepEqual(extractRmTargets('rm -- notes.txt'), ['notes.txt']);
   });

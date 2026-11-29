@@ -38,7 +38,7 @@ describe('plugin discovery', () => {
     assert.equal(isHttpsAdvisoryUrl('https://[bad'), false);
     assert.equal(isHttpsAdvisoryUrl(3), false);
     const parsed = parsePluginKillList({ version: 1, generatedAt: new Date(0).toISOString(), plugins: [{ pluginKey: 'k', reason: 'r' }, { reason: 'no key' }] });
-    assert.ok(parsed === null || parsed.entries.map((e) => (e as { key: string }).key).join() === 'k');
+    assert.deepEqual(parsed?.entries, [{ key: 'k', reason: 'r' }]);
   });
 });
 

@@ -53,11 +53,11 @@ describe('append locking', () => {
 
 describe('small registries', () => {
   it('marks keys that are both managed and tier locked once', () => {
-    assert.ok(Object.keys(getSettingsJSONSchema().properties).length > 0);
+    assert.equal(getSettingsJSONSchema().properties.allowManagedHooksOnly?.managed, true);
   });
 
   it('defaults the prompt latch clock to the wall clock', () => {
-    assert.doesNotThrow(() => new PendingPromptLatch());
+    assert.equal(new PendingPromptLatch().canAutoResolve(), true);
   });
 
   it('rejects an edit without search text', () => {
@@ -72,7 +72,7 @@ describe('small registries', () => {
 describe('dotenv and colour text', () => {
   it('handles an unterminated quote with expansion and a blank colour code', () => {
     assert.equal(parseDotenv('A="x \\$ y', { expand: true }).A, 'x $ y');
-    assert.ok(parseAnsi('\x1b[;31mred\x1b[xm').length > 0);
+    assert.deepEqual(parseAnsi('\x1b[;31mred\x1b[xm')[0][0], { text: 'redm', color: { r: 205, g: 49, b: 49 }, bold: false });
   });
 });
 

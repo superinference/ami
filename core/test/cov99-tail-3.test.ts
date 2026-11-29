@@ -41,11 +41,11 @@ describe('trust and sandbox classification', () => {
     assert.equal(isHomeDirectory(''), false);
     assert.equal(isHomeDirectory(os.homedir()), true);
     assert.equal(isHomeDirectory(undefined as never), false);
-    assert.ok(['blocked', 'restricted', 'allowed'].includes(resourceTier('unlisted' as never)));
+    assert.equal(resourceTier('unlisted' as never), 'allowed');
   });
 
   it('classifies errors with no message and stderr with no paths', () => {
-    assert.equal(typeof classifyDockerError(null), 'string');
+    assert.equal(classifyDockerError(null), 'daemon-unreachable');
     assert.equal(classifyDockerError('spawn ENOENT'), 'cli-missing');
     assert.equal(mentionsPathOutsideProject('nothing here', '/p'), false);
   });
@@ -64,15 +64,16 @@ describe('path helpers', () => {
       fs.writeFileSync(path.join(dir, 'readme.md'), '');
       assert.equal(suggestPathCorrection('readme.md', dir).kind, 'none');
       assert.equal(suggestPathUnderCwd('/definitely/missing/x', '/also/missing'), undefined);
-      assert.doesNotThrow(() => suggestPathUnderCwd('/etc/hosts', '/'));
+      assert.equal(suggestPathUnderCwd('/etc/hosts', dir), undefined);
     });
   });
 
   it('keeps roots intact and abbreviates a root home', () => {
-    assert.equal(stripTrailingSep('//'), stripTrailingSep('//'));
+    assert.equal(stripTrailingSep('/'), '/');
     assert.equal(stripTrailingSep('/a/'), '/a');
     assert.equal(abbreviateHome('/a/b', '/'), '~/a/b');
-    assert.equal(typeof isPathSafe('x', '/work'), 'boolean');
+    assert.equal(isPathSafe('x', '/work'), true);
+    assert.equal(isPathSafe('/etc/passwd', '/work'), false);
   });
 });
 
@@ -126,6 +127,6 @@ describe('block matching', () => {
 
 describe('background output notices', () => {
   it('always has an activity phrase for notebook edits', () => {
-    assert.equal(typeof notebookEditTool.getActivityDescription!({}), 'string');
+    assert.equal(notebookEditTool.getActivityDescription!({}), 'Editing notebook');
   });
 });

@@ -191,9 +191,9 @@ describe('persistence helpers', () => {
     const dir = temp();
     const file = path.join(dir, 'config.json');
     assert.equal(findMostRecentConfigBackup(file), null);
-    for (const stamp of ['2020-01-01', '2024-01-01', '2022-01-01']) write(`${file}.backup.${stamp}`, '{}');
+    for (const stamp of ['100', '300', '200']) write(`${file}.backup-${stamp}`, '{}');
     const found = findMostRecentConfigBackup(file);
-    assert.ok(found === null || found.includes('2024-01-01'), String(found));
+    assert.equal(found, `${file}.backup-300`);
   });
 
   it('appends the local-config ignore rule on its own line', () => {

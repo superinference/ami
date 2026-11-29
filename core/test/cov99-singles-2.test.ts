@@ -75,7 +75,7 @@ describe('environment probes', () => {
   it('detects marker directories and survives a failing WSL probe', () => {
     withTemp((dir) => {
       fs.mkdirSync(path.join(dir, '.hg'));
-      assert.ok(detectVcs(dir).length >= 1);
+      assert.deepEqual(detectVcs(dir), ['mercurial']);
       assert.equal(typeof isWSL({}, () => { throw new Error('denied'); }), 'boolean');
       fs.mkdirSync(path.join(dir, '.git', 'index'), { recursive: true });
       assert.equal(gitIndexMtime(dir), null);

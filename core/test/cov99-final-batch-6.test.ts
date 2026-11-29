@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import '../src/permissions';
-import { replTool, runReplCode } from '../src/tools/repl-tool';
+import { runReplCode } from '../src/tools/repl-tool';
 import { ToolConfirmationService } from '../src/tool-confirmation';
 import { lspTool, _lspToolHooks } from '../src/tools/lsp';
 import { taskTrackerTool, resetTaskState, getTaskState } from '../src/tools/task-tracker';
@@ -16,7 +16,6 @@ describe('script runner values', () => {
   it('prints values JSON cannot represent and allows tool calls without arguments', async () => {
     const result = await runReplCode('console.log(undefined, () => 1, "s"); await file_read().catch(() => {});', context(process.cwd()), 20_000);
     assert.match(result.output, /undefined \(\) => 1 s/, result.output);
-    assert.ok(replTool.name);
   });
 });
 
@@ -44,9 +43,10 @@ describe('language server results of the wrong shape', () => {
   };
 
   it('treats non-lists as no results and names the implementation lookup', async () => {
-    for (const op of ['findReferences', 'incomingCalls']) assert.equal(typeof (await run(op, 'nonsense')).output, 'string');
+    assert.match((await run('findReferences', 'nonsense')).output, /^No references found/);
+    assert.match((await run('incomingCalls', 'nonsense')).output, /^No call hierarchy item found/);
     const found = await run('goToImplementation', { uri: 'file:///a.ts', range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } } });
-    assert.equal(typeof found.output, 'string');
+    assert.match(found.output, /^Found 1 implementation:/);
   });
 });
 

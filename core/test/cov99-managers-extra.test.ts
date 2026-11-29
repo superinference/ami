@@ -42,7 +42,7 @@ describe('git bookkeeping', () => {
     const bare = path.join(root, 'bare.git');
     git(root, 'clone', '-q', '--bare', repo, bare);
     assert.equal(resolveMainRepoRoot(repo), repo);
-    assert.equal(typeof resolveMainRepoRoot(bare), 'string');
+    assert.equal(resolveMainRepoRoot(bare), bare);
     for (const name of ['zz', 'aa']) git(repo, 'worktree', 'add', '-q', path.join(root, name), '-b', name);
     assert.deepEqual(listWorktrees(repo).map((w) => path.basename(w.path)), ['repo', 'aa', 'zz']);
     fs.writeFileSync(path.join(repo, 'new file'), '');

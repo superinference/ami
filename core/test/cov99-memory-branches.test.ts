@@ -114,8 +114,8 @@ describe('instruction discovery', () => {
   it('builds an agent memory prompt even when its directory cannot be prepared', () => {
     write(path.join(cwd, '.ami'), 'not a directory');
     const prompt = buildAgentMemoryPrompt('reviewer', 'project', cwd, process.env);
-    assert.equal(typeof prompt, 'string');
-    assert.ok(prompt.length > 0);
+    assert.match(prompt, /^# Persistent Agent Memory/);
+    assert.match(prompt, /`reviewer` agent/);
   });
 });
 

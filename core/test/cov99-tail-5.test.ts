@@ -35,7 +35,7 @@ describe('assorted parsers', () => {
     assert.equal(errnoCodeOf({ code: 3 }), '');
     assert.equal(optionalNumber('nope'), undefined);
     assert.equal(cdTargetOfSegment('cd -P ""'), '');
-    assert.equal(isSensitiveCdTarget('/'), isSensitiveCdTarget('/'));
+    assert.equal(isSensitiveCdTarget('/'), false);
     assert.deepEqual(argTokensAfter('Get-Item ; x', /Get-Item/), []);
     assert.equal(hasNodeOption('--use-system-ca', [], ''), false);
     assert.equal(matchWorktreeForProjectDir('nothing', []), null);
@@ -77,7 +77,7 @@ describe('persisted markers and manifests', () => {
 
   it('skips junk skill rows', () => {
     const parsed = validateInstalledSkillManifest({ skills: [null, 3] });
-    assert.ok(parsed === null || parsed.skills.length === 0);
+    assert.equal(parsed, null);
   });
 });
 
@@ -95,7 +95,7 @@ describe('platform descriptions', () => {
     assert.equal(resolveOtlpTlsConfig({ OTEL_EXPORTER_OTLP_CERTIFICATE: '/x' }, () => 'PEM')?.ca, 'PEM');
     const rules = resolveAutoModeRules({ environment: ['only here'] } as never);
     assert.deepEqual(rules.environment, ['only here']);
-    assert.ok(resolveAutoModeRules({ environment: [] } as never).environment.length >= 0);
+    assert.deepEqual(resolveAutoModeRules({ environment: [] } as never).environment, resolveAutoModeRules().environment);
   });
 });
 

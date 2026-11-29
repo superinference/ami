@@ -30,12 +30,12 @@ describe('small text parsers', () => {
     assert.equal(unescapeXml('&#1114112; &#x41; &amp;'), '&#1114112; A &');
     assert.equal(detectCompoundCdGit('cd x && sudo   '), null);
     assert.equal(wordAlignedCommonPrefix(['git status', 'git log']), 'git');
-    assert.equal(typeof wordAlignedCommonPrefix(['git status', 'npm test']), 'string');
+    assert.equal(wordAlignedCommonPrefix(['git status', 'npm test']), 'git');
   });
 
   it('gives TLS hints for revoked certificates and unknown input', () => {
     assert.match(getSSLErrorHint('CERT_REVOKED'), /revoked/);
-    assert.equal(typeof getSSLErrorHint(undefined as never), 'string');
+    assert.match(getSSLErrorHint(undefined as never), /^SSL\/TLS certificate error/);
   });
 
   it('keeps hook identifiers and reasons sensible', () => {
@@ -86,8 +86,8 @@ describe('records and display', () => {
   });
 
   it('refuses nested repetition and accepts a plain optional group', () => {
-    assert.ok(safeCompileRegex('((ab)c)'));
-    assert.equal(typeof isSafeRegex('((a+)b)+'), 'boolean');
+    assert.equal(String(safeCompileRegex('((ab)c)')), '/((ab)c)/');
+    assert.equal(isSafeRegex('((a+)b)+'), false);
   });
 
   it('takes nothing from an inbox with no records', () => {

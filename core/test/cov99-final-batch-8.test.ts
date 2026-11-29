@@ -34,10 +34,12 @@ afterEach(() => mock.restoreAll());
 describe('header and command parsing leftovers', () => {
   it('ignores blank and non-numeric utilisation headers', () => {
     for (const value of ['  ', 'lots']) {
-      assert.doesNotThrow(() => parseRateLimitHeaders({
+      const info = parseRateLimitHeaders({
         'anthropic-ratelimit-unified-5h-utilization': value, 'anthropic-ratelimit-unified-5h-reset': '1',
         'anthropic-ratelimit-unified-status': 'allowed',
-      }));
+      });
+      assert.ok((info.unifiedWindows ?? []).every((w) => !Number.isNaN(w.utilization)));
+      assert.equal((info.unifiedWindows ?? []).filter((w) => w.utilization > 0).length, 0);
     }
   });
 
@@ -114,7 +116,7 @@ describe('remote tool cancellation', () => {
       cwd: process.cwd(),
       _mcpManager: { callTool: async () => ({ content: [{ type: 'text', text: 'done' }] }) },
     } as never);
-    assert.equal(typeof result.output, 'string');
+    assert.equal(result.output, 'done');
   });
 });
 

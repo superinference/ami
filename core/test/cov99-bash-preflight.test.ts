@@ -42,7 +42,7 @@ describe('refusals raised before any permission prompt', () => {
   });
 
   it('always has an activity phrase', () => {
-    assert.equal(typeof bashTool.getActivityDescription!({}), 'string');
+    assert.equal(bashTool.getActivityDescription!({}), 'Running command');
     assert.match(bashTool.getActivityDescription!({ command: 'ls' }), /ls/);
   });
 });

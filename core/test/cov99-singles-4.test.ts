@@ -57,7 +57,8 @@ describe('tool argument edges', () => {
     await inTemp(async (dir) => {
       for (const taskId of ['  ', 4]) {
         const result = await taskCompleteTool.execute({ taskId, summary: 's' }, { cwd: dir } as never);
-        assert.equal(typeof result.output, 'string');
+        assert.match(result.output, /^Task complete\. Summary: s\n/);
+        assert.notEqual(result.isError, true);
       }
     });
   });
@@ -80,7 +81,7 @@ describe('accounting defaults', () => {
   it('keeps no unified windows when headers carry none', () => {
     const tracker = new RateLimitTracker();
     tracker.update({ 'x-ratelimit-remaining-requests': '1' });
-    assert.ok(tracker);
+    assert.deepEqual((tracker as unknown as { unifiedWindows: unknown[] }).unifiedWindows, []);
   });
 
   it('has no effort recorded for an unknown session', () => {
