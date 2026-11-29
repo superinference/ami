@@ -107,11 +107,7 @@ export function unescapeXml(value: string): string {
         if (!Number.isFinite(codePoint) || codePoint < 0 || codePoint > 0x10ffff) {
           return match;
         }
-        try {
-          return String.fromCodePoint(codePoint);
-        } catch {
-          return match;
-        }
+        return String.fromCodePoint(codePoint); // cannot throw: the range is checked above
       }
       return XML_NAMED_ENTITIES[body] ?? match;
     },
