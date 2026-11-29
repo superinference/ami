@@ -16,6 +16,8 @@ import { bashTool, bashPreflightBlock } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-preflight-'));
+// Test names must not carry the random temp path: reports are compared across runs.
+const stable = (cmd: string) => cmd.replaceAll(dir, '<tmp>');
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const ctx = (): ToolContext => ({ cwd: dir } as ToolContext);
 
@@ -28,7 +30,7 @@ describe('bashPreflightBlock matches execute() refusals exactly (harmless corpus
     'echo $(whoami)',
   ];
   for (const cmd of blocked) {
-    it(`refuses before execution with the same message: ${cmd}`, async () => {
+    it(`refuses before execution with the same message: ${stable(cmd)}`, async () => {
       const pre = bashPreflightBlock(cmd, ctx());
       assert.ok(pre, 'preflight blocks it');
       const exec = await bashTool.execute({ command: cmd }, ctx());
@@ -51,7 +53,7 @@ describe('bashPreflightBlock (pure) covers destructive commands without running 
 
 describe('validateInput lets ordinary commands through to the permission flow', () => {
   for (const cmd of ['ls -la', 'git status', 'npm test', `touch ${path.join(dir, 'ok.txt')}`]) {
-    it(`allows: ${cmd}`, async () => {
+    it(`allows: ${stable(cmd)}`, async () => {
       assert.equal(bashPreflightBlock(cmd, ctx()), null);
       assert.deepEqual(await bashTool.validateInput!({ command: cmd }, ctx()), { result: true });
     });
