@@ -93,7 +93,12 @@ export function runWithTimeout<T>(work: Promise<T>, timeoutMs: number, label: st
  */
 export function raceAbort<T>(work: Promise<T>, signal: AbortSignal | undefined): Promise<T> {
   if (!signal) return work;
-  if (signal.aborted) return Promise.reject(new Error('aborted'));
+  if (signal.aborted) {
+    // The work is already running: its outcome is no longer wanted, but a later
+    // failure must still be handled.
+    work.catch(() => {});
+    return Promise.reject(new Error('aborted'));
+  }
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => reject(new Error('aborted'));
     signal.addEventListener('abort', onAbort, { once: true });
