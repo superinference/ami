@@ -718,18 +718,20 @@ describe('glob tool', () => {
     assert.ok(result.output.includes('No files found'));
   });
 
-  it('results are sorted alphabetically', async () => {
-    const result = await globTool.execute(
-      { pattern: '*.ts', path: tmpDir },
-      makeContext(tmpDir),
-    );
-    const lines = result.output.trim().split('\n');
-    assert.ok(lines.length >= 2);
-    // Verify sorted order
-    for (let i = 1; i < lines.length; i++) {
-      assert.ok(lines[i - 1].localeCompare(lines[i]) <= 0);
-    }
-  });
+  // Newest first; the name only decides between files with the same time. The
+  // times are set here: left to the writes, they match or differ by chance.
+  for (const [what, times, expected] of [
+    ['newest first', { 'file1.ts': 1000, 'file2.ts': 2000 }, ['file2.ts', 'file1.ts']],
+    ['by name when the times are equal', { 'file1.ts': 3000, 'file2.ts': 3000 }, ['file1.ts', 'file2.ts']],
+  ] as const) {
+    it(`results are sorted ${what}`, async () => {
+      for (const [name, seconds] of Object.entries(times)) fs.utimesSync(path.join(tmpDir, name), seconds, seconds);
+      const result = await globTool.execute({ pattern: '*.ts', path: tmpDir }, makeContext(tmpDir));
+      const [header, ...paths] = result.output.trim().split('\n');
+      assert.equal(header, '[2 files]');
+      assert.deepEqual(paths.map((line) => path.basename(line)), expected);
+    });
+  }
 
   it('returns error for empty pattern', async () => {
     const result = await globTool.execute({ pattern: '' }, makeContext(tmpDir));
