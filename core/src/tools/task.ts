@@ -4,19 +4,9 @@ export { sanitizeAgentName, AGENT_NAME_RESERVED_CHARS } from './agent-name';
 import { projectStateDir } from '../reference-journal';
 import * as path from 'path';
 import 'crypto';
-import * as child_process from 'child_process';
-import { promisify } from 'util';
-
-/** Promisified execFile so the worktree-cleanup git calls (run from the detached,
- *  concurrent background-drain path) do not block the event loop for the duration of
- *  each git subprocess — unlike execFileSync, which freezes every other concurrent
- *  drain, the foreground stream, and the TUI render while git runs. */
-const execFileAsyncTask = promisify(child_process.execFile);
 import { ToolDefinition, ToolContext, ToolResult, EngineConfig, ToolInputSchema, JsonSchemaProperty } from '../types';
 import { createDefaultTools } from './index';
-import { isMcpTool } from './tool-categories';
 import { releaseFileCache } from '../file-cache';
-import { isReadOnlyBashCommand } from './bash-cache';
 import { isTerminalTaskStatus } from '../process-manager';
 import { parseOptionalBool } from '../utils/coerce';
 import { createBoundedAbortController } from '../utils/abort';
@@ -38,7 +28,7 @@ import { PERMISSION_MODES, permissionRuleValueFromString } from '../permissions'
 import { resolveModelAlias, getRuntimeMainLoopModel } from '../model-registry';
 
 import '../config';
-import { buildPreloadedSkillsBlock, resolveSkillName, SYSTEM_PROMPT_MODES, type SystemPromptMode, parseAgentColor, AGENT_COLORS, type AgentColorName, isBuiltInAgent, agentPluginRoot, BUBBLE_PERMISSION_MODE } from '../skills';
+import { buildPreloadedSkillsBlock, resolveSkillName, SYSTEM_PROMPT_MODES, type SystemPromptMode, parseAgentColor, AGENT_COLORS, type AgentColorName, isBuiltInAgent, agentPluginRoot } from '../skills';
 import { withFrontmatterHookPluginRoot } from '../hooks';
 import type { SubagentContext } from '../hooks';
 import { buildAgentMemoryPrompt, isAutoMemoryEnabled } from '../memory';
@@ -50,6 +40,39 @@ import { MAX_RECENT_ACTIVITIES, buildCacheStatsClause, buildCriticalReminderBloc
 import type { AgentCapContext, PruneDeadAgentParams } from './task-select-exact-fork-tool-pool';
 import { DISABLE_BACKGROUND_TASKS_ENV, EXPLORE_THOROUGHNESS_LEVELS, TEAMMATE_PROMPT_ADDENDUM, agentResultPath, applyPlanRequirement, buildAutoApproveRules, buildPlanRequiredNotice, buildSubagentHookCtx, buildThoroughnessDirective, isBackgroundTasksDisabled, resolvePlanRequired, resolvePromptGatePermissionMode } from './task-build-subagent-hook-ctx';
 import type { SubagentModelOption } from './task-build-subagent-hook-ctx';
+
+import {
+  AGENT_MODES,
+  ALL_AGENT_DISALLOWED_TOOLS,
+  ASYNC_AGENT_ALLOWED_TOOLS,
+  COORDINATOR_MODE_ALLOWED_TOOLS,
+  CUSTOM_AGENT_DISALLOWED_TOOLS,
+  EXPLORE_READ_ONLY_TOOLS,
+  FORK_BUBBLE_PERMISSION_MODE,
+  IN_PROCESS_TEAMMATE_ONLY_TOOLS,
+  INTERNAL_WORKER_TOOLS,
+  TEAMMATE_ESSENTIAL_TOOLS,
+  applyCustomAgentDenylist,
+  buildCoordinatorWorkerContext,
+  ensureTeammateCoordinationTools,
+  filterTeammateOnlyTools,
+  resolveBubblePermissionMode,
+} from './task-agent-tool-allowlists';
+import {
+  EXPLORE_BASH_WRITE_REFUSAL,
+  ONE_SHOT_BUILTIN_AGENT_TYPES,
+  applyPlanReadOnlyBash,
+  checkAgentCaps,
+  filterToolsForAgent,
+  filterToolsForAsyncAgent,
+  isOneShotAgent,
+  markTeammateIdle,
+  readWorktreeBranch,
+  removeWorktreeIfClean,
+  reserveAgentSlot,
+  setupIsolatedWorktree,
+  wrapExploreReadOnlyBash,
+} from './task-agent-spawn-guards';
 export { AGENT_ID_MAX_LENGTH, AUTO_BACKGROUND_MS_ENV, AUTO_BACKGROUND_TASKS_ENV, COORDINATOR_SUBAGENT_SYSTEM_PROMPT, DEFAULT_FORK_MAX_TURNS, DEFAULT_MAX_AGENTS_PER_SESSION, DEFAULT_MAX_CONCURRENT_AGENTS, EXPLORE_AGENT_MIN_QUERIES, FORK_NO_SUBSPAWN_DIRECTIVE, FORK_SUBAGENT_ENV, GIT_HARDENING_ARGS, SUBAGENT_SYSTEM_PROMPT, agentRegistryPath, clampPermissionMode, collapseAgentTypeForAnalytics, generateTaskId, getAutoBackgroundMs, isForkSubagentEnabled, isSafeAgentId, linkChildAbortToParent, parsePositiveIntEnv, parsePositiveIntInput, resolveSpawnMode, resolveSpawnTaskId } from './task-link-child-abort-to-parent';
 export type { AgentMeta, AgentModeSpec, ResumeResolution } from './task-link-child-abort-to-parent';
 export { EXPLORE_MODEL_ENV, INHERIT_MODEL_SENTINEL, REQUIRED_MCP_MAX_WAIT_MS, REQUIRED_MCP_POLL_INTERVAL_MS, availableAgentTypeNames, connectedMcpServerNames, defaultExploreModel, defaultSubagentModelFallback, ensureRequiredMcpServersReady, filterIncompleteToolCalls, filterOrphanedToolResults, isIncompleteAssistantMessage, normalizeMcpServerState, readMcpServerStates, resolveAgentProjectContext, resolveSubagentDefaultModel, resolveSubagentModel, sanitizeTranscriptForReplay, stripIncompleteTrailingMessages } from './task-ensure-required-mcp-servers-ready';
@@ -58,6 +81,39 @@ export { BACKGROUND_SPAWN_MAX_ATTEMPTS, MAX_RECENT_ACTIVITIES, buildCacheStatsCl
 export type { AgentCapContext, PruneDeadAgentParams } from './task-select-exact-fork-tool-pool';
 export { CLAUDE_PLAN_MODE_REQUIRED_ENV, DISABLE_BACKGROUND_TASKS_ENV, EXPLORE_THOROUGHNESS_LEVELS, SUBAGENT_PLAN_REQUIRED_ENV, TEAMMATE_PROMPT_ADDENDUM, agentResultPath, applyPlanRequirement, buildAutoApproveRules, buildPlanRequiredNotice, buildSubagentHookCtx, buildThoroughnessDirective, isBackgroundTasksDisabled, isSubagentPlanRequiredByEnv, resolvePlanRequired, resolvePromptGatePermissionMode } from './task-build-subagent-hook-ctx';
 export type { SubagentModelOption } from './task-build-subagent-hook-ctx';
+
+export {
+  AGENT_MODES,
+  ALL_AGENT_DISALLOWED_TOOLS,
+  ASYNC_AGENT_ALLOWED_TOOLS,
+  COORDINATOR_MODE_ALLOWED_TOOLS,
+  CUSTOM_AGENT_DISALLOWED_TOOLS,
+  EXPLORE_READ_ONLY_TOOLS,
+  FORK_BUBBLE_PERMISSION_MODE,
+  IN_PROCESS_TEAMMATE_ONLY_TOOLS,
+  INTERNAL_WORKER_TOOLS,
+  TEAMMATE_ESSENTIAL_TOOLS,
+  applyCustomAgentDenylist,
+  buildCoordinatorWorkerContext,
+  ensureTeammateCoordinationTools,
+  filterTeammateOnlyTools,
+  resolveBubblePermissionMode,
+} from './task-agent-tool-allowlists';
+export {
+  EXPLORE_BASH_WRITE_REFUSAL,
+  ONE_SHOT_BUILTIN_AGENT_TYPES,
+  applyPlanReadOnlyBash,
+  checkAgentCaps,
+  filterToolsForAgent,
+  filterToolsForAsyncAgent,
+  isOneShotAgent,
+  markTeammateIdle,
+  readWorktreeBranch,
+  removeWorktreeIfClean,
+  reserveAgentSlot,
+  setupIsolatedWorktree,
+  wrapExploreReadOnlyBash,
+} from './task-agent-spawn-guards';
 
 /**
  * Open flags for a sub-agent's output-capture file. `O_NOFOLLOW` refuses to open
@@ -294,485 +350,6 @@ export function uniqueAgentName(
   }
 }
 
-/**
- * Universal baseline denylist applied to EVERY sub-agent regardless of its mode
- * or explicit tool allowlist (mirrors the reference's ALL_AGENT_DISALLOWED_TOOLS /
- * CUSTOM_AGENT_DISALLOWED_TOOLS — the one source-of-truth set unioned into every
- * agent's denylist):
- *  - plan_mode is interactive-only — its "exit" awaits a user approval that never
- *    comes in a sub-agent, and its state is module-global (would corrupt the
- *    parent's plan state).
- *  - workflow would let a sub-agent launch another workflow run recursively.
- *  - AskUserQuestion is interactive-only: a sub-agent has no user to answer it, so
- *    it would hang forever waiting for input that never arrives.
- *  - task_output / task_kill are lead-only coordination tools that read/terminate
- *    background tasks tracked in the PARENT's process manager — a sub-agent calling
- *    them would collect or kill the lead's tasks, not its own.
- * An explicit agent-def `tools` list (even `['*']`) cannot reintroduce these.
- */
-export const ALL_AGENT_DISALLOWED_TOOLS = new Set([
-  'plan_mode', 'workflow', 'AskUserQuestion', 'task_output', 'task_kill',
-]);
-
-/**
- * Extra tools DENIED to any NON-built-in (user/project/plugin) agent definition, on
- * top of the universal {@link ALL_AGENT_DISALLOWED_TOOLS} floor. Mirrors the reference's
- * `CUSTOM_AGENT_DISALLOWED_TOOLS`, which `filterToolsForAgent` subtracts whenever an
- * agent's `source !== 'built-in'` (i.e. a definition loaded from a possibly untrusted
- * cloned repo's `.ami/agents/` or `.claude/agents/`). Such a definition must not be
- * able to grant ITSELF a stricter class of powerful tools regardless of what its own
- * `tools` whitelist (even `['*']`) requests — in particular the nested-spawn `task`
- * tool, so an untrusted agent cannot fan out an unsupervised recursion of further
- * agents (the reference denies AgentTool to non-ant agents the same way). Built-in agents
- * are trusted and keep the full set; this floor is additive and cannot be overridden
- * by an agent-def allowlist. Applied via {@link applyCustomAgentDenylist}.
- */
-export const CUSTOM_AGENT_DISALLOWED_TOOLS = new Set([
-  ...ALL_AGENT_DISALLOWED_TOOLS,
-  'task',
-]);
-
-/**
- * Subtract {@link CUSTOM_AGENT_DISALLOWED_TOOLS} from a resolved tool set when the
- * agent definition is NOT built-in (parity: the reference's source-trust tool gate). A
- * built-in agent is trusted and keeps its tools unchanged; a user/project/plugin
- * definition — which may originate from an untrusted repo — is floored so its own
- * `tools` whitelist cannot grant it a denied powerful tool. Returns the (possibly
- * narrowed) tool list; MCP tools are never in the denylist so they always survive.
- */
-export function applyCustomAgentDenylist(
-  tools: ToolDefinition[],
-  agent: Pick<import('../skills').AgentDefinition, 'source'>,
-): ToolDefinition[] {
-  if (isBuiltInAgent(agent)) return tools;
-  return tools.filter(t => !CUSTOM_AGENT_DISALLOWED_TOOLS.has(t.name));
-}
-
-/**
- * The sentinel permission-mode value a FORK child inherits (parity: the reference's
- * `FORK_AGENT.permissionMode = 'bubble'`, forkSubagent.ts:L67). `'bubble'` is NOT a
- * real engine permission mode — it means "do not pin a mode of my own; bubble every
- * permission decision up to the parent's live stance". A fork is an in-context clone,
- * so it must behave with EXACTLY the parent's permissions, not a fixed snapshot.
- */
-export const FORK_BUBBLE_PERMISSION_MODE = BUBBLE_PERMISSION_MODE;
-
-/**
- * Resolve the `'bubble'` fork-child sentinel to the parent's live permission mode.
- * Any other value (including undefined) passes through unchanged, so this is purely
- * additive: only an explicit `'bubble'` is rewritten. When the parent mode is not
- * threaded (bare/test contexts) `'bubble'` falls back to the interactive `'ask'`
- * baseline rather than an invalid mode. Applied BEFORE {@link PERMISSION_MODES}
- * validation so a caller/agent-def may legitimately pass `permission_mode: 'bubble'`.
- */
-export function resolveBubblePermissionMode(
-  mode: string | undefined,
-  parentMode: string | undefined,
-): string | undefined {
-  if (mode === FORK_BUBBLE_PERMISSION_MODE) return parentMode ?? 'ask';
-  return mode;
-}
-
-/**
- * Explicit allowlist (SOURCE OF TRUTH) of the tools an ASYNC / background
- * sub-agent (`run_in_background: true`) may use — mirrors the reference's
- * ASYNC_AGENT_ALLOWED_TOOLS (`constants/tools.ts`). A detached background agent
- * runs with no live parent turn to supervise it, so it is restricted to
- * self-contained read / search / edit / planning tools and must NOT get:
- *  - `task` (AgentTool) — a detached agent spawning more detached agents is an
- *    unsupervised recursion fan-out.
- *  - lead-only coordination (`task_output` / `task_kill`) — already in the
- *    universal floor, but listed as blocked here for the same reason: they read /
- *    terminate the PARENT's process-manager entries.
- *  - interactive/stateful tools (`plan_mode`, `AskUserQuestion`, `send_message`,
- *    `workflow`, cron/team/config/memory) that assume a live session or would
- *    mutate shared state from a background context.
- * Unlike mode/agent-def filtering this is an INTERSECTION applied last on the
- * background path: whatever the mode or agent `tools` list resolved to is further
- * narrowed to this set, so no allowlist (even `['*']`) can widen a background
- * agent beyond it. `file_write`/`notebook_edit` map to AMI's `file_edit`/
- * `notebook_edit`; `structured_output` is AMI's synthetic-output tool; the
- * AMI-native read tools `list_dir`/`search_symbols` are the direct analogs of the
- * allowed `grep`/`glob`/`file_read` read class, so they are included too.
- */
-export const ASYNC_AGENT_ALLOWED_TOOLS = new Set([
-  'file_read', 'grep', 'glob', 'list_dir', 'search_symbols',
-  'web_search', 'web_fetch',
-  'bash',
-  'file_edit', 'notebook_edit',
-  'todo_write',
-  'skill', 'tool_search',
-  'structured_output',
-  'enter_worktree', 'exit_worktree',
-]);
-
-/**
- * Positive allowlist for a `coordinator`-mode sub-agent — an orchestration-only
- * lead that may delegate and report but may NOT touch the filesystem or shell.
- * Mirrors the reference's `COORDINATOR_MODE_ALLOWED_TOOLS`
- * (`constants/tools.ts`: {AgentTool, TaskStop, SendMessage, SyntheticOutput}),
- * mapped to AMI's tool names:
- *  - `task`              ← AGENT_TOOL_NAME        (spawn/delegate to workers)
- *  - `send_message`      ← SEND_MESSAGE_TOOL_NAME (coordinate with teammates)
- *  - `structured_output` ← SYNTHETIC_OUTPUT_TOOL_NAME (produce the final result)
- * the reference's TaskStop / TaskOutput are deliberately NOT included: AMI's universal
- * floor ({@link ALL_AGENT_DISALLOWED_TOOLS}) makes `task_kill` / `task_output`
- * lead-only (a sub-agent calling them would terminate/collect the PARENT's tasks,
- * not its own), so they are never grantable to a spawned coordinator. The result
- * is a pure-delegation agent: it can orchestrate and emit output, nothing else.
- */
-export const COORDINATOR_MODE_ALLOWED_TOOLS = new Set([
-  'task', 'send_message', 'structured_output',
-]);
-
-/**
- * The read-only tool class an `explore`-mode sub-agent is restricted to — search,
- * read, web lookup, AND read-only shell (`bash`), no edit/orchestration (mirrors
- * the reference's read-only Explore agent tool bucket). Extracted to a named const
- * so {@link AGENT_MODES} can describe the explore pool as data and
- * {@link filterToolsForAgent} resolves it from the single source rather than an
- * inline literal.
- *
- * `bash` is included so an explorer can run the read-only shell operations the reference's
- * Explore agent keeps — `git status`/`git log`/`git diff`, `ls`, `cat`, `head`,
- * `tail`, `find`, `grep` (exploreAgent.ts:L47-48) — which the explore system prompt
- * already instructs it to use ("fall back to read-only `find`/`grep` via bash").
- * Without it that instruction was a dead-letter: the tool it named was stripped.
- * MUTATIONS stay impossible: {@link filterToolsForAgent} swaps the raw bash tool for
- * a {@link wrapExploreReadOnlyBash} variant that structurally refuses any command
- * that is not provably read-only.
- */
-export const EXPLORE_READ_ONLY_TOOLS = new Set([
-  'file_read', 'grep', 'glob', 'list_dir', 'search_symbols',
-  'web_search', 'web_fetch', 'bash',
-]);
-
-/**
- * Discoverable SOURCE OF TRUTH for per-mode agent tool availability — the data
- * behind {@link filterToolsForAgent} / {@link filterToolsForAsyncAgent}. Mirrors
- * the reference's named per-context tool sets (`constants/tools.ts`:
- * EXPLORE/COORDINATOR/ASYNC_AGENT_ALLOWED_TOOLS) collected into one introspectable
- * map so "what can a <mode> agent use" has exactly one answer.
- *
- * Two rules hold across EVERY mode and are therefore NOT encoded per-entry:
- *  - MCP tools (`mcp__*`) are unconditionally available in every mode (parity:
- *    the reference's `mcp__` bypass, agentToolUtils.ts:L82-85) — see {@link isMcpTool}.
- *  - the universal {@link ALL_AGENT_DISALLOWED_TOOLS} floor is subtracted last by
- *    the caller, so no allowlist here can reintroduce a baseline-denied tool.
- */
-export const AGENT_MODES: Record<'explore' | 'general' | 'coordinator' | 'async', AgentModeSpec> = {
-  explore: { allow: EXPLORE_READ_ONLY_TOOLS, depthGated: false, stripsPlanMode: false },
-  general: { allow: undefined, depthGated: true, stripsPlanMode: true },
-  coordinator: { allow: COORDINATOR_MODE_ALLOWED_TOOLS, depthGated: true, stripsPlanMode: false },
-  async: { allow: ASYNC_AGENT_ALLOWED_TOOLS, depthGated: false, stripsPlanMode: false },
-};
-
-/**
- * Internal worker-coordination tools filtered OUT of the worker-capability
- * affordance shown to a coordinator (mirrors the reference's `INTERNAL_WORKER_TOOLS`
- * in `coordinator/coordinatorMode.ts`). These are plumbing the workers use to talk
- * to the team / emit their final result — not capabilities the coordinator should
- * reason about when deciding WHAT concrete work a worker can do. Removing them from
- * the advertised set keeps the affordance focused on actionable read/edit/shell/
- * search tools.
- */
-export const INTERNAL_WORKER_TOOLS = new Set([
-  'team_create', 'team_delete', 'send_message', 'structured_output',
-]);
-
-/**
- * Team-essential coordination tools that a named teammate must ALWAYS retain so it
- * stays reachable and can coordinate — even when its agent definition narrows the
- * toolset with an explicit `tools` allowlist (mirrors the reference's
- * inProcessRunner force-union of SEND_MESSAGE + TEAM_CREATE/DELETE +
- * TASK_CREATE/GET/LIST/UPDATE onto a restricted agent's declared allowlist,
- * inProcessRunner.ts:L979-995). Without this a lead could spawn a teammate scoped
- * to e.g. `['file_read']` that can never answer a shutdown request, send a result,
- * or update the shared task list — stranding it from the team. AMI's analogs:
- * `send_message` (talk to teammates), `task_list` + `task_tracker` (the shared
- * task system). The lead-only `task_output`/`task_kill` are deliberately NOT here
- * (they are in {@link ALL_AGENT_DISALLOWED_TOOLS} — a teammate calling them would
- * read/terminate the PARENT's tasks).
- */
-export const TEAMMATE_ESSENTIAL_TOOLS = new Set([
-  'send_message', 'task_list', 'task_tracker',
-]);
-
-/**
- * Union the {@link TEAMMATE_ESSENTIAL_TOOLS} into an already-resolved tool set,
- * pulling the concrete tool definitions from `allTools`. Only tools that (a) exist
- * in the registry, (b) are not already present, and (c) are not baseline-denied
- * ({@link ALL_AGENT_DISALLOWED_TOOLS}) are added, so the floor can never
- * reintroduce a denied tool. Returns the original array unchanged when there is
- * nothing to add (stable identity for the common no-op case). Applied only to a
- * NAMED teammate spawned into an active team whose agent def declared an explicit
- * `tools` allowlist — an unrestricted teammate already has these.
- */
-export function ensureTeammateCoordinationTools(
-  tools: ToolDefinition[],
-  allTools: ToolDefinition[],
-): ToolDefinition[] {
-  const present = new Set(tools.map(t => t.name));
-  const additions = allTools.filter(
-    t => TEAMMATE_ESSENTIAL_TOOLS.has(t.name)
-      && !present.has(t.name)
-      && !ALL_AGENT_DISALLOWED_TOOLS.has(t.name),
-  );
-  return additions.length > 0 ? [...tools, ...additions] : tools;
-}
-
-/**
- * Agent-coordination + scheduling tools RESERVED for an in-process teammate (a
- * NAMED sub-agent spawned into a team) — never granted to a plain general/agent-def
- * sub-agent, including an untrusted one. Mirrors the reference's
- * `IN_PROCESS_TEAMMATE_ALLOWED_TOOLS` (`constants/tools.ts`: TaskCreate/Get/List/
- * Update, SendMessage, and the AGENT_TRIGGERS-gated cron tools), which the reference
- * injects selectively via an `isInProcessTeammate()` check instead of handing them
- * to every async agent. AMI registers these in the one default registry, so without
- * this gate a solo `mode:"general"` delegation (or any custom agent def) silently
- * inherited the shared team task list ({@link TEAMMATE_ESSENTIAL_TOOLS}), teammate
- * messaging, team create/delete, and the whole scheduler — capabilities that only
- * make sense for a teammate coordinating inside a live team. The `coordinator` mode
- * keeps `send_message` through its own positive allowlist
- * ({@link COORDINATOR_MODE_ALLOWED_TOOLS}); a `fork` keeps the parent's exact
- * cache-identical pool — so {@link filterTeammateOnlyTools} is applied only to the
- * other spawn paths (see the task tool's execute).
- */
-export const IN_PROCESS_TEAMMATE_ONLY_TOOLS = new Set([
-  'send_message', 'task_list', 'task_tracker',
-  'team_create', 'team_delete',
-  'cron_create', 'cron_delete', 'cron_list', 'cron_get', 'cron_run',
-  'schedule_wakeup',
-]);
-
-/**
- * Strip the {@link IN_PROCESS_TEAMMATE_ONLY_TOOLS} from a resolved sub-agent tool
- * set unless the spawn is an in-process teammate (named + joining a team). A no-op
- * — returning the original array identity — for a teammate so the common path keeps
- * its coordination tools untouched. Exported for testing.
- */
-export function filterTeammateOnlyTools(
-  tools: ToolDefinition[],
-  isInProcessTeammate: boolean,
-): ToolDefinition[] {
-  if (isInProcessTeammate) return tools;
-  return tools.filter(t => !IN_PROCESS_TEAMMATE_ONLY_TOOLS.has(t.name));
-}
-
-/**
- * Build the runtime worker-capability affordance injected into a `coordinator`-mode
- * sub-agent's context (mirrors the reference's `getCoordinatorUserContext`). A
- * coordinator cannot touch the filesystem/shell itself — it only delegates — so it
- * must know EXACTLY which tools its spawned workers have and which MCP servers they
- * can reach, or it will mis-delegate (e.g. ask a worker to do something no worker
- * tool supports). The worker tool list is the async-agent source-of-truth set
- * ({@link ASYNC_AGENT_ALLOWED_TOOLS}) minus the internal coordination plumbing
- * ({@link INTERNAL_WORKER_TOOLS}), sorted deterministically so the block is stable
- * across spawns (cache-friendly). Connected MCP servers are appended by name when
- * present. The NAMED agent types the coordinator may delegate to (via each worker's
- * `subagent_type`) are appended too when known — mirroring the reference's practice of
- * injecting the available config surface (MCP servers + plugin/agent catalog) into an
- * agent's runtime context so it can delegate to the specialist it actually has rather
- * than guessing. Without this a coordinator (whose own prompt is the lean subagent
- * prompt, which does NOT enumerate the agent catalog) cannot see which specialized
- * worker types exist and falls back to generic `mode:"general"` delegation.
- */
-export function buildCoordinatorWorkerContext(
-  mcpServerNames: string[] = [],
-  agentTypeNames: string[] = [],
-): string {
-  const workerTools = [...ASYNC_AGENT_ALLOWED_TOOLS]
-    .filter(name => !INTERNAL_WORKER_TOOLS.has(name))
-    .sort()
-    .join(', ');
-  let content = `Workers you spawn with the task tool have access to these tools: ${workerTools}.`;
-  if (mcpServerNames.length > 0) {
-    content += `\n\nWorkers also have access to MCP tools from these connected MCP servers: ${mcpServerNames.join(', ')}.`;
-  }
-  if (agentTypeNames.length > 0) {
-    content += `\n\nYou can delegate to these specialized named agent types by setting a worker's subagent_type: ${agentTypeNames.join(', ')}.`;
-  }
-  return content;
-}
-
-/**
- * Create an isolated git worktree for a sub-agent and prime it: a fresh worktree
- * session off `baseCwd`, large dirs (node_modules) symlinked in, and the
- * configured include-globs copied over. Returns the worktree path the child
- * should run in. Throws on failure (non-git cwd, worktree limit reached, …) so
- * the caller can convert it into its own clean error. Shared single-source setup
- * for both the task tool and the workflow tool's per-agent isolation knob — no
- * second parallel worktree-creation path.
- */
-export function setupIsolatedWorktree(baseCwd: string, name: string): string {
-  const { createWorktreeSession, symlinkLargeDirectories, copyWorktreeIncludes } = require('../worktree-manager');
-  const session = createWorktreeSession(baseCwd, name);
-  symlinkLargeDirectories(baseCwd, session.worktreePath);
-  copyWorktreeIncludes(baseCwd, session.worktreePath);
-  return session.worktreePath;
-}
-
-/**
- * Tear down an isolated worktree iff it is change-free (no dirty status, no
- * unpushed commits) and no other agent is still running in it
- * ({@link shouldRemoveWorktree}). Returns true when the worktree was removed.
- * Shell-free (argv-only) and hardened with {@link GIT_HARDENING_ARGS} — the
- * worktree's `.git/config` is untrusted. Best-effort: any git failure is
- * swallowed and reported as "not removed". Shared by the task tool and the
- * workflow tool so the cleanup policy lives in exactly one place.
- */
-export async function removeWorktreeIfClean(baseCwd: string, worktreePath: string, runningAgentCount: number): Promise<boolean> {
-  try {
-    // `--no-optional-locks`: a read-only status/rev-list must not take git's
-    // optional index lock, so this background cleanliness check can never contend
-    // with a concurrent git operation the user is running in the worktree (parity:
-    // the reference prefixes all read-only status reads with --no-optional-locks,
-    // utils/git.ts getIsClean/getChangedFiles).
-    const status = (await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, '--no-optional-locks', 'status', '--porcelain'], { cwd: worktreePath, encoding: 'utf-8', timeout: 5000 })).stdout.trim();
-    const unpushed = (await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, '--no-optional-locks', 'rev-list', 'HEAD', '--not', '--remotes'], { cwd: worktreePath, encoding: 'utf-8', timeout: 5000 })).stdout.trim();
-    if (shouldRemoveWorktree(status, unpushed, runningAgentCount)) {
-      await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, 'worktree', 'remove', '--force', worktreePath], { cwd: baseCwd, timeout: 10000 });
-      return true;
-    }
-  } catch { /* best-effort cleanup */ }
-  return false;
-}
-
-/**
- * Read the git branch currently checked out in an isolated subagent worktree.
- * Shell-free (argv-only) and hardened with {@link GIT_HARDENING_ARGS} — the
- * worktree's `.git/config` is untrusted. Returns the branch name, or `undefined`
- * on any failure OR a detached HEAD (`rev-parse --abbrev-ref` prints the literal
- * "HEAD" when detached, which is not a branch to report). Used to surface the
- * agent's worktree branch to the model on completion.
- */
-export async function readWorktreeBranch(worktreePath: string): Promise<string | undefined> {
-  try {
-    const branch = (await execFileAsyncTask(
-      'git', [...GIT_HARDENING_ARGS, 'rev-parse', '--abbrev-ref', 'HEAD'],
-      { cwd: worktreePath, encoding: 'utf-8', timeout: 5000 },
-    )).stdout.trim();
-    return branch && branch !== 'HEAD' ? branch : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * Check whether spawning a new agent is allowed under session and concurrency caps.
- * Returns null if allowed, or an error string if blocked.
- */
-export function checkAgentCaps(context: {
-  _agentSpawnCount?: { value: number };
-  _maxAgentsPerSession?: number;
-  _maxConcurrentAgents?: number;
-  processManager?: import('../process-manager').ProcessManager;
-}): string | null {
-  const sessionCap = context._maxAgentsPerSession ?? DEFAULT_MAX_AGENTS_PER_SESSION;
-  const spawnCount = context._agentSpawnCount?.value ?? 0;
-  if (spawnCount >= sessionCap) {
-    return `Agent session cap reached (${sessionCap}). ${spawnCount} agents already spawned this session. Increase _maxAgentsPerSession to raise the limit.`;
-  }
-
-  const concurrentCap = context._maxConcurrentAgents ?? DEFAULT_MAX_CONCURRENT_AGENTS;
-  if (context.processManager) {
-    const running = context.processManager.runningAgentCount();
-    if (running >= concurrentCap) {
-      return `Concurrent agent cap reached (${concurrentCap}). ${running} agents currently running. Wait for agents to complete or increase _maxConcurrentAgents.`;
-    }
-  }
-
-  return null;
-}
-
-/**
- * ATOMICALLY reserve one agent-spawn slot: re-check the session/concurrency caps
- * ({@link checkAgentCaps}) and, only if they pass, consume the slot by incrementing
- * the spawn counter ({@link incrementSpawnCount}) — in ONE synchronous step with no
- * `await` between the check and the increment.
- *
- * This closes a check-then-act (TOCTOU) race the bare `checkAgentCaps` at the top of
- * the task handler cannot: that early check runs BEFORE the handler's awaits (the
- * pre-tool-use hook and the required-MCP-server readiness gate), while the actual
- * `incrementSpawnCount` used to run much later at the spawn commit. Two `task` calls
- * issued in parallel (one turn's parallel tool_calls) therefore BOTH observed the cap
- * as not-yet-reached, both proceeded past the awaits, and both incremented — spawning
- * `cap + N` agents and overshooting the session limit. Performing the authoritative
- * check-and-reserve as one indivisible synchronous operation at the commit point makes
- * the shared spawn-bookkeeping mutation serialized: the first concurrent spawn to reach
- * it consumes the last slot, and the next sees the already-incremented count and is
- * rejected. This is AMI's in-process analog of the reference's serialized teammate-spawn
- * critical section (the pane-backend `acquirePaneCreationLock` / `TmuxBackend`
- * `paneCreationLock` try/finally mutex) — AMI spawns sub-engines in-process rather than
- * into terminal panes, so the shared state to protect is the spawn counter, not a pane
- * split target. Reuses {@link checkAgentCaps} + {@link incrementSpawnCount} (no second
- * cap implementation). Returns `null` on success (slot consumed), or the cap error
- * string (nothing consumed).
- */
-export function reserveAgentSlot(context: AgentCapContext): string | null {
-  const error = checkAgentCaps(context);
-  if (error) return error;
-  incrementSpawnCount(context);
-  return null;
-}
-
-/**
- * Mark a finished teammate idle AND fire the TeammateIdle lifecycle hook so a
- * hook can react to an idle teammate (the reference's TeammateIdle event —
- * teammate_name / team_name). Only fires when the id resolves to a real team
- * member; best-effort/fire-and-forget so hook failures never break teardown.
- */
-export function markTeammateIdle(
-  context: ToolContext,
-  taskId: string,
-  terminalStatus?: 'completed' | 'failed' | 'killed',
-): void {
-  setTeamMemberActive(taskId, false);
-  // Mark the teammate idle on the process manager (parity: the reference's
-  // InProcessTeammateTask isIdle) so a leader awaiting its idle transition via
-  // waitForIdle (e.g. a graceful task_kill) is woken event-driven. No-op when the
-  // task is already terminal / not a running agent.
-  context.processManager?.markIdle?.(taskId, true);
-  const team = getCurrentTeam();
-  if (!team) return;
-  const member = team.members.find(m => m.name === taskId || m.agentId === taskId);
-  if (!member) return;
-  // Proactive push to the team lead (PARITY, additive): a teammate that finishes
-  // its turn automatically tells the lead its status, so the lead never has to
-  // poll. A CLEAN finish (completed / unspecified) pushes an idle/available notice
-  // (the reference's Stop hook writing createIdleNotification(agentName,
-  // { idleReason: 'available' })); an ABNORMAL exit (killed / failed) instead
-  // pushes a teammate_terminated notice so the lead can release the dead agent's
-  // orphaned work (the reference's killTeammate injecting teammate_terminated into the
-  // lead's inbox) — reporting a crashed agent as "available" would be wrong.
-  // Best-effort — a messaging failure must never break teardown. Lazy require
-  // avoids a static import cycle (send-message lazy-requires task). A no-op when
-  // the finishing agent IS the lead.
-  try {
-    const sm = require('./send-message');
-    if (terminalStatus === 'killed' || terminalStatus === 'failed') {
-      sm.notifyLeadTeammateTerminated(member.name, `agent ${terminalStatus}`);
-    } else {
-      sm.notifyLeadTeammateIdle(member.name);
-    }
-  } catch { /* best-effort — never fail teardown on a status push */ }
-  if (!context._hookManager) return;
-  context._hookManager.executeTeammateIdle({ teammateName: member.name, teamName: team.name }).catch(() => {});
-}
-
-/**
- * Tear down a background sub-agent whose engine FAILED TO CONSTRUCT (a dead child),
- * reversing the roster/registry bookkeeping already recorded at spawn time so no
- * phantom `'running'` agent is left behind in the process-manager roster or the
- * resumable-agent registry. Parity: the reference's dead-target prune — a spawn whose
- * backend resource is dead is removed from the running-agent map rather than left
- * dangling. Steps: unlink the parent->child abort cascade, mark the process-manager
- * entry `failed`, fire the teammate-terminated notice + TeammateIdle hook, release
- * the agent's isolated file cache, drop its name->id / session / cwd / meta registry
- * entries (a never-started agent is not resumable), and re-persist the snapshot so
- * the on-disk store matches. Every step is best-effort — a cleanup failure must
- * never mask the original construction error.
- */
 export function pruneDeadBackgroundAgent(p: PruneDeadAgentParams): void {
   const { context, taskId, agentName, effectiveCwd, unlinkParentAbort } = p;
   try { unlinkParentAbort?.(); } catch { /* best-effort — never mask the spawn error */ }
@@ -786,148 +363,6 @@ export function pruneDeadBackgroundAgent(p: PruneDeadAgentParams): void {
   try { persistAgentRegistry(context.cwd); } catch { /* best-effort */ }
 }
 
-/**
- * Error returned when an `explore`-mode sub-agent attempts a bash command that is
- * not provably read-only. Exported so the test asserting the read-only refusal and
- * any renderer can share the exact text (single source).
- */
-export const EXPLORE_BASH_WRITE_REFUSAL =
-  'Error: explore mode is READ-ONLY — this bash command is not a provably read-only ' +
-  'operation and was refused. Only read-only shell commands are permitted here ' +
-  '(ls, cat, head, tail, find, grep, git status/log/diff); use file_read/grep/glob ' +
-  'for reads and spawn a non-explore agent (mode:"general") for anything that writes.';
-
-/**
- * Wrap the `bash` tool for a read-only `explore`-mode sub-agent so it RETAINS bash
- * for read-only operations (parity: the reference's Explore agent keeps Bash but
- * prohibits mutations — exploreAgent.ts:L47-48) while structurally REFUSING any
- * command that is not provably read-only. The verdict reuses the canonical
- * {@link isReadOnlyBashCommand} classifier (bash-cache.ts — fail-closed: anything it
- * cannot prove side-effect-free returns false) so there is ONE definition of
- * "read-only bash" shared with the result-cache/permission layers, not a second
- * parser. Returns a shallow clone (all schema/metadata preserved) with `isReadOnly`
- * pinned true and the guarded `execute`; the original tool is never mutated.
- */
-export function wrapExploreReadOnlyBash(tool: ToolDefinition): ToolDefinition {
-  return {
-    ...tool,
-    isReadOnly: true,
-    // This variant is unconditionally read-only — drop any per-input override that
-    // could otherwise re-classify a refused write as writable for the permission layer.
-    isReadOnlyForInput: undefined,
-    execute: async (input, context) => {
-      const command = typeof input.command === 'string' ? input.command : '';
-      // A blank/non-string command is not a real read-only operation (the canonical
-      // classifier treats an empty string as vacuously safe) — refuse it so the guard
-      // never forwards an empty call to the shell.
-      if (!command.trim() || !isReadOnlyBashCommand(command)) {
-        return { output: EXPLORE_BASH_WRITE_REFUSAL, isError: true };
-      }
-      return tool.execute(input, context);
-    },
-  };
-}
-
-/**
- * Filter the tool set for an agent based on mode and nesting depth.
- * Exported for testing; used internally by the task tool execute method.
- */
-export function filterToolsForAgent(
-  allTools: ToolDefinition[],
-  mode: string,
-  agentDepth?: number,
-  maxAgentDepth?: number,
-): ToolDefinition[] {
-  const depth = agentDepth ?? 0;
-  const maxDepth = maxAgentDepth ?? DEFAULT_MAX_AGENT_DEPTH;
-  const allowNested = shouldAllowNestedTask(depth, maxDepth);
-
-  // Resolve the mode's availability spec from the single source of truth
-  // ({@link AGENT_MODES}); an unknown mode falls back to `general` (all tools).
-  // `explore` and `coordinator` are positive allowlists; `general` is "all tools".
-  const spec = AGENT_MODES[mode as keyof typeof AGENT_MODES] ?? AGENT_MODES.general;
-
-  const filtered = allTools.filter(t => {
-    // MCP tools (`mcp__*`) are unconditionally available in EVERY agent mode
-    // (parity: the reference's mcp__ bypass) — a read-only explore or a pure-delegation
-    // coordinator can still reach connected MCP servers. Checked first so the
-    // per-mode allowlist below never has to enumerate dynamic MCP tool names.
-    if (isMcpTool(t)) return true;
-    // plan_mode is INTERACTIVE-session-only: "exit" awaits a user approval that
-    // never comes in a subagent (it would hang), and its state is module-global
-    // (would corrupt the parent's plan state). Stripped for the general tier.
-    if (spec.stripsPlanMode && t.name === 'plan_mode') return false;
-    // The nested-spawn `task` tool is gated by the nesting-depth cap.
-    if (spec.depthGated && t.name === 'task' && !allowNested) return false;
-    // A positive allowlist (explore/coordinator) keeps only its members; `general`
-    // (allow === undefined) keeps everything that survived the rules above.
-    return spec.allow ? spec.allow.has(t.name) : true;
-  });
-
-  // Explore is read-only: the `bash` it keeps (for git status/log/diff, ls, cat,
-  // head, tail, find, grep) must refuse every mutating command. Swap the raw bash
-  // tool for its read-only-guarded variant so the explorer can run read-only shell
-  // ops without ever being able to write (parity: the reference's Explore keeps Bash but
-  // prohibits mutations). Other modes keep the unguarded bash tool untouched.
-  if (mode === 'explore') {
-    return filtered.map(t => (t.name === 'bash' ? wrapExploreReadOnlyBash(t) : t));
-  }
-  return filtered;
-}
-
-/**
- * Narrow an already-resolved tool set to the async/background allowlist
- * (`ASYNC_AGENT_ALLOWED_TOOLS`). Applied as the LAST filter on the
- * `run_in_background: true` spawn path so a detached agent — which has no live
- * parent turn supervising it — cannot use recursion-prone (`task`) or
- * interactive/stateful tools even when its mode or agent-def `tools` list (incl.
- * `['*']`) resolved to a wider set. Exported for testing; used internally by the
- * task tool execute method.
- */
-export function filterToolsForAsyncAgent(tools: ToolDefinition[]): ToolDefinition[] {
-  // MCP tools (`mcp__*`) stay available on the background path too (parity: the reference's
-  // mcp__ bypass is unconditional across modes) — a detached agent can still reach
-  // connected MCP servers; only recursion-prone/interactive tools are stripped.
-  return tools.filter(t => isMcpTool(t) || AGENT_MODES.async.allow!.has(t.name));
-}
-
-/**
- * Built-in agent types that run ONCE and return a report — the parent never
- * resumes/messages them to continue, so the per-result "to continue this agent"
- * trailer is dead weight on them (mirrors the reference's
- * ONE_SHOT_BUILTIN_AGENT_TYPES in `AgentTool/constants.ts`, which gates whether the
- * agentId/SendMessage continuation trailer is emitted). `explore` MODE is the third
- * one-shot form (a read-only report), handled by {@link isOneShotAgent}.
- */
-export const ONE_SHOT_BUILTIN_AGENT_TYPES = new Set(['Explore', 'Plan']);
-
-/**
- * Whether a spawned subagent is a ONE-SHOT agent that is never continued — a
- * read-only `explore`-mode run or a named one-shot built-in agent type
- * ({@link ONE_SHOT_BUILTIN_AGENT_TYPES}). The task tool omits the "to continue this
- * agent" affordance for these (parity with the reference's one-shot trailer gate).
- */
-export function isOneShotAgent(subagentType: string | undefined, mode: string): boolean {
-  return mode === 'explore' || (subagentType !== undefined && ONE_SHOT_BUILTIN_AGENT_TYPES.has(subagentType));
-}
-
-/**
- * STRUCTURAL read-only-bash boundary for a plan-required subagent (parity: the reference
- * Code's planAgent, which keeps bash for read-only investigation — ls, git
- * status/log/diff, find, grep, cat, head, tail — but prohibits mutating shell
- * commands, planAgent.ts:L47-48). A plan-required spawn already clamps its permission
- * mode to `plan` ({@link applyPlanRequirement}), so a mutating bash command is denied
- * at the permission layer; this adds DEFENSE IN DEPTH by swapping the raw `bash` tool
- * for the {@link wrapExploreReadOnlyBash} variant that structurally REFUSES any
- * command the canonical classifier cannot prove side-effect-free — so even in an
- * auto-approving/yolo parent context a plan agent can never mutate the tree. Reuses
- * the SAME read-only-bash wrapper as explore mode (no second guard). A no-op when
- * `planRequired` is false, so default behavior is unchanged. Other tools pass through.
- */
-export function applyPlanReadOnlyBash(tools: ToolDefinition[], planRequired: boolean): ToolDefinition[] {
-  if (!planRequired) return tools;
-  return tools.map(t => (t.name === 'bash' ? wrapExploreReadOnlyBash(t) : t));
-}
 
 /** Valid values for the per-spawn `system_prompt_mode` knob — the single canonical
  *  list lives in core/skills.ts (shared with {@link AgentDefinition.systemPromptMode}),
