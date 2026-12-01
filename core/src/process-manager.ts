@@ -13,82 +13,26 @@ import { killTree } from './utils/shell';
 import { isSafeSegment } from './skill-catalog';
 import { MAX_BACKGROUND_PROCESSES, MAX_COMPLETED_BUFFER, OUTPUT_FLUSH_MS, SPAWN_FAILURE_EXIT_CODE, STALL_CHECK_INTERVAL_MS, STALL_THRESHOLD_MS, TASK_ATTENTION_STATES, buildCompletionSummary, classifyExitStatus, computeElapsedMs, formatByteCap, formatStoppedByUserNotification, fsHooks, generateTaskId, osHooks, pmLogHooks, pmTraceHooks, procHooks, resolveExitCode, resolveSpawnCwd, spawnHooks } from './process-manager-build-completion-summary';
 import type { PmLifecyclePhase, TaskKind, TaskStatus } from './process-manager-build-completion-summary';
-import { PROMPT_PATTERNS, STALL_TAIL_BYTES, readOutputFileNoFollow, readOutputTailBytes, secureReadFlags, secureWriteFlags } from './process-manager-background-process';
+import { STALL_TAIL_BYTES, looksLikePrompt, readOutputFileNoFollow, readOutputTailBytes, secureReadFlags, secureWriteFlags } from './process-manager-background-process';
 import type { BackgroundProcess, CompletedTaskEvent, ForegroundSync, TaskMessage } from './process-manager-background-process';
 import { ADOPT_POLL_INTERVAL_MS, TASK_REGISTRY_FILE } from './process-manager-killed-task-event';
 import type { InternalProcess, KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta } from './process-manager-killed-task-event';
+import { MAX_OUTPUT_BYTES, OUTPUT_DELTA_MAX_BYTES, STDERR_TAIL_CAP, TERMINAL_RETENTION_MS, isActiveTaskStatus, isBackgroundTask } from './process-manager-task-predicates';
 export { GRACEFUL_SHUTDOWN_MS, MAX_BACKGROUND_PROCESSES, MAX_COMPLETED_BUFFER, OUTPUT_FLUSH_MS, PM_LIFECYCLE_PHASES, PROGRESS_IDLE_MS, SPAWN_FAILURE_EXIT_CODE, STALL_CHECK_INTERVAL_MS, STALL_THRESHOLD_MS, TASK_ATTENTION_STATES, TASK_KINDS, TASK_STATUS, buildCompletionSummary, classifyExitStatus, computeElapsedMs, cwdHooks, forceKillAfterTimeout, formatByteCap, formatStoppedByUserNotification, fsHooks, generateTaskId, isProcessAlive, osHooks, pmLogHooks, pmTraceHooks, procHooks, resolveExitCode, resolveSpawnCwd, signalToExitCode, spawnHooks, validateBackgroundCommand } from './process-manager-build-completion-summary';
 export type { PmLifecyclePhase, TaskAttentionState, TaskKind, TaskStatus } from './process-manager-build-completion-summary';
-export { STALL_TAIL_BYTES, formatUsageClause } from './process-manager-background-process';
+export { STALL_TAIL_BYTES, formatUsageClause, looksLikePrompt } from './process-manager-background-process';
 export type { BackgroundProcess, CompletedTaskEvent, ForegroundSync, TaskMessage } from './process-manager-background-process';
+export { MAX_OUTPUT_BYTES, OUTPUT_DELTA_MAX_BYTES, STDERR_TAIL_CAP, TERMINAL_RETENTION_MS, isActiveTaskStatus, isBackgroundTask } from './process-manager-task-predicates';
 export { ADOPT_POLL_INTERVAL_MS, TASK_REGISTRY_FILE, formatBackgroundCompletionNote, formatBackgroundOutputDeltaNote } from './process-manager-killed-task-event';
 export type { KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta } from './process-manager-killed-task-event';
 
-const MAX_OUTPUT_BYTES = 5 * 1024 * 1024; // 5 MB per task
-
 /** Terminal states — a task in one of these will never run again. */
-
-/**
- * ACTIVE states — a task in one of these is in-flight and belongs in the
- * background-tasks indicator (parity with the reference's `isBackgroundTask`, which
- * admits BOTH `running` and `pending`). `pending` (accepted-but-not-started) is
- * active because the work is queued, not finished.
- */
-const ACTIVE_TASK_STATUSES = new Set<TaskStatus>(['pending', 'running']);
 
 /**
  * Whether a task status is terminal (completed/failed/killed). Guards against
  * injecting messages into dead teammates, evicting finished tasks, and orphan
  * cleanup (mirrors the reference's isTerminalTaskStatus).
  */
-
-/**
- * Whether a task status is ACTIVE (running or pending) — the two-state "in-flight"
- * predicate the reference uses to decide background-indicator membership (its
- * `isBackgroundTask` gate: `status !== 'running' && status !== 'pending'` ⇒ not a
- * background task). A queued/not-yet-started task counts as active so it is visible
- * as an in-flight affordance, not invisible until it starts. Shared one site
- * (No-Duplication rule) rather than inlining `status === 'running' || 'pending'`.
- */
-export function isActiveTaskStatus(status: string | undefined): boolean {
-  return !!status && ACTIVE_TASK_STATUSES.has(status as TaskStatus);
-}
-
-/**
- * Whether a tracked task belongs in the background-tasks indicator (parity with
- * the reference's `isBackgroundTask`): it must be ACTIVE (running|pending) AND not
- * explicitly foregrounded. A task whose `isBackgrounded` flag was set to `false`
- * via {@link ProcessManager.foregroundTask} is a FOREGROUND task pulled into the
- * main view and is excluded from the indicator until re-backgrounded; `undefined`
- * (the default — AMI tasks are background-by-construction) counts as a background
- * task. Mirrors the reference's `isBackgrounded === false` exclusion.
- */
-export function isBackgroundTask(task: Pick<BackgroundProcess, 'status' | 'isBackgrounded'>): boolean {
-  return isActiveTaskStatus(task.status) && task.isBackgrounded !== false;
-}
-
-/**
- * Grace period (ms) a TERMINAL task is retained after it finishes before it is
- * eligible for automatic eviction, mirroring the reference's panel-grace /
- * `evictAfter` retention window (teammateViewHelpers PANEL_GRACE_MS). A finished
- * task stays in the task table and on disk for this long so the model can still
- * read its output via task_output and see it in task_list; past the deadline it is
- * reaped opportunistically ({@link ProcessManager.pruneExpired}) so a long session
- * does not accumulate stale completed rows / orphaned output files without bound.
- */
-export const TERMINAL_RETENTION_MS = 5 * 60_000; // 5 minutes
-
-/** Cap on the retained per-task stderr tail ({@link InternalProcess._stderrTail}). */
-export const STDERR_TAIL_CAP = 64 * 1024; // 64 KB
-
-/**
- * Max bytes of NEW output surfaced per incremental delta by
- * {@link ProcessManager.reportOutputDelta}. A delta larger than this is tail-trimmed
- * to the last {@link OUTPUT_DELTA_MAX_BYTES} bytes (with the dropped prefix counted in
- * {@link OutputDelta.bytesOmitted}) so a burst of background output can never flood a
- * single model attachment. Parity with the reference bounding the per-report tail.
- */
-export const OUTPUT_DELTA_MAX_BYTES = 4 * 1024; // 4 KB
 
 export class ProcessManager extends EventEmitter {
   private processes = new Map<string, InternalProcess>();
@@ -902,7 +846,7 @@ export class ProcessManager extends EventEmitter {
       // Byte-bounded tail read (STALL_TAIL_BYTES) so classifying a huge log's tail
       // never pulls the whole file into memory (parity with the reference's tailFile).
       const result = this.getOutput(taskId, 10, undefined, STALL_TAIL_BYTES);
-      if (result && this.looksLikePrompt(result.output)) {
+      if (result && looksLikePrompt(result.output)) {
         entry._stallNotified = true;
         this.pauseTask(taskId);
         this.notifyStall(entry, result.output);
@@ -1628,14 +1572,6 @@ export class ProcessManager extends EventEmitter {
     }
     this.kill(taskId, { reason: `output exceeded ${label} cap` });
     return true;
-  }
-
-  private looksLikePrompt(text: string): boolean {
-    // `String.split` always yields at least one element, so the last index is
-    // always defined — no nullish fallback branch needed.
-    const lines = text.trim().split('\n');
-    const lastLine = lines[lines.length - 1];
-    return PROMPT_PATTERNS.some((p) => p.test(lastLine));
   }
 
   runningCount(): number {

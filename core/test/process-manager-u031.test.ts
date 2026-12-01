@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { ProcessManager, generateTaskId } from '../src/process-manager';
+import { ProcessManager, generateTaskId, looksLikePrompt } from '../src/process-manager';
 
 function makeTmpDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'ami-pm-u031-'));
@@ -113,26 +113,19 @@ describe('ProcessManager – observational timers are unref\'d', () => {
 // GAP U031-C: looksLikePrompt — directed questions + "Press any key"
 // ---------------------------------------------------------------------------
 describe('ProcessManager – looksLikePrompt directed-question patterns', () => {
-  let tmpDir: string;
-  let pm: ProcessManager;
-  afterEach(async () => { await cleanupPm(pm); if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true }); });
-
   it('detects directed questions and "Press any key" without an explicit (y/n)', () => {
-    tmpDir = makeTmpDir();
-    pm = new ProcessManager(tmpDir);
-    const probe = (t: string): boolean => (pm as any).looksLikePrompt(t);
-    assert.equal(probe('Do you want to continue? '), true);
-    assert.equal(probe('Would you like to proceed? '), true);
-    assert.equal(probe('Shall I overwrite the file? '), true);
-    assert.equal(probe('Are you sure? '), true);
-    assert.equal(probe('Ready to deploy? '), true);
-    assert.equal(probe('Press any key to continue'), true);
+    assert.equal(looksLikePrompt('Do you want to continue? '), true);
+    assert.equal(looksLikePrompt('Would you like to proceed? '), true);
+    assert.equal(looksLikePrompt('Shall I overwrite the file? '), true);
+    assert.equal(looksLikePrompt('Are you sure? '), true);
+    assert.equal(looksLikePrompt('Ready to deploy? '), true);
+    assert.equal(looksLikePrompt('Press any key to continue'), true);
     // Regression: existing matchers + plain output still behave.
-    assert.equal(probe('Proceed? (y/n)'), true);
-    assert.equal(probe('Enter your password:'), true);
-    assert.equal(probe('Press Enter to continue'), true);
-    assert.equal(probe('build finished successfully'), false);
-    assert.equal(probe('Downloading do you know files'), false);
+    assert.equal(looksLikePrompt('Proceed? (y/n)'), true);
+    assert.equal(looksLikePrompt('Enter your password:'), true);
+    assert.equal(looksLikePrompt('Press Enter to continue'), true);
+    assert.equal(looksLikePrompt('build finished successfully'), false);
+    assert.equal(looksLikePrompt('Downloading do you know files'), false);
   });
 });
 

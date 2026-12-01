@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { ProcessManager, cwdHooks } from '../src/process-manager';
+import { ProcessManager, cwdHooks, looksLikePrompt } from '../src/process-manager';
 
 // ---------------------------------------------------------------------------
 // ESM-safe branch coverage for process-manager.ts.
@@ -172,19 +172,12 @@ describe('ProcessManager – getOutput missing file', () => {
 // ---------------------------------------------------------------------------
 
 describe('ProcessManager – looksLikePrompt', () => {
-  let tmpDir: string;
-  let pm: ProcessManager;
-  afterEach(async () => { await cleanupPm(pm); fs.rmSync(tmpDir, { recursive: true, force: true }); });
-
   it('detects interactive prompts and rejects normal output', () => {
-    tmpDir = makeTmpDir();
-    pm = new ProcessManager(tmpDir);
-    const probe = (text: string): boolean => (pm as any).looksLikePrompt(text);
-    assert.equal(probe('Proceed? (y/n)'), true);
-    assert.equal(probe('install?\nContinue? '), true);
-    assert.equal(probe('Enter your password:'), true);
-    assert.equal(probe('build finished successfully'), false);
-    assert.equal(probe(''), false);
+    assert.equal(looksLikePrompt('Proceed? (y/n)'), true);
+    assert.equal(looksLikePrompt('install?\nContinue? '), true);
+    assert.equal(looksLikePrompt('Enter your password:'), true);
+    assert.equal(looksLikePrompt('build finished successfully'), false);
+    assert.equal(looksLikePrompt(''), false);
   });
 });
 

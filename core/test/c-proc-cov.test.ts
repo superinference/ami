@@ -6,6 +6,7 @@ import * as os from 'os';
 import * as child_process from 'child_process';
 import {
   ProcessManager,
+  looksLikePrompt,
   osHooks,
   procHooks,
   forceKillAfterTimeout,
@@ -220,18 +221,10 @@ describe('process-manager — forceKillAfterTimeout escalation (procHooks seam)'
 
 describe('process-manager — looksLikePrompt after refactor', () => {
   it('handles empty and prompt-like last lines without a nullish fallback', () => {
-    const d = makeTmpDir();
-    try {
-      const pm = new ProcessManager(d);
-      const probe = (t: string): boolean => (pm as any).looksLikePrompt(t);
-      assert.equal(probe(''), false);
-      assert.equal(probe('   '), false);
-      assert.equal(probe('all done'), false);
-      assert.equal(probe('Overwrite? '), true);
-      pm.cleanup();
-    } finally {
-      fs.rmSync(d, { recursive: true, force: true });
-    }
+    assert.equal(looksLikePrompt(''), false);
+    assert.equal(looksLikePrompt('   '), false);
+    assert.equal(looksLikePrompt('all done'), false);
+    assert.equal(looksLikePrompt('Overwrite? '), true);
   });
 });
 

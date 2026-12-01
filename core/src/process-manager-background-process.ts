@@ -118,6 +118,16 @@ export const PROMPT_PATTERNS: RegExp[] = [
 ];
 
 /**
+ * Whether the tail of captured output looks like an interactive prompt (parity with
+ * the reference stall watchdog). Tests the last line against {@link PROMPT_PATTERNS}.
+ */
+export function looksLikePrompt(text: string): boolean {
+  const lines = text.trim().split('\n');
+  const lastLine = lines[lines.length - 1];
+  return PROMPT_PATTERNS.some((p) => p.test(lastLine));
+}
+
+/**
  * One captured message in a background AGENT's live transcript (parity with the reference
  * Code's BackgroundTaskState.messages). A foregrounded agent's buffer is synced
  * into the main view ({@link ProcessManager.syncForegroundedMessages}) so the user
