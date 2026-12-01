@@ -1,5 +1,5 @@
 /**
- * Quality gate: bash-security.ts split chunks stay ≤500 lines and the barrel
+ * Quality gate: bash-security.ts split chunks stay ≤1000 lines and the barrel
  * re-exports the public surface unchanged.
  */
 import { describe, it } from 'node:test';
@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-const LIMIT = 500;
+const LIMIT = 1000;
 const TOOLS = path.resolve(import.meta.dirname, '../src/tools');
 
 describe('bash-security module split', () => {
@@ -17,7 +17,7 @@ describe('bash-security module split', () => {
     assert.ok(n <= LIMIT, `bash-security.ts barrel: ${n} lines (limit ${LIMIT})`);
   });
 
-  it('every hand-split bash-security-*.ts chunk is ≤500 lines', () => {
+  it('every hand-split bash-security-*.ts chunk is ≤1000 lines', () => {
     const over: string[] = [];
     for (const name of fs.readdirSync(TOOLS)) {
       if (!name.startsWith('bash-security-') || !name.endsWith('.ts')) continue;

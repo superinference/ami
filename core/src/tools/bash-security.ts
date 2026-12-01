@@ -7,7 +7,7 @@ export { detectInvisibleUnicode, stripInvisibleUnicode } from './bash-security-s
 export type { SecurityCheckResult } from './bash-security-strip-invisible-unicode';
 export { stripHeredocBodies } from './bash-security-strip-heredoc-bodies';
 export { containsVulnerableUncPath } from './bash-security-contains-vulnerable-unc-path';
-export { MAX_SUBCOMMANDS_FOR_SECURITY_CHECK, getGlobBaseDirectory, isCredentialPath } from './bash-security-get-glob-base-directory';
+export { MAX_SUBCOMMANDS_FOR_SECURITY_CHECK, getGlobBaseDirectory, isCredentialPath, validateMalformedTokenInjection } from './bash-security-get-glob-base-directory';
 export type { NuclearCheckResult } from './bash-security-get-glob-base-directory';
 export { POLICY_SOURCE_VARIABLES, detectBashArgv0Assignment, detectBashpidAssignment, detectDangerousRm, detectGitCredentialTheft, detectPs4TraceRce, extractInputRedirectionPaths } from './bash-security-extract-input-redirection-paths';
 export { detectContainerEscape, detectDnsExfiltration, detectPersistenceCommands, detectPrivilegeEscalation } from './bash-security-detect-persistence-commands';
@@ -30,7 +30,7 @@ export function validateBashSecurity(command: string, options?: { detachedMode?:
   }
 }
 
-export { validateControlCharacters, validateCarriageReturn, validateIFSInjection, validateProcEnvironAccess, validateObfuscatedFlags, validateBraceExpansion, validateDangerousVariables, extractQuotedContent, stripSafeRedirections, isEscapedAtPosition, validateDanglingOperator, validateMalformedTokenInjection, validateInvisibleUnicode, CHECK_IDS } from './bash-security-strip-invisible-unicode';
+export { validateControlCharacters, validateCarriageReturn, validateIFSInjection, validateProcEnvironAccess, validateObfuscatedFlags, validateBraceExpansion, validateDangerousVariables, extractQuotedContent, stripSafeRedirections, isEscapedAtPosition, validateDanglingOperator, validateInvisibleUnicode, CHECK_IDS } from './bash-security-strip-invisible-unicode';
 export { validateBackslashEscapedOperators, validateJqDangerous, validateNewlines, validateShellMetacharsInCommands } from './bash-security-strip-heredoc-bodies';
 export { stripSafeHeredocSubstitutions, validateBackslashEscapedWhitespace, validateCommentQuoteDesync, validateQuotedNewline, validateMidWordHash, validateProcessSubstitution, validateBacktickInjection, validateShellQuoteBug, validateCommandSubstitution, validateRedirections, validateDevTcpUdpRedirects } from './bash-security-contains-vulnerable-unc-path';
 export { validateDangerousRedirectTargets } from './bash-security-extract-input-redirection-paths';
