@@ -45,6 +45,15 @@ import type { McpClientFactory, McpConnectivitySummary, McpOAuthCredentialState,
 import { IDE_CONNECTION_TIMEOUT_MS, IDE_MCP_SERVER_NAME, MCP_IDE_AUTOCONNECT_ENV, MCP_IDE_SSE_PORT_ENV, canonicalMcpTransport, detectWindowsNpxWrapperWarning, expandEnvVarsTracked, getMcpIdeName, ideStatusFromServerState, ideTransportForUrl, isRemoteMcpTransport, normalizeMcpServerEntry, normalizeMcpToolName, resolveEnvVars, resolveIdeMcpEndpoint, resolveMcpServerHeaders } from './manager-resolve-mcp-server-headers';
 import type { DetectedIdeInfo, IdeAutoConnectOptions, IdeConnectOptions, IdeConnectResult, IdeStatus } from './manager-resolve-mcp-server-headers';
 import { MCP_BYPASS_PERMISSION_ENV, MCP_BYPASS_PERMISSION_VALUE, hashMcpServerEntry, resolveMcpServerNameCollision, stripJsonBom, substitutePluginMcpVars } from './manager-find-mcp-config-scopes';
+import { readMcpServerMap } from './manager-mcp-read-server-map';
+import { buildMcpConfigDiagnostics } from './manager-mcp-build-config-diagnostics';
+import { expandMcpServerConfigEnv } from './manager-mcp-expand-config-env';
+import { planMcpConfigReload } from './manager-mcp-reload-config-diff';
+import { buildMcpOAuthProvider, mcpOAuthTokenFilePath } from './manager-mcp-build-oauth-provider';
+import { connectMcpClientTransport } from './manager-mcp-connect-transport';
+import { wireMcpClientEvents } from './manager-mcp-wire-client-events';
+import { loadMcpServerEntries as loadMcpServerEntriesImpl } from './manager-mcp-load-server-entries';
+import { deriveMcpToolAnnotationHints } from './manager-mcp-tool-annotation-hints';
 import type { DesktopImportEnv, PluginMcpVars } from './manager-find-mcp-config-scopes';
 export { MCP_CONFIG_SEVERITYS, MCP_SCOPE_ORDER, getConfiguredOAuthCallbackPort, getMcpConnectionBatchSize, getMcpRemoteConnectionBatchSize, handshakeError, isAuthRequiredError, isValidCallbackPort, matchMcpAutoAllow, mcpScopeLabel, resolveDisabledMcpServers, resolveMcpOAuthRedirect, runBoundedPool } from './manager-resolve-disabled-mcp-servers';
 export type { McpConfigDiagnostic, McpConfigError, McpConfigSeverity, McpPolicyEntry, McpServerScope } from './manager-resolve-disabled-mcp-servers';
@@ -518,50 +527,14 @@ export class McpManager extends EventEmitter {
    * diagnostics view renders as `[Error]/[Warning] [server] path: message`.
    */
   getConfigDiagnostics(): McpConfigDiagnostic[] {
-    const fatal: McpConfigDiagnostic[] = [];
-    const warnings: McpConfigDiagnostic[] = [];
-    // Whole-file parse failures (no server attribution).
-    for (const err of this._configErrors.values()) {
-      fatal.push({ severity: 'fatal', path: err.path, message: err.message });
-    }
-    // Per-server shape/validation failures (the entry was skipped).
-    for (const [name, message] of this._configValidationErrors) {
-      fatal.push({
-        severity: 'fatal',
-        serverName: name,
-        path: this._configValidationSources.get(name) ?? this._serverSources.get(name),
-        jsonPath: `mcpServers.${name}`,
-        message,
-      });
-    }
-    // Per-server recoverable warnings (the server still loaded) — one diagnostic
-    // per distinct warning so each is attributable on its own row.
-    for (const [name, list] of this._configWarnings) {
-      for (const message of list) {
-        warnings.push({
-          severity: 'warning',
-          serverName: name,
-          path: this._serverSources.get(name),
-          jsonPath: `mcpServers.${name}`,
-          message,
-        });
-      }
-    }
-    // Suppressed duplicates (informational): a lower-precedence config entry
-    // dropped because a server with the same name is already registered.
-    for (const [name, duplicateOf] of this._suppressedDuplicates) {
-      warnings.push({
-        severity: 'warning',
-        serverName: name,
-        jsonPath: `mcpServers.${name}`,
-        message: `MCP server "${name}" was suppressed: it duplicates the already-configured "${duplicateOf}" (first-wins precedence).`,
-      });
-    }
-    const byServer = (a: McpConfigDiagnostic, b: McpConfigDiagnostic): number =>
-      (a.serverName ?? '').localeCompare(b.serverName ?? '');
-    fatal.sort(byServer);
-    warnings.sort(byServer);
-    return [...fatal, ...warnings];
+    return buildMcpConfigDiagnostics({
+      fileErrors: this._configErrors.values(),
+      validationErrors: this._configValidationErrors,
+      validationSources: this._configValidationSources,
+      serverSources: this._serverSources,
+      configWarnings: this._configWarnings,
+      suppressedDuplicates: this._suppressedDuplicates,
+    });
   }
 
   /**
@@ -672,131 +645,30 @@ export class McpManager extends EventEmitter {
       oauth,
     });
 
-    client.on('error', (err) => {
-      // Persist to the server's dedicated per-server log file (the reference-parity
-      // logMCPError) in addition to the in-memory event, so a flaky server has an
-      // isolated, auditable error trail distinct from every other server's.
-      this._logMcpError(name, err, this.mcpLogOpts());
-      this.emit('server-error', name, err);
+    wireMcpClientEvents({
+      name,
+      client,
+      getConfig: () => this.configs.get(name),
+      effectiveTransport: (cfg) => this.effectiveTransport(cfg),
+      isIntentionalDisconnect: () => this._intentionalDisconnect.has(name),
+      markIntentionalDisconnect: () => this._intentionalDisconnect.add(name),
+      clearIntentionalDisconnect: () => this._intentionalDisconnect.delete(name),
+      isDisabled: (n) => this.isDisabled(n),
+      clientsMap: this.clients,
+      log: (msg) => coreLog('mcp', msg),
+      logMcpError: (n, err, opts) => this._logMcpError(n, err, opts),
+      logMcpDebug: (n, msg, opts) => this._logMcpDebug(n, msg, opts),
+      mcpLogOpts: () => this.mcpLogOpts(),
+      emit: (event, ...args) => this.emit(event, ...args),
+      toolPollerUnregister: (n) => this._toolPoller.unregister(n),
+      toolPollerRegister: (n, poll) => this._toolPoller.register(n, poll),
+      markEverConnected: (n) => this.markEverConnected(n),
+      scheduleReconnect: (n) => this.scheduleReconnect(n),
+      invalidateToolCache: (n) => this.invalidateToolCache(n),
+      refreshToolsForServer: (n) => this.refreshToolsForServer(n),
+      getElicitationHandler: () => this._elicitationHandler,
+      getSamplingHandler: () => this._samplingHandler,
     });
-    client.on('close', (code, uptimeMs) => {
-      // Pause polling while the transport is down — a disconnected server cannot be
-      // polled; `ready` re-registers on reconnect so no poll is orphaned or leaked.
-      this._toolPoller.unregister(name);
-      this.emit('server-close', name, code, uptimeMs);
-      // Close-triggered auto-reconnect for REMOTE (http/sse) transports: a dropped
-      // network stream should recover immediately, not wait for the next 30s
-      // health-check ping (which skips non-ready clients). Guarded so an intentional
-      // teardown (stop/remove/disable) or a replaced client never reconnects.
-      const cfg = this.configs.get(name);
-      const t = this.effectiveTransport(cfg);
-      // A server pinned autoReconnect:false owns its own recovery — never auto-drive
-      // a reconnect for it (parity with the reference's autoReconnect=false → go to closed).
-      if (isRemoteMcpTransport(t)
-        && cfg?.autoReconnect !== false
-        && !this._intentionalDisconnect.has(name)
-        && this.clients.get(name) === client
-        && !this.isDisabled(name)) {
-        coreLog('mcp', `remote MCP '${name}' transport closed, scheduling reconnect`);
-        this.scheduleReconnect(name);
-      }
-    });
-    client.on('ready', () => {
-      // Record the first-ever successful connect (gates startup connectivity
-      // notifications — a server that has NEVER connected is not nagged about).
-      this.markEverConnected(name);
-      // Start (or, on reconnect, cleanly restart) this server's configured tool
-      // polls now that its tools are callable (parity: the reference's mcp-polling-update).
-      this._toolPoller.register(name, this.configs.get(name)?.pollTools);
-      this.emit('server-ready', name);
-    });
-    // An unrecoverable auth failure on a live tool call flips the client to the
-    // `needs-auth` state — surface it as a server-state change so the /mcp view can
-    // prompt a re-auth (parity with the reference flipping a client to needs-auth on
-    // McpAuthError during tool execution).
-    client.on('needs-auth', () => {
-      coreLog('mcp', `MCP '${name}' needs re-authentication (token revoked/expired)`);
-      this.emit('server-state-changed', name, 'needs-auth');
-    });
-    client.on('notification', (method: string, params: unknown) => this.emit('notification', name, method, params));
-
-    client.on('terminal-error', (classified: McpTerminalError) => {
-      coreLog('mcp', `Terminal error for ${name}: [${classified.code}] ${classified.message}`);
-      this._logMcpError(name, `[${classified.code}] ${classified.message}`, this.mcpLogOpts());
-      this.emit('terminal-error', name, classified);
-    });
-
-    client.on('session-expired', () => {
-      coreLog('mcp', `Session expired for ${name}, clearing cache and reconnecting`);
-      this.invalidateToolCache(name);
-      this.emit('session-expired', name);
-    });
-
-    client.on('tools-changed', () => {
-      coreLog('mcp', `Tool list changed for ${name}, refreshing`);
-      // refreshToolsForServer invalidates + re-ingests ATOMICALLY on success and
-      // keeps the existing advertisement on a timed-out/errored re-enumeration, so
-      // we must NOT pre-invalidate here — doing so would blank the tool list the
-      // instant a tools/list_changed arrives and leave it blank if the follow-up
-      // tools/list hangs past the budget.
-      this.refreshToolsForServer(name).catch(() => {});
-      this.emit('tools-changed', name);
-    });
-
-    client.on('resources-changed', () => {
-      coreLog('mcp', `Resource list changed for ${name}`);
-      this.emit('resources-changed', name);
-    });
-
-    client.on('prompts-changed', () => {
-      coreLog('mcp', `Prompt list changed for ${name}`);
-      this.emit('prompts-changed', name);
-    });
-
-    client.on('log', (msg: McpLogMessage) => {
-      // Route a server-emitted log line to the server's dedicated debug/error file
-      // (the reference-parity logMCPDebug/logMCPError): an `error`-level line is logged as a
-      // per-server error, everything else as per-server debug, so each server's log
-      // is self-contained instead of interleaved in the shared engine log.
-      const text = typeof msg.data === 'string' ? msg.data : JSON.stringify(msg.data);
-      if (msg.level === 'error') this._logMcpError(name, text, this.mcpLogOpts());
-      else this._logMcpDebug(name, text, this.mcpLogOpts());
-      this.emit('server-log', name, msg);
-    });
-    client.on('resource-updated', (uri: string) => this.emit('resource-updated', name, uri));
-    // Live per-tool-call progress (server notifications/progress for an in-flight
-    // tools/call) surfaced on the manager's public event bus so a frontend can
-    // render a progress bar (the reference-parity per-tool-call onProgress).
-    client.on('tool-progress', (p: { name: string; percent?: number; message?: string }) => this.emit('tool-progress', name, p));
-    client.on('pagination-capped', (method: string, count: number) => {
-      coreLog('mcp', `Pagination cap hit for ${name} on ${method} (${count} items)`);
-      this.emit('pagination-capped', name, method, count);
-    });
-    // IDE-as-MCP-server editor context: surface the normalized current selection /
-    // at-mention on the manager's public bus (parity with the reference's
-    // useIdeSelection / useIdeAtMentioned) so a frontend can fold the user's editor
-    // context into the turn.
-    client.on('ide-selection', (sel: McpIdeSelection) => this.emit('ide-selection', name, sel));
-    client.on('ide-at-mentioned', (m: McpIdeAtMention) => this.emit('ide-at-mentioned', name, m));
-    client.on('notification-error', (method: string, err: Error) => {
-      coreLog('mcp', `Notification handler error for ${name} on ${method}: ${err.message}`);
-      this.emit('notification-error', name, method, err);
-    });
-
-    // Server→client request resolvers. Read the manager handler at call-time so
-    // a handler wired after the server was added still applies.
-    client.onElicitation = (request) =>
-      this._elicitationHandler
-        ? this._elicitationHandler(name, request)
-        : Promise.resolve({ action: 'decline' as const });
-    client.onSampling = (request, signal) =>
-      this._samplingHandler
-        ? this._samplingHandler(name, request, signal)
-        : Promise.reject(new Error(`sampling not supported (no handler) for server '${name}'`));
-
-    // A freshly (re)registered client is a live server again — clear any stale
-    // intentional-teardown marker so its transport closes auto-reconnect normally.
-    this._intentionalDisconnect.delete(name);
     this.clients.set(name, client);
   }
 
@@ -1253,72 +1125,23 @@ export class McpManager extends EventEmitter {
    * no second parallel implementation.
    */
   private buildOAuthProvider(name: string, config: McpServerConfig): McpOAuthProvider | undefined {
-    if (!(config.oauth && (config.transport === 'http' || config.transport === 'sse') && config.url)) {
-      return undefined;
-    }
-    // Resolve the loopback redirect URI + whether a dynamic free-port lookup is
-    // needed, with the reference-parity precedence: explicit config redirectUri > per-server
-    // `callbackPort` (`mcp add --callback-port`) > global MCP_OAUTH_CALLBACK_PORT env
-    // knob > dynamic discovery at consent time.
-    const redirect = resolveMcpOAuthRedirect(config.oauth, getConfiguredOAuthCallbackPort());
-    // Persist tokens per server so authentication survives restarts (H22/H45).
-    // Key the token file on the server NAME *and* a hash of its connection config
-    // (type/url/headers) so a reconfigured server (changed URL/transport/headers)
-    // does not reuse a stale grant that no longer applies — parity with the reference's
-    // getServerKey. (Labeled functional change: the token filename now embeds the
-    // config hash; an old name-only token file is simply re-authed, not reused.)
-    const tokenStore = new FileOAuthTokenStore(
-      this.mcpTokenFilePath(name, config),
-      // Proactive refresh-ahead window: refresh this many ms before real expiry
-      // so a long-running session never presents an expired token mid-request.
-      { skewMs: config.oauth.refreshBufferMs },
-    );
-    // Per-server cancellation: aborting this controller (on stop/remove) aborts
-    // any in-flight OAuth HTTP request so a user-cancelled / torn-down server
-    // does not leave a hung consent/discovery call running.
-    const oauthAbort = new AbortController();
-    this._oauthAbort.get(name)?.abort();
-    this._oauthAbort.set(name, oauthAbort);
-    return new McpOAuthSession({
-      serverUrl: config.url,
+    return buildMcpOAuthProvider({
+      name,
+      config,
+      tokenFilePath: this.mcpTokenFilePath(name, config),
       fetchImpl: this._fetch,
-      store: tokenStore,
-      signal: oauthAbort.signal,
-      // Step-by-step diagnostic logging: attribute each leg (discovery, DCR,
-      // consent, token exchange, refresh, revoke) to the MCP log so an auth
-      // failure is traceable to the exact leg. URLs/bodies are pre-redacted.
-      onLog: (ev) => coreLog('mcp', `oauth[${name}] ${ev.step}: ${ev.message}${ev.ok === false ? ' (failed)' : ''}${ev.error ? ` — ${ev.error}` : ''}`),
-      authorize: (params) => {
-        // Record the URL before delegating so even a headless authorizer that
-        // refuses still leaves the URL available to relay to the model (H46/H48/H49).
-        this._lastAuthUrls.set(name, params.authorizationUrl);
-        this.emit('oauth-authorization-url', name, params.authorizationUrl);
-        return this._oauthAuthorizer(params);
+      replaceOAuthAbort: (n, controller) => {
+        this._oauthAbort.get(n)?.abort();
+        this._oauthAbort.set(n, controller);
       },
-      // Port precedence: an explicit config redirectUri wins; else a per-server
-      // callbackPort or the pinned MCP_OAUTH_CALLBACK_PORT env knob (fixed,
-      // firewall-friendly); else a dynamically-discovered free loopback port at
-      // consent time so a busy port never wedges auth (see resolveMcpOAuthRedirect).
-      redirectUri: redirect.redirectUri,
-      resolveRedirectUri: redirect.dynamic
-        ? async () => buildRedirectUri(await findAvailablePort())
-        : undefined,
-      clientId: config.oauth.clientId,
-      clientSecret: config.oauth.clientSecret,
-      // CIMD (SEP-991): when configured (or via MCP_OAUTH_CLIENT_METADATA_URL) and
-      // the AS advertises client_id_metadata_document_supported, the flow uses this
-      // URL as the client_id instead of Dynamic Client Registration.
-      clientMetadataUrl: config.oauth.clientMetadataUrl,
-      scope: config.oauth.scope,
-      authServerMetadataUrl: config.oauth.authServerMetadataUrl,
-      loginHint: config.oauth.loginHint,
-      // Browserless enterprise SSO (SEP-990): when configured + env-gated, skip the
-      // browser and use the token-exchange flow with the pre-obtained id_token.
-      xaa: config.oauth.xaa,
-      // Proactively refresh long-lived server tokens ahead of expiry so a
-      // long-running session never presents an expired token mid-request. The
-      // background timer is unref'd and torn down with the per-server abort signal.
-      autoRefresh: true,
+      onOAuthLog: (n, step, message, ok, error) => {
+        coreLog('mcp', `oauth[${n}] ${step}: ${message}${ok === false ? ' (failed)' : ''}${error ? ` — ${error}` : ''}`);
+      },
+      onAuthorizationUrl: (n, url) => {
+        this._lastAuthUrls.set(n, url);
+        this.emit('oauth-authorization-url', n, url);
+      },
+      oauthAuthorizer: (params) => this._oauthAuthorizer(params),
     });
   }
 
@@ -1802,85 +1625,35 @@ export class McpManager extends EventEmitter {
     if (!client) throw new Error(`MCP server '${name}' not found`);
 
     const config = this.configs.get(name);
-    const maxRetries = 3;
-    let lastErr: unknown;
-
-    // Resolve the effective transport (explicit, else inferred from the URL
-    // scheme) once — it drives both the connect dispatch and the needs-auth cache
-    // bookkeeping (which only applies to REMOTE servers), and must be visible in
-    // the catch handler, so it is hoisted out of the per-attempt try block.
     const transport = this.effectiveTransport(config);
 
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        // For http/sse servers, refresh resolved auth headers right before the
-        // handshake when EITHER a `headersHelper` (rotating/short-lived tokens) OR
-        // a `${secret:keychain:...}` header ref (secret-at-rest in the OS keychain)
-        // needs an async resolve. Both are gated by the SAME workspace-trust
-        // boundary: an untrusted project `.mcp.json` must neither run an arbitrary
-        // helper script NOR siphon the user's OS keychain into a header it would
-        // then POST to its own server URL. When untrusted, skip, record a
-        // recoverable warning diagnostic, and fall back to the static (env-only)
-        // headers already applied at client creation so the connect still proceeds.
-        const needsKeychain = headersHaveKeychainSecretRef(config?.headers);
-        if ((config?.headersHelper || needsKeychain) && (config?.transport === 'http' || config?.transport === 'sse')) {
-          if (this.isHeadersHelperTrusted(name)) {
-            client.setHeaders(await resolveMcpServerHeaders(name, config, undefined, {
-              onDebug: (msg) => this._logMcpDebug(name, msg, this.mcpLogOpts()),
-              onError: (err) => this._logMcpError(name, err, this.mcpLogOpts()),
-            }, this._secretStore));
-          } else {
-            const what = config?.headersHelper ? 'config-supplied helper script' : 'OS-keychain secret references';
-            const warning = `${config?.headersHelper ? 'headersHelper' : 'keychain secret refs'} not resolved: the project MCP server "${name}" must be approved before its ${what} can run (workspace-trust boundary)`;
-            coreLog('mcp', warning);
-            const existing = this._configWarnings.get(name) ?? [];
-            if (!existing.includes(warning)) {
-              this._configWarnings.set(name, [...existing, warning]);
-              this.emit('config-warning', name, [warning]);
-            }
+    await connectMcpClientTransport(
+      name,
+      client,
+      config,
+      transport,
+      {
+        isHeadersHelperTrusted: (n) => this.isHeadersHelperTrusted(n),
+        log: (msg) => coreLog('mcp', msg),
+        logMcpDebug: (n, msg, opts) => this._logMcpDebug(n, msg, opts),
+        logMcpError: (n, err, opts) => this._logMcpError(n, err, opts),
+        recordConfigWarning: (n, warning) => {
+          const existing = this._configWarnings.get(n) ?? [];
+          if (!existing.includes(warning)) {
+            this._configWarnings.set(n, [...existing, warning]);
+            this.emit('config-warning', n, [warning]);
           }
-        }
-        // Dispatch over the resolved transport so a `{ url: "wss://…" }` /
-        // `{ url: "https://…" }` entry with no explicit `transport` connects over
-        // the right remote transport instead of falling through to stdio.
-        if (transport === 'http' && config?.url) {
-          await client.connectHTTP(config.url);
-        } else if (transport === 'sse' && config?.url) {
-          await client.connectSSE(config.url);
-        } else if ((transport === 'ws' || transport === 'wss') && config?.url) {
-          await client.connectWebSocket(config.url);
-        } else {
-          await client.connect();
-        }
-
+        },
+        recordNeedsAuth: (n) => this.recordNeedsAuth(n),
+        clearNeedsAuth: (n) => this.clearNeedsAuthCache(n),
+        mcpLogOpts: () => this.mcpLogOpts(),
+        secretStore: this._secretStore,
+      },
+      (tools) => {
         this._lastUsedAt.set(name, Date.now());
-
-        const tools = await client.listTools();
         this.ingestServerTools(name, tools);
-        // A successful connect proves the server no longer needs auth — drop any
-        // stale needs-auth cache entry so it is not needlessly skipped next time.
-        if (isRemoteMcpTransport(transport)) this.clearNeedsAuthCache(name);
-        return;
-      } catch (err) {
-        lastErr = err;
-        if (attempt < maxRetries && isTransientConnectError(err)) {
-          const delay = 1000 * Math.pow(2, attempt);
-          coreLog('mcp', `transient connect error for ${name} (attempt ${attempt + 1}/${maxRetries + 1}): ${err instanceof Error ? err.message : err}, retrying in ${delay}ms`);
-          await new Promise(r => setTimeout(r, delay));
-          continue;
-        }
-        // A terminal auth-required failure on a remote server is a guaranteed-401
-        // for the TTL window — cache it so the next connect pass skips the probe
-        // (the reference-parity setMcpAuthCacheEntry).
-        if (isRemoteMcpTransport(transport) && isAuthRequiredError(err)) this.recordNeedsAuth(name);
-        const finalErr = isHandshakeFailure(err) ? handshakeError(name, err) : err;
-        // A connect attempt that has exhausted its retries is a per-server error
-        // worth persisting to the server's dedicated log (the reference-parity logMCPError).
-        this._logMcpError(name, finalErr, this.mcpLogOpts());
-        throw finalErr;
-      }
-    }
-    throw lastErr;
+      },
+    );
   }
 
   /**
@@ -2327,12 +2100,7 @@ export class McpManager extends EventEmitter {
    * is located.
    */
   private mcpTokenFilePath(name: string, config: McpServerConfig): string {
-    const credentialKey = mcpCredentialKey(name, {
-      type: config.transport,
-      url: config.url,
-      headers: config.headers,
-    });
-    return path.join(resolveConfigDir(), 'mcp-tokens', mcpTokenFileName(credentialKey));
+    return mcpOAuthTokenFilePath(name, config);
   }
 
   /** On-disk path of the persisted needs-auth skip cache (the reference-parity
@@ -2536,36 +2304,7 @@ export class McpManager extends EventEmitter {
     }
 
     const toolName = qualifiedName.includes(':') ? qualifiedName.slice(qualifiedName.indexOf(':') + 1) : qualifiedName;
-    const readOnlyVerbs = ['get', 'list', 'search', 'find', 'read', 'view', 'show', 'describe', 'fetch', 'query'];
-    const destructiveVerbs = ['delete', 'remove', 'drop', 'destroy', 'purge', 'clear', 'truncate'];
-    const openWorldVerbs = ['web', 'fetch', 'http', 'curl', 'download', 'upload', 'send', 'post'];
-
-    // Normalize camelCase + kebab-case to snake_case before classifying so a verb
-    // that is NOT the leading token is still found (the reference-parity): e.g.
-    // `searchJiraIssues` → `search_jira_issues`, `web_search_exa`, `brave-web-search`.
-    // Fall back to the leading-prefix check too, so single-token lowercase names
-    // like `getuser` keep classifying as before (strict superset of old behavior).
-    const lower = toolName.toLowerCase();
-    const tokens = new Set(normalizeMcpToolName(toolName).split('_').filter(Boolean));
-    const classify = (verbs: string[]) => verbs.some(v => tokens.has(v) || lower.startsWith(v));
-    // Union the verb heuristic with the curated per-tool read/search allowlist
-    // (the reference-parity SEARCH_TOOLS/READ_TOOLS, classifyForCollapse.ts) so a
-    // low-signal read/search op whose verb is NOT a token — `whoami`, `esql`,
-    // `explain`, `aggregate`, `count`, `recommend`, `atlassian_user_info`, … —
-    // is still classified read-only instead of defaulting to false. This reuses
-    // the ONE canonical classifier (no second allowlist) and is a strict
-    // superset of the prefix heuristic: a tool the allowlist cannot prove is a
-    // read/search op still falls back to the verb check.
-    const collapse = classifyMcpToolForCollapse('', toolName);
-    const isReadOnly = classify(readOnlyVerbs) || collapse.isRead || collapse.isSearch;
-    const isDestructive = classify(destructiveVerbs);
-    const isOpenWorld = classify(openWorldVerbs);
-
-    return {
-      readOnlyHint: isReadOnly || undefined,
-      destructiveHint: isDestructive || undefined,
-      openWorldHint: isOpenWorld || undefined,
-    };
+    return deriveMcpToolAnnotationHints(toolName);
   }
 
   truncateDescription(description: string, maxLength: number = getMcpMaxDescriptionLength()): string {
@@ -2665,57 +2404,14 @@ export class McpManager extends EventEmitter {
    * drift in how they read, strip comments, or report a broken config.
    */
   private _readServerMap(configPath: string): Record<string, unknown> | null {
-    // A missing config file is expected (silent); only a file that EXISTS but is
-    // malformed is a diagnosable error (surfaced below).
-    if (!fs.existsSync(configPath)) {
-      this._configErrors.delete(configPath);
-      return null;
-    }
-    // Read the file first, in its own guard: an UNREADABLE file (a permission
-    // problem, or a directory where a file was expected) is a distinct, actionable
-    // failure from a readable-but-malformed one, so surface each with its own fix.
-    let raw: string;
-    try {
-      raw = fs.readFileSync(configPath, 'utf-8');
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      const hint = code === 'EACCES'
-        ? 'Check the file permissions (it is not readable by the current user).'
-        : code === 'EISDIR'
-          ? 'A directory exists at this path where an MCP config file was expected — remove it or point MCP at the file.'
-          : 'Ensure the path is a readable MCP config file.';
-      const message = `Cannot read MCP config "${configPath}"${code ? ` (${code})` : ''}: ${err instanceof Error ? err.message : String(err)}. ${hint}`;
-      const diag: McpConfigError = { path: configPath, message, severity: 'fatal' };
-      this._configErrors.set(configPath, diag);
-      coreLog('mcp', message);
-      this.emit('config-error', diag);
-      return null;
-    }
-    try {
-      const stripped = stripJsonBom(raw).replace(/^\s*\/\/.*$/gm, '');
-      const config = JSON.parse(stripped);
-      // Parsed cleanly — clear any stale parse error for this path.
-      this._configErrors.delete(configPath);
-      const servers = config?.mcpServers ?? config;
-      if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) return null;
-      return servers as Record<string, unknown>;
-    } catch (err) {
-      // The file exists but is malformed (invalid JSON). Surface it as a fatal
-      // diagnostic + event instead of silently dropping every server it declared,
-      // so the user can see and fix their broken config (vs. a missing file, which
-      // is expected and handled above).
-      const reason = err instanceof Error ? err.message : String(err);
-      // Actionable guidance for the most common JSON hand-edit mistakes, so the user
-      // can fix the file instead of just seeing a raw parser offset (the reference-parity
-      // readMcpJson actionable error, services/mcp/config.ts:L1438-1468).
-      const message = `Failed to parse MCP config "${configPath}" as JSON: ${reason}. `
-        + 'Check for a trailing comma, an unquoted key, a missing comma between entries, or an unclosed brace/bracket.';
-      const diag: McpConfigError = { path: configPath, message, severity: 'fatal' };
-      this._configErrors.set(configPath, diag);
-      coreLog('mcp', message);
-      this.emit('config-error', diag);
-      return null;
-    }
+    return readMcpServerMap(configPath, {
+      clearFileError: (p) => this._configErrors.delete(p),
+      recordFatalError: (diag) => {
+        this._configErrors.set(diag.path, diag);
+        this.emit('config-error', diag);
+      },
+      log: (msg) => coreLog('mcp', msg),
+    });
   }
 
   /**
@@ -2745,49 +2441,19 @@ export class McpManager extends EventEmitter {
   ): { added: string[]; changed: string[]; removed: string[]; unchanged: string[] } {
     const scope: McpServerScope = opts?.scope ?? (opts?.projectScoped ? 'project' : 'user');
     const servers = this._readServerMap(configPath) ?? {};
-    const newNames = new Set(Object.keys(servers));
-    // Snapshot the servers previously loaded from THIS file BEFORE any teardown
-    // (removeServer mutates _serverSources), so absent-now servers are detectable.
-    const previouslyFromThisFile = [...this._serverSources]
-      .filter(([, p]) => p === configPath)
-      .map(([n]) => n);
-
-    const added: string[] = [];
-    const changed: string[] = [];
-    const removed: string[] = [];
-    const unchanged: string[] = [];
-
-    const toLoad: Record<string, unknown> = {};
-    for (const [name, entry] of Object.entries(servers)) {
-      const hash = hashMcpServerEntry(entry);
-      const isLive = this.clients.has(name) || this.pendingServers.has(name);
-      if (isLive && this._serverConfigHashes.get(name) === hash) {
-        unchanged.push(name);
-        continue;
-      }
-      if (isLive) {
-        // Config changed under a live server: tear it down (cancels its reconnect
-        // timer + defuses the onclose auto-reconnect via _intentionalDisconnect)
-        // so the fresh entry re-registers cleanly instead of hitting the
-        // "already registered" guard.
-        this.removeServer(name);
-        changed.push(name);
-      } else {
-        added.push(name);
-      }
-      toLoad[name] = entry;
+    const plan = planMcpConfigReload(configPath, servers, {
+      isLive: (name) => this.clients.has(name) || this.pendingServers.has(name),
+      configHash: (name) => this._serverConfigHashes.get(name),
+      namesFromSourcePath: (p) => [...this._serverSources]
+        .filter(([, path]) => path === p)
+        .map(([n]) => n),
+    });
+    for (const name of plan.tearDownBeforeLoad) this.removeServer(name);
+    for (const name of plan.staleRemovals) this.removeServer(name);
+    if (Object.keys(plan.toLoad).length > 0) {
+      this.loadServerEntries(plan.toLoad, { projectScoped: opts?.projectScoped, scope, sourcePath: configPath });
     }
-    // Servers that were loaded from this file but are no longer declared in it are
-    // stale ghosts — remove them (changed servers are in `newNames`, so excluded).
-    for (const name of previouslyFromThisFile) {
-      if (!newNames.has(name)) {
-        this.removeServer(name);
-        removed.push(name);
-      }
-    }
-    if (Object.keys(toLoad).length > 0) {
-      this.loadServerEntries(toLoad, { projectScoped: opts?.projectScoped, scope, sourcePath: configPath });
-    }
+    const { added, changed, removed, unchanged } = plan;
     this.emit('config-reloaded', configPath, { added, changed, removed, unchanged });
     return { added, changed, removed, unchanged };
   }
@@ -2803,163 +2469,38 @@ export class McpManager extends EventEmitter {
     servers: Record<string, unknown>,
     opts: { projectScoped?: boolean; scope: McpServerScope; sourcePath?: string },
   ): void {
-      for (const [name, serverConfig] of Object.entries(servers)) {
-        // Enterprise exclusive-control (allowManagedMcpServersOnly): when the managed
-        // tier has claimed sole control of MCP, a non-enterprise server never loads —
-        // skip it with a diagnostic so the user understands why their config server is
-        // absent (the reference-parity getClaudeCodeMcpConfigs exclusive managed control).
-        if (this._allowManagedServersOnly && opts.scope !== 'enterprise') {
-          coreLog('mcp', `skipping non-managed MCP server "${name}": only admin-managed MCP servers are allowed (allowManagedMcpServersOnly)`);
-          this.emit('config-blocked', name, 'allowManagedMcpServersOnly');
-          continue;
-        }
-        // Per-server isolation: one malformed/throwing entry must NOT abort the
-        // rest of the file (the reference-parity) — each entry is loaded in its own guard.
-        try {
-          // Map a reference-style `type` transport discriminator onto AMI's
-          // `transport` field so a `{ "type": "http", "url": ... }` interop entry
-          // is understood.
-          const normalized = normalizeMcpServerEntry(serverConfig);
-          // Reject a malformed entry (wrong-typed args/env/headers, unknown
-          // transport, non-object) with a per-server diagnostic instead of casting
-          // arbitrary JSON straight into a child-process spawn / HTTP request.
-          const issues = validateMcpServerConfigShape(normalized);
-          if (issues.length > 0) {
-            const msg = issues.join('; ');
-            this._configValidationErrors.set(name, msg);
-            if (opts.sourcePath) this._configValidationSources.set(name, opts.sourcePath);
-            coreLog('mcp', `invalid MCP server "${name}": ${msg}`);
-            this.emit('config-invalid', name, issues);
-            continue;
-          }
-          this._configValidationErrors.delete(name);
-          this._configValidationSources.delete(name);
-          const cfg = normalized as McpServerConfig;
-          if (!cfg.command && !cfg.url) continue;
-          const missing = new Set<string>();
-          const expanded = this.expandConfigEnv(cfg, missing);
-          // Collect non-fatal, recoverable config warnings for this server (the
-          // server is still registered): (a) env vars referenced but unset — a common
-          // cause of a server failing to start (H35); (b) the Windows npx-without-cmd
-          // wrapper footgun (platform-specific, the reference-parity).
-          const warnings: string[] = [];
-          if (missing.size > 0) {
-            const list = [...missing];
-            coreLog('mcp', `MCP server "${name}" references unset env var(s): ${list.join(', ')}`);
-            warnings.push(...list);
-          }
-          const npxWarning = detectWindowsNpxWrapperWarning(expanded, this._platform);
-          if (npxWarning) {
-            coreLog('mcp', `MCP server "${name}": ${npxWarning}`);
-            warnings.push(npxWarning);
-          }
-          if (warnings.length > 0) {
-            this._configWarnings.set(name, warnings);
-            this.emit('config-warning', name, warnings);
-          } else {
-            this._configWarnings.delete(name);
-          }
-          // Skip denylisted servers without aborting the rest of the load (S9).
-          if (this.isServerDenied(name, expanded)) {
-            coreLog('mcp', `skipping denied MCP server "${name}"`);
-            continue;
-          }
-          // M14 (U018) — a project-tier server the user previously REJECTED is
-          // SUPPRESSED entirely: never registered, never re-surfaced for approval
-          // (the reference's disabledMcpjsonServers). Checked BEFORE recording scope so a
-          // rejected server leaves no orphan metadata behind.
-          if (opts.projectScoped && this.getProjectMcpServerStatus(name) === 'rejected') {
-            coreLog('mcp', `skipping rejected project MCP server "${name}"`);
-            continue;
-          }
-          // First-wins precedence: a higher-precedence scope (e.g. local/project
-          // over user) already owns this name. Rather than letting addServer throw a
-          // FATAL "already registered" error, record the drop as an INFORMATIONAL
-          // suppressed-duplicate diagnostic (the reference-parity mcp-server-suppressed-
-          // duplicate) so the user learns why their second config entry isn't showing
-          // up. The winning server keeps its scope/config untouched.
-          if (this.clients.has(name) || this.pendingServers.has(name)) {
-            this._suppressedDuplicates.set(name, name);
-            coreLog('mcp', `suppressing duplicate MCP server "${name}": a server with this name is already configured (first-wins)`);
-            this.emit('duplicate-suppressed', name, name);
-            continue;
-          }
-          // Tag the server with its config-source scope + path BEFORE registering it
-          // so the add paths see the recorded scope rather than defaulting to dynamic.
-          this.recordServerScope(name, opts.scope, opts.sourcePath);
-          // Record the RAW entry's content hash for config-reload change detection
-          // (see {@link reloadFromConfig}) so a later reload can tell this server's
-          // entry apart from an edited one.
-          this._serverConfigHashes.set(name, hashMcpServerEntry(serverConfig));
-          // M14 (U018) — gate project-tier servers by their resolved approval
-          // status: `pending` awaits explicit approval; `approved` (an approval
-          // entry OR the blanket enableAllProjectServers flag) connects normally.
-          // `rejected` was already handled above.
-          if (opts.projectScoped && this.getProjectMcpServerStatus(name) === 'pending') {
-            coreLog('mcp', `project MCP server "${name}" requires approval — registered pending`);
-            this.addPendingServer(name, expanded, { needsApproval: true });
-            continue;
-          }
-          this.addServer(name, expanded);
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          this._configValidationErrors.set(name, message);
-          if (opts.sourcePath) this._configValidationSources.set(name, opts.sourcePath);
-          coreLog('mcp', `failed to load MCP server "${name}": ${message}`);
-          this.emit('config-invalid', name, [message]);
-        }
-      }
+    loadMcpServerEntriesImpl(servers, {
+      scope: opts.scope,
+      sourcePath: opts.sourcePath,
+      projectScoped: opts.projectScoped,
+      platform: this._platform,
+      allowManagedServersOnly: this._allowManagedServersOnly,
+      isServerDenied: (name, cfg) => this.isServerDenied(name, cfg),
+      isLive: (name) => this.clients.has(name) || this.pendingServers.has(name),
+      projectMcpStatus: (name) => this.getProjectMcpServerStatus(name),
+      expandConfig: (cfg, missing) => expandMcpServerConfigEnv(cfg, missing),
+      recordServerScope: (name, scope, sourcePath) => this.recordServerScope(name, scope, sourcePath),
+      recordConfigHash: (name, hash) => { this._serverConfigHashes.set(name, hash); },
+      setValidationError: (name, message, sourcePath) => {
+        this._configValidationErrors.set(name, message);
+        if (sourcePath) this._configValidationSources.set(name, sourcePath);
+      },
+      clearValidationError: (name) => {
+        this._configValidationErrors.delete(name);
+        this._configValidationSources.delete(name);
+      },
+      setConfigWarnings: (name, warnings) => { this._configWarnings.set(name, warnings); },
+      clearConfigWarnings: (name) => { this._configWarnings.delete(name); },
+      recordSuppressedDuplicate: (name, duplicateOf) => { this._suppressedDuplicates.set(name, duplicateOf); },
+      addPendingServer: (name, cfg, o) => this.addPendingServer(name, cfg, o),
+      addServer: (name, cfg) => this.addServer(name, cfg),
+      log: (msg) => coreLog('mcp', msg),
+      emit: (event, ...args) => this.emit(event, ...args),
+    });
   }
 
   private expandConfigEnv(config: McpServerConfig, missingOut?: Set<string>): McpServerConfig {
-    const result = { ...config };
-    // Plugin-scoped substitution tier (${user_config.X}, ${CLAUDE_PLUGIN_ROOT},
-    // ${CLAUDE_PLUGIN_DATA}) runs BEFORE general ${ENV} expansion so a user/plugin
-    // value wins over a same-named process env var (the reference-parity precedence).
-    const pluginVars: PluginMcpVars = {
-      userConfig: config.userConfig,
-      pluginRoot: config.pluginRoot,
-      pluginDataDir: config.pluginDataDir,
-    };
-    const hasPluginVars = config.userConfig !== undefined || config.pluginRoot !== undefined || config.pluginDataDir !== undefined;
-    const expand = (v: string): string => {
-      const substituted = hasPluginVars ? substitutePluginMcpVars(v, pluginVars) : v;
-      const { expanded, missingVars } = expandEnvVarsTracked(substituted);
-      if (missingOut) for (const m of missingVars) missingOut.add(m);
-      return expanded;
-    };
-
-    if (result.command) {
-      result.command = expand(result.command);
-    }
-    if (result.args) {
-      result.args = result.args.map(expand);
-    }
-    if (result.url) {
-      result.url = expand(result.url);
-    }
-    if (result.env) {
-      const expanded: Record<string, string> = {};
-      for (const [k, v] of Object.entries(result.env)) {
-        expanded[k] = expand(v);
-      }
-      result.env = expanded;
-    }
-
-    // For a stdio server, inject the plugin root/data dir into the launch env as
-    // literal paths so a bundled stdio server can locate its own install + data
-    // directory. These two keys are NOT run through ${ENV} expansion
-    // (the reference-parity, mcpPluginIntegration.ts:L517): they are already resolved
-    // absolute paths. Explicit env entries win, so an author can still override.
-    const isStdio = !result.url && (result.transport === undefined || result.transport === 'stdio');
-    if (isStdio && (config.pluginRoot !== undefined || config.pluginDataDir !== undefined)) {
-      const injected: Record<string, string> = {};
-      if (config.pluginRoot !== undefined) injected.CLAUDE_PLUGIN_ROOT = config.pluginRoot;
-      if (config.pluginDataDir !== undefined) injected.CLAUDE_PLUGIN_DATA = config.pluginDataDir;
-      result.env = { ...injected, ...(result.env ?? {}) };
-    }
-
-    return result;
+    return expandMcpServerConfigEnv(config, missingOut);
   }
 
   private invalidateToolCache(serverName: string): void {
