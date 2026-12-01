@@ -8,72 +8,24 @@ import { findExecutable } from '../utils/which';
 import { boundedCall } from '../utils/bounded-call';
 import '../utils/mtls';
 import type { InProcessTransport } from './in-process-transport';
-import { MCP_CHANNEL_CAPABILITY, MCP_CHANNEL_PERMISSION_CAPABILITY, MCP_MAX_PAGES, MCP_PROTOCOL_VERSION, MCP_WS_OPEN, MIN_MCP_BUFFER, getMcpConnectTimeout, getMcpHttpKeepaliveIntervalMs, getMcpToolHeartbeatIntervalMs, getMcpUserAgent, getMcpWsKeepaliveIntervalMs, isMcpWsKeepaliveSuppressed, resolveMcpWebSocketTlsOptions } from './client-mcp-elicitation-request';
+import { MCP_CHANNEL_CAPABILITY, MCP_CHANNEL_PERMISSION_CAPABILITY, MCP_MAX_PAGES, MCP_PROTOCOL_VERSION, MCP_WS_OPEN, getMcpConnectTimeout, getMcpHttpKeepaliveIntervalMs, getMcpToolHeartbeatIntervalMs, getMcpUserAgent, getMcpWsKeepaliveIntervalMs, isMcpWsKeepaliveSuppressed, resolveMcpWebSocketTlsOptions } from './client-mcp-elicitation-request';
 import type { McpCompletionRef, McpCompletionResult, McpElicitationRequest, McpElicitationResult, McpLogLevel, McpLogMessage, McpPrompt, McpResource, McpResourceTemplate, McpSamplingRequest, McpSamplingResult, McpToolSchema, McpTransport, McpWebSocketFactory, McpWebSocketLike } from './client-mcp-elicitation-request';
-import { HTTP_STREAM_LIVENESS_TIMEOUT_MS, HTTP_STREAM_RECONNECT_BASE_MS, HTTP_STREAM_RECONNECT_GIVE_UP_MS, HTTP_STREAM_RECONNECT_MAX_MS, HTTP_STREAM_SEEN_SEQ_CAP, HTTP_STREAM_SEEN_SEQ_PRUNE_MARGIN, MAX_MCP_URL_ELICITATION_RETRIES, MCP_STDERR_TAIL_LINES, MCP_URL_ELICITATION_REQUIRED_CODE, McpAuthError, McpRpcError, McpSessionExpiredError, RECONNECT_JITTER_FRAC, SHUTDOWN_SIGINT_MS, SHUTDOWN_SIGTERM_MS, SHUTDOWN_TOTAL_MS, extractUrlElicitations, is403RevokedToken, isValidJsonRpcMessage, normalizeIdeAtMention, normalizeIdeSelection, validateMcpNotificationParams } from './client-validate-mcp-notification-params';
-import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, McpClientState, McpPromptMessage, McpSelectionChangedParams, McpTerminalError, McpTerminalErrorCode, McpUrlElicitation } from './client-validate-mcp-notification-params';
+import { HTTP_STREAM_LIVENESS_TIMEOUT_MS, HTTP_STREAM_RECONNECT_BASE_MS, HTTP_STREAM_RECONNECT_GIVE_UP_MS, HTTP_STREAM_RECONNECT_MAX_MS, HTTP_STREAM_SEEN_SEQ_CAP, HTTP_STREAM_SEEN_SEQ_PRUNE_MARGIN, MAX_MCP_URL_ELICITATION_RETRIES, MCP_STDERR_TAIL_LINES, MCP_URL_ELICITATION_REQUIRED_CODE, McpAuthError, McpRpcError, McpSessionExpiredError, RECONNECT_JITTER_FRAC, extractUrlElicitations, is403RevokedToken, isValidJsonRpcMessage } from './client-validate-mcp-notification-params';
+import { isTransientConnectError } from './manager-mcp-policy-compile';
+import { MCP_MAX_STDIO_BUFFER, PERMANENT_HTTP_STREAM_CODES } from './client-bound-mcp-response';
+import { classifyMcpTerminalError, formatMcpStdioExitMessage, gracefulShutdownStdioChild, isMcpConnectionClosedError, isMcpSessionExpiredBody } from './client-mcp-terminal-error';
+import { dispatchMcpServerNotification, type McpNotificationDispatchHost } from './client-mcp-dispatch-notification';
+import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, McpClientState, McpPromptMessage, McpTerminalError, McpUrlElicitation } from './client-validate-mcp-notification-params';
 export { DEFAULT_MAX_MCP_OUTPUT_TOKENS, DEFAULT_MCP_CONNECT_TIMEOUT_MS, DEFAULT_MCP_HTTP_KEEPALIVE_INTERVAL_MS, DEFAULT_MCP_TOOL_HEARTBEAT_INTERVAL_MS, DEFAULT_MCP_WS_KEEPALIVE_INTERVAL_MS, MCP_CHANNEL_CAPABILITY, MCP_CHANNEL_PERMISSION_CAPABILITY, MCP_CHARS_PER_TOKEN, MCP_ELICITATION_ACTIONS, MCP_ELICITATION_MODES, MCP_LOG_LEVELS, MCP_MAX_PAGES, MCP_PROTOCOL_VERSION, MCP_TRANSPORTS, MCP_WS_OPEN, getMaxMcpOutputChars, getMaxMcpOutputTokens, getMcpConnectTimeout, getMcpHttpKeepaliveIntervalMs, getMcpToolHeartbeatIntervalMs, getMcpUserAgent, getMcpWsKeepaliveIntervalMs, isMcpWsKeepaliveSuppressed, resolveMcpWebSocketTlsOptions } from './client-mcp-elicitation-request';
 export type { McpCompletionRef, McpCompletionResult, McpElicitationAction, McpElicitationMode, McpElicitationRequest, McpElicitationResult, McpLogLevel, McpLogMessage, McpPrompt, McpResource, McpResourceTemplate, McpSamplingMessage, McpSamplingRequest, McpSamplingResult, McpToolAnnotations, McpToolSchema, McpTransport, McpWebSocketFactory, McpWebSocketLike, McpWebSocketTlsOptions } from './client-mcp-elicitation-request';
 export { MAX_MCP_URL_ELICITATION_RETRIES, MCP_CLIENT_STATES, MCP_STDERR_TAIL_LINES, MCP_TERMINAL_ERROR_CODES, MCP_URL_ELICITATION_REQUIRED_CODE, McpAuthError, McpRpcError, McpSessionExpiredError, extractUrlElicitations, is403RevokedToken, isValidJsonRpcMessage, normalizeIdeAtMention, normalizeIdeSelection, validateMcpNotificationParams } from './client-validate-mcp-notification-params';
 export type { McpClientState, McpIdeAtMention, McpIdeSelection, McpPromptMessage, McpSelectionChangedParams, McpSelectionPoint, McpTerminalError, McpTerminalErrorCode, McpUrlElicitation } from './client-validate-mcp-notification-params';
-
-export const DEFAULT_MCP_MAX_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MB
-const MAX_MCP_BUFFER = 100 * 1024 * 1024; // 100 MB
-
-/**
- * Hard cap on the stdio read buffer (L31). A stdio MCP server streams
- * newline-delimited JSON over stdout and we accumulate bytes in `this.buffer`
- * until a newline completes a message. A malicious/buggy server that never
- * sends a newline (or emits one gigantic line) would otherwise grow this buffer
- * without bound → memory-exhaustion DoS. When the un-terminated remainder left
- * after extracting complete messages exceeds this cap, the buffer is dropped and
- * a `protocol-error` is emitted; complete messages parsed on the same pass are
- * unaffected, so normal framing keeps working.
- */
-export const MCP_MAX_STDIO_BUFFER = 16 * 1024 * 1024; // 16 MiB
-
-export function boundMcpResponse(
-  content: string,
-  maxBytes: number = DEFAULT_MCP_MAX_RESPONSE_BYTES,
-): { content: string; truncated: boolean; originalBytes: number } {
-  const originalBytes = Buffer.byteLength(content, 'utf-8');
-  if (originalBytes <= maxBytes) {
-    return { content, truncated: false, originalBytes };
-  }
-  const buf = Buffer.from(content, 'utf-8');
-  let end = maxBytes;
-  // Walk back to avoid splitting a multi-byte UTF-8 character
-  while (end > 0 && (buf[end] & 0xc0) === 0x80) end--;
-  const truncated = buf.subarray(0, end).toString('utf-8');
-  return {
-    content: `${truncated}\n\n[Response truncated: ${originalBytes} bytes → ${maxBytes} bytes. Set MCP_MAX_RESPONSE_BYTES to increase limit.]\n\nThe tool output was truncated. If this MCP server provides pagination or filtering tools, use them to retrieve specific portions of the data. If pagination is not available, inform the user that you are working with truncated output and results may be incomplete.`,
-    truncated: true,
-    originalBytes,
-  };
-}
-
-export function validateMcpBufferSize(size: unknown): number {
-  if (size === undefined || size === null) return DEFAULT_MCP_MAX_RESPONSE_BYTES;
-  const n = typeof size === 'string' ? Number(size) : Number(size);
-  if (!Number.isFinite(n)) return DEFAULT_MCP_MAX_RESPONSE_BYTES;
-  if (n < MIN_MCP_BUFFER) return MIN_MCP_BUFFER;
-  if (n > MAX_MCP_BUFFER) return MAX_MCP_BUFFER;
-  return n;
-}
-
-const TERMINAL_ERROR_CODES = new Set([
-  'ECONNRESET', 'ETIMEDOUT', 'EPIPE', 'EHOSTUNREACH', 'ECONNREFUSED', 'ESRCH',
-]);
-
-/**
- * HTTP status codes on the GET stream that indicate a PERMANENT server-side
- * rejection of the credential — retrying would just re-send the same rejected
- * bearer/session in a loop. On any of these the stream closes immediately
- * without reconnecting. (404 is handled separately as "stream unsupported →
- * degrade to POST-only", so it is NOT in this set.) Mirrors the reference's
- * SSETransport PERMANENT_HTTP_CODES minus the 404 special-case.
- */
-const PERMANENT_HTTP_STREAM_CODES = new Set([401, 403]);
+export { DEFAULT_MCP_MAX_RESPONSE_BYTES, MCP_MAX_STDIO_BUFFER, boundMcpResponse, validateMcpBufferSize } from './client-bound-mcp-response';
+export { classifyMcpTerminalError, formatMcpStdioExitMessage, gracefulShutdownStdioChild, isMcpConnectionClosedError, isMcpSessionExpiredBody } from './client-mcp-terminal-error';
+export { dispatchMcpServerNotification } from './client-mcp-dispatch-notification';
+export { handleMcpServerElicitation, handleMcpServerSampling } from './client-mcp-server-inbound-requests';
+export type { McpInboundRequestHost } from './client-mcp-server-inbound-requests';
+export type { McpNotificationDispatchHost } from './client-mcp-dispatch-notification';
 
 export class McpClient extends EventEmitter {
   private process: ChildProcess | null = null;
@@ -212,6 +164,8 @@ export class McpClient extends EventEmitter {
    */
   onSampling?: (request: McpSamplingRequest, signal?: AbortSignal) => Promise<McpSamplingResult>;
 
+  private readonly notificationHost: McpNotificationDispatchHost;
+
   constructor(options: {
     command: string;
     args?: string[];
@@ -270,6 +224,21 @@ export class McpClient extends EventEmitter {
     this.reconnectGiveUpMs = options.reconnectGiveUpMs ?? HTTP_STREAM_RECONNECT_GIVE_UP_MS;
     this.autoReconnectEnabled = options.autoReconnect ?? true;
     this.webSocketFactory = options.webSocketFactory;
+    const self = this;
+    this.notificationHost = {
+      emit: (event, ...args) => self.emit(event, ...args),
+      getRoots: () => self.getRoots(),
+      respondToServerRequest: (id, payload) => self.respondToServerRequest(id, payload),
+      registerInboundAbort: (id, controller) => { self._inboundAborts.set(id, controller); },
+      deleteInboundAbort: (id) => { self._inboundAborts.delete(id); },
+      abortInboundRequest: (id) => { self._inboundAborts.get(id)?.abort(); },
+      invalidateToolsList: () => { self._tools = []; },
+      invalidateResourcesList: () => { self._resources = []; },
+      invalidatePromptsList: () => { self._prompts = []; },
+      getProgressCallback: (token) => self.progressCallbacks.get(token),
+      get onElicitation() { return self.onElicitation; },
+      get onSampling() { return self.onSampling; },
+    };
   }
 
   /**
@@ -373,7 +342,7 @@ export class McpClient extends EventEmitter {
       this.hasTriggeredClose = true;
       const uptimeMs = this.uptime;
       this._state = 'disconnected';
-      this.rejectAllPending(new Error(this.formatExitMessage(code, signal)));
+      this.rejectAllPending(new Error(formatMcpStdioExitMessage(code, signal, this._stderrTail)));
       this.emit('close', code, uptimeMs);
     });
 
@@ -701,7 +670,7 @@ export class McpClient extends EventEmitter {
         res.on('data', (d: Buffer) => body += d);
         res.on('end', () => {
           clearTimeout(timer);
-          if (statusCode === 404 && this.isSessionExpiredBody(body)) {
+          if (statusCode === 404 && isMcpSessionExpiredBody(body)) {
             this._state = 'error';
             reject(new McpSessionExpiredError());
             return;
@@ -783,7 +752,6 @@ export class McpClient extends EventEmitter {
   }
 
   private async sendWithRetry<T>(method: string, params: Record<string, unknown>, maxAttempts: number = 3): Promise<T> {
-    const { isTransientConnectError } = require('./manager');
     let lastErr: unknown;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
@@ -1183,82 +1151,11 @@ export class McpClient extends EventEmitter {
   }
 
   private gracefulShutdown(proc: ChildProcess, pid: number | null): void {
-    if (!pid) {
-      try { proc.kill('SIGKILL'); } catch {}
-      return;
-    }
-
-    const processExists = (): boolean => {
-      try { process.kill(pid, 0); return true; } catch { return false; }
-    };
-
-    if (!processExists()) return;
-
-    try { proc.kill('SIGINT'); } catch {}
-
-    const checkAfterSigint = setTimeout(() => {
-      if (!processExists()) return;
-      try { proc.kill('SIGTERM'); } catch {}
-
-      const checkAfterSigterm = setTimeout(() => {
-        if (!processExists()) return;
-        try { process.kill(pid, 'SIGKILL'); } catch {}
-      }, SHUTDOWN_SIGTERM_MS);
-      checkAfterSigterm.unref();
-    }, SHUTDOWN_SIGINT_MS);
-    checkAfterSigint.unref();
-
-    const failsafe = setTimeout(() => {
-      if (processExists()) {
-        try { process.kill(pid, 'SIGKILL'); } catch {}
-      }
-    }, SHUTDOWN_TOTAL_MS);
-    failsafe.unref();
+    gracefulShutdownStdioChild(proc, pid);
   }
 
   classifyError(err: Error): McpTerminalError {
-    const errWithCode = err as NodeJS.ErrnoException;
-    const code = errWithCode.code;
-    const msg = err.message?.toLowerCase() ?? '';
-
-    if (code && TERMINAL_ERROR_CODES.has(code)) {
-      return { code: code as McpTerminalErrorCode, message: this.errorContext(code), original: err };
-    }
-    if (msg.includes('spawn')) {
-      return { code: 'SPAWN_ERROR', message: 'Failed to spawn MCP server process', original: err };
-    }
-    if (msg.includes('terminated') || msg.includes('killed')) {
-      return { code: 'ESRCH', message: 'MCP server process terminated', original: err };
-    }
-    return { code: 'UNKNOWN', message: err.message, original: err };
-  }
-
-  private errorContext(code: string): string {
-    switch (code) {
-      case 'ECONNRESET': return 'Connection reset by peer — server crashed or restarted';
-      case 'ETIMEDOUT': return 'Connection timed out — network issue or server unresponsive';
-      case 'EPIPE': return 'Broken pipe — server closed unexpectedly';
-      case 'EHOSTUNREACH': return 'Host unreachable — network connectivity issue';
-      case 'ECONNREFUSED': return 'Connection refused — server is down';
-      case 'ESRCH': return 'Process not found — server terminated';
-      default: return `System error: ${code}`;
-    }
-  }
-
-  private isSessionExpiredBody(body: string): boolean {
-    return body.includes('"code":-32001') || body.includes('"code": -32001');
-  }
-
-  /**
-   * A Streamable-HTTP session rotation tears the transport down, so the pending
-   * tool call rejects with a JSON-RPC -32000 whose message is 'Connection closed'
-   * rather than the original 404/-32001. Classify that shape as session-expiry on
-   * the HTTP/SSE transport so the manager reconnects and retries the call once,
-   * keeping a routine rotation invisible to the model (parity with the reference's
-   * -32000 'Connection closed' → session-expired mapping).
-   */
-  private isConnectionClosedError(code: unknown, message: unknown): boolean {
-    return code === -32000 && typeof message === 'string' && message.toLowerCase().includes('connection closed');
+    return classifyMcpTerminalError(err);
   }
 
   private assertReady(): void {
@@ -1387,7 +1284,7 @@ export class McpClient extends EventEmitter {
             }).catch(reject);
             return;
           }
-          if (statusCode === 404 && this.isSessionExpiredBody(data)) {
+          if (statusCode === 404 && isMcpSessionExpiredBody(data)) {
             this._state = 'error';
             this.emit('session-expired');
             reject(new McpSessionExpiredError());
@@ -1407,7 +1304,7 @@ export class McpClient extends EventEmitter {
             }
             const parsed = JSON.parse(jsonStr);
             if (parsed.error) {
-              if (parsed.error.code === -32001 || this.isConnectionClosedError(parsed.error.code, parsed.error.message)) {
+              if (parsed.error.code === -32001 || isMcpConnectionClosedError(parsed.error.code, parsed.error.message)) {
                 this._state = 'error';
                 this.emit('session-expired');
                 reject(new McpSessionExpiredError());
@@ -1707,23 +1604,6 @@ export class McpClient extends EventEmitter {
   }
 
   /**
-   * Human-facing message for a stdio server exit. When the process was killed by
-   * a signal the exit code is null, so fall back to naming the signal
-   * (`signal SIGKILL`) instead of a confusing `code null`. On an ABNORMAL exit
-   * (non-zero code, or any signal) the retained stderr tail is appended so the
-   * reason the child died is visible, not just the bare exit status.
-   */
-  private formatExitMessage(code: number | null, signal: NodeJS.Signals | null): string {
-    const cause = code !== null ? `code ${code}` : `signal ${signal}`;
-    let msg = `MCP server exited with ${cause}`;
-    const failed = code !== 0; // non-zero exit, or killed by signal (code === null)
-    if (failed && this._stderrTail.length > 0) {
-      msg += `\nServer stderr (${cause}):\n${this._stderrTail.join('\n')}`;
-    }
-    return msg;
-  }
-
-  /**
    * Capped exponential reconnect delay (ms) with ±25% jitter. Single source of
    * truth for BOTH reconnect paths — the client-level {@link reconnect} and the
    * Streamable-HTTP GET-stream {@link scheduleHttpStreamReconnect} — so a shared
@@ -2010,220 +1890,7 @@ export class McpClient extends EventEmitter {
   }
 
   private dispatchNotification(notification: JsonRpcNotification): void {
-    const id = (notification as JsonRpcNotification & { id?: number }).id;
-
-    // Trust boundary: validate the untrusted server's notification params against
-    // the shape AMI dereferences BEFORE any handler runs. A malformed/wrong-typed
-    // payload is surfaced as a `notification-error` and dropped rather than fed to a
-    // handler or re-emitted on the generic `notification` channel (parity with
-    // the reference's schema-validated inbound notification handlers).
-    const paramsCheck = validateMcpNotificationParams(notification.method, notification.params);
-    if (!paramsCheck.ok) {
-      this.emit('notification-error', notification.method, new Error(paramsCheck.error));
-      return;
-    }
-
-    // --- Server→client REQUESTS (carry an id; MUST be answered) -------------
-    if (notification.method === 'elicitation/create' || notification.method === 'notifications/elicitation') {
-      void this.handleElicitation(notification as JsonRpcNotification & { id?: number });
-    }
-
-    if (notification.method === 'sampling/createMessage') {
-      void this.handleSampling(notification as JsonRpcNotification & { id?: number });
-    }
-
-    // Server abandoned a request it sent us (e.g. a pending elicitation) — abort
-    // the matching in-flight handler so a frontend prompt resolves cancel (H08).
-    if (notification.method === 'notifications/cancelled') {
-      const params = notification.params as { requestId?: number | string } | undefined;
-      if (params?.requestId !== undefined) {
-        const controller = this._inboundAborts.get(params.requestId);
-        if (controller) controller.abort();
-      }
-    }
-
-    if (notification.method === 'ping' && id !== undefined) {
-      this.respondToServerRequest(id, { result: {} });
-    }
-
-    if (notification.method === 'roots/list' && id !== undefined) {
-      this.respondToServerRequest(id, { result: { roots: this.getRoots() } });
-    }
-
-    // --- Server→client NOTIFICATIONS (no reply) ----------------------------
-    if (notification.method === 'notifications/tools/list_changed') {
-      this._tools = [];
-      this.emit('tools-changed');
-    }
-
-    if (notification.method === 'notifications/resources/list_changed') {
-      this._resources = [];
-      this.emit('resources-changed');
-    }
-
-    if (notification.method === 'notifications/resources/updated') {
-      const params = notification.params as { uri?: string } | undefined;
-      if (params?.uri) this.emit('resource-updated', params.uri);
-    }
-
-    if (notification.method === 'notifications/prompts/list_changed') {
-      this._prompts = [];
-      this.emit('prompts-changed');
-    }
-
-    // Out-of-band URL elicitation completed: the server confirms the user finished
-    // the browser step for a `-32042`/url-mode elicitation. Surface the id so a
-    // frontend can flip the matching waiting-state prompt to completed (parity with
-    // the reference's ElicitationCompleteNotificationSchema handler setting
-    // `completed: true` on the queued elicitation).
-    if (notification.method === 'notifications/elicitation/complete') {
-      const params = notification.params as { elicitationId?: string } | undefined;
-      if (params?.elicitationId) this.emit('elicitation-complete', params.elicitationId);
-    }
-
-    if (notification.method === 'notifications/message') {
-      const params = notification.params as Partial<McpLogMessage> | undefined;
-      if (params) {
-        this.emit('log', { level: params.level ?? 'info', logger: params.logger, data: params.data } as McpLogMessage);
-      }
-    }
-
-    if (notification.method === 'notifications/progress') {
-      const params = notification.params as { progressToken?: string; progress?: number; total?: number; message?: string } | undefined;
-      if (params?.progressToken) {
-        const cb = this.progressCallbacks.get(String(params.progressToken));
-        if (cb) {
-          const percent = params.progress != null && params.total
-            ? Math.round((params.progress / params.total) * 100)
-            : undefined;
-          cb({ percent, message: params.message });
-        }
-      }
-    }
-
-    // IDE-as-MCP-server editor-context notifications (parity with the reference's
-    // useIdeSelection / useIdeAtMentioned). Params are already validated above;
-    // normalize and surface as typed events a frontend/engine can consume to add
-    // the user's current editor selection / at-mention to the turn context.
-    if (notification.method === 'selection_changed') {
-      const sel = normalizeIdeSelection(notification.params as unknown as McpSelectionChangedParams);
-      if (sel) this.emit('ide-selection', sel);
-    }
-
-    if (notification.method === 'at_mentioned') {
-      this.emit(
-        'ide-at-mentioned',
-        normalizeIdeAtMention(notification.params as unknown as { filePath: string; lineStart?: number; lineEnd?: number }),
-      );
-    }
-
-    this.emit('notification', notification.method, notification.params);
-  }
-
-  /**
-   * Resolve a server elicitation request: ask the user via the injected handler,
-   * then reply with the chosen action. Never blocks the read loop and never
-   * leaves the request unanswered — absent a handler it declines, on a handler
-   * error it cancels, so the server can always proceed.
-   */
-  private async handleElicitation(notification: JsonRpcNotification & { id?: number }): Promise<void> {
-    const raw = (notification.params ?? {}) as Partial<McpElicitationRequest>;
-    const id = notification.id;
-    // Register an abort controller so an inbound notifications/cancelled for this
-    // request id can cancel the pending prompt (H08).
-    let controller: AbortController | undefined;
-    if (id !== undefined && id !== null) {
-      controller = new AbortController();
-      this._inboundAborts.set(id, controller);
-    }
-    const request: McpElicitationRequest = {
-      message: typeof raw.message === 'string' ? raw.message : '',
-      requestedSchema:
-        raw.requestedSchema && typeof raw.requestedSchema === 'object'
-          ? (raw.requestedSchema as Record<string, unknown>)
-          : {},
-      signal: controller?.signal,
-      // Pass the URL-mode fields through (do NOT strip): a `mode:'url'` server
-      // elicitation hands off a `url` for the browser and runs a two-phase
-      // open→waiting lifecycle with an optional `actionLabel`/`showCancel` and a
-      // server-driven `completed` flag. A form-mode request simply carries none
-      // of these, so the frontend defaults to form handling.
-      ...(raw.mode === 'url' ? { mode: 'url' as const } : {}),
-      ...(typeof raw.url === 'string' ? { url: raw.url } : {}),
-      ...(typeof raw.actionLabel === 'string' ? { actionLabel: raw.actionLabel } : {}),
-      ...(raw.showCancel === true ? { showCancel: true } : {}),
-      ...(raw.completed === true ? { completed: true } : {}),
-    };
-    let result: McpElicitationResult;
-    let serverCancelled = false;
-    if (this.onElicitation) {
-      try {
-        // Race the handler against server cancellation so a frontend that does not
-        // observe the signal still unblocks the read loop.
-        const abortPromise = controller
-          ? new Promise<McpElicitationResult>((resolve) => {
-              controller!.signal.addEventListener('abort', () => { serverCancelled = true; resolve({ action: 'cancel' }); }, { once: true });
-            })
-          : undefined;
-        result = abortPromise
-          ? await Promise.race([this.onElicitation(request), abortPromise])
-          : await this.onElicitation(request);
-      } catch {
-        result = { action: 'cancel' };
-      }
-    } else {
-      result = { action: 'decline' };
-    }
-    if (id !== undefined && id !== null) {
-      this._inboundAborts.delete(id);
-      // Per MCP spec a cancelled request should not be answered; only respond when
-      // the server did NOT abandon it.
-      if (!serverCancelled) this.respondToServerRequest(id, { result });
-    }
-  }
-
-  /**
-   * Fulfill a server sampling request by running an LLM turn through the injected
-   * handler, then reply with the completion. Absent a handler, or on error, it
-   * replies with a JSON-RPC error (−32601 / −32603) so the server is not left
-   * hanging and can fall back.
-   */
-  private async handleSampling(notification: JsonRpcNotification & { id?: number }): Promise<void> {
-    const id = notification.id;
-    if (id === undefined || id === null) return;
-    if (!this.onSampling) {
-      this.respondToServerRequest(id, { error: { code: -32601, message: 'sampling not supported by this client' } });
-      return;
-    }
-    // Register an abort controller so an inbound notifications/cancelled for this
-    // request id (or a connection drop, which aborts all _inboundAborts) cancels
-    // the in-flight model turn instead of letting it run to completion and burn
-    // tokens — parity with the reference threading the SDK's per-request
-    // `extra.signal` into the sampling handler.
-    const controller = new AbortController();
-    this._inboundAborts.set(id, controller);
-    let serverCancelled = false;
-    const params = (notification.params ?? {}) as unknown as McpSamplingRequest;
-    try {
-      const samplingPromise = this.onSampling(params, controller.signal);
-      // Race the handler against server cancellation so a handler that does not
-      // observe the signal still unblocks the read loop. Swallow the handler's
-      // late settlement if cancellation wins the race (avoid an unhandled
-      // rejection). Per MCP spec a cancelled request is NOT answered.
-      samplingPromise.catch(() => {});
-      const abortPromise = new Promise<never>((_, reject) => {
-        controller.signal.addEventListener('abort', () => {
-          serverCancelled = true;
-          reject(new Error('sampling request cancelled by server'));
-        }, { once: true });
-      });
-      const result = await Promise.race([samplingPromise, abortPromise]);
-      if (!serverCancelled) this.respondToServerRequest(id, { result });
-    } catch (err) {
-      if (!serverCancelled) this.respondToServerRequest(id, { error: { code: -32603, message: err instanceof Error ? err.message : 'sampling failed' } });
-    } finally {
-      this._inboundAborts.delete(id);
-    }
+    dispatchMcpServerNotification(this.notificationHost, notification);
   }
 
   private rejectAllPending(error: Error): void {
