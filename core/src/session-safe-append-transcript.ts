@@ -3,6 +3,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ndjsonSafeStringify } from './reference-journal';
 import { atomicWriteFileSync, secureMkdirSync, fsHooks, OWNER_ONLY_FILE_MODE } from './utils/fs-atomic';
+
+/**
+ * Upper bound on a session/transcript file we will read back into memory. A
+ * corrupt or maliciously huge file must never OOM the process on --resume; a file
+ * over this size is treated as unreadable (skipped) rather than loaded. Mirrors
+ * the reference's size boundary on session reads.
+ */
+export const MAX_SESSION_READ_BYTES = 100 * 1024 * 1024; // 100 MiB
+
 import { type ProcessIdentityProbe, isSafeToSteal, isProvenAlive } from './utils/process-identity';
 import { isValidSessionId } from './session-build-conversation-chain';
 import { assertSessionFence, isPidAlive, nextFenceAfter } from './session-session-diff-tracker';
@@ -242,3 +251,97 @@ export function safeAppendTranscript(
     }
   }
 }
+
+/** A resume pointer older than this (measured by the file MTIME — NOT an embedded
+ *  timestamp — so a periodic no-content-change re-write serves as a liveness
+ *  refresh) is treated as stale and GC'd on read, so a crash-recovery offer never
+ *  keeps re-firing after a session is long abandoned (parity: the reference's bridge
+ *  pointer 4h rolling TTL). */
+export const RESUME_POINTER_TTL_MS = 4 * 60 * 60 * 1000; // 4h
+
+/**
+ * Read the crash-recovery resume pointer for a session store, returning the pointer
+ * plus its `ageMs` (ms since last write, derived from the file MTIME — the rolling
+ * staleness anchor) or `null`. A missing / unreadable / schema-invalid / STALE
+ * (older than {@link RESUME_POINTER_TTL_MS}) pointer yields `null`; an invalid or
+ * stale pointer is additionally DELETED on read so a crashed session's offer
+ * self-heals and never re-fires forever (parity: the reference's readBridgePointer
+ * read-time GC). `now` is injectable for deterministic TTL tests.
+ */
+export function readResumePointer(
+  sessionDir: string,
+  now: () => number = Date.now,
+): (ResumePointer & { ageMs: number }) | null {
+  const file = resumePointerPath(sessionDir);
+  let mtimeMs: number;
+  let raw: string;
+  try {
+    // stat for mtime (the staleness anchor) then read; mtime IS returned data, not
+    // a TOCTOU guard — a vanished/unreadable file simply yields null below.
+    mtimeMs = fs.statSync(file).mtimeMs;
+    raw = fs.readFileSync(file, 'utf-8');
+  } catch {
+    return null; // missing / unreadable
+  }
+  let parsed: unknown;
+  try { parsed = JSON.parse(raw); } catch { parsed = null; }
+  const sessionId = (parsed as { sessionId?: unknown } | null)?.sessionId;
+  if (typeof sessionId !== 'string' || !isValidSessionId(sessionId)) {
+    clearResumePointer(sessionDir); // corrupt / foreign — GC so it can't wedge
+    return null;
+  }
+  const ageMs = Math.max(0, now() - mtimeMs);
+  if (ageMs > RESUME_POINTER_TTL_MS) {
+    clearResumePointer(sessionDir); // stale — GC and decline the offer
+    return null;
+  }
+  const surface = (parsed as { surface?: unknown }).surface;
+  return {
+    sessionId,
+    ...(typeof surface === 'string' ? { surface } : {}),
+    ageMs,
+  };
+}
+
+export function repairTranscriptFile(
+  filePath: string,
+): { repairedLines: number; droppedLines: number } {
+  if (!fs.existsSync(filePath)) {
+    return { repairedLines: 0, droppedLines: 0 };
+  }
+
+  // OOM boundary: a transcript larger than the read cap is not slurped into
+  // memory for repair (it would risk crashing the process); leave it untouched.
+  if (fs.statSync(filePath).size > MAX_SESSION_READ_BYTES) {
+    return { repairedLines: 0, droppedLines: 0 };
+  }
+
+  const raw = fs.readFileSync(filePath, 'utf-8');
+  if (!raw.trim()) {
+    return { repairedLines: 0, droppedLines: 0 };
+  }
+
+  const lines = raw.split('\n').filter(l => l.trim() !== '');
+  const valid: string[] = [];
+  let droppedLines = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    if (validateTranscriptLine(lines[i])) {
+      valid.push(lines[i]);
+    } else if (i === lines.length - 1) {
+      // Last line is truncated/corrupt — drop it silently
+      droppedLines++;
+    } else {
+      // Mid-file corruption — also drop
+      droppedLines++;
+    }
+  }
+
+  if (droppedLines > 0) {
+    // Crash-safe + owner-only rewrite of the repaired file.
+    atomicWriteFileSync(filePath, valid.map(l => l + '\n').join(''));
+  }
+
+  return { repairedLines: valid.length, droppedLines };
+}
+
