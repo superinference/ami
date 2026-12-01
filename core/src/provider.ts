@@ -301,137 +301,14 @@ export function filterCountTokensBetas(
   return betas;
 }
 
-/**
- * The single canonical source of truth for the outgoing `anthropic-beta` token
- * set, used by BOTH the native Anthropic and the anthropic-on-vertex provider
- * paths (never computed inline twice). Returns a deduped, order-stable list:
- *
- * - **Always-on** (never stripped): `extended-cache-ttl` (1h TTL, native path
- *   only — vertex injects it separately) and `context-1m` when the model serves
- *   a 1M window.
- * - **Experimental** (stripped by {@link experimentalBetasDisabled}):
- *   interleaved-thinking (model-gated, opt-out via env) and token-efficient-tools
- *   (explicit opt-in).
- * - **User escape hatch**: `ANTHROPIC_BETAS` tokens, appended unconditionally
- *   (bypasses the kill switch, mirroring the reference).
- *
- * When `opts.disableBetas` is set — the gateway-rejection recovery path — the
- * ENTIRE set is dropped (returns `[]`), since a strict proxy that 400s on one
- * unknown `anthropic-beta` token typically rejects every one, not just the
- * extended-cache token. This is the full-coverage complement to the per-token
- * kill switch.
- */
-export function computeAnthropicBetas(
-  modelId: string,
-  opts: { cacheTtl?: '5m' | '1h'; includeCacheTtlBeta?: boolean; disableBetas?: boolean } = {},
-): string[] {
-  if (opts.disableBetas) return [];
-  const betas: string[] = [];
-  if (opts.includeCacheTtlBeta && opts.cacheTtl === '1h') betas.push(EXTENDED_CACHE_TTL_BETA);
-  // The request-INDEPENDENT portion (model- + settings-gated) is assembled once per
-  // (model, settings) and reused via the memoized {@link getModelBaseBetas}; only the
-  // per-request 5m/1h cache-TTL beta above and the `disableBetas` kill switch vary
-  // per call, so they stay here outside the cache.
-  betas.push(...getModelBaseBetas(modelId));
-  return [...new Set(betas)];
-}
+import {
+  computeAnthropicBetas,
+} from './provider-compute-anthropic-betas';
+export {
+  BEDROCK_EXTRA_PARAMS_BETAS, cachedModelBetaSetCount, clearBetasCaches,
+  computeAnthropicBetas, computeBedrockBetaExtraBody,
+} from './provider-compute-anthropic-betas';
 
-/**
- * Per-(model, settings) cache of the request-INDEPENDENT beta set — the part of
- * {@link computeAnthropicBetas} that does NOT vary per request (everything except
- * the request-specific 5m/1h cache-TTL beta and the `disableBetas` kill switch).
- * Assembling this set touches model-capability checks AND six env predicates
- * (experimental kill switch, interleaved opt-out, token-efficient / structured-output
- * opt-ins, prompt-cache scope, `ANTHROPIC_BETAS`), so it is computed once per
- * (model, settings) and reused on every subsequent request — mirroring the reference's
- * memoized `getAllModelBetas`/`getModelBetas` (utils/betas.ts).
- */
-const modelBaseBetasCache = new Map<string, string[]>();
-
-/**
- * The model- + settings-gated beta tokens, memoized by (model, settings). See
- * {@link modelBaseBetasCache}. The returned array is cache-owned and MUST NOT be
- * mutated by callers; {@link computeAnthropicBetas} only ever spreads it into a
- * fresh array, so the cached value is never aliased out.
- */
-function getModelBaseBetas(modelId: string): string[] {
-  const key = `${modelId}\u0000${betaSettingsFingerprint()}`;
-  const cached = modelBaseBetasCache.get(key);
-  if (cached) return cached;
-  const betas: string[] = [];
-  // Cross-session cache scope ('global'/'org') is an explicit operator opt-in via
-  // AMI_PROMPT_CACHE_SCOPE; the scoped cache_control the knob produces is rejected
-  // without this beta, so it must accompany any scoped request (non-experimental —
-  // a deliberate config choice, not a kill-switchable experiment).
-  if (resolvePromptCacheScope()) betas.push(PROMPT_CACHING_SCOPE_BETA);
-  if (supportsOneMillionContextBeta(modelId)) betas.push(ONE_MILLION_CONTEXT_BETA);
-  if (!experimentalBetasDisabled()) {
-    if (supportsInterleavedThinking(modelId) && !interleavedThinkingDisabled()) {
-      betas.push(INTERLEAVED_THINKING_BETA);
-    }
-    if (tokenEfficientToolsEnabled()) betas.push(TOKEN_EFFICIENT_TOOLS_BETA);
-    // API-enforced structured outputs: model-gated + explicit opt-in. Experimental,
-    // so it rides inside the kill-switch guard (stripped when betas are disabled).
-    if (modelSupportsStructuredOutputs(modelId) && structuredOutputsEnabled()) {
-      betas.push(STRUCTURED_OUTPUTS_BETA);
-    }
-  }
-  betas.push(...getExtraAnthropicBetas());
-  const result = [...new Set(betas)];
-  modelBaseBetasCache.set(key, result);
-  return result;
-}
-
-/**
- * Invalidate the memoized per-model beta set ({@link modelBaseBetasCache}). Called
- * from the settings-env re-apply path ({@link reapplySettingsEnv}) alongside the
- * proxy/mTLS and model-capability cache clears, because a re-applied settings `env`
- * block can change the very knobs {@link betaSettingsFingerprint} folds in
- * (`ANTHROPIC_BETAS`, the experimental-betas kill switch, interleaved opt-out, the
- * prompt-cache scope). Mirrors the reference's `clearBetasCaches()` invoked on
- * settings/auth change (utils/betas.ts, auth.ts).
- */
-export function clearBetasCaches(): void {
-  const cleared = modelBaseBetasCache.size;
-  modelBaseBetasCache.clear();
-  if (cleared > 0) log('provider', `cleared ${cleared} cached model beta set(s) after settings reconfiguration`);
-}
-
-/**
- * Diagnostic: number of (model, settings) beta sets currently memoized. Lets the
- * settings-reconfiguration path (or a test) observe that stale entries were
- * dropped. Mirrors the companion {@link proxyAgentCacheSize}.
- */
-export function cachedModelBetaSetCount(): number {
-  return modelBaseBetasCache.size;
-}
-
-/**
- * Betas that Bedrock accepts ONLY through `extraBodyParams` (the request body),
- * NEVER as `anthropic-beta` headers. Mirrors the reference's
- * `BEDROCK_EXTRA_PARAMS_HEADERS` (constants/betas.ts:L38-42): Bedrock's gateway
- * rejects these as headers, so routing a Claude model via Bedrock must carry them
- * in the body instead. Only the subset AMI computes for a model is sent.
- */
-export const BEDROCK_EXTRA_PARAMS_BETAS: ReadonlySet<string> = new Set([
-  INTERLEAVED_THINKING_BETA,
-  ONE_MILLION_CONTEXT_BETA,
-]);
-
-/**
- * Compute the `extraBody` fragment carrying Bedrock's allowed betas for a reference
- * model, or `undefined` when none apply. The betas come from the SAME canonical
- * {@link computeAnthropicBetas} source as the header paths, then are filtered to
- * the Bedrock-extra-params subset and emitted under `anthropic_beta` (Bedrock's
- * body field) rather than a header. Non-the reference Bedrock models get `undefined`.
- */
-export function computeBedrockBetaExtraBody(modelId: string): Record<string, unknown> | undefined {
-  if (!modelId.toLowerCase().includes('claude')) return undefined;
-  const betas = computeAnthropicBetas(modelId, { includeCacheTtlBeta: false })
-    .filter(b => BEDROCK_EXTRA_PARAMS_BETAS.has(b));
-  if (betas.length === 0) return undefined;
-  return { anthropic_beta: betas };
-}
 
 /**
  * Count the exact input tokens for a request via Anthropic's `count_tokens`

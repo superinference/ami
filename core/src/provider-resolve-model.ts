@@ -15,7 +15,7 @@ import { createDeepInfra } from '@ai-sdk/deepinfra';
 import { createCerebras } from '@ai-sdk/cerebras';
 import { createHuggingFace } from '@ai-sdk/huggingface';
 import { isEnvTruthy } from './analytics';
-import { log, recordNetworkTrustDiagnostics } from './logger';
+import { log } from './logger';
 import { getMTLSConfig, getTLSConnectOptions, describeCATrustStore } from './utils/mtls';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
 import { assertValidStsEnvCredentials } from './utils/aws';
@@ -27,16 +27,17 @@ import {
 } from './provider-interactive-auth-status';
 import type { ProviderName } from './provider-interactive-auth-status';
 import {
-  deepMergeRecords, openAIPromptCacheBody, resolveBedrockGateway, resolveExtraBodyFromEnv,
+  deepMergeRecords, dumpPromptsEnabled, openAIPromptCacheBody, resolveBedrockGateway, resolveExtraBodyFromEnv,
   withEagerToolStreaming, withExtraBody, withExtraHeaders, withGzipCompression,
 } from './provider-with-eager-tool-streaming';
 import {
-  CONTEXT_MANAGEMENT_BETA, fineGrainedToolStreamingEnabled, buildAnthropicContextManagement,
-  computeAnthropicBetas, computeBedrockBetaExtraBody,
+  CONTEXT_MANAGEMENT_BETA, fineGrainedToolStreamingEnabled,
 } from './provider-inject-anthropic-cache-control';
+import { computeAnthropicBetas, computeBedrockBetaExtraBody } from './provider-compute-anthropic-betas';
 import {
+  buildAnthropicContextManagement,
   buildProxyConnectOptions, connectOptionsCacheTag, hostMatchesNoProxy, proxyTransportHooks,
-  requestUrl, withAnthropicBetaHeader,
+  recordNetworkTrustDiagnostics, requestUrl, withAnthropicBetaHeader,
 } from './provider-record-network-trust-diagnostics';
 import { getVertexRegionForModel, withDynamicBoundaryStrip } from './provider-convert-messages';
 import { withVertexAnthropicCache } from './provider-build-thinking-options';
