@@ -6,7 +6,8 @@ import { abbreviateHome } from './utils/path';
 import { MEMORY_INDEX_FILENAME } from './memory-memory-diagnostic';
 import { ensureMemoryDirMode, truncateEntrypointContent } from './memory-truncate-entrypoint-content';
 import { MEMORY_FRONTMATTER_EXAMPLE, MEMORY_TYPES_GUIDANCE, PERSISTENCE_GUIDANCE, TWO_STEP_SAVE_GUIDANCE, WHAT_NOT_TO_SAVE_GUIDANCE } from './memory-taxonomy-guidance';
-import { AGENT_MEMORY_DISPLAY_NAME, AGENT_MEMORY_SCOPE_NOTE, getAgentMemoryDir } from './memory-get-agent-memory-dir';
+import { AGENT_MEMORY_DISPLAY_NAME } from './memory-parse-frontmatter';
+import { AGENT_MEMORY_SCOPE_NOTE, getAgentMemoryDir } from './memory-get-agent-memory-dir';
 
 /**
  * Build the "Persistent Agent Memory" prompt block for a memory-enabled agent
