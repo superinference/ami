@@ -5,7 +5,6 @@ import * as path from 'path';
 import { MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV, ManagedConfigError, isWorldWritable, managedOverrideUntrustedAllowed } from './config-strip-jsonc-comments';
 import { errorMessage } from './credential-guard';
 import { fsHooks } from './config-fs-hooks';
-import type { ProjectConfig } from './config';
 
 /**
  * Platform(+PROGRAMDATA)-keyed memo of the managed-config DEVICE-DEFAULT path, so
