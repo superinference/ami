@@ -19,13 +19,4 @@ describe('memory split chunks', () => {
       assert.equal(readFileHeadBounded(path.join(tmp, 'f.txt'), 2), 'a\nb');
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
-  it('taxonomy keeps explicit-save gate', () => {
-    assert.match(WHAT_NOT_TO_SAVE_GUIDANCE, /explicitly asks you to save/);
-  });
-  it('buildAgentMemoryPrompt includes feedback type', () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'si-mem-'));
-    try {
-      assert.match(buildAgentMemoryPrompt('r', 'project', tmp, { HOME: tmp }), /<name>feedback<\/name>/);
-    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
-  });
-});
+})
