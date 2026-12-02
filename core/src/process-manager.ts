@@ -17,6 +17,20 @@ import { STALL_TAIL_BYTES, looksLikePrompt, readOutputFileNoFollow, readOutputTa
 import type { BackgroundProcess, CompletedTaskEvent, ForegroundSync, TaskMessage } from './process-manager-background-process';
 import { ADOPT_POLL_INTERVAL_MS, TASK_REGISTRY_FILE } from './process-manager-killed-task-event';
 import type { InternalProcess, KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta } from './process-manager-killed-task-event';
+import {
+  applyStallAttentionState,
+  destroyChildProcessStreams,
+  fileModeOutputExceedsCap,
+  latchProgressDelta,
+  readFormattedTaskOutput,
+  readIncrementalTaskOutputTail,
+  releaseKilledAgentTranscript,
+  runStallWatchdogTick,
+  safeWriteTaskOutput,
+  settlePauseOnEntry,
+  setTerminalEvictDeadline,
+  trimOutputDeltaUtf8,
+} from './process-manager-stall-watchdog';
 import { MAX_OUTPUT_BYTES, OUTPUT_DELTA_MAX_BYTES, STDERR_TAIL_CAP, TERMINAL_RETENTION_MS, isActiveTaskStatus, isBackgroundTask } from './process-manager-task-predicates';
 export { GRACEFUL_SHUTDOWN_MS, MAX_BACKGROUND_PROCESSES, MAX_COMPLETED_BUFFER, OUTPUT_FLUSH_MS, PM_LIFECYCLE_PHASES, PROGRESS_IDLE_MS, SPAWN_FAILURE_EXIT_CODE, STALL_CHECK_INTERVAL_MS, STALL_THRESHOLD_MS, TASK_ATTENTION_STATES, TASK_KINDS, TASK_STATUS, buildCompletionSummary, classifyExitStatus, computeElapsedMs, cwdHooks, forceKillAfterTimeout, formatByteCap, formatStoppedByUserNotification, fsHooks, generateTaskId, isProcessAlive, osHooks, pmLogHooks, pmTraceHooks, procHooks, resolveExitCode, resolveSpawnCwd, signalToExitCode, spawnHooks, validateBackgroundCommand } from './process-manager-build-completion-summary';
 export type { PmLifecyclePhase, TaskAttentionState, TaskKind, TaskStatus } from './process-manager-build-completion-summary';
@@ -255,7 +269,7 @@ export class ProcessManager extends EventEmitter {
       if (entry.bytesWritten >= cap) return;
       const remaining = cap - entry.bytesWritten;
       const chunk = data.length <= remaining ? data : data.subarray(0, remaining);
-      if (!this.safeWrite(fd, chunk)) return;
+      if (!safeWriteTaskOutput(fd, chunk)) return;
       entry.bytesWritten += chunk.length;
       if (entry.bytesWritten >= cap) {
         // Runaway-output watchdog (parity with the reference's ShellCommand size
@@ -266,7 +280,7 @@ export class ProcessManager extends EventEmitter {
         // KILL the task with a reason so the model learns it was stopped (and why)
         // rather than seeing a frozen, truncated log from a still-live process.
         const label = formatByteCap(cap);
-        this.safeWrite(fd, Buffer.from(`\n[output exceeded ${label} cap — task killed]\n`));
+        safeWriteTaskOutput(fd, Buffer.from(`\n[output exceeded ${label} cap — task killed]\n`));
         this.kill(taskId, { reason: `output exceeded ${label} cap` });
       }
     };
@@ -344,9 +358,9 @@ export class ProcessManager extends EventEmitter {
         entry.status = classifyExitStatus(code, signal);
       }
       entry.exitCode = resolveExitCode(code, signal);
-      this.settlePause(entry);
+      settlePauseOnEntry(entry);
       entry.endTime = Date.now();
-      this.setEvictDeadline(entry);
+      setTerminalEvictDeadline(entry, TERMINAL_RETENTION_MS);
       try { fs.closeSync(fd); } catch { /* already closed (e.g. after kill) */ }
       entry.outputFd = null;
       this.emitComplete({ taskId, exitCode: entry.exitCode, command: entry.command, description: entry.description, outputPath: entry.outputPath, status: entry.status });
@@ -375,10 +389,10 @@ export class ProcessManager extends EventEmitter {
       if (bgTimeout) clearTimeout(bgTimeout);
       clearTimeout(exitTimer);
       entry.status = 'failed';
-      this.settlePause(entry);
+      settlePauseOnEntry(entry);
       entry.endTime = Date.now();
-      this.setEvictDeadline(entry);
-      this.safeWrite(fd, Buffer.from(`\n[process error: ${err.message}]\n`));
+      setTerminalEvictDeadline(entry, TERMINAL_RETENTION_MS);
+      safeWriteTaskOutput(fd, Buffer.from(`\n[process error: ${err.message}]\n`));
       try { fs.closeSync(fd); } catch { /* ignore */ }
       entry.outputFd = null;
       this.emitComplete({ taskId, exitCode: null, command: entry.command, description: entry.description, outputPath: entry.outputPath, status: 'failed' });
@@ -435,7 +449,7 @@ export class ProcessManager extends EventEmitter {
       outputFd: null,
       bytesWritten: 0,
     };
-    this.setEvictDeadline(entry);
+    setTerminalEvictDeadline(entry, TERMINAL_RETENTION_MS);
     this.processes.set(taskId, entry);
     this.emitComplete({ taskId, exitCode: info.exitCode, command: info.command, description: info.description, outputPath: entry.outputPath, status: info.status });
     return taskId;
@@ -559,16 +573,16 @@ export class ProcessManager extends EventEmitter {
     // displayed line) instead of pinning the whole conversation in memory. A
     // completed/failed agent keeps its full transcript (the drill view still shows
     // what it did); ONLY a kill releases it. No-op for a bash/monitor task.
-    this.releaseKilledTranscript(entry);
+    releaseKilledAgentTranscript(entry);
     // Close any open pause window into totalPausedMs before freezing the clock so
     // a task killed while stalled keeps correct pause accounting.
-    this.settlePause(entry);
+    settlePauseOnEntry(entry);
     // Freeze the elapsed-time clock at the kill instant. For a real child this is
     // overwritten (with ~the same value) when its 'exit' event fires; for
     // in-process agents / MCP monitors (no exit event) this is the only place the
     // terminal timestamp is set.
     entry.endTime = Date.now();
-    this.setEvictDeadline(entry);
+    setTerminalEvictDeadline(entry, TERMINAL_RETENTION_MS);
     // A RE-ADOPTED task (rescanTasks) carries a liveness poll instead of a child
     // 'exit' listener — stop it so it can't fire after the kill. This is separate
     // from _intervalHandle so an adopted BASH task still falls through to killTree
@@ -598,7 +612,7 @@ export class ProcessManager extends EventEmitter {
       // EBADF errors. When the process is killed, the OS closes the child end
       // of the pipes. If the parent-side streams are still reading, Node.js
       // can throw EBADF when it tries to close the now-invalid fds.
-      this.destroyStreams(entry.proc);
+      destroyChildProcessStreams(entry.proc);
 
       // Robust process-TREE kill (parity with the reference's ShellCommand #doKill →
       // treeKill). A bare process-group signal (`process.kill(-pid)`) misses a
@@ -764,157 +778,33 @@ export class ProcessManager extends EventEmitter {
   resumeTask(taskId: string): boolean {
     const entry = this.processes.get(taskId);
     if (!entry || entry._pausedAt === undefined) return false;
-    this.settlePause(entry);
+    settlePauseOnEntry(entry);
     return true;
   }
 
-  /**
-   * Derive the automatic-eviction deadline for a just-finished task from its frozen
-   * {@link BackgroundProcess.endTime}: `endTime + TERMINAL_RETENTION_MS`. Called at
-   * every terminal transition (finalize / error / kill / terminal updateEntry)
-   * right after endTime is set, so {@link pruneExpired} can reap stale terminal rows
-   * once their grace window elapses. No-op if endTime is somehow unset. Shared one
-   * site (No-Duplication rule) rather than inlining the arithmetic per transition.
-   */
-  private setEvictDeadline(entry: InternalProcess): void {
-    if (entry.endTime !== undefined) entry.evictAfter = entry.endTime + TERMINAL_RETENTION_MS;
-  }
-
-  /**
-   * Collapse a KILLED task's transcript buffer down to just its FINAL message —
-   * the memory-release teardown mirroring the reference's spawnInProcess on-kill
-   * truncation (messages → `[messages.at(-1)]`). Preserves the last displayed line
-   * so a drill view still shows where the agent stopped, while dropping the rest of
-   * the retained conversation. Also clears the foreground sync cursor so a later
-   * re-foreground starts fresh. No-op when the task has ≤1 message / no buffer.
-   * Shared one site (No-Duplication rule); only invoked from {@link kill}.
-   */
-  private releaseKilledTranscript(entry: InternalProcess): void {
-    if (entry.messages && entry.messages.length > 1) {
-      entry.messages = [entry.messages[entry.messages.length - 1]];
-    }
-    entry._lastSyncedMessagesLength = undefined;
-  }
-
-  /** Close any open pause window into totalPausedMs (no-op if not paused). Shared
-   *  by resumeTask() and every terminal transition so no paused time is lost. */
-  private settlePause(entry: InternalProcess): void {
-    if (entry._pausedAt === undefined) return;
-    entry.totalPausedMs = (entry.totalPausedMs ?? 0) + (Date.now() - entry._pausedAt);
-    entry._pausedAt = undefined;
-  }
-
-  /**
-   * One stall-check tick for a running background task (extracted from spawn()'s
-   * poll interval so it is unit-testable). Mirrors the reference's startStallWatchdog:
-   * the watchdog POLLS cheaply every STALL_CHECK_INTERVAL_MS but only ACTS once the
-   * output has not grown for STALL_THRESHOLD_MS AND the tail (last STALL_TAIL_BYTES)
-   * looks like an interactive prompt — then it writes an ACTIONABLE hint into the
-   * task's own output file (surfaced to the model via getOutput — the already-wired
-   * delivery surface), PAUSES the elapsed clock, and emits a one-shot 'stalled'
-   * event, instead of silently KILLING the task. If output grew since the last tick
-   * the task is making progress: reset the no-growth timer and resume the clock if
-   * paused. `now` is injectable so the threshold can be driven deterministically in
-   * tests. Returns the latest observed output size for the next tick.
-   */
+  /** Stall-check tick — delegates to {@link runStallWatchdogTick}. */
   private stallTick(taskId: string, lastSize: number, now: number = Date.now()): number {
     const entry = this.processes.get(taskId);
-    if (!entry || entry.status !== 'running') return lastSize;
-    // A monitor task is EXPECTED to idle between bursts (a log follower waiting for
-    // the next line, a server between requests), so the no-growth stall watchdog is
-    // disabled for it — otherwise a healthy monitor would be mis-flagged as blocked
-    // on an interactive prompt and paused. Parity: the reference's startStallWatchdog
-    // returns a no-op cleanup (`if (kind === 'monitor') return () => {}`).
-    if (entry.kind === 'monitor') return lastSize;
-    const currentSize = this.getOutputSize(taskId);
-    if (currentSize !== lastSize) {
-      // Output grew — the task is making progress, not stalled. Reset the
-      // no-growth timer so the threshold is measured from this moment.
-      entry._lastGrowthAt = now;
-      if (entry._pausedAt !== undefined) this.resumeTask(taskId);
-      return currentSize;
-    }
-    // No growth this tick. Start the no-growth timer on first observation and only
-    // act once it has been stalled for at least STALL_THRESHOLD_MS (decoupled from
-    // the poll cadence) — a merely slow command gets the full grace window.
-    if (entry._lastGrowthAt === undefined) {
-      entry._lastGrowthAt = now;
-      return currentSize;
-    }
-    if (now - entry._lastGrowthAt < STALL_THRESHOLD_MS) return currentSize;
-    if (!entry._stallNotified) {
-      // Byte-bounded tail read (STALL_TAIL_BYTES) so classifying a huge log's tail
-      // never pulls the whole file into memory (parity with the reference's tailFile).
-      const result = this.getOutput(taskId, 10, undefined, STALL_TAIL_BYTES);
-      if (result && looksLikePrompt(result.output)) {
-        entry._stallNotified = true;
-        this.pauseTask(taskId);
-        this.notifyStall(entry, result.output);
-        // Account for the hint bytes just written so the next tick's size
-        // comparison is stable (doesn't read as spurious growth → resume).
+    if (!entry) return lastSize;
+    return runStallWatchdogTick({
+      taskId,
+      entry,
+      lastSize,
+      now,
+      stallTailBytes: STALL_TAIL_BYTES,
+      getCurrentOutputSize: (id) => this.getOutputSize(id),
+      readTailForStallCheck: (id, maxBytes) => {
+        const result = this.getOutput(id, 10, undefined, maxBytes);
+        return result ? { output: result.output } : null;
+      },
+      pauseTask: (id) => this.pauseTask(id),
+      resumeTask: (id) => this.resumeTask(id),
+      onStallDetected: (e, tail) => {
+        const payload = applyStallAttentionState(e, tail, safeWriteTaskOutput);
+        this.emit('stalled', payload);
         return this.getOutputSize(taskId);
-      }
-    }
-    return currentSize;
-  }
-
-  /** Write a one-shot actionable stall hint into the task output and emit the
-   *  'stalled' event (mirrors the reference's task-notification: tell the model the
-   *  command is likely blocked on an interactive prompt and how to recover). */
-  private notifyStall(entry: InternalProcess, tail: string): void {
-    // A task blocked on an interactive prompt NEEDS the user's attention — flag it
-    // so task_list can surface a "needs input" badge (parity with the reference's
-    // waiting-for-input task state). Orthogonal to the lifecycle status (still
-    // 'running'); cleared only when the task terminates.
-    entry.attentionState = 'needs_input';
-    const hint =
-      `\n[background task "${entry.description}" appears to be waiting for interactive input. ` +
-      `The command is likely blocked on an interactive prompt. Kill this task and re-run ` +
-      `with piped input (e.g. \`echo y | command\`) or a non-interactive flag if one exists.]\n`;
-    if (entry.outputFd !== null) {
-      this.safeWrite(entry.outputFd, Buffer.from(hint));
-    }
-    this.emit('stalled', {
-      taskId: entry.taskId,
-      description: entry.description,
-      outputPath: entry.outputPath,
-      tail,
+      },
     });
-  }
-
-  /**
-   * Write a chunk to the task-output fd, surviving a transient fs error. A write
-   * can fail transiently under load — EMFILE on a busy CI box, EPERM on a Windows
-   * pending-delete — and the old `catch {}` dropped the chunk silently, leaving
-   * callers an empty output file with no diagnostic. We now distinguish a fatal
-   * closed fd (EBADF — nothing to retry) from a transient error: log it, retry
-   * the write ONCE, and only then give up (logging again). Mirrors the reference's
-   * #drain retry-once. Returns true if the bytes were written, false if dropped.
-   */
-  private safeWrite(fd: number, buf: Buffer): boolean {
-    try {
-      fsHooks.writeSync(fd, buf);
-      return true;
-    } catch (err) {
-      const e = err as NodeJS.ErrnoException;
-      if (e.code === 'EBADF') return false; // fd closed — retry is pointless
-      pmLogHooks.onWriteError(e, true);
-      try {
-        fsHooks.writeSync(fd, buf);
-        return true;
-      } catch (err2) {
-        pmLogHooks.onWriteError(err2 as NodeJS.ErrnoException, false);
-        return false;
-      }
-    }
-  }
-
-  private destroyStreams(proc: child_process.ChildProcess): void {
-    for (const stream of [proc.stdout, proc.stderr, proc.stdin]) {
-      if (stream && !stream.destroyed) {
-        try { stream.destroy(); } catch { /* EBADF is expected here */ }
-      }
-    }
   }
 
   /** The lifecycle status of a tracked task, or undefined if it isn't tracked. */
@@ -1091,90 +981,25 @@ export class ProcessManager extends EventEmitter {
     const entry = this.processes.get(taskId);
     if (!entry) return null;
 
-    // FUNCTIONAL (parity): optional line filter, mirroring the reference's
-    // BashOutput `filter` regex. When supplied, only output lines matching the
-    // pattern are retained; the tail is then applied to the FILTERED set so the
-    // caller sees the last N *matching* lines rather than N raw lines that may
-    // contain no matches. An invalid regex string is treated as "no match".
-    let re: RegExp | undefined;
-    if (filter !== undefined) {
-      try {
-        re = filter instanceof RegExp ? filter : new RegExp(filter);
-      } catch {
-        re = /(?!)/; // never matches — invalid pattern yields empty output
-      }
-    }
-
-    let output = '';
-    let bytesTotal: number | undefined;
-    let bytesOmitted: number | undefined;
-    let totalLinesEstimate: number | undefined;
-    try {
-      // FUNCTIONAL (parity with the reference's getTaskOutput/tailFile): when a byte
-      // ceiling is supplied, read ONLY the last `maxReadBytes` of the file via a
-      // positioned read so memory/IO is bounded no matter how large the log grew
-      // (AMI previously read the WHOLE file into memory on every poll). The skipped
-      // prefix is reported as `bytesOmitted` and the total line count is
-      // extrapolated from the sample so the caller can show "~N lines" and an
-      // "earlier output omitted" affordance. Without a ceiling the whole file is
-      // read as before (bytesOmitted === 0, exact line count).
-      let content: string;
-      let sampleBytesRead = 0;
-      if (maxReadBytes !== undefined && Number.isFinite(maxReadBytes) && maxReadBytes > 0) {
-        const read = readOutputTailBytes(entry.outputPath, Math.floor(maxReadBytes));
-        content = read.content;
-        bytesTotal = read.bytesTotal;
-        bytesOmitted = read.bytesOmitted;
-        sampleBytesRead = read.bytesRead;
-      } else {
-        content = readOutputFileNoFollow(entry.outputPath);
-        bytesTotal = Buffer.byteLength(content, 'utf-8');
-        bytesOmitted = 0;
-      }
-      // Split the content ONCE and derive the line count from the same array
-      // (the old code ran content.split('\n') twice — once for the count, once for
-      // `lines` — over a whole output file up to maxOutputBytes).
-      const allLines = content.split('\n');
-      const sampleLines = content === '' ? 0 : allLines.length;
-      totalLinesEstimate = bytesOmitted > 0 && sampleBytesRead > 0
-        ? Math.round((bytesTotal / sampleBytesRead) * sampleLines)
-        : sampleLines;
-      let lines = allLines;
-      if (re) {
-        lines = lines.filter((line) => re!.test(line));
-      }
-      if (tailLines > 0) {
-        output = lines.slice(-tailLines).join('\n');
-      } else {
-        output = re ? lines.join('\n') : content;
-      }
-    } catch (err) {
-      // SECURITY/OBSERVABILITY (parity with the reference's #readStdoutFromFile):
-      // a spawned bash task's output file is created up-front (O_CREAT|O_EXCL), so
-      // a read failure here means it was deleted/tampered with mid-run — e.g. a
-      // concurrent process in the shared project dir removed it. Surface a
-      // diagnostic (with the errno) instead of a silent empty read, which is
-      // indistinguishable from "no output yet". A registered agent's file is
-      // written externally and may legitimately not exist yet, so ENOENT there
-      // stays an empty (non-diagnostic) read.
-      const code = (err as NodeJS.ErrnoException)?.code;
-      const notYetCreated = (!!entry._registered || !entry.outputPath) && code === 'ENOENT';
-      if (entry.outputPath && !notYetCreated) {
-        output = `<task output unavailable: ${entry.outputPath} could not be read (${code ?? 'unknown'})>`;
-      }
-    }
+    const read = readFormattedTaskOutput({
+      outputPath: entry.outputPath,
+      registeredAgent: !!entry._registered,
+      tailLines,
+      filter,
+      maxReadBytes,
+    });
 
     return {
       status: entry.status,
       kind: entry.kind,
       exitCode: entry.exitCode,
-      output,
+      output: read.output,
       // Freeze at the terminal timestamp, discount paused time, and clamp negative
       // skew — the shared the reference-parity formula (see computeElapsedMs).
       elapsedMs: computeElapsedMs(entry.startTime, entry.endTime, entry.totalPausedMs ?? 0),
-      bytesTotal,
-      bytesOmitted,
-      totalLinesEstimate,
+      bytesTotal: read.bytesTotal,
+      bytesOmitted: read.bytesOmitted,
+      totalLinesEstimate: read.totalLinesEstimate,
     };
   }
 
@@ -1188,47 +1013,7 @@ export class ProcessManager extends EventEmitter {
   getOutputTail(taskId: string, fromOffset = 0, maxBytes?: number): { output: string; offset: number; reset: boolean; bytesOmitted?: number } | null {
     const entry = this.processes.get(taskId);
     if (!entry) return null;
-
-    try {
-      const size = fs.statSync(entry.outputPath).size;
-      let start = fromOffset;
-      let reset = false;
-      if (fromOffset < 0 || fromOffset > size) {
-        // file shrank or rotated since the last read — rebuild from the start
-        start = 0;
-        reset = true;
-      }
-      if (start >= size) {
-        return { output: '', offset: size, reset };
-      }
-      // Bound the read to the trailing `maxBytes` of the appended region so a task
-      // that burst MBs between turns never reads the whole burst into the heap just
-      // to have it trimmed afterwards. The skipped prefix is reported as bytesOmitted
-      // so the delta's omitted-count semantics are preserved, and offset still
-      // advances to `size` so the cursor keeps up with the file.
-      let readStart = start;
-      let bytesOmitted = 0;
-      if (maxBytes !== undefined && maxBytes > 0 && size - start > maxBytes) {
-        readStart = size - maxBytes;
-        bytesOmitted = readStart - start;
-      }
-      const fd = fs.openSync(entry.outputPath, secureReadFlags());
-      let output = '';
-      try {
-        const length = size - readStart;
-        const buf = Buffer.allocUnsafe(length);
-        const bytesRead = fs.readSync(fd, buf, 0, length, readStart);
-        output = buf.subarray(0, bytesRead).toString('utf-8');
-      } finally {
-        fs.closeSync(fd);
-      }
-      return maxBytes === undefined
-        ? { output, offset: size, reset }
-        : { output, offset: size, reset, bytesOmitted };
-    } catch {
-      // file may not exist yet
-      return { output: '', offset: 0, reset: false };
-    }
+    return readIncrementalTaskOutputTail(entry.outputPath, fromOffset, maxBytes);
   }
 
   list(): BackgroundProcess[] {
@@ -1563,12 +1348,16 @@ export class ProcessManager extends EventEmitter {
    */
   private enforceFileModeOutputCap(taskId: string): boolean {
     const entry = this.processes.get(taskId);
-    if (!entry || entry.status !== 'running' || !entry._fileMode) return false;
+    if (!entry) return false;
     const cap = entry._maxOutputBytes ?? this.maxOutputBytes;
-    if (this.getOutputSize(taskId) < cap) return false;
+    if (!fileModeOutputExceedsCap(
+      { status: entry.status, fileMode: entry._fileMode, maxOutputBytes: entry._maxOutputBytes, outputFd: entry.outputFd },
+      this.getOutputSize(taskId),
+      this.maxOutputBytes,
+    )) return false;
     const label = formatByteCap(cap);
     if (entry.outputFd !== null) {
-      this.safeWrite(entry.outputFd, Buffer.from(`\n[output exceeded ${label} cap — task killed]\n`));
+      safeWriteTaskOutput(entry.outputFd, Buffer.from(`\n[output exceeded ${label} cap — task killed]\n`));
     }
     this.kill(taskId, { reason: `output exceeded ${label} cap` });
     return true;
@@ -1875,7 +1664,7 @@ export class ProcessManager extends EventEmitter {
       // event). Keep the first terminal timestamp if one was already recorded.
       if (isTerminalTaskStatus(updates.status) && entry.endTime === undefined) {
         entry.endTime = Date.now();
-        this.setEvictDeadline(entry);
+        setTerminalEvictDeadline(entry, TERMINAL_RETENTION_MS);
         // A finished agent is idle forever — wake any {@link waitForIdle} waiter so a
         // leader awaiting its idle transition (e.g. a graceful shutdown) resolves.
         this.flushIdleWaiters(entry);
@@ -1942,19 +1731,7 @@ export class ProcessManager extends EventEmitter {
   reportProgressDelta(taskId: string): ProgressDelta | undefined {
     const entry = this.processes.get(taskId);
     if (!entry) return undefined;
-    const curTool = entry.toolCount ?? 0;
-    const curTok = entry.tokenCount ?? 0;
-    const firstReport = entry._progressBaselined !== true;
-    const prevTool = entry._lastReportedToolCount ?? 0;
-    const prevTok = entry._lastReportedTokenCount ?? 0;
-    entry._lastReportedToolCount = curTool;
-    entry._lastReportedTokenCount = curTok;
-    entry._progressBaselined = true;
-    return {
-      toolCountDelta: firstReport ? 0 : Math.max(0, curTool - prevTool),
-      tokenCountDelta: firstReport ? 0 : Math.max(0, curTok - prevTok),
-      firstReport,
-    };
+    return latchProgressDelta(entry);
   }
 
   /**
@@ -1989,14 +1766,9 @@ export class ProcessManager extends EventEmitter {
     if (tail.output === '') return undefined;
     let output = tail.output;
     let bytesOmitted = tail.bytesOmitted ?? 0;
-    // Defensive residual trim: the bounded read already caps bytes, but decode can
-    // leave the re-encoded string a few bytes over the cap at a multi-byte boundary.
-    const buf = Buffer.from(output, 'utf-8');
-    if (buf.length > maxBytes) {
-      const sliced = buf.subarray(buf.length - maxBytes);
-      output = sliced.toString('utf-8');
-      bytesOmitted += buf.length - Buffer.byteLength(output, 'utf-8');
-    }
+    const trimmed = trimOutputDeltaUtf8(output, maxBytes);
+    output = trimmed.output;
+    bytesOmitted += trimmed.extraOmitted;
     return { taskId, description: entry.description, kind: entry.kind, output, reset: tail.reset, bytesOmitted };
   }
 
@@ -2109,7 +1881,7 @@ export class ProcessManager extends EventEmitter {
           proc: { pid: rec.pid, kill: () => { /* already dead */ } } as unknown as child_process.ChildProcess,
           outputFd: null, bytesWritten: 0,
         };
-        this.setEvictDeadline(entry);
+        setTerminalEvictDeadline(entry, TERMINAL_RETENTION_MS);
         this.processes.set(rec.taskId, entry);
         this.emitComplete({ taskId: rec.taskId, exitCode: null, command: rec.command, description: rec.description, outputPath: rec.outputPath, status: 'completed', summary: 'finished while the session was away (exit code unknown)' });
         reaped++;
@@ -2152,7 +1924,7 @@ export class ProcessManager extends EventEmitter {
     if (entry._adoptPoll) { clearInterval(entry._adoptPoll); entry._adoptPoll = undefined; }
     entry.status = 'completed';
     entry.endTime = Date.now();
-    this.setEvictDeadline(entry);
+    setTerminalEvictDeadline(entry, TERMINAL_RETENTION_MS);
     this.emitComplete({ taskId, exitCode: null, command: entry.command, description: entry.description, outputPath: entry.outputPath, status: 'completed', summary: 'completed (exit code unknown — re-adopted task)' });
     this.syncRegistry();
   }
