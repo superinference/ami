@@ -8,8 +8,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
-import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import {
   getShutdownMessageSummary,
   isPermissionRelatedResponse,
@@ -19,8 +17,9 @@ import {
   summarizeStructuredMessage,
   toAutoClassifierInput,
 } from '../src/tools/send-message-structured-protocol';
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CHUNK = path.resolve(__dirname, '../src/tools/send-message-structured-protocol.ts');
+import { resolveCoreSrcSubdir } from './resolve-core-src-path';
+
+const CHUNK = resolveCoreSrcSubdir('tools', 'send-message-structured-protocol.ts');
 
 describe('send-message structured-protocol split', () => {
   it('chunk carries the split marker and stays under the 500-line wave budget', () => {
