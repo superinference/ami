@@ -1,8 +1,6 @@
 import { ToolDefinition, ToolResult, ToolContext, DeliveryHold } from '../types';
 import { isTerminalTaskStatus } from '../process-manager';
-import { normalizePermissionMode, PermissionMode, PERMISSION_MODES } from '../permissions';
 import { isTeammatesEnabled } from './tool-gates';
-import { processSandboxPermissionResponse } from './sandbox-permission-registry';
 import '../logger';
 import { TEAM_LEAD_NAME, generateRequestId, traceMailbox } from './send-message-agent-message';
 import {

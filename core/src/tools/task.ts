@@ -20,7 +20,7 @@ import {
   isReadOrSearchActivity,
 } from './tool-activity-class';
 import { inheritBedrockRegionPrefix } from '../bedrock';
-import { getCurrentTeam, registerTeamMember, registerTeamMemberInto, setTeamMemberActive, teamAllowedPathsToRules, teamScratchpadRules, getTeamScratchpadDir, loadTeamFromDisk } from './team';
+import { getCurrentTeam, registerTeamMember, registerTeamMemberInto, teamAllowedPathsToRules, teamScratchpadRules, getTeamScratchpadDir, loadTeamFromDisk } from './team';
 import { reviewSubagentHandoff, type HandoffAction } from './handoff-review';
 import { isTeammatesEnabled } from './tool-gates';
 import { SessionManager } from '../session';
@@ -36,7 +36,7 @@ import { log } from '../logger';
 import { AGENT_ID_MAX_LENGTH, COORDINATOR_SUBAGENT_SYSTEM_PROMPT, DEFAULT_FORK_MAX_TURNS, DEFAULT_MAX_AGENTS_PER_SESSION, DEFAULT_MAX_AGENT_DEPTH, DEFAULT_MAX_CONCURRENT_AGENTS, EXPLORE_AGENT_MIN_QUERIES, FORK_NO_SUBSPAWN_DIRECTIVE, GIT_HARDENING_ARGS, SUBAGENT_SYSTEM_PROMPT, agentRegistryPath, clampPermissionMode, generateTaskId, getAutoBackgroundMs, isSafeAgentId, linkChildAbortToParent, parsePositiveIntEnv, parsePositiveIntInput, resolveSpawnMode, resolveSpawnTaskId } from './task-link-child-abort-to-parent';
 import type { AgentMeta, AgentModeSpec, PersistedAgentRegistry, ResumeResolution } from './task-link-child-abort-to-parent';
 import { INHERIT_MODEL_SENTINEL, availableAgentTypeNames, connectedMcpServerNames, defaultExploreModel, defaultSubagentModelFallback, ensureRequiredMcpServersReady, readMcpServerStates, resolveAgentProjectContext, resolveSubagentDefaultModel, resolveSubagentModel, sanitizeTranscriptForReplay } from './task-ensure-required-mcp-servers-ready';
-import { MAX_RECENT_ACTIVITIES, buildCacheStatsClause, buildCriticalReminderBlock, buildLiveStateTrail, buildRecentActivityTrail, buildSubEngineWithRetry, buildWorktreeCompletionNotice, buildWorktreeNotice, canonicalAgentToolNames, describeActivity, getSubagentDepthContext, incrementSpawnCount, isAgentTypeAllowed, isInterruptedFinalText, parseAllowedAgentTypes, parseAllowedTools, parseAutoApproveTools, selectExactForkToolPool, selectFinalAnswer, shouldAllowNestedTask, shouldRemoveWorktree, validateSubagentCwd } from './task-select-exact-fork-tool-pool';
+import { MAX_RECENT_ACTIVITIES, buildCacheStatsClause, buildCriticalReminderBlock, buildLiveStateTrail, buildRecentActivityTrail, buildSubEngineWithRetry, buildWorktreeCompletionNotice, buildWorktreeNotice, canonicalAgentToolNames, describeActivity, getSubagentDepthContext, isAgentTypeAllowed, isInterruptedFinalText, parseAllowedAgentTypes, parseAllowedTools, parseAutoApproveTools, selectExactForkToolPool, selectFinalAnswer, shouldAllowNestedTask, shouldRemoveWorktree, validateSubagentCwd } from './task-select-exact-fork-tool-pool';
 import type { AgentCapContext, PruneDeadAgentParams } from './task-select-exact-fork-tool-pool';
 import { DISABLE_BACKGROUND_TASKS_ENV, EXPLORE_THOROUGHNESS_LEVELS, TEAMMATE_PROMPT_ADDENDUM, agentResultPath, applyPlanRequirement, buildAutoApproveRules, buildPlanRequiredNotice, buildSubagentHookCtx, buildThoroughnessDirective, isBackgroundTasksDisabled, resolvePlanRequired, resolvePromptGatePermissionMode } from './task-build-subagent-hook-ctx';
 import type { SubagentModelOption } from './task-build-subagent-hook-ctx';

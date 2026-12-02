@@ -1,4 +1,4 @@
-import { isEnvTruthy } from '../analytics';
+import { isEnvTruthy } from '../privacy-level';
 import type { ToolRegistryGuardOptions } from './tool-registry-guard';
 
 /**

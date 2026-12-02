@@ -1,6 +1,6 @@
-import { McpClient, McpToolSchema, McpResource, McpPrompt, McpPromptMessage, McpTerminalError, McpSessionExpiredError, getMcpConnectTimeout } from './client';
+import { McpClient, McpToolSchema, McpResource, McpPrompt, McpPromptMessage, McpSessionExpiredError, getMcpConnectTimeout } from './client';
 import type { McpElicitationRequest, McpElicitationResult, McpSamplingRequest, McpSamplingResult, McpLogMessage, McpIdeSelection, McpIdeAtMention } from './client';
-import { McpOAuthSession, FileOAuthTokenStore, mcpTokenFileName, mcpCredentialKey } from './oauth';
+import { FileOAuthTokenStore } from './oauth';
 import type { McpOAuthProvider, AuthorizeFn, FetchLike } from './oauth';
 import {
   MCP_NEEDS_AUTH_CACHE_TTL_MS,
@@ -13,11 +13,9 @@ import {
   type NeedsAuthCache,
 } from './needs-auth-cache';
 import { resolveConfigDir } from '../reference-journal';
-import { findAvailablePort, buildRedirectUri } from './oauth-port';
 import { getMcpToolTimeout, normalizeMcpNameSegment, qualifiedMcpToolName } from '../tools/mcp-tool';
 import { softFailTimedEnumeration, getToolEnumerationTimeoutMs } from '../tools/tool-gates';
-import { classifyMcpToolForCollapse } from './classify-collapse';
-import { headersHaveKeychainSecretRef, defaultMcpSecretStore, type McpSecretStore } from './secret-store';
+import { defaultMcpSecretStore, type McpSecretStore } from './secret-store';
 import { McpToolPoller } from './tool-polling';
 import { recursivelySanitizeUnicode } from '../tools/input-sanitizer';
 import { clearToolSchemaCache } from '../tools/tool-schema-cache';
@@ -44,7 +42,7 @@ import { MAX_MCP_RECONNECT_ATTEMPTS, MAX_MCP_RECONNECT_DELAY_MS, MAX_MCP_TOOLS_P
 import type { McpClientFactory, McpConnectivitySummary, McpOAuthCredentialState, McpServerConfig, McpServerState, McpServerStateSummary, McpServerStatus, PendingServerInfo } from './manager-mcp-server-config';
 import { IDE_CONNECTION_TIMEOUT_MS, IDE_MCP_SERVER_NAME, MCP_IDE_AUTOCONNECT_ENV, MCP_IDE_SSE_PORT_ENV, canonicalMcpTransport, detectWindowsNpxWrapperWarning, expandEnvVarsTracked, getMcpIdeName, ideStatusFromServerState, ideTransportForUrl, isRemoteMcpTransport, normalizeMcpServerEntry, normalizeMcpToolName, resolveEnvVars, resolveIdeMcpEndpoint, resolveMcpServerHeaders } from './manager-resolve-mcp-server-headers';
 import type { DetectedIdeInfo, IdeAutoConnectOptions, IdeConnectOptions, IdeConnectResult, IdeStatus } from './manager-resolve-mcp-server-headers';
-import { MCP_BYPASS_PERMISSION_ENV, MCP_BYPASS_PERMISSION_VALUE, hashMcpServerEntry, resolveMcpServerNameCollision, stripJsonBom, substitutePluginMcpVars } from './manager-find-mcp-config-scopes';
+import { MCP_BYPASS_PERMISSION_ENV, MCP_BYPASS_PERMISSION_VALUE, resolveMcpServerNameCollision, stripJsonBom, substitutePluginMcpVars } from './manager-find-mcp-config-scopes';
 import { readMcpServerMap } from './manager-mcp-read-server-map';
 import { buildMcpConfigDiagnostics } from './manager-mcp-build-config-diagnostics';
 import { expandMcpServerConfigEnv } from './manager-mcp-expand-config-env';

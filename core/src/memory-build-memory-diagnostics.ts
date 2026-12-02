@@ -18,7 +18,6 @@ import {
   isGitRoot,
 } from './memory-truncate-entrypoint-content';
 import { isInstructionExcluded } from './memory-strip-surrounding-quotes';
-import { findInstructionFileInDir } from './memory-find-instruction-file';
 
 /**
  * Return the stored memory files whose raw content exceeds the recommended

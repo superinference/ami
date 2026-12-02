@@ -2,8 +2,6 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV, ManagedConfigError, isWorldWritable, managedOverrideUntrustedAllowed } from './config-strip-jsonc-comments';
-import { errorMessage } from './credential-guard';
 import { fsHooks } from './config-fs-hooks';
 
 /**

@@ -6,7 +6,7 @@ import type { Message, SessionId } from './types';
 import { asSessionId } from './types';
 import { projectStateDir, ndjsonSafeStringify, canonicalGitRoot, resolveConfigDir } from './reference-journal';
 import { assertPathWithin } from './path-safety';
-import { atomicWriteFileSync, secureMkdirSync, fsHooks, OWNER_ONLY_FILE_MODE, OWNER_ONLY_DIR_MODE } from './utils/fs-atomic';
+import { atomicWriteFileSync, secureMkdirSync } from './utils/fs-atomic';
 import { getGitBranch } from './utils/git';
 import './utils/display-tags';
 import { escapeRegExp } from './utils/string';

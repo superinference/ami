@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { log as coreLog } from './logger';
 import './env-protection';
@@ -10,9 +9,8 @@ import './utils/treeify';
 import './tools/tool-gates';
 import './tools/workflow-size';
 import './settings-guard';
-import { readNativeManagedPolicy } from './managed-policy-source';
 import { errorMessage } from './credential-guard';
-import { JSONC_PARSE_CACHE_MAX_BYTES, JSONC_PARSE_CACHE_MAX_ENTRIES, JSON_SYNTAX_RECOVERY_HINT, MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV, ManagedConfigError, describeJsonType, getConfigSourceName, getGlobalConfigPath, getLocalConfigPath, getProjectConfigPath, isWorldWritable, managedOverrideUntrustedAllowed, mergeManagedLayer, stripBom, stripJsoncComments, stripJsoncTrailingCommas } from './config-strip-jsonc-comments';
+import { JSON_SYNTAX_RECOVERY_HINT, MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV, ManagedConfigError, describeJsonType, getConfigSourceName, getGlobalConfigPath, getLocalConfigPath, getProjectConfigPath, isWorldWritable, stripBom, stripJsoncComments, stripJsoncTrailingCommas } from './config-strip-jsonc-comments';
 import type { ConfigSource, ManagedConfigCacheEntry, McpAllowedServerEntry, StatusLineConfig, TierConfigCacheEntry } from './config-strip-jsonc-comments';
 import { formatConfigValueIssues } from './config-config-diagnostic';
 import type { ConfigDiagnostic, ConfigJSONSchema, ConfigSchemaProperty } from './config-config-diagnostic';

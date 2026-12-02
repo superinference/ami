@@ -1,14 +1,11 @@
 // Split from bash-security.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { decodeHexEscapes, decodeOctalEscapes, extractStringArgs } from './bash-security-detect-source-execution';
 import { stripInvisibleUnicode } from './bash-security-strip-invisible-unicode';
-import { splitShellSegments } from './bash-security-strip-heredoc-bodies';
 import { isCredentialPath } from './bash-security-get-glob-base-directory';
 import { GIT_ALIAS_RCE_RE, GIT_EXEC_PATH_RE, GIT_RCE_CONFIG_KEY, GIT_RCE_ENV_RE, tokenizeSegmentArgs } from './bash-security-extract-input-redirection-paths';
 import { GIT_PACK_EXEC_RE, PYTHON_VALUE_FLAGS_RE, SHELL_INTERPRETERS_RE } from './bash-security-detect-persistence-commands';
 import { getPipeSegments } from './bash-parser';
-import { SHELL_STARTUP_FILES } from './bash-security-detect-git-worktree-escape';
 import { stripSafeWrappers } from './bash-security-safe-wrappers';
-import { collectWriteTargets } from './bash-security-extract-command-paths';
 
 const GIT_RCE_CONFIG_INLINE_RE = new RegExp(`\\bgit\\b[^;|&]*\\s-c\\s+${GIT_RCE_CONFIG_KEY}\\s*=`, 'i');
 const GIT_RCE_CONFIG_KEY_RE = new RegExp(GIT_RCE_CONFIG_KEY, 'i');

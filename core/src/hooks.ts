@@ -21,16 +21,14 @@ import {
 } from './hook-protection';
 import { isRestrictedToPluginOnly, isSourceAdminTrusted } from './plugin-only-policy';
 import { readPluginOptionValues, substituteUserConfigValues, buildPluginOptionEnv } from './plugins';
-import { stopFailureErrorClass, STOP_FAILURE_ERROR_CLASSES, categorizeLoadFailure } from './error-classifier';
+import { stopFailureErrorClass, categorizeLoadFailure } from './error-classifier';
 import { stripBom, resolveWorkspaceTrustAccepted } from './config';
 import { clearCwdEnvFiles, invalidateSessionEnvCache, sessionEnvDirPath, hookEnvFragmentPath } from './session-environment';
 import { verdictRank } from './permissions';
 import type { PermissionUpdate } from './permissions';
-import { validateUrlSafety, pinnedDnsLookup } from './tools/web-utils';
+import { validateUrlSafety } from './tools/web-utils';
 import './tools/bash-security';
-import { getSmallFastModel } from './model-capabilities';
 import './privacy-level';
-import { killTree } from './utils/shell';
 import {
   createVerificationOutputTool,
   parseVerificationToolInput,
@@ -40,14 +38,14 @@ import { HOOK_EVENTS, SAMPLING_ORIGINS, SESSION_END_REASONS, SESSION_START_SOURC
 import type { CompactContext, HookContext, HookDecision, HookFn, PostToolUseContext, PostToolUseHookFn, PostToolUseHookResult, PreSamplingContext, PreSamplingHookFn, PreToolUseContext, PreToolUseHookFn, SessionContext, SubagentContext } from './hooks-session-context';
 import { formatHookStoppedContinuation, isHookDecisionClassification } from './hooks-stop-hook-summary';
 import type { ConfigChangeContext, ConfigChangeHookFn, CwdChangedContext, CwdChangedHookFn, ElicitationContext, ElicitationHookFn, ElicitationHookResult, FileChangeContext, FileChangeHookFn, InstructionsContext, InstructionsHookFn, NotificationContext, NotificationHookFn, PermissionContext, PermissionHookFn, PermissionHookResult, PostCompactHookFn, PreCompactHookFn, SessionHookFn, StopFailureContext, StopFailureHookFn, StopHookDisplay, StopHookFn, StopHookInfo, StopHookResult, StopHookSummary, SubagentHookFn, SubagentStartHookFn, TaskCompletedHookFn, TaskEventContext, TaskEventHookFn, TeammateContext, TeammateIdleHookFn, UserPromptContext, UserPromptHookFn, UserPromptSubmitHookResult, WorktreeContext, WorktreeCreateHookFn, WorktreeHookFn } from './hooks-stop-hook-summary';
-import { DEFAULT_ASYNC_HOOK_TIMEOUT_MS, DEFAULT_CALLBACK_HOOK_TIMEOUT_MS, DEFAULT_HOOK_SHELL, DEFAULT_HOOK_TIMEOUT_MS, ERR_HTTP_HOOK_BLOCKED_ADDRESS, EventConcurrencyLimiter, HOOK_AGENT_DISALLOWED_TOOLS, MAX_AGENT_TURNS, MAX_HOOK_COMMAND_LENGTH, boundedHookAppend, combineHookAbort, formatStopHookSummaryMessage, getSessionEndHookTimeoutMs, isHttpHookUrlAllowed, raceAbort, resolveHookCwd, resolveHookTimeoutMs, runWithTimeout, truncateHookOutput, validateHookTimeout } from './hooks-event-concurrency-limiter';
+import { DEFAULT_ASYNC_HOOK_TIMEOUT_MS, DEFAULT_CALLBACK_HOOK_TIMEOUT_MS, DEFAULT_HOOK_SHELL, DEFAULT_HOOK_TIMEOUT_MS, ERR_HTTP_HOOK_BLOCKED_ADDRESS, EventConcurrencyLimiter, HOOK_AGENT_DISALLOWED_TOOLS, MAX_AGENT_TURNS, boundedHookAppend, combineHookAbort, formatStopHookSummaryMessage, getSessionEndHookTimeoutMs, isHttpHookUrlAllowed, raceAbort, resolveHookCwd, resolveHookTimeoutMs, runWithTimeout, truncateHookOutput, validateHookTimeout } from './hooks-event-concurrency-limiter';
 import type { HookConfigError, ResolveHookShellOpts } from './hooks-event-concurrency-limiter';
 import { buildToolUseSummary, extractHookBlockingError, formatHookDenyReason, hookEventNameMismatch, interpolateHookHeaderEnv, replHookContextFields, resolvePluginDataDir, resolvePluginId, serializeHookEvent, substitutePluginData, substitutePluginRoot, unknownHookDecisionError, validateHookDecisionOutput } from './hooks-validate-hook-decision-output';
 import { HOOK_MATCHER_FIELD, asyncRewakeDeliveryMessage, buildAgentHookSystemPrompt, buildStructuredOutputEnforcementNudge, extractAdditionalContexts, extractSessionAdditionalContexts, extractSystemMessages, formatHookMatcherLabel, isHookKillSwitchEnv, mergeHookInstructions, parseElicitationResult, parseHookVerification, parseWatchPaths, sortMatchersByPriority, substituteHookArguments, tryParseHookJson } from './hooks-async-rewake-delivery-message';
 import type { HookEventMetadataOpts } from './hooks-async-rewake-delivery-message';
 import { MAX_PENDING_HOOK_EVENTS, classifyHookOutcome, computeHookId, extractWorktreePath, isHookEqual, shouldEmitHookLifecycle, unwrapHookSpecificOutput } from './hooks-command-hook-config';
 import type { AgentHookConfig, CommandHookConfig, FunctionHook, FunctionHookCallback, HookCallback, HookDecisionOutput, HookLifecycleEvent, HookLifecycleOutcome, HttpHookConfig, HttpHookPolicy, PromptHookConfig, RuntimeHookMeta } from './hooks-command-hook-config';
-import { HOOK_MATCHER_EXTRA_ALIASES, describeHookContent, firstHookJsonLine, getHookDisplayText, hookContentLabel, hookSourceDescription, hookSourceDisplayString, hookSourceHeader, hookSourceInline, startHookProgressInterval, stopHookDisplayFromConfig } from './hooks-with-frontmatter-hook-plugin-root';
+import { describeHookContent, firstHookJsonLine, getHookDisplayText, hookContentLabel, hookSourceDescription, hookSourceDisplayString, hookSourceHeader, hookSourceInline, startHookProgressInterval, stopHookDisplayFromConfig } from './hooks-with-frontmatter-hook-plugin-root';
 import type { EngineFactory, FrontmatterHookOptions, HookAuditRow, HookConfigEntry, HookConfigFile, HookDescriptor, HookEventDescription, HookEventMatcherGroup, HookProgressEvent } from './hooks-with-frontmatter-hook-plugin-root';
 import { matcherAppliesToCtx, matchesPattern } from './hooks-create-prompt-line-scanner';
 import type { HookOutcome, PromptRequestHandler } from './hooks-create-prompt-line-scanner';

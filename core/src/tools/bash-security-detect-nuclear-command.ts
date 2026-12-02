@@ -1,7 +1,7 @@
 // Split from bash-security.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { normalizeCommand, deobfuscateEnvExpansion } from './command-normalize';
 import { stripInvisibleUnicode } from './bash-security-strip-invisible-unicode';
-import { DD_WIPE_RE, DISK_WIPE_RE, FORK_BOMB_RE, HOME_EXPANSIONS, IAC_DESTROY_RE, NUCLEAR_RM_MOUNT_PREFIXES, RM_RF_RE, WINDOWS_DRIVE_ROOT_RE, WINDOWS_SYSTEM_CHILD_RE, extractQuotedArg, extractRmTargets, isCredentialPath, stripCommandPrefix, stripQuotes } from './bash-security-get-glob-base-directory';
+import { DD_WIPE_RE, DISK_WIPE_RE, FORK_BOMB_RE, HOME_EXPANSIONS, IAC_DESTROY_RE, NUCLEAR_RM_MOUNT_PREFIXES, RM_RF_RE, WINDOWS_DRIVE_ROOT_RE, WINDOWS_SYSTEM_CHILD_RE, extractQuotedArg, extractRmTargets, stripCommandPrefix, stripQuotes } from './bash-security-get-glob-base-directory';
 import type { NuclearCheckResult } from './bash-security-get-glob-base-directory';
 
 // ---------------------------------------------------------------------------
