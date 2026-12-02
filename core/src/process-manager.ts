@@ -13,7 +13,7 @@ import { killTree } from './utils/shell';
 import { isSafeSegment } from './skill-catalog';
 import { MAX_BACKGROUND_PROCESSES, MAX_COMPLETED_BUFFER, OUTPUT_FLUSH_MS, SPAWN_FAILURE_EXIT_CODE, STALL_CHECK_INTERVAL_MS, STALL_THRESHOLD_MS, TASK_ATTENTION_STATES, buildCompletionSummary, classifyExitStatus, computeElapsedMs, formatByteCap, formatStoppedByUserNotification, fsHooks, generateTaskId, osHooks, pmLogHooks, pmTraceHooks, procHooks, resolveExitCode, resolveSpawnCwd, spawnHooks } from './process-manager-build-completion-summary';
 import type { PmLifecyclePhase, TaskKind, TaskStatus } from './process-manager-build-completion-summary';
-import { STALL_TAIL_BYTES, looksLikePrompt, readOutputFileNoFollow, readOutputTailBytes, secureReadFlags, secureWriteFlags } from './process-manager-background-process';
+import { STALL_TAIL_BYTES, secureWriteFlags } from './process-manager-background-process';
 import type { BackgroundProcess, CompletedTaskEvent, ForegroundSync, TaskMessage } from './process-manager-background-process';
 import { ADOPT_POLL_INTERVAL_MS, TASK_REGISTRY_FILE } from './process-manager-killed-task-event';
 import type { InternalProcess, KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta } from './process-manager-killed-task-event';
