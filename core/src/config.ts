@@ -7,9 +7,6 @@ import { mergeSkillUsageStat, type SkillUsageStat } from './types';
 import { withFileLockSync, type FileLockSyncOptions } from './utils/file-lock';
 import { instanceScopedTempName, parseInstanceTempPid, isPidAlive, runtimeInstancePid } from './utils/runtime-namespace';
 import './utils/treeify';
-import { escapeRegExp } from './utils/string';
-import { getErrnoCode } from './utils/errno';
-import { levenshteinDistance } from './tools/path-suggest';
 import './tools/tool-gates';
 import './tools/workflow-size';
 import './settings-guard';
@@ -17,9 +14,9 @@ import { readNativeManagedPolicy } from './managed-policy-source';
 import { errorMessage } from './credential-guard';
 import { JSONC_PARSE_CACHE_MAX_BYTES, JSONC_PARSE_CACHE_MAX_ENTRIES, JSON_SYNTAX_RECOVERY_HINT, MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV, ManagedConfigError, describeJsonType, getConfigSourceName, getGlobalConfigPath, getLocalConfigPath, getProjectConfigPath, isWorldWritable, managedOverrideUntrustedAllowed, mergeManagedLayer, stripBom, stripJsoncComments, stripJsoncTrailingCommas } from './config-strip-jsonc-comments';
 import type { ConfigSource, ManagedConfigCacheEntry, McpAllowedServerEntry, StatusLineConfig, TierConfigCacheEntry } from './config-strip-jsonc-comments';
-import { CONFIG_SCHEMA_URL, PROJECT_CONFIG_ENUMS, PROJECT_CONFIG_FIELD_TYPES, configFieldTypeLabel, formatConfigValueIssues } from './config-config-diagnostic';
+import { formatConfigValueIssues } from './config-config-diagnostic';
 import type { ConfigDiagnostic, ConfigJSONSchema, ConfigSchemaProperty } from './config-config-diagnostic';
-import { CONFIG_WATCH_DEBOUNCE_MS, FLAG_SETTINGS_ENV, INTERNAL_WRITE_WINDOW_MS, configDiagnosticIdentity, configFieldTypeToSchemaNode, isSpecialFileStats, isUncConfigPath, salvageManagedConfig, validateProjectConfigValues } from './config-validate-project-config-values';
+import { CONFIG_WATCH_DEBOUNCE_MS, FLAG_SETTINGS_ENV, INTERNAL_WRITE_WINDOW_MS, salvageManagedConfig, validateProjectConfigValues } from './config-validate-project-config-values';
 import type { ActiveConfigSource, ConfigChangeListener } from './config-validate-project-config-values';
 import { CONFIG_DELETION_GRACE_MS, CONFIG_FALLBACK_POLL_MS, CONFIG_FILE_STABILITY_THRESHOLD_MS, CONFIG_MANAGED_POLL_MS, CONFIG_WATCH_RETRY_MS, configClockHooks, isWatcherPermissionError } from './config-config-service-options';
 import type { ConfigServiceOptions } from './config-config-service-options';
@@ -43,7 +40,7 @@ export type { ApplyConfigEnvResult, ConfigEnvLayers } from './config-merge-confi
 export { FAST_MODE_BETA, FORCE_ALT_SCREEN_ENV, NOTIFY_THRESHOLD_ENV, NO_ALT_SCREEN_ENV, NO_COPY_ON_SELECT_ENV, NO_PROGRESS_ENV, REDACT_THINKING_BETA, SHOW_TURN_DURATION_ENV, SPINNER_VERBS_ENV, SYNTAX_HIGHLIGHT_ENV, VERBOSE_ENV, applyConfigAnthropicBetas, applyConfigAutoCompact, applyConfigBackgroundTasks, applyConfigCopyOnSelect, applyConfigFeatureFlags, applyConfigFullscreen, applyConfigGitignore, applyConfigIdleNotifThreshold, applyConfigLanguage, applyConfigPlansDirectory, applyConfigSpinnerVerbs, applyConfigSyntaxHighlighting, applyConfigTerminalProgress, applyConfigTurnDuration, applyConfigVerbose, applyConfigWorkflowSize } from './config-apply-config-feature-flags';
 export { DEFAULT_TOOL_OUTPUT_MAX_CHARS, DEPRECATED_CONFIG_KEY_MIGRATIONS, TOOL_OUTPUT_MAX_CHARS_ENV, areUnsandboxedCommandsAllowed, findTopLevelArrayBrackets, hasAutoModeOptIn, isPrStatusFooterEnabled, isVoiceModeEnabled, migrateConfigKey, omitWhenEqualsDefault, pickCompanyAnnouncement, resolveAdditionalDirectories, resolveDefaultShell, resolveDiffTool, shouldShowClearContextOnPlanAccept, toPersistableEffort, validateBoundedIntEnvVar } from './config-validate-bounded-int-env-var';
 export type { BoundedIntOptions, BoundedIntResult, BoundedIntStatus, ConfigKeyMigration } from './config-validate-bounded-int-env-var';
-export { CONFIG_BACKUP_MIN_INTERVAL_MS, CONFIG_FILE_MODE, CONFIG_WRITE_DISPLAY_THRESHOLD, CONFIG_WRITE_TIMEOUT_MS, LOCAL_CONFIG_GITIGNORE_RULE, MAX_CONFIG_BACKUPS, PROJECT_ONBOARDING_SEEN_CAP, SKILL_USAGE_DEBOUNCE_MS, TOOL_OUTPUT_MAX_UPPER_LIMIT, UPDATE_CONFIG_REASONS, resolveToolOutputMaxChars } from './config-resolve-tool-output-max-chars';
+export { CONFIG_BACKUP_MIN_INTERVAL_MS, CONFIG_FILE_MODE, CONFIG_WRITE_DISPLAY_THRESHOLD, CONFIG_WRITE_TIMEOUT_MS, LOCAL_CONFIG_GITIGNORE_RULE, MAX_CONFIG_BACKUPS, PROJECT_ONBOARDING_SEEN_CAP, SKILL_USAGE_DEBOUNCE_MS, TOOL_OUTPUT_MAX_UPPER_LIMIT, UPDATE_CONFIG_REASONS, resolveToolOutputMaxChars, findMostRecentConfigBackup, listConfigBackups } from './config-resolve-tool-output-max-chars';
 export type { ConfigFileValidation, ResetConfigResult, UpdateConfigReason, UpdateConfigResult } from './config-resolve-tool-output-max-chars';
 import { parseJsonc, clearJsoncParseCache } from './config-parse-jsonc';
 import { fsHooks, jsonHooks } from './config-fs-hooks';
@@ -53,6 +50,28 @@ export { parseJsonc, clearJsoncParseCache } from './config-parse-jsonc';
 export { fsHooks, jsonHooks } from './config-fs-hooks';
 export { getManagedConfigPath, getManagedConfigPaths, getManagedDropInDir, isEligibleManagedDropIn, clearManagedPathCache } from './config-managed-policy-paths';
 export { loadManagedConfig, clearManagedConfigCache } from './config-managed-policy-load';
+export {
+  KNOWN_CONFIG_KEYS,
+  findUnknownConfigKeys,
+  rawConfigContainsKey,
+  detectIntendedConfigKeys,
+  suggestKnownConfigKey,
+  getConfigJSONSchema,
+} from './config-known-keys';
+import { findUnknownConfigKeys, getConfigJSONSchema } from './config-known-keys';
+export {
+  backupCorruptConfig,
+  findMostRecentBackup,
+  loadFlagSettingsConfig,
+  loadConfigFileChecked,
+  collectConfigDiagnostics,
+} from './config-load-file-checked';
+import {
+  backupCorruptConfig,
+  loadConfigFileChecked,
+  loadConfigFile,
+} from './config-load-file-checked';
+import { listConfigBackups } from './config-resolve-tool-output-max-chars';
 
 /**
  * Project-level configuration that can be stored in
@@ -1176,406 +1195,6 @@ export function loadGlobalConfig(): ProjectConfig | null {
  */
 
 /**
- * The complete set of recognized top-level `ProjectConfig` keys, derived from the two
- * validation tables above (their union is exactly the `ProjectConfig` interface, so this
- * self-updates whenever a new field is added for validation — no hand-maintained list to
- * drift). Used by {@link findUnknownConfigKeys} to surface typos. Parity: the reference
- * warns on unrecognized settings keys rather than silently ignoring them.
- */
-export const KNOWN_CONFIG_KEYS: ReadonlySet<string> = new Set<string>([
-  ...PROJECT_CONFIG_FIELD_TYPES.map(([k]) => k as string),
-  ...PROJECT_CONFIG_ENUMS.map(([k]) => k as string),
-  // Fields with a union/custom shape not expressible in the single-type table above are
-  // validated bespoke in {@link validateProjectConfigValues} but must still count as
-  // recognized keys so they never surface as a spurious unknown-key typo warning.
-  'statusLine',
-  'strictPluginOnlyCustomization',
-  // Editor-only JSON-Schema reference key (parity: the reference's `$schema` support). A
-  // config file may carry `"$schema": "<url>"` so an editor offers autocomplete /
-  // live validation of the known knobs ({@link getConfigJSONSchema}); it is meta, never
-  // an engine knob, so it is recognized (no spurious unknown-key warning) and skipped by
-  // {@link validateProjectConfigValues} (which only iterates the typed field tables).
-  '$schema',
-]);
-
-/**
- * Return the top-level keys of `config` that are NOT recognized {@link KNOWN_CONFIG_KEYS}.
- * A non-empty result signals a likely typo (e.g. `"modle"` for `"model"`) or a stale key;
- * the loader surfaces these as an advisory `unknown-key` diagnostic (the config still
- * loads — unknown keys are ignored, never fatal). Parity: the reference surfaces
- * unrecognized settings so misspellings don't silently take no effect.
- */
-export function findUnknownConfigKeys(config: ProjectConfig): string[] {
-  return Object.keys(config).filter(k => !KNOWN_CONFIG_KEYS.has(k));
-}
-
-/**
- * Best-effort detection of whether the RAW text of a config file sets `key` as a
- * top-level property — even when the file does NOT parse. A fatal syntax error makes
- * {@link loadConfigFileChecked} skip the whole file, so the structured config can no
- * longer be inspected; this operates on the bytes so a user's INTENT survives a
- * broken file. Two tiers:
- *
- *  1. If the text parses to a JSON object, the answer is exact: an own-property check.
- *  2. Otherwise (unparseable / not-an-object) fall back to a property-name scan: `key`
- *     appearing as a JSON member name (`"<key>"` followed by `:`, at the start or after
- *     a `{` / `,` / whitespace). A key that appears only inside a string VALUE does not
- *     match, keeping false positives low.
- *
- * Parity: the reference's `rawSettingsContainsKey` (detect user intent even when settings
- * validation fails — e.g. a configured `cleanupPeriodDays` must not be mistaken for the
- * default just because an unrelated key is malformed).
- */
-export function rawConfigContainsKey(raw: string, key: string): boolean {
-  if (!raw || raw.trim() === '') return false;
-  try {
-    const parsed = parseJsonc(raw);
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return Object.prototype.hasOwnProperty.call(parsed, key);
-    }
-  } catch {
-    // Unparseable — fall through to the raw property-name scan below.
-  }
-  const escaped = escapeRegExp(key);
-  return new RegExp(`(^|[{,\\s])"${escaped}"\\s*:`).test(raw);
-}
-
-/**
- * The recognized ({@link KNOWN_CONFIG_KEYS}) top-level keys the RAW text of a config
- * file appears to set, detected via {@link rawConfigContainsKey} so the result is
- * meaningful even for a file that fails to parse. Returned SORTED for a stable
- * diagnostic. Reuses the one canonical key registry (self-updating — a newly-added
- * knob is detected automatically, no parallel list). Used by {@link loadConfigFileChecked}
- * to tell the user which settings a broken file silently lost.
- */
-export function detectIntendedConfigKeys(raw: string): string[] {
-  if (!raw || raw.trim() === '') return [];
-  return [...KNOWN_CONFIG_KEYS].filter(k => rawConfigContainsKey(raw, k)).sort();
-}
-
-/**
- * Suggest the nearest recognized {@link KNOWN_CONFIG_KEYS} entry for a likely-typo
- * `key`, or `undefined` when nothing is close enough. Reuses the ONE canonical
- * edit-distance primitive ({@link levenshteinDistance}) — no parallel fuzzy matcher.
- * An exact known key gets no suggestion. Otherwise a suggestion is offered only for
- * a genuine near-miss: a case-insensitive edit distance within `min(3, max(1,
- * ceil(len/3)))` — tolerant enough for a transposition (`"modle"`→`"model"`, dist 2)
- * or a wrong case (`"StatusLine"`→`"statusLine"`, dist 0) yet capped at 3 so an
- * unrelated long key never matches. Parity: the reference's `ValidationErrorsList`
- * "did you mean" hint for an unrecognized settings key — AMI previously surfaced
- * this only for slash-command / `/config` key names, never for config-file keys.
- */
-export function suggestKnownConfigKey(key: string): string | undefined {
-  if (KNOWN_CONFIG_KEYS.has(key)) return undefined;
-  const lower = key.toLowerCase();
-  let best: string | undefined;
-  let bestDist = Infinity;
-  for (const known of KNOWN_CONFIG_KEYS) {
-    const d = levenshteinDistance(lower, known.toLowerCase());
-    if (d < bestDist) { bestDist = d; best = known; }
-  }
-  const threshold = Math.min(3, Math.max(1, Math.ceil(key.length / 3)));
-  return best !== undefined && bestDist <= threshold ? best : undefined;
-}
-
-/**
- * Generate a (draft-07) JSON Schema describing EVERY recognized {@link ProjectConfig}
- * knob, derived from the authoritative {@link PROJECT_CONFIG_FIELD_TYPES} /
- * {@link PROJECT_CONFIG_ENUMS} tables (plus the bespoke union keys in
- * {@link KNOWN_CONFIG_KEYS}) so it self-updates and never drops a key. Enum fields carry
- * their allowed values; union/custom-shape keys (`statusLine`,
- * `strictPluginOnlyCustomization`) are left permissive (no `type`) so a valid value of
- * either shape validates. Non-strict (`additionalProperties: true`) — unknown keys still
- * load (AMI never fails closed on an unrecognized config key; it warns). Parity: the reference
- * Code's `generateSettingsJSONSchema()`. Surfaced via `ami --introspect`.
- */
-export function getConfigJSONSchema(): ConfigJSONSchema {
-  const properties: Record<string, ConfigSchemaProperty> = {};
-
-  // Deterministic order: sort each source set so the emitted schema is stable across runs.
-  for (const [key, type] of [...PROJECT_CONFIG_FIELD_TYPES].sort((a, b) => (a[0] as string).localeCompare(b[0] as string))) {
-    const node = configFieldTypeToSchemaNode(type);
-    node.description = `Config key "${key as string}" (${configFieldTypeLabel(type)}).`;
-    properties[key as string] = node;
-  }
-  for (const [key, allowed] of [...PROJECT_CONFIG_ENUMS].sort((a, b) => (a[0] as string).localeCompare(b[0] as string))) {
-    properties[key as string] = {
-      type: 'string',
-      enum: [...allowed],
-      description: `Config key "${key as string}" — one of ${allowed.map(v => `"${v}"`).join(', ')}.`,
-    };
-  }
-  // Union/custom-shape recognized keys that have no single-type table entry are left
-  // permissive (no `type`) so both of their accepted shapes validate — the `$schema`
-  // reference key is editor-only meta, not a knob, and is intentionally omitted.
-  for (const key of [...KNOWN_CONFIG_KEYS].sort()) {
-    if (key === '$schema' || properties[key]) continue;
-    properties[key] = { description: `Config key "${key}" (union/custom shape — value validated at load).` };
-  }
-
-  return {
-    $schema: 'http://json-schema.org/draft-07/schema#',
-    $id: CONFIG_SCHEMA_URL,
-    title: 'AMI project configuration (.ami/config.json)',
-    type: 'object',
-    properties,
-    additionalProperties: true,
-  };
-}
-
-/**
- * Back up a corrupt config file so the user's content is never silently lost.
- * Returns the backup path (a fresh one, or an existing byte-identical one), or
- * null if the backup itself failed.
- *
- * CONTENT-DEDUP: a corrupt config is commonly re-read many times in one session
- * (the project/local/global waterfall, repeated `/doctor` sweeps, a watcher echo),
- * and each read would otherwise spawn another `.corrupt-<ts>` quarantine copy of
- * the SAME broken bytes — a backup storm. Before writing, the existing
- * `<file>.corrupt-*` quarantines are scanned; when one already holds byte-identical
- * content, that existing path is returned and NO new file is written. Parity:
- * the reference's corrupted-config quarantine skips the copy when an existing
- * corrupted backup is byte-identical (content dedup).
- */
-export function backupCorruptConfig(configPath: string, content: string): string | null {
-  try {
-    // Dedup against an existing quarantine of the identical broken bytes.
-    const existing = findIdenticalCorruptBackup(configPath, content);
-    if (existing) return existing;
-    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const backupPath = `${configPath}.corrupt-${stamp}`;
-    fsHooks.writeFileSync(backupPath, content, 'utf-8');
-    return backupPath;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * The newest existing `<file>.corrupt-*` quarantine whose on-disk bytes are
- * IDENTICAL to `content`, or null when none match. Used by
- * {@link backupCorruptConfig} to avoid re-quarantining the same broken file.
- */
-function findIdenticalCorruptBackup(configPath: string, content: string): string | null {
-  try {
-    const dir = path.dirname(configPath);
-    const base = path.basename(configPath);
-    const candidates = (fsHooks.readdirSync(dir) as string[])
-      .filter(e => e.startsWith(`${base}.corrupt-`))
-      .sort()
-      .reverse();
-    for (const name of candidates) {
-      const full = path.join(dir, name);
-      try {
-        if ((fsHooks.readFileSync(full, 'utf-8') as string) === content) return full;
-      } catch { /* unreadable candidate — skip it */ }
-    }
-  } catch { /* unreadable dir — fall through to a fresh write */ }
-  return null;
-}
-
-/**
- * Find the most recent `<config>.corrupt-*` backup next to `configPath`, or null.
- * Timestamps are ISO-8601 (`-`-escaped), so lexical sort is chronological.
- */
-export function findMostRecentBackup(configPath: string): string | null {
-  try {
-    const dir = path.dirname(configPath);
-    const base = path.basename(configPath);
-    const backups = (fsHooks.readdirSync(dir) as string[])
-      .filter(e => e.startsWith(`${base}.corrupt-`))
-      .sort();
-    if (backups.length === 0) return null;
-    return path.join(dir, backups[backups.length - 1]!);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Load the `--settings <file>` flag-tier config (parity: the reference's `flagSettings`
- * SETTING_SOURCES layer), from the absolute path bridged onto {@link
- * FLAG_SETTINGS_ENV}. The flag file layers ABOVE local/project/user and BELOW
- * managed policy (see {@link mergeConfigs}). Returns null when unset/blank or the
- * file is absent/corrupt — a bad flag file never crashes startup; managed-only
- * keys it carries are ignored (the merge omits them). Reuses the canonical
- * {@link loadConfigFileChecked} loader (no parallel parse path).
- */
-export function loadFlagSettingsConfig(env: NodeJS.ProcessEnv = process.env): ProjectConfig | null {
-  const raw = env[FLAG_SETTINGS_ENV];
-  if (!raw || raw.trim() === '') return null;
-  return loadConfigFileChecked(raw.trim()).config;
-}
-
-/**
- * Load a config file, distinguishing three outcomes:
- *  - file absent / unreadable → `{ config: null }` (no diagnostic);
- *  - present but corrupt (bad JSON / not an object) → `{ config: null, diagnostic }`,
- *    and the corrupt file is backed up so it is not lost;
- *  - valid → `{ config }`.
- */
-export function loadConfigFileChecked(configPath: string): { config: ProjectConfig | null; diagnostic?: ConfigDiagnostic } {
-  let raw: string;
-  // Path-safety guard (parity: the reference's safeResolvePath): refuse a UNC path before any
-  // filesystem access (it would force a network round-trip), and skip a special file
-  // (FIFO/socket/device) whose `readFileSync` could BLOCK forever on a FIFO. Both are
-  // treated as "no config here" — a config is always a regular local file.
-  if (isUncConfigPath(configPath)) return { config: null };
-  try {
-    const st = fsHooks.statSync(configPath);
-    if (isSpecialFileStats(st)) return { config: null };
-  } catch {
-    // Absent / broken symlink / not inspectable — fall through to the normal
-    // existsSync+read path below, which resolves it to a plain absent/unreadable result.
-  }
-  try {
-    if (!fsHooks.existsSync(configPath)) return { config: null };
-    raw = fsHooks.readFileSync(configPath, 'utf-8') as string;
-  } catch (err) {
-    // ENOENT (missing file / broken symlink) and ENOTDIR (a path component is not a
-    // directory) genuinely mean "no config here" — expected, not a problem, so they
-    // resolve to a plain absent result with no diagnostic. Any OTHER read error
-    // (EACCES permissions, EIO) means the file is PRESENT but could not be read;
-    // surfacing that as an `unreadable` diagnostic stops a real-but-unreadable config
-    // from being silently mistaken for "no config" (which would let a lower/empty
-    // layer quietly take effect). Parity: the reference's handleFileSystemError — ENOENT is
-    // a debug-level non-event, every other code is a tracked error. Classify via the
-    // canonical {@link getErrnoCode} accessor (core/src/utils/errno.ts) — the single
-    // source for the `err.code` cast — rather than an ad-hoc inline cast, so every fs
-    // catch block agrees on how an errno is read.
-    const code = getErrnoCode(err);
-    if (code === 'ENOENT' || code === 'ENOTDIR') return { config: null };
-    const message = errorMessage(err);
-    coreLog('config', `unreadable config at ${configPath}: ${message}`);
-    return { config: null, diagnostic: { path: configPath, kind: 'unreadable', message } };
-  }
-  // Parse via the canonical JSONC pipeline (BOM strip + comment strip + trailing-comma
-  // tolerance + memoized JSON.parse). The ORIGINAL bytes are retained in `raw` so a
-  // corrupt-file backup preserves exactly what was on disk.
-  let parsed: unknown;
-  try {
-    parsed = parseJsonc(raw);
-  } catch (err) {
-    const backupPath = backupCorruptConfig(configPath, raw) ?? undefined;
-    // Append actionable recovery guidance so the user learns HOW to fix the malformed
-    // file, not merely that the parse failed (parity: the reference's JSON syntax-error tip).
-    const message = `${errorMessage(err)}. ${JSON_SYNTAX_RECOVERY_HINT}`;
-    // Point the user at the most recent known-GOOD pre-write snapshot (`.backup-*`),
-    // if any, with a copy-pasteable restore command (parity: the reference's `cp` restore
-    // hint). Distinct from `backupPath`, which quarantines the CORRUPT bytes.
-    const good = findMostRecentConfigBackup(configPath);
-    const restoreHint = good ? `cp "${good}" "${configPath}"` : undefined;
-    // The whole file is skipped — surface which recognized knobs the user was trying to
-    // set so a security-bearing setting (e.g. safeMode) doesn't silently fail open.
-    const intendedKeys = detectIntendedConfigKeys(raw);
-    coreLog('config', `corrupt config at ${configPath}: ${message}${backupPath ? ` (backed up to ${backupPath})` : ''}${restoreHint ? ` [restore: ${restoreHint}]` : ''}${intendedKeys.length > 0 ? ` [lost: ${intendedKeys.join(', ')}]` : ''}`);
-    return { config: null, diagnostic: { path: configPath, kind: 'parse-error', message, backupPath, restoreHint, ...(intendedKeys.length > 0 ? { intendedKeys } : {}) } };
-  }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    const message = `Expected a JSON object, got ${describeJsonType(parsed)}`;
-    // A non-object root is skipped entirely too — report the keys it tried to set.
-    const intendedKeys = detectIntendedConfigKeys(raw);
-    coreLog('config', `invalid config at ${configPath}: ${message}${intendedKeys.length > 0 ? ` [lost: ${intendedKeys.join(', ')}]` : ''}`);
-    return { config: null, diagnostic: { path: configPath, kind: 'not-object', message, ...(intendedKeys.length > 0 ? { intendedKeys } : {}) } };
-  }
-  const config = parsed as ProjectConfig;
-  // The file is a valid JSON object, but individual VALUES may still be invalid
-  // (bad enum, out-of-range number). Surface those per-field rather than silently
-  // accepting them — the valid parts still load (validation is advisory).
-  const issues = validateProjectConfigValues(config);
-  if (issues.length > 0) {
-    const message = `${issues.length} invalid config value(s): ${formatConfigValueIssues(issues)}`;
-    coreLog('config', `invalid value(s) in ${configPath}: ${message}`);
-    return { config, diagnostic: { path: configPath, kind: 'invalid-value', message, issues } };
-  }
-  // The file is a valid JSON object with valid values, but may still carry
-  // unrecognized top-level keys (a typo like "modle", or a stale key). Surface those
-  // as an advisory `unknown-key` diagnostic so misspellings don't silently take no
-  // effect — the config still loads (unknown keys are ignored, never fatal). Parity:
-  // the reference warns on unrecognized settings keys.
-  const unknownKeys = findUnknownConfigKeys(config);
-  if (unknownKeys.length > 0) {
-    // Attach a "did you mean X?" near-match suggestion per unknown key so a typo
-    // (e.g. "modle") is self-correctable, not merely flagged. Parity: the reference's
-    // ValidationErrorsList actionable-fix suggestion for an unrecognized key.
-    const described = unknownKeys.map(k => {
-      const suggestion = suggestKnownConfigKey(k);
-      return suggestion ? `${k} (did you mean "${suggestion}"?)` : k;
-    });
-    const message = `${unknownKeys.length} unknown config key(s): ${described.join(', ')}`;
-    coreLog('config', `unknown key(s) in ${configPath}: ${message}`);
-    return { config, diagnostic: { path: configPath, kind: 'unknown-key', message, unknownKeys } };
-  }
-  coreLog('config', `loaded ${configPath}`);
-  return { config };
-}
-
-function loadConfigFile(configPath: string): ProjectConfig | null {
-  return loadConfigFileChecked(configPath).config;
-}
-
-/**
- * Collect config diagnostics across every config tier under `cwd` (project,
- * local, global). A missing file is not a diagnostic; a corrupt one is, with a
- * pointer to its backup (fresh or most-recent) so the user can recover it.
- *
- * Multi-source dedup (parity: the reference's loadSettingsFromDisk seenFiles/seenErrors):
- * two tiers can resolve to the SAME physical file — most commonly when AMI is run
- * from the home directory, where the `project` path (`<cwd>/.ami/config.json`) and
- * the `global` path (`<home>/.ami/config.json`) are one and the same. Each resolved
- * path is therefore loaded/diagnosed at most ONCE (first tier wins), and an identical
- * diagnostic arriving from an overlapping source is suppressed by identity — so a
- * single broken file is never reported twice.
- */
-export function collectConfigDiagnostics(cwd: string): ConfigDiagnostic[] {
-  const home = process.env.HOME || process.env.USERPROFILE || '';
-  // Each probed path is tagged with its config LAYER so a diagnostic names its
-  // provenance ("project" / "project, gitignored" / "user") rather than leaving the
-  // user to infer it from a bare path. Parity: the reference's per-source settings validation.
-  const paths: Array<{ path: string; source: ConfigSource }> = [
-    { path: path.join(cwd, '.ami', 'config.json'), source: 'project' },
-    { path: path.join(cwd, '.ami', 'config.local.json'), source: 'local' },
-    ...(home ? [{ path: path.join(home, '.ami', 'config.json'), source: 'global' as const }] : []),
-  ];
-  const diagnostics: ConfigDiagnostic[] = [];
-  // Dedup by RESOLVED absolute path (same file reached via two tiers is parsed once)
-  // and by diagnostic IDENTITY (the exact same problem is never surfaced twice).
-  const seenFiles = new Set<string>();
-  const seenErrors = new Set<string>();
-  const pushUnique = (d: ConfigDiagnostic): void => {
-    const id = configDiagnosticIdentity(d);
-    if (seenErrors.has(id)) return;
-    seenErrors.add(id);
-    diagnostics.push(d);
-  };
-  for (const { path: p, source } of paths) {
-    const resolved = path.resolve(p);
-    if (seenFiles.has(resolved)) continue;
-    seenFiles.add(resolved);
-    const { diagnostic } = loadConfigFileChecked(p);
-    if (diagnostic) {
-      pushUnique({ ...diagnostic, source, sourceName: getConfigSourceName(source), backupPath: diagnostic.backupPath ?? findMostRecentBackup(p) ?? undefined });
-    }
-  }
-  // Managed/enterprise tier (fail-open VISIBILITY): a broken managed policy fails
-  // CLOSED at load (an untrusted source — symlink redirect / world-writable file —
-  // an unreadable file, a JSON syntax error, or a non-object payload all throw
-  // {@link ManagedConfigError}), so it is normally invisible to /doctor. Surface it
-  // HERE alongside the user/project/local diagnostics so an invalid security-bearing
-  // policy file is reported across EVERY source, never silently ignored. Parity:
-  // the reference's buildInstallationHealthDiagnostics aggregating invalid settings across
-  // managed + user + project + local. A clean/absent managed policy adds nothing.
-  try {
-    loadManagedConfig();
-  } catch (err) {
-    if (err instanceof ManagedConfigError) {
-      pushUnique({ path: getManagedConfigPath(), kind: 'unreadable', message: err.message, source: 'managed', sourceName: getConfigSourceName('managed') });
-    }
-  }
-  return diagnostics;
-}
-
-/**
  * Enumerate the FILE-based config tiers in precedence order (HIGHEST first) with each
  * tier's resolved path and whether it is ACTIVELY contributing to the effective config.
  *
@@ -2591,32 +2210,6 @@ export function validateConfigFileContent(content: string): ConfigFileValidation
   const issues = validateProjectConfigValues(config);
   const unknownKeys = findUnknownConfigKeys(config);
   return { valid: issues.length === 0 && unknownKeys.length === 0, issues, unknownKeys, schema };
-}
-
-/** All `<file>.backup-*` snapshots beside `filePath`, newest (largest ts) first. */
-function listConfigBackups(filePath: string): string[] {
-  try {
-    const dir = path.dirname(filePath);
-    const base = path.basename(filePath);
-    return (fsHooks.readdirSync(dir) as string[])
-      .filter(e => e.startsWith(`${base}${CONFIG_BACKUP_INFIX}`))
-      .map(e => path.join(dir, e))
-      .sort((a, b) => (backupTimestamp(b) ?? 0) - (backupTimestamp(a) ?? 0));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * The most recent known-GOOD pre-write snapshot (`<file>.backup-<ms>`) beside
- * `filePath`, or null when none exists. These snapshots are written by
- * {@link backupConfigBeforeWrite} before every overwrite, so the newest one is
- * the last byte-valid config AMI persisted — the right source to restore over a
- * corrupt file. Distinct from {@link findMostRecentBackup}, which finds the
- * `.corrupt-*` QUARANTINE of a broken file (not a restore source).
- */
-export function findMostRecentConfigBackup(filePath: string): string | null {
-  return listConfigBackups(filePath)[0] ?? null;
 }
 
 /**

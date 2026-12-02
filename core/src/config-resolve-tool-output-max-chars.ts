@@ -1,5 +1,7 @@
 // Split from config.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import * as path from 'path';
 import type { ConfigValueIssue } from './config-strip-jsonc-comments';
+import { fsHooks } from './config-fs-hooks';
 import type { ConfigDiagnostic, ConfigJSONSchema } from './config-config-diagnostic';
 import { DEFAULT_TOOL_OUTPUT_MAX_CHARS, TOOL_OUTPUT_MAX_CHARS_ENV, validateBoundedIntEnvVar } from './config-validate-bounded-int-env-var';
 import type { ProjectConfig } from './config';
@@ -87,6 +89,31 @@ export function backupTimestamp(backupPath: string): number | null {
   if (idx < 0) return null;
   const n = Number(backupPath.slice(idx + CONFIG_BACKUP_INFIX.length));
   return Number.isFinite(n) ? n : null;
+}
+
+/** All `<file>.backup-*` snapshots beside `filePath`, newest (largest ts) first. */
+export function listConfigBackups(filePath: string): string[] {
+  try {
+    const dir = path.dirname(filePath);
+    const base = path.basename(filePath);
+    return (fsHooks.readdirSync(dir) as string[])
+      .filter(e => e.startsWith(`${base}${CONFIG_BACKUP_INFIX}`))
+      .map(e => path.join(dir, e))
+      .sort((a, b) => (backupTimestamp(b) ?? 0) - (backupTimestamp(a) ?? 0));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The most recent known-GOOD pre-write snapshot (`<file>.backup-<ms>`) beside
+ * `filePath`, or null when none exists. These snapshots are written by
+ * {@link backupConfigBeforeWrite} before every overwrite, so the newest one is
+ * the last byte-valid config AMI persisted — the right source to restore over a
+ * corrupt file. Distinct from corrupt `.corrupt-*` quarantines (not a restore source).
+ */
+export function findMostRecentConfigBackup(filePath: string): string | null {
+  return listConfigBackups(filePath)[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------
