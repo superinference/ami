@@ -46,7 +46,7 @@ describe('stream keep-alive and liveness', () => {
     assert.equal(pings, 0);
     client._state = 'ready';
     client.transport = 'http';
-    client.httpStreamClosed = false;
+    (client as unknown as { httpGetStream: { prepareForNewSession: () => void } }).httpGetStream.prepareForNewSession();
     client.httpStreamLastDataActivity = 0;
     mock.timers.tick(1000);
     assert.equal(pings, 1);

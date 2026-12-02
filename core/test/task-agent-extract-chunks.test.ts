@@ -2,11 +2,11 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { AGENT_MODES, ALL_AGENT_DISALLOWED_TOOLS } from '../src/tools/task-agent-tool-allowlists';
 import { filterToolsForAgent, setupIsolatedWorktree } from '../src/tools/task-agent-spawn-guards';
+import { resolveCoreSrcSubdir } from './resolve-core-src-path';
 
-const toolsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/tools');
+const toolsDir = resolveCoreSrcSubdir('tools');
 
 describe('task.ts hand-extracted chunks', () => {
   it('exports mode policy from task-agent-tool-allowlists', () => {

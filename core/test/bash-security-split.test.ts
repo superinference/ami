@@ -6,9 +6,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { resolveCoreSrcSubdir } from './resolve-core-src-path';
 
 const LIMIT = 1000;
-const TOOLS = path.resolve(import.meta.dirname, '../src/tools');
+const TOOLS = resolveCoreSrcSubdir('tools');
 
 describe('bash-security module split', () => {
   it('barrel file is under the file-size gate (not baselined)', () => {

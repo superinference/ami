@@ -1319,6 +1319,10 @@ export class McpClient extends EventEmitter {
     return this.httpGetStream.isClosed;
   }
 
+  private set httpStreamClosed(closed: boolean) {
+    if (!closed) this.httpGetStream.prepareForNewSession();
+  }
+
   private get httpStreamReq(): { destroy: () => void } | null {
     return this.httpGetStream.activeRequest;
   }
