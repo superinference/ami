@@ -14,6 +14,7 @@ export { applyCaBundleFanout, applyProxyFanout, buildBashInputSchema, detectBloc
 export { diagnoseError, formatDuration, interpretExitCode, normalizeBaseCommand, truncateBashText } from './bash-interpret-exit-code';
 export {
   BASH_MAX_OUTPUT_UPPER_LIMIT,
+  SENSITIVE_ENV_SET,
   _resetPythonShimCache,
   buildSubprocessEnv,
   describeSubprocessEnvIsolation,

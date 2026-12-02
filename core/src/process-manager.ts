@@ -141,6 +141,16 @@ export class ProcessManager extends EventEmitter {
     fs.mkdirSync(this.tasksDir, { recursive: true });
   }
 
+  /** Test/coverage seam: delegates to the extracted safe-write helper. */
+  private safeWrite(fd: number, buf: Buffer): boolean {
+    return safeWriteTaskOutput(fd, buf);
+  }
+
+  /** Test/coverage seam: delegates to the extracted child-stream teardown helper. */
+  private destroyStreams(proc: child_process.ChildProcess): void {
+    destroyChildProcessStreams(proc);
+  }
+
   /**
    * FUNCTIONAL (parity): true when the number of currently-running tasks has
    * reached `maxBackgroundProcesses`, i.e. a further spawn() would be rejected.
@@ -612,7 +622,7 @@ export class ProcessManager extends EventEmitter {
       // EBADF errors. When the process is killed, the OS closes the child end
       // of the pipes. If the parent-side streams are still reading, Node.js
       // can throw EBADF when it tries to close the now-invalid fds.
-      destroyChildProcessStreams(entry.proc);
+      this.destroyStreams(entry.proc);
 
       // Robust process-TREE kill (parity with the reference's ShellCommand #doKill →
       // treeKill). A bare process-group signal (`process.kill(-pid)`) misses a
