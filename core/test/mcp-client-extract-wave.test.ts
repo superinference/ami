@@ -11,6 +11,11 @@ import {
 import { dispatchMcpServerNotification } from '../src/mcp/client-mcp-dispatch-notification';
 import { handleMcpServerElicitation } from '../src/mcp/client-mcp-server-inbound-requests';
 import type { McpNotificationDispatchHost } from '../src/mcp/client-mcp-dispatch-notification';
+import { computeMcpReconnectDelayMs, McpReconnectBackoffSleep } from '../src/mcp/mcp-client-reconnect-timing';
+import {
+  appendMcpStderrTailLines,
+  formatMcpRequestTimeoutMessage,
+} from '../src/mcp/mcp-client-request-helpers';
 
 describe('mcp client extract wave', () => {
   it('boundMcpResponse truncates over-budget UTF-8 safely', () => {
@@ -68,5 +73,23 @@ describe('mcp client extract wave', () => {
       params: { message: 'hi', requestedSchema: {} },
     });
     assert.equal(elicitCalls, 1);
+  });
+
+  it('reconnect timing helpers are bounded and wakeable', async () => {
+    const delay = computeMcpReconnectDelayMs(0);
+    assert.ok(delay >= 0);
+    const sleeper = new McpReconnectBackoffSleep();
+    const done = sleeper.sleep(60_000);
+    sleeper.wakeEarly();
+    await done;
+  });
+
+  it('request helper formats tool timeouts and trims stderr tail', () => {
+    const msg = formatMcpRequestTimeoutMessage('tools/call', { name: 'x' }, 5000, 'srv');
+    assert.match(msg, /srv/);
+    assert.match(msg, /5s/);
+    const tail: string[] = [];
+    appendMcpStderrTailLines(tail, 'a\n\nb\nc', 2);
+    assert.deepEqual(tail, ['b', 'c']);
   });
 });

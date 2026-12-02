@@ -10,9 +10,18 @@ import '../utils/mtls';
 import type { InProcessTransport } from './in-process-transport';
 import { MCP_CHANNEL_CAPABILITY, MCP_CHANNEL_PERMISSION_CAPABILITY, MCP_MAX_PAGES, MCP_PROTOCOL_VERSION, MCP_WS_OPEN, getMcpConnectTimeout, getMcpHttpKeepaliveIntervalMs, getMcpToolHeartbeatIntervalMs, getMcpUserAgent, getMcpWsKeepaliveIntervalMs, isMcpWsKeepaliveSuppressed, resolveMcpWebSocketTlsOptions } from './client-mcp-elicitation-request';
 import type { McpCompletionRef, McpCompletionResult, McpElicitationRequest, McpElicitationResult, McpLogLevel, McpLogMessage, McpPrompt, McpResource, McpResourceTemplate, McpSamplingRequest, McpSamplingResult, McpToolSchema, McpTransport, McpWebSocketFactory, McpWebSocketLike } from './client-mcp-elicitation-request';
-import { HTTP_STREAM_LIVENESS_TIMEOUT_MS, HTTP_STREAM_RECONNECT_BASE_MS, HTTP_STREAM_RECONNECT_GIVE_UP_MS, HTTP_STREAM_RECONNECT_MAX_MS, HTTP_STREAM_SEEN_SEQ_CAP, HTTP_STREAM_SEEN_SEQ_PRUNE_MARGIN, MAX_MCP_URL_ELICITATION_RETRIES, MCP_STDERR_TAIL_LINES, MCP_URL_ELICITATION_REQUIRED_CODE, McpAuthError, McpRpcError, McpSessionExpiredError, RECONNECT_JITTER_FRAC, extractUrlElicitations, is403RevokedToken, isValidJsonRpcMessage } from './client-validate-mcp-notification-params';
+import { HTTP_STREAM_LIVENESS_TIMEOUT_MS, HTTP_STREAM_RECONNECT_GIVE_UP_MS, MAX_MCP_URL_ELICITATION_RETRIES, MCP_URL_ELICITATION_REQUIRED_CODE, McpAuthError, McpRpcError, McpSessionExpiredError, extractUrlElicitations, is403RevokedToken, isValidJsonRpcMessage } from './client-validate-mcp-notification-params';
 import { isTransientConnectError } from './manager-mcp-policy-compile';
-import { MCP_MAX_STDIO_BUFFER, PERMANENT_HTTP_STREAM_CODES } from './client-bound-mcp-response';
+import { MCP_MAX_STDIO_BUFFER } from './client-bound-mcp-response';
+import { McpHttpGetStream } from './mcp-client-http-get-stream';
+import { connectMcpViaSse } from './mcp-client-connect-sse';
+import { computeMcpReconnectDelayMs, McpReconnectBackoffSleep } from './mcp-client-reconnect-timing';
+import {
+  appendMcpStderrTailLines,
+  buildMcpStreamHeaders,
+  formatMcpRequestTimeoutMessage,
+  postMcpHttpServerResponse,
+} from './mcp-client-request-helpers';
 import { classifyMcpTerminalError, formatMcpStdioExitMessage, gracefulShutdownStdioChild, isMcpConnectionClosedError, isMcpSessionExpiredBody } from './client-mcp-terminal-error';
 import { dispatchMcpServerNotification, type McpNotificationDispatchHost } from './client-mcp-dispatch-notification';
 import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, McpClientState, McpPromptMessage, McpTerminalError, McpUrlElicitation } from './client-validate-mcp-notification-params';
@@ -104,8 +113,8 @@ export class McpClient extends EventEmitter {
    * Parity with the reference's wakePollLoop cancelling an in-flight at-capacity
    * sleep so a queued fault/reconnect can proceed at once (bridge/bridgeDebug.ts).
    */
-  private reconnectSleepWake: (() => void) | null = null;
-  private reconnectSleepTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly reconnectSleep = new McpReconnectBackoffSleep();
+  private readonly httpGetStream: McpHttpGetStream;
   private hasTriggeredClose = false;
   private connectionStartTime: number | null = null;
   /** Rolling tail of the last {@link MCP_STDERR_TAIL_LINES} stdio-server stderr lines. */
@@ -120,27 +129,8 @@ export class McpClient extends EventEmitter {
   // --- Streamable-HTTP server→client GET SSE stream state -------------------
   /** Session id returned by the server (Mcp-Session-Id), echoed on later calls. */
   private httpSessionId: string | null = null;
-  /** The in-flight GET stream request, so disconnect can tear it down. */
-  private httpStreamReq: { destroy: () => void } | null = null;
-  /** Partial SSE buffer for the GET stream (events split on a blank line). */
-  private httpStreamBuffer = '';
-  /** A trailing CR held back across SSE chunks: it may be the CR of a CRLF split at
-   *  a chunk boundary, so it is resolved against the next chunk's first byte instead
-   *  of re-normalizing the whole accumulated buffer each chunk (see processHttpStreamBuffer). */
-  private httpStreamCarryCr = false;
-  /** Set when the stream was closed intentionally (disconnect) — stops reconnect. */
-  private httpStreamClosed = false;
-  private httpStreamReconnectAttempts = 0;
-  /** Timestamp (ms) of the first failure in the current run of consecutive GET-stream failures; null while connected. */
-  private httpStreamReconnectStartTime: number | null = null;
-  /** Per-chunk liveness timer; fires if the GET stream goes silent past {@link httpStreamLivenessTimeout}. */
-  private httpStreamLivenessTimer: ReturnType<typeof setTimeout> | null = null;
   /** Idle budget (ms) for the GET stream before it is treated as half-open and reconnected. */
   private readonly httpStreamLivenessTimeout: number;
-  /** High-water mark of SSE `id:` sequence numbers seen on the GET stream (for Last-Event-ID / from_sequence_num resumption). */
-  private httpStreamLastSequenceNum = 0;
-  /** Recently-seen SSE sequence numbers, for duplicate-frame detection across a resume/replay. */
-  private httpStreamSeenSequenceNums = new Set<number>();
   /**
    * Wall-clock (ms) of the last DATA frame on the Streamable-HTTP transport — an
    * inbound SSE chunk OR an outbound POST ({@link sendHttpRequest}). Drives the
@@ -239,6 +229,16 @@ export class McpClient extends EventEmitter {
       get onElicitation() { return self.onElicitation; },
       get onSampling() { return self.onSampling; },
     };
+    this.httpGetStream = new McpHttpGetStream({
+      getTransport: () => self.transport,
+      getSseUrl: () => self.sseUrl,
+      getClientState: () => self._state,
+      getLivenessTimeoutMs: () => self.httpStreamLivenessTimeout,
+      buildStreamHeaders: (accept) => self.buildStreamHeaders(accept),
+      routeMessage: (msg) => self.routeMessage(msg),
+      emit: (event, ...args) => self.emit(event, ...args),
+      onInboundDataActivity: () => { self.httpStreamLastDataActivity = Date.now(); },
+    });
   }
 
   /**
@@ -534,7 +534,7 @@ export class McpClient extends EventEmitter {
     if (isMcpWsKeepaliveSuppressed()) return;
     const interval = this.httpKeepaliveInterval;
     const timer = setInterval(() => {
-      if (this._state !== 'ready' || this.transport !== 'http' || this.httpStreamClosed) return;
+      if (this._state !== 'ready' || this.transport !== 'http' || this.httpGetStream.isClosed) return;
       const idleMs = Date.now() - this.httpStreamLastDataActivity;
       // Real traffic within the interval already kept the path warm — skip.
       if (idleMs < interval) return;
@@ -628,88 +628,25 @@ export class McpClient extends EventEmitter {
 
   async connectSSE(url: string): Promise<void> {
     if (this._state === 'ready') return;
-    this._state = 'connecting';
     this.transport = 'sse';
     this.sseUrl = url;
     this.hasTriggeredClose = false;
-
-    const http = url.startsWith('https') ? require('https') : require('http');
-    const urlObj = new URL(url);
-
-    const initBody = JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'initialize',
-      params: {
-        protocolVersion: MCP_PROTOCOL_VERSION,
-        capabilities: this.buildClientCapabilities(),
-        clientInfo: AMI_CLIENT_INFO,
+    return connectMcpViaSse(url, {
+      getState: () => this._state,
+      setState: (s) => { this._state = s; },
+      getConnectTimeout: () => this.connectTimeout,
+      getRequestTimeout: () => this.requestTimeout,
+      getHeaders: () => this.headers,
+      buildClientCapabilities: () => this.buildClientCapabilities(),
+      classifyError: (err) => this.classifyError(err),
+      emit: (event, ...args) => this.emit(event, ...args),
+      onInitializeSuccess: (result) => {
+        this._serverInfo = result.serverInfo ?? { name: 'unknown', version: '0.0.0' };
+        this._serverCapabilities = result.capabilities ?? {};
+        this._protocolVersion = result.protocolVersion ?? MCP_PROTOCOL_VERSION;
+        this._instructions = typeof result.instructions === 'string' ? result.instructions : null;
+        this.connectionStartTime = Date.now();
       },
-    });
-
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        req.destroy();
-        this._state = 'error';
-        reject(new Error(`MCP SSE connection timed out after ${this.connectTimeout}ms`));
-      }, this.connectTimeout);
-      timer.unref?.();
-
-      const req = http.request(urlObj, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json, text/event-stream',
-          'User-Agent': getMcpUserAgent(),
-          ...this.headers,
-        },
-        timeout: this.requestTimeout,
-      }, (res: any) => {
-        const statusCode = res.statusCode;
-        let body = '';
-        res.on('data', (d: Buffer) => body += d);
-        res.on('end', () => {
-          clearTimeout(timer);
-          if (statusCode === 404 && isMcpSessionExpiredBody(body)) {
-            this._state = 'error';
-            reject(new McpSessionExpiredError());
-            return;
-          }
-          try {
-            const result = JSON.parse(body);
-            if (result.error) {
-              if (result.error.code === -32001) {
-                this._state = 'error';
-                reject(new McpSessionExpiredError());
-                return;
-              }
-              this._state = 'error';
-              reject(new Error(`MCP SSE init error ${result.error.code}: ${result.error.message}`));
-              return;
-            }
-            this._serverInfo = result.result?.serverInfo ?? { name: 'unknown', version: '0.0.0' };
-            this._serverCapabilities = result.result?.capabilities ?? {};
-            this._protocolVersion = result.result?.protocolVersion ?? MCP_PROTOCOL_VERSION;
-            this._instructions = typeof result.result?.instructions === 'string' ? result.result.instructions : null;
-            this.connectionStartTime = Date.now();
-            this._state = 'ready';
-            this.emit('ready');
-            resolve();
-          } catch {
-            this._state = 'error';
-            reject(new Error('Invalid SSE init response'));
-          }
-        });
-      });
-      req.on('error', (err: Error) => {
-        clearTimeout(timer);
-        const classified = this.classifyError(err);
-        this._state = 'error';
-        this.emit('terminal-error', classified);
-        reject(err);
-      });
-      req.write(initBody);
-      req.end();
     });
   }
 
@@ -740,8 +677,7 @@ export class McpClient extends EventEmitter {
     // Streamable-HTTP: open the server→client GET SSE stream so the server can
     // push notifications and requests (sampling, elicitation, progress, roots).
     // Best-effort — a server that declines (405) leaves us on the POST-only path.
-    this.httpStreamClosed = false;
-    this.httpStreamReconnectAttempts = 0;
+    this.httpGetStream.prepareForNewSession();
     this.openHttpStream().catch(() => { /* POST path remains fully usable */ });
 
     // Proactively keep the (possibly proxied) connection warm: an application-level
@@ -983,7 +919,7 @@ export class McpClient extends EventEmitter {
     this.reconnectAborted = false;
     const startTime = Date.now();
     while (this.reconnectAttempts < this.maxReconnectAttempts) {
-      await this.reconnectBackoffSleep(this.reconnectDelay(this.reconnectAttempts));
+      await this.reconnectSleep.sleep(computeMcpReconnectDelayMs(this.reconnectAttempts));
       // A disconnect()/stopServer landed while we were sleeping — abort gracefully
       // instead of continuing to retry a server the caller no longer wants.
       if (this.reconnectAborted) return;
@@ -1105,7 +1041,7 @@ export class McpClient extends EventEmitter {
       this.reconnectAborted = true;
       // Wake an in-flight backoff sleep so the loop sees the abort at once instead
       // of waiting out the remaining (up to 30s) delay.
-      this.wakeReconnectSleep();
+      this.reconnectSleep.wakeEarly();
     }
     this._resources = [];
     if (this.hasTriggeredClose && !this.process) return;
@@ -1345,311 +1281,65 @@ export class McpClient extends EventEmitter {
     });
   }
 
-  /**
-   * Streamable-HTTP server→client channel (MCP spec): after initialization open a
-   * long-lived GET with `Accept: text/event-stream` (carrying the negotiated
-   * protocol version + any `Mcp-Session-Id`) so the server can push JSON-RPC
-   * notifications and requests (sampling, elicitation, progress, roots). Incoming
-   * messages route through the SAME dispatcher the stdio/sse transports use, and
-   * server→client requests are answered via respondToServerRequest. A server that
-   * does not offer the stream replies 405 (Method Not Allowed) — we then degrade
-   * to POST-only without erroring. An unexpected close reconnects with bounded
-   * exponential backoff (mirroring the client's reconnect policy).
-   */
   private async openHttpStream(): Promise<void> {
-    if (this.transport !== 'http' || !this.sseUrl || this.httpStreamClosed) return;
-    const http = this.sseUrl.startsWith('https') ? require('https') : require('http');
-    const headers = await this.buildStreamHeaders('text/event-stream');
-    // Resume from where the last stream left off: the server replays only the
-    // missed tail (by sequence number) instead of from zero or dropping events
-    // across the gap. Sent both as a query param and the standard Last-Event-ID
-    // header so either server convention works.
-    const streamUrl = new URL(this.sseUrl);
-    if (this.httpStreamLastSequenceNum > 0) {
-      streamUrl.searchParams.set('from_sequence_num', String(this.httpStreamLastSequenceNum));
-      headers['Last-Event-ID'] = String(this.httpStreamLastSequenceNum);
-    }
-    if (this.httpStreamClosed) return;
-    this.httpStreamBuffer = '';
-    this.httpStreamCarryCr = false;
-    const req = http.request(streamUrl, { method: 'GET', headers }, (res: any) => {
-      const statusCode = res.statusCode;
-      // 405 / 404 / 501 → the server does not offer the GET stream: POST-only.
-      if (statusCode === 405 || statusCode === 404 || statusCode === 501) {
-        res.resume();
-        this.httpStreamReq = null;
-        this.emit('http-stream-unsupported', statusCode);
-        return;
-      }
-      // 401 / 403 → the credential is permanently rejected; retrying would just
-      // re-send the same rejected bearer in a loop. Stop for good.
-      if (PERMANENT_HTTP_STREAM_CODES.has(statusCode)) {
-        res.resume();
-        this.httpStreamReq = null;
-        this.httpStreamClosed = true;
-        this.emit('http-stream-closed', statusCode);
-        return;
-      }
-      if (statusCode !== 200) {
-        res.resume();
-        this.httpStreamReq = null;
-        this.scheduleHttpStreamReconnect();
-        return;
-      }
-      // A successful (re)connect clears the failure clock + attempt counter so a
-      // later brief drop gets the full wall-clock budget again.
-      this.httpStreamReconnectAttempts = 0;
-      this.httpStreamReconnectStartTime = null;
-      this.resetHttpStreamLiveness();
-      res.setEncoding('utf-8');
-      res.on('data', (chunk: string) => {
-        // Any byte (including a `:keepalive` comment) proves the socket is alive.
-        this.resetHttpStreamLiveness();
-        // Inbound traffic also warms the proxy path, so gate the proactive
-        // keepalive off the most recent data frame in EITHER direction.
-        this.httpStreamLastDataActivity = Date.now();
-        this.processHttpStreamBuffer(chunk);
-      });
-      res.on('end', () => { this.clearHttpStreamLiveness(); this.httpStreamReq = null; this.scheduleHttpStreamReconnect(); });
-      res.on('error', () => { this.clearHttpStreamLiveness(); this.httpStreamReq = null; this.scheduleHttpStreamReconnect(); });
-    });
-    req.on('error', () => { this.clearHttpStreamLiveness(); this.httpStreamReq = null; this.scheduleHttpStreamReconnect(); });
-    this.httpStreamReq = req;
-    req.end();
+    return this.httpGetStream.open();
   }
 
-  /** Shared header builder for the GET stream + POSTed server-request responses. */
   private async buildStreamHeaders(accept: string): Promise<Record<string, string>> {
-    const authHeader = this.oauth ? await this.oauth.authorizationHeader() : null;
-    const headers: Record<string, string> = { Accept: accept, 'User-Agent': getMcpUserAgent(), ...this.headers };
-    if (this._protocolVersion) headers['MCP-Protocol-Version'] = this._protocolVersion;
-    if (this.httpSessionId) headers['Mcp-Session-Id'] = this.httpSessionId;
-    if (authHeader && !headers.Authorization && !headers.authorization) headers.Authorization = authHeader;
-    return headers;
+    return buildMcpStreamHeaders({
+      accept,
+      headers: this.headers,
+      protocolVersion: this._protocolVersion,
+      httpSessionId: this.httpSessionId,
+      oauth: this.oauth,
+    });
   }
 
-  /**
-   * Append an SSE chunk and drain every complete event. CRLF→LF normalization is
-   * applied INCREMENTALLY to the newly appended chunk (carrying a trailing lone CR
-   * across chunks to resolve a CRLF split at a chunk boundary) instead of
-   * re-normalizing the ENTIRE accumulated buffer on every chunk — the old code made
-   * a single multi-chunk SSE event O(n²). Lone CRs are preserved exactly as before.
-   */
-  private processHttpStreamBuffer(chunk = ''): void {
-    let s = chunk;
-    // Put back a CR held from the previous chunk; the replace below collapses it
-    // into \n if this chunk's first byte is \n (a CRLF that straddled the boundary),
-    // otherwise it survives as a lone CR exactly like the whole-buffer replace did.
-    if (this.httpStreamCarryCr) {
-      this.httpStreamCarryCr = false;
-      s = '\r' + s;
-    }
-    // Hold back a trailing CR: it may be the CR of a CRLF whose LF is in the next chunk.
-    if (s.endsWith('\r')) {
-      this.httpStreamCarryCr = true;
-      s = s.slice(0, -1);
-    }
-    this.httpStreamBuffer += s.replace(/\r\n/g, '\n');
-    let sep: number;
-    while ((sep = this.httpStreamBuffer.indexOf('\n\n')) !== -1) {
-      const rawEvent = this.httpStreamBuffer.slice(0, sep);
-      this.httpStreamBuffer = this.httpStreamBuffer.slice(sep + 2);
-      this.handleSseStreamEvent(rawEvent);
-    }
+  private closeHttpStream(): void {
+    this.httpGetStream.close(() => this.stopHttpKeepalive());
   }
 
-  /** Parse one SSE event's `data:` payload(s) and route the JSON-RPC message. */
-  private handleSseStreamEvent(rawEvent: string): void {
-    const dataParts: string[] = [];
-    let eventId: string | null = null;
-    for (const line of rawEvent.split('\n')) {
-      if (line.startsWith('data:')) {
-        dataParts.push(line.slice(line.startsWith('data: ') ? 6 : 5));
-      } else if (line.startsWith('id:')) {
-        eventId = line.slice(line.startsWith('id: ') ? 4 : 3);
-      }
-    }
-    // Track the event's sequence number for resumption + dedup. A sequence
-    // already seen (a replay after a resume) is dropped so the server->client
-    // message is not processed twice.
-    if (eventId !== null) {
-      const seqNum = parseInt(eventId, 10);
-      if (!Number.isNaN(seqNum)) {
-        if (this.httpStreamSeenSequenceNums.has(seqNum)) {
-          this.emit('http-stream-duplicate', seqNum);
-          return;
-        }
-        this.httpStreamSeenSequenceNums.add(seqNum);
-        // Bound the dedup set: once large, drop sequence numbers well below the
-        // high-water mark (only recent ones can still arrive as duplicates).
-        if (this.httpStreamSeenSequenceNums.size > HTTP_STREAM_SEEN_SEQ_CAP) {
-          const threshold = this.httpStreamLastSequenceNum - HTTP_STREAM_SEEN_SEQ_PRUNE_MARGIN;
-          for (const s of this.httpStreamSeenSequenceNums) {
-            if (s < threshold) this.httpStreamSeenSequenceNums.delete(s);
-          }
-        }
-        if (seqNum > this.httpStreamLastSequenceNum) this.httpStreamLastSequenceNum = seqNum;
-      }
-    }
-    if (dataParts.length === 0) return;
-    const payload = dataParts.join('\n');
-    try {
-      const parsed = JSON.parse(payload);
-      if (Array.isArray(parsed)) {
-        for (const m of parsed) this.routeMessage(m as JsonRpcResponse | JsonRpcNotification);
-      } else {
-        this.routeMessage(parsed as JsonRpcResponse | JsonRpcNotification);
-      }
-    } catch {
-      this.emit('parse-error', payload);
-    }
+  /** Pre-extract field names retained for stream-resilience / http-transport tests. */
+  private get httpStreamClosed(): boolean {
+    return this.httpGetStream.isClosed;
+  }
+
+  private get httpStreamReq(): { destroy: () => void } | null {
+    return this.httpGetStream.activeRequest;
+  }
+
+  private get httpStreamReconnectAttempts(): number {
+    return this.httpGetStream.reconnectAttemptCount;
+  }
+
+  private set httpStreamReconnectAttempts(n: number) {
+    this.httpGetStream.reconnectAttemptCount = n;
+  }
+
+  private get httpStreamReconnectStartTime(): number | null {
+    return this.httpGetStream.reconnectBudgetStartTime;
+  }
+
+  private set httpStreamReconnectStartTime(t: number | null) {
+    this.httpGetStream.reconnectBudgetStartTime = t;
   }
 
   private scheduleHttpStreamReconnect(): void {
-    if (this.httpStreamClosed || this._state !== 'ready') return;
-    const now = Date.now();
-    if (this.httpStreamReconnectStartTime === null) this.httpStreamReconnectStartTime = now;
-    // Give up only after a continuous outage longer than the wall-clock budget —
-    // not after a small fixed attempt count — so brief transient drops recover.
-    if (now - this.httpStreamReconnectStartTime >= HTTP_STREAM_RECONNECT_GIVE_UP_MS) {
-      this.emit('http-stream-closed');
-      return;
-    }
-    const attempt = this.httpStreamReconnectAttempts++;
-    const delay = this.reconnectDelay(attempt);
-    const timer = setTimeout(() => {
-      if (this.httpStreamClosed || this._state !== 'ready') return;
-      this.openHttpStream().catch(() => { /* a later close retries, bounded */ });
-    }, delay);
-    timer.unref?.();
+    this.httpGetStream.scheduleHttpStreamReconnect();
   }
 
-  /**
-   * Arm/refresh the GET-stream liveness timer. Called on every incoming chunk;
-   * if the stream falls silent past {@link HTTP_STREAM_LIVENESS_TIMEOUT_MS} the
-   * (likely half-open) connection is destroyed and a reconnect is scheduled.
-   */
-  private resetHttpStreamLiveness(): void {
-    this.clearHttpStreamLiveness();
-    const timer = setTimeout(() => {
-      this.httpStreamLivenessTimer = null;
-      this.emit('http-stream-liveness-timeout');
-      const req = this.httpStreamReq;
-      this.httpStreamReq = null;
-      if (req) { try { req.destroy(); } catch { /* already gone */ } }
-      this.scheduleHttpStreamReconnect();
-    }, this.httpStreamLivenessTimeout);
-    timer.unref?.();
-    this.httpStreamLivenessTimer = timer;
-  }
-
-  private clearHttpStreamLiveness(): void {
-    if (this.httpStreamLivenessTimer) {
-      clearTimeout(this.httpStreamLivenessTimer);
-      this.httpStreamLivenessTimer = null;
-    }
-  }
-
-  /** Tear down the GET stream and stop any reconnect (called from disconnect). */
-  private closeHttpStream(): void {
-    this.httpStreamClosed = true;
-    this.stopHttpKeepalive();
-    this.clearHttpStreamLiveness();
-    const req = this.httpStreamReq;
-    this.httpStreamReq = null;
-    if (req) {
-      try { req.destroy(); } catch { /* already gone */ }
-    }
-  }
-
-  /** POST a JSON-RPC response back to the HTTP endpoint for a server→client request. */
   private postServerResponse(id: number, payload: { result: unknown } | { error: { code: number; message: string } }): void {
     const url = this.sseUrl;
     if (!url) return;
-    const http = url.startsWith('https') ? require('https') : require('http');
-    this.buildStreamHeaders('application/json, text/event-stream').then((streamHeaders) => {
-      const headers = { 'Content-Type': 'application/json', ...streamHeaders };
-      const req = http.request(new URL(url), { method: 'POST', headers, timeout: this.requestTimeout }, (res: any) => res.resume());
-      req.on('error', () => { /* best-effort: the server times out its own request */ });
-      req.on('timeout', () => { try { req.destroy(); } catch { /* ignore */ } });
-      req.write(JSON.stringify({ jsonrpc: '2.0', id, ...payload }));
-      req.end();
-    }).catch(() => { /* best-effort */ });
+    postMcpHttpServerResponse(url, id, payload, this.requestTimeout, (accept) => this.buildStreamHeaders(accept));
   }
 
-  /**
-   * Human-facing timeout message. For a `tools/call` it names the server and the
-   * tool and uses whole seconds — `MCP server "<name>" tool "<tool>" timed out
-   * after Ns` — so the model/user sees which MCP tool stalled (parity with the reference
-   * Code's tool-timeout wording). Non-tool requests keep the generic method/ms form.
-   */
   private formatTimeoutMessage(method: string, params: Record<string, unknown>, timeoutMs: number): string {
-    if (method === 'tools/call') {
-      const server = this._serverInfo?.name ?? 'unknown';
-      const tool = typeof params.name === 'string' ? params.name : 'unknown';
-      return `MCP server "${server}" tool "${tool}" timed out after ${Math.max(1, Math.floor(timeoutMs / 1000))}s`;
-    }
-    return `MCP request '${method}' timed out after ${timeoutMs}ms`;
+    return formatMcpRequestTimeoutMessage(method, params, timeoutMs, this._serverInfo?.name);
   }
 
-  /** Retain the last {@link MCP_STDERR_TAIL_LINES} non-empty stderr lines. */
   private appendStderrTail(text: string): void {
-    for (const line of text.split('\n')) {
-      if (line.length === 0) continue;
-      this._stderrTail.push(line);
-    }
-    if (this._stderrTail.length > MCP_STDERR_TAIL_LINES) {
-      this._stderrTail = this._stderrTail.slice(-MCP_STDERR_TAIL_LINES);
-    }
-  }
-
-  /**
-   * Capped exponential reconnect delay (ms) with ±25% jitter. Single source of
-   * truth for BOTH reconnect paths — the client-level {@link reconnect} and the
-   * Streamable-HTTP GET-stream {@link scheduleHttpStreamReconnect} — so a shared
-   * outage does not make every client retry in lockstep (thundering herd).
-   */
-  /**
-   * A reconnect-loop backoff sleep that can be woken early. Stores its resolver +
-   * timer so an external {@link disconnect} landing mid-backoff can resolve it at
-   * once via {@link wakeReconnectSleep} (the loop then sees `reconnectAborted` and
-   * returns), instead of waiting out a delay that can be as long as
-   * {@link HTTP_STREAM_RECONNECT_MAX_MS}. The timer is unref'd so it never keeps
-   * the event loop alive on its own.
-   */
-  private reconnectBackoffSleep(ms: number): Promise<void> {
-    return new Promise<void>((resolve) => {
-      this.reconnectSleepWake = resolve;
-      const timer = setTimeout(() => {
-        this.reconnectSleepTimer = null;
-        this.reconnectSleepWake = null;
-        resolve();
-      }, ms);
-      timer.unref?.();
-      this.reconnectSleepTimer = timer;
-    });
-  }
-
-  /**
-   * Wake an in-flight {@link reconnectBackoffSleep} immediately. Called from
-   * {@link disconnect} when it aborts the reconnect loop so a queued stop/reconnect
-   * proceeds without burning the remaining backoff. A no-op when no backoff sleep
-   * is pending.
-   */
-  private wakeReconnectSleep(): void {
-    if (this.reconnectSleepTimer) {
-      clearTimeout(this.reconnectSleepTimer);
-      this.reconnectSleepTimer = null;
-    }
-    const wake = this.reconnectSleepWake;
-    this.reconnectSleepWake = null;
-    if (wake) wake();
-  }
-
-  private reconnectDelay(attempt: number): number {
-    const base = Math.min(HTTP_STREAM_RECONNECT_BASE_MS * Math.pow(2, attempt), HTTP_STREAM_RECONNECT_MAX_MS);
-    const jitter = base * RECONNECT_JITTER_FRAC * (2 * Math.random() - 1);
-    return Math.max(0, Math.round(base + jitter));
+    appendMcpStderrTailLines(this._stderrTail, text);
   }
 
   private sendRequest(method: string, params: Record<string, unknown>, signal?: AbortSignal, timeoutMs?: number): Promise<unknown> {
