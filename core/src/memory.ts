@@ -32,10 +32,13 @@ import type { InstructionSource, LargeMemoryFile, MemoryDiagnostic, MemoryEntry,
 import { MEMORY_DIR_MODE, MEMORY_FILE_MODE, additionalInstructionDirsEnabled, bestEffortChmod, bestEffortChmodAsync, createFileIfAbsent, detectNestedWorktree, ensureMemoryDirMode, errnoCode, isAutoMemoryEnabled, isExpectedMissing, isGitRoot, isMemorySourceEnabled, isTeamMemoryEnabled, logUnexpectedReadError, realpathDeepest, realpathWithin, resolveMemoryRelevanceConfig, truncateEntrypointContent } from './memory-truncate-entrypoint-content';
 import { AT_IMPORT_PATTERN, STALE_MEMORY_DAYS, formatImportTree, isInstructionExcluded, matchesPaths, memoryAgeDays, memoryFreshness, normalizeFrontmatterPaths, parseFrontmatterList, prosePlainLines, sanitizeContent } from './memory-strip-surrounding-quotes';
 import type { MemoryImportNode } from './memory-strip-surrounding-quotes';
-import { MAX_TEAM_MEMORY_FILES, buildFrontmatter, buildMemoryHeader, computeIndexAppend, computeRelevanceScore, isMemoryHeaderFile, isSuppressedToolReference, memoryFileSlug, parseFrontmatter, parseMemoryType, resolveNonClobberingPath, tokenize } from './memory-parse-frontmatter';
+import { MAX_TEAM_MEMORY_FILES, buildFrontmatter, buildMemoryHeader, computeIndexAppend, isMemoryHeaderFile, memoryFileSlug, parseFrontmatter, parseMemoryType, resolveNonClobberingPath } from './memory-parse-frontmatter';
 import { isTextImportPath } from './memory-is-text-import-path';
 import { readFileHeadBounded, readFileHeadBoundedAsync, MAX_MEMORY_FILE_BYTES } from './memory-read-file-head-bounded';
 import { BEFORE_RECOMMENDING_GUIDANCE, MEMORY_FRONTMATTER_EXAMPLE, MEMORY_SCOPE_GUIDANCE, MEMORY_TYPES_GUIDANCE, PERSISTENCE_GUIDANCE, TWO_STEP_SAVE_GUIDANCE, WHAT_NOT_TO_SAVE_GUIDANCE, WHEN_TO_ACCESS_GUIDANCE } from './memory-taxonomy-guidance';
+import { findInstructionFileInDir } from './memory-find-instruction-file';
+import { buildMemoryDiagnostics as buildMemoryDiagnosticsImpl, collectInstructionFilePaths as collectInstructionFilePathsImpl, getLargeMemoryFiles as getLargeMemoryFilesImpl } from './memory-build-memory-diagnostics';
+import { selectRelevantMemoriesFromPool } from './memory-select-relevant-memories';
 export { FRONTMATTER_MAX_LINES, MAX_ENTRYPOINT_BYTES, MAX_ENTRYPOINT_LINES, MAX_MEMORY_CHARACTER_COUNT, MAX_MEMORY_FILES, MEMORY_INDEX_FILENAME, MEMORY_PATH_SCOPES, MEMORY_SCOPES, MEMORY_SOURCE_LEVELS, MEMORY_TYPES, resolveExternalMemoryImportConsent, resolveMemoryDirOverride, resolveMemoryExcludes, resolveMemoryExtraGuidelines, sanitizeMemoryContent } from './memory-memory-diagnostic';
 export type { InstructionSource, LargeMemoryFile, MemoryDiagnostic, MemoryEntry, MemoryHeader, MemoryLoadSummary, MemoryPathScope, MemoryRelevanceConfig, MemoryScope, MemorySourceLevel, MemoryType } from './memory-memory-diagnostic';
 export { DEFAULT_MEMORY_RELEVANCE, MEMORY_SOURCES, additionalInstructionDirsEnabled, bestEffortChmod, bestEffortChmodAsync, isAutoMemoryEnabled, isExpectedMissing, isMemorySourceEnabled, isTeamMemoryEnabled, resolveMemoryRelevanceConfig, truncateEntrypointContent } from './memory-truncate-entrypoint-content';
@@ -498,20 +501,7 @@ export class MemoryManager {
    * Returns the absolute path if found, null otherwise.
    */
   private findInstructionFile(dir: string): string | null {
-    for (const filename of INSTRUCTION_FILES) {
-      const filePath = path.join(dir, filename);
-      try {
-        if (fs.statSync(filePath).isFile()) {
-          return filePath;
-        }
-      } catch (err) {
-        // ENOENT/ENOTDIR (this candidate just isn't present) is the normal case;
-        // an EACCES/EIO on a candidate that DOES exist is surfaced rather than
-        // silently making the file undiscoverable (parity: errno-aware reads).
-        logUnexpectedReadError(err, filePath);
-      }
-    }
-    return null;
+    return findInstructionFileInDir(dir, fs.statSync);
   }
 
   /**
@@ -734,76 +724,18 @@ export class MemoryManager {
    * as expensive) and excluding the separately-rendered `team/` subtree.
    */
   getLargeMemoryFiles(): LargeMemoryFile[] {
-    const memoryDir = this.getMemoryDir();
-    let files: string[];
-    try {
-      files = (fs.readdirSync(memoryDir, { recursive: true }) as string[])
-        .filter(f => typeof f === 'string' && f.endsWith('.md') && f.split(/[\\/]/)[0] !== 'team');
-    } catch {
-      return [];
-    }
-    const large: LargeMemoryFile[] = [];
-    for (const file of files) {
-      const filePath = path.join(memoryDir, file);
-      try {
-        if (!this._statSync(filePath).isFile()) continue;
-        const chars = fs.readFileSync(filePath, 'utf-8').length;
-        if (chars > MAX_MEMORY_CHARACTER_COUNT) large.push({ path: filePath, chars });
-      } catch {
-        // Unreadable file — skip (it cannot be a context-bloat source if it can't load).
-      }
-    }
-    large.sort((a, b) => b.chars - a.chars);
-    return large;
+    return getLargeMemoryFilesImpl(this.getMemoryDir(), this._statSync);
   }
 
-  /**
-   * Collect the absolute paths of every INSTRUCTION file the loader would read
-   * for this cwd — the per-directory highest-priority project file + any present
-   * local variants (CLAUDE.local.md / SUPERINFERENCE.local.md) up the parent
-   * chain (stopping at the git root, honoring {@link MEMORY_EXCLUDES_ENV}), plus
-   * the user-global files (~/.ami, ~/.claude). Shares the exact discovery
-   * primitives used by {@link loadProjectInstructions} / {@link loadUserGlobalInstructions}
-   * ({@link findInstructionFile}, {@link isInstructionExcluded}, {@link isGitRoot}),
-   * so the diagnostic walk can never diverge from what is actually loaded. Returns
-   * de-duplicated paths. Used by {@link buildMemoryDiagnostics}.
-   */
+  /** @see collectInstructionFilePathsImpl */
   private collectInstructionFilePaths(): string[] {
-    const found = new Set<string>();
-    const excludes = this.memoryExcludes();
-    let currentDir = path.resolve(this.cwd);
-    const root = path.parse(currentDir).root;
-    let depth = 0;
-    while (depth <= MAX_PARENT_SCAN_DEPTH) {
-      const project = this.findInstructionFile(currentDir);
-      if (project && !isInstructionExcluded(project, excludes)) found.add(project);
-      for (const localFile of LOCAL_VARIANTS) {
-        const localPath = path.join(currentDir, localFile);
-        if (isInstructionExcluded(localPath, excludes)) continue;
-        try {
-          if (fs.statSync(localPath).isFile()) found.add(localPath);
-        } catch { /* missing/inaccessible — handled as a read diagnostic below if listed */ }
-      }
-      const parentDir = path.dirname(currentDir);
-      if (parentDir === currentDir || currentDir === root) break;
-      if (isGitRoot(currentDir)) break;
-      currentDir = parentDir;
-      depth++;
-    }
-    // Mirror the additional-directory instruction files loadProjectInstructions pulls
-    // in (parity: when opted in via AMI_ADDITIONAL_DIRECTORIES_CLAUDE_MD) so an
-    // oversized/unreadable instruction file in an --add-dir root is diagnosed too.
-    if (this._additionalInstructionDirs.length > 0 && additionalInstructionDirsEnabled()) {
-      for (const dir of this._additionalInstructionDirs) {
-        const extra = this.findInstructionFile(dir);
-        if (extra && !isInstructionExcluded(extra, excludes)) found.add(extra);
-      }
-    }
-    for (const base of [path.join(os.homedir(), '.ami'), path.join(os.homedir(), '.claude')]) {
-      const g = this.findInstructionFile(base);
-      if (g) found.add(g);
-    }
-    return [...found];
+    return collectInstructionFilePathsImpl({
+      cwd: this.cwd,
+      excludes: this.memoryExcludes(),
+      additionalInstructionDirs: this._additionalInstructionDirs,
+      findInstructionFile: (dir) => this.findInstructionFile(dir),
+      statSync: this._statSync,
+    });
   }
 
   /**
@@ -829,76 +761,12 @@ export class MemoryManager {
    * empty list when every file is healthy.
    */
   buildMemoryDiagnostics(): MemoryDiagnostic[] {
-    const diags: MemoryDiagnostic[] = [];
-    const n = (v: number): string => v.toLocaleString('en-US');
-
-    // 1. Oversized stored memory files (already sorted largest-first).
-    for (const f of this.getLargeMemoryFiles()) {
-      diags.push({
-        level: 'warn',
-        file: f.path,
-        chars: f.chars,
-        message: `Large ${abbreviateHome(f.path)} will impact performance (${n(f.chars)} chars > ${n(MAX_MEMORY_CHARACTER_COUNT)}) · /memory to edit`,
-      });
-    }
-
-    // 2/3. Instruction files: oversized / to-be-truncated / unreadable.
-    for (const file of this.collectInstructionFilePaths()) {
-      let raw: string;
-      try {
-        raw = fs.readFileSync(file, 'utf-8');
-      } catch (err) {
-        if (isExpectedMissing(err)) continue;
-        diags.push({
-          level: 'warn',
-          file,
-          message: `Cannot read instruction file ${abbreviateHome(file)} (${errnoCode(err) || 'unknown'}) — it will be skipped`,
-        });
-        continue;
-      }
-      const chars = raw.length;
-      if (chars > MAX_MEMORY_CHARACTER_COUNT) {
-        diags.push({
-          level: 'warn',
-          file,
-          chars,
-          message: `Large ${abbreviateHome(file)} will impact performance (${n(chars)} chars > ${n(MAX_MEMORY_CHARACTER_COUNT)}) · /memory to edit`,
-        });
-      } else if (chars > MAX_INSTRUCTION_FILE_SIZE) {
-        diags.push({
-          level: 'warn',
-          file,
-          chars,
-          message: `${abbreviateHome(file)} is ${n(chars)} chars and will be truncated to the ${n(MAX_INSTRUCTION_FILE_SIZE)}-byte cap — content past the cap is dropped from context · /memory to edit`,
-        });
-      }
-    }
-
-    // Enrich each row with a managed/user-managed classification
-    // ({@link isAutoManagedMemoryFile}) and a compact relative mtime
-    // ({@link formatRelativeTimeAgo}) so the `/doctor` surface can show HOW STALE
-    // an offending file is and whether to route it to `/memory` or a plain editor.
-    for (const d of diags) {
-      d.managed = this.isAutoManagedMemoryFile(d.file);
-      const ago = this.fileModifiedAgo(d.file);
-      if (ago !== undefined) d.modifiedAgo = ago;
-    }
-
-    return diags;
-  }
-
-  /**
-   * Compact, locale-aware "last modified" label for `filePath` (e.g. `3d ago`),
-   * derived from its mtime via {@link formatRelativeTimeAgo}. Returns `undefined`
-   * when the file cannot be stat-ed (missing/inaccessible) so a diagnostic row is
-   * never blocked by a failed stat. Used to stamp {@link buildMemoryDiagnostics}.
-   */
-  private fileModifiedAgo(filePath: string): string | undefined {
-    try {
-      return formatRelativeTimeAgo(new Date(this._statSync(filePath).mtimeMs));
-    } catch {
-      return undefined;
-    }
+    return buildMemoryDiagnosticsImpl({
+      memoryDir: this.getMemoryDir(),
+      instructionFiles: this.collectInstructionFilePaths(),
+      statSync: this._statSync,
+      isAutoManagedMemoryFile: (absPath) => this.isAutoManagedMemoryFile(absPath),
+    });
   }
 
   /**
@@ -1323,96 +1191,7 @@ ${TWO_STEP_SAVE_GUIDANCE}${driftCaveat}${extraGuidelinesBlock}`;
       relevance?: Partial<MemoryRelevanceConfig>;
     },
   ): MemoryEntry[] {
-    let all = this.loadMemories();
-
-    // Cross-turn dedup: drop already-surfaced memories before anything else so
-    // the budget goes to fresh candidates, not re-picks the caller discards.
-    const surfaced = opts?.alreadySurfaced;
-    if (surfaced && surfaced.size > 0) {
-      all = all.filter(m => !surfaced.has(m.path));
-    }
-
-    // Active-tool precision filter: suppress pure-reference docs for tools
-    // already in active use, but keep their warnings/gotchas/known-issues.
-    const recentTools = opts?.recentTools;
-    if (recentTools && recentTools.length > 0) {
-      all = all.filter(m => !isSuppressedToolReference(m, recentTools));
-    }
-
-    // Candidate denominator for the recall-shape diagnostic is the post-filter
-    // set (what the selector actually chose FROM), computed once up front so the
-    // telemetry denominator matches the pool across every selection branch.
-    const candidateCount = all.length;
-    const queryTokens = tokenize(query);
-
-    let selected: MemoryEntry[];
-    if (all.length <= maxResults) {
-      // Fewer candidates than the budget — every one is surfaced.
-      selected = all;
-    } else if (queryTokens.length === 0) {
-      // No query signal to rank by — fall back to the first N (load order).
-      selected = all.slice(0, maxResults);
-    } else {
-      const N = all.length;
-      const docFreq = new Map<string, number>();
-      const allMemTexts = all.map(m => `${m.name || ''} ${m.description || ''} ${m.content}`);
-      // Tokenize each memory ONCE and reuse the token arrays for both the docFreq
-      // tally and the per-memory relevance score. The old code tokenized every
-      // memory twice per recall — once here and again inside computeRelevanceScore —
-      // doubling the toLowerCase + regex + split pass over the full corpus.
-      const allMemTokens = allMemTexts.map(tokenize);
-      for (const tokens of allMemTokens) {
-        const unique = new Set(tokens);
-        for (const t of unique) {
-          docFreq.set(t, (docFreq.get(t) || 0) + 1);
-        }
-      }
-
-      const idfMap = new Map<string, number>();
-      for (const qt of queryTokens) {
-        const df = docFreq.get(qt) || 0;
-        idfMap.set(qt, Math.log((N - df + 0.5) / (df + 0.5) + 1));
-      }
-
-      // BM25 constants: env-resolved defaults, overridable per-call via opts.relevance.
-      const relevanceCfg: MemoryRelevanceConfig = {
-        ...resolveMemoryRelevanceConfig(),
-        ...opts?.relevance,
-      };
-      const scored = all.map((mem, i) => ({
-        mem,
-        score: computeRelevanceScore(allMemTokens[i], queryTokens, idfMap, relevanceCfg),
-      }));
-
-      scored.sort((a, b) => b.score - a.score);
-      selected = scored.slice(0, maxResults).map(s => s.mem);
-    }
-
-    this.logRecallShape(candidateCount, selected, queryTokens.length);
-    return selected;
-  }
-
-  /**
-   * Emit a PII-free memory recall-shape diagnostic for one {@link selectRelevantMemories}
-   * call. Parity with the reference's `logMemoryRecallShape`
-   * (memdir/findRelevantMemories.ts): the event fires on EVERY recall — including
-   * one that ran but selected nothing — because the selection-rate denominator
-   * needs the "ran, picked nothing" case, which is encoded with a `-1` age
-   * sentinel so it is distinguishable from "recall never ran" (no event at all).
-   *
-   * Routed through {@link logForDiagnosticsNoPII}, the machine-monitored,
-   * NO-PII JSONL health channel (a no-op unless `AMI_DIAGNOSTICS_FILE` is set):
-   * only coarse counts + a freshness age are recorded — never memory paths,
-   * bodies, names, or the query text — honoring that channel's PII contract.
-   */
-  private logRecallShape(candidateCount: number, selected: MemoryEntry[], queryTokenCount: number): void {
-    logForDiagnosticsNoPII('info', 'memory_recall', {
-      candidates: candidateCount,
-      selected: selected.length,
-      // -1 sentinel: "recall ran but selected nothing" vs. a real freshest-age.
-      topAgeDays: selected.length > 0 ? (selected[0]?.ageDays ?? 0) : -1,
-      queryTokens: queryTokenCount,
-    });
+    return selectRelevantMemoriesFromPool(this.loadMemories(), query, maxResults, opts);
   }
 
   /**
