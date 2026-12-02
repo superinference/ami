@@ -367,6 +367,7 @@ export function buildCommitEnv(): NodeJS.ProcessEnv {
   env.AI_SURFACE = resolveClientSurface(env);
   const model = resolveCommitModel(env);
   if (model) env.AI_MODEL = model;
+  else delete env.AI_MODEL;
   return env;
 }
 

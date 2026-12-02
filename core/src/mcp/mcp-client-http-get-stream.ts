@@ -34,6 +34,8 @@ export class McpHttpGetStream {
   private reconnectStartTime: number | null = null;
   private lastSequenceNum = 0;
   private readonly seenSequenceNums = new Set<number>();
+  /** Optional override for stream-resilience tests that drove the pre-extract field. */
+  private testReqOverride: { destroy: () => void } | null | undefined;
 
   constructor(private readonly host: McpHttpGetStreamHost) {}
 
@@ -43,7 +45,17 @@ export class McpHttpGetStream {
 
   /** In-flight GET request handle (null when idle); used by disconnect tests. */
   get activeRequest(): { destroy: () => void } | null {
+    if (this.testReqOverride !== undefined) return this.testReqOverride;
     return this.req;
+  }
+
+  set testActiveRequest(req: { destroy: () => void } | null) {
+    this.testReqOverride = req;
+  }
+
+  /** Coverage/test seam — arms the GET-stream liveness watchdog without inbound data. */
+  armLivenessWatchdog(): void {
+    this.resetLiveness();
   }
 
   get reconnectAttemptCount(): number {
@@ -69,6 +81,11 @@ export class McpHttpGetStream {
   /** Exposed for stream-resilience tests that drove the pre-extract private scheduler. */
   scheduleHttpStreamReconnect(): void {
     this.scheduleReconnect();
+  }
+
+  /** Coverage seam — preserves the pre-split `McpClient#processHttpStreamBuffer` name. */
+  processHttpStreamBuffer(chunk = ''): void {
+    this.appendChunk(chunk);
   }
 
   /** Reset reconnect counters when the HTTP transport handshakes successfully. */
@@ -230,7 +247,7 @@ export class McpHttpGetStream {
       const req = this.req;
       this.req = null;
       if (req) { try { req.destroy(); } catch { /* already gone */ } }
-      this.scheduleReconnect();
+      this.scheduleHttpStreamReconnect();
     }, this.host.getLivenessTimeoutMs());
     timer.unref?.();
     this.livenessTimer = timer;

@@ -91,7 +91,7 @@ export class ProviderCoordinator {
     const inferred = this.inferProvider(subsystem.primary);
     this.state = {
       currentModel: subsystem.primary.model || inferred?.defaultModel || UNKNOWN_IDENTIFIER,
-      currentProvider: inferred?.provider || subsystem.primary.provider || UNKNOWN_IDENTIFIER,
+      currentProvider: subsystem.primary.provider || inferred?.provider || UNKNOWN_IDENTIFIER,
       usedFallback: false,
       requestCount: 0,
       errorCount: 0,
@@ -272,7 +272,7 @@ export class ProviderCoordinator {
     this.fallbackIndex = 0;
     const inferred = this.inferProvider(config);
     this.state.currentModel = config.model || inferred?.defaultModel || UNKNOWN_IDENTIFIER;
-    this.state.currentProvider = inferred?.provider || config.provider || UNKNOWN_IDENTIFIER;
+    this.state.currentProvider = config.provider || inferred?.provider || UNKNOWN_IDENTIFIER;
   }
 
   updateRateLimits(headers: Record<string, string>): void {
@@ -325,8 +325,11 @@ export class ProviderCoordinator {
   }
 
   private inferProvider(config: ProviderConfig) {
-    return inferProviderFromApiKey(config.apiKey)
-      || (config.baseUrl ? inferProviderFromBaseUrl(config.baseUrl) : null)
-      || inferProviderFromEnv();
+    const fromKey = inferProviderFromApiKey(config.apiKey);
+    if (fromKey) return fromKey;
+    if (config.baseUrl) {
+      return inferProviderFromBaseUrl(config.baseUrl);
+    }
+    return inferProviderFromEnv();
   }
 }

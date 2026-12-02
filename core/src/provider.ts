@@ -17,6 +17,7 @@ import { maybeThrowFault } from './fault-injection';
 import { getMTLSConfig, getTLSConnectOptions, MTLS_ENV, describeCATrustStore, NODE_EXTRA_CA_CERTS_ENV, SYSTEM_CA_NODE_OPTIONS } from './utils/mtls';
 import './ca-certs';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
+export { AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
 import { assertValidStsEnvCredentials } from './utils/aws';
 import { isEnvTruthy } from './analytics';
 import { log, logError, recordDiagnostic } from './logger';

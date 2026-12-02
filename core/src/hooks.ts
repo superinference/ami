@@ -72,6 +72,7 @@ import {
   clearConfigHooksForManager,
   clearPluginHooksForManager,
   configHookArrayForManager,
+  removeConfigHookForManager,
   discoverPluginHookSourcesForManager,
   getPluginAffectingSettingsSnapshotForManager,
   primePluginHookSnapshotForManager,
@@ -1167,6 +1168,11 @@ export class HookManager extends EventEmitter {
   /** @see clearConfigHooksForManager */
   clearConfigHooks(): number {
     return clearConfigHooksForManager(this.pluginReloadHost());
+  }
+
+  /** @see removeConfigHookForManager */
+  removeConfigHook(event: string, fn: Function): boolean {
+    return removeConfigHookForManager(this.pluginReloadHost(), event, fn);
   }
 
   /** @see reloadFromDiskForManager */

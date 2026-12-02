@@ -29,6 +29,7 @@ import {
   inferProviderFromBaseUrl,
 } from '../src/provider';
 import { ProviderCoordinator } from '../src/provider-coordinator';
+import { withProviderInferenceEnvCleared } from './provider-inference-test-env';
 import type { ProviderConfig, ProviderSubsystem, Message, StreamChunk } from '../src/types';
 import {
   CostTracker,
@@ -726,16 +727,11 @@ describe('ProviderCoordinator — health, compaction, credential pool branches',
   });
 
   it('falls back to "unknown" model/provider when nothing can be inferred', () => {
-    const ENV = ['GROQ_API_KEY', 'MISTRAL_API_KEY', 'XAI_API_KEY', 'DEEPSEEK_API_KEY', 'TOGETHER_AI_API_KEY', 'COHERE_API_KEY', 'FIREWORKS_API_KEY', 'PERPLEXITY_API_KEY', 'DEEPINFRA_API_KEY', 'CEREBRAS_API_KEY', 'ALIBABA_API_KEY', 'DASHSCOPE_API_KEY', 'LUMA_API_KEY', 'HF_TOKEN', 'AZURE_OPENAI_API_KEY', 'AWS_ACCESS_KEY_ID', 'ANTHROPIC_VERTEX_PROJECT_ID', 'GOOGLE_APPLICATION_CREDENTIALS'];
-    const saved: Record<string, string | undefined> = {};
-    for (const k of ENV) { saved[k] = process.env[k]; delete process.env[k]; }
-    try {
+    withProviderInferenceEnvCleared(() => {
       const c = new ProviderCoordinator({ primary: { apiKey: '', model: '' } });
       assert.equal(c.getState().currentModel, 'unknown');
       assert.equal(c.getState().currentProvider, 'unknown');
-    } finally {
-      for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-    }
+    });
   });
 
   it('rate-limit status flows through updateRateLimits', () => {

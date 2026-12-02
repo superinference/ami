@@ -6,6 +6,7 @@ import type { ProviderConfig, ProviderSubsystem } from '../src/types';
 import { RateLimitTracker } from '../src/rate-limiter';
 import { CredentialPool } from '../src/credential-pool';
 import { classifyError } from '../src/error-classifier';
+import { withProviderInferenceEnvCleared } from './provider-inference-test-env';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -58,21 +59,7 @@ describe('ProviderCoordinator — constructor inference', () => {
   });
 
   it('uses explicit provider field when no inference matches', () => {
-    // Temporarily clear env vars that could match
-    const saved: Record<string, string | undefined> = {};
-    const envKeys = [
-      'GROQ_API_KEY', 'MISTRAL_API_KEY', 'XAI_API_KEY', 'DEEPSEEK_API_KEY',
-      'TOGETHER_AI_API_KEY', 'COHERE_API_KEY', 'FIREWORKS_API_KEY',
-      'PERPLEXITY_API_KEY', 'DEEPINFRA_API_KEY', 'CEREBRAS_API_KEY',
-      'ALIBABA_API_KEY', 'DASHSCOPE_API_KEY', 'LUMA_API_KEY', 'HF_TOKEN',
-      'AZURE_OPENAI_API_KEY', 'AWS_ACCESS_KEY_ID',
-      'ANTHROPIC_VERTEX_PROJECT_ID', 'GOOGLE_APPLICATION_CREDENTIALS',
-    ];
-    for (const k of envKeys) {
-      saved[k] = process.env[k];
-      delete process.env[k];
-    }
-    try {
+    withProviderInferenceEnvCleared(() => {
       const coord = new ProviderCoordinator(makeSubsystem({
         primary: makePrimary({
           apiKey: 'unknown-key-format',
@@ -82,30 +69,11 @@ describe('ProviderCoordinator — constructor inference', () => {
       }));
       const state = coord.getState();
       assert.equal(state.currentProvider, 'custom-provider');
-    } finally {
-      for (const [k, v] of Object.entries(saved)) {
-        if (v !== undefined) process.env[k] = v;
-        else delete process.env[k];
-      }
-    }
+    });
   });
 
   it('falls back to "unknown" provider when nothing matches', () => {
-    // Clear env vars that could match
-    const saved: Record<string, string | undefined> = {};
-    const envKeys = [
-      'GROQ_API_KEY', 'MISTRAL_API_KEY', 'XAI_API_KEY', 'DEEPSEEK_API_KEY',
-      'TOGETHER_AI_API_KEY', 'COHERE_API_KEY', 'FIREWORKS_API_KEY',
-      'PERPLEXITY_API_KEY', 'DEEPINFRA_API_KEY', 'CEREBRAS_API_KEY',
-      'ALIBABA_API_KEY', 'DASHSCOPE_API_KEY', 'LUMA_API_KEY', 'HF_TOKEN',
-      'AZURE_OPENAI_API_KEY', 'AWS_ACCESS_KEY_ID',
-      'ANTHROPIC_VERTEX_PROJECT_ID', 'GOOGLE_APPLICATION_CREDENTIALS',
-    ];
-    for (const k of envKeys) {
-      saved[k] = process.env[k];
-      delete process.env[k];
-    }
-    try {
+    withProviderInferenceEnvCleared(() => {
       const coord = new ProviderCoordinator(makeSubsystem({
         primary: makePrimary({
           apiKey: 'zzzz-unknown-format',
@@ -114,12 +82,7 @@ describe('ProviderCoordinator — constructor inference', () => {
       }));
       const state = coord.getState();
       assert.equal(state.currentProvider, 'unknown');
-    } finally {
-      for (const [k, v] of Object.entries(saved)) {
-        if (v !== undefined) process.env[k] = v;
-        else delete process.env[k];
-      }
-    }
+    });
   });
 
   it('uses inferred defaultModel when primary config has no model', () => {

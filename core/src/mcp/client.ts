@@ -22,7 +22,7 @@ import {
   formatMcpRequestTimeoutMessage,
   postMcpHttpServerResponse,
 } from './mcp-client-request-helpers';
-import { classifyMcpTerminalError, formatMcpStdioExitMessage, gracefulShutdownStdioChild, isMcpConnectionClosedError, isMcpSessionExpiredBody } from './client-mcp-terminal-error';
+import { classifyMcpTerminalError, formatMcpStdioExitMessage, gracefulShutdownStdioChild, isMcpConnectionClosedError, isMcpSessionExpiredBody, mcpTerminalErrorContext } from './client-mcp-terminal-error';
 import { dispatchMcpServerNotification, type McpNotificationDispatchHost } from './client-mcp-dispatch-notification';
 import type { JsonRpcNotification, JsonRpcRequest, JsonRpcResponse, McpClientState, McpPromptMessage, McpTerminalError, McpUrlElicitation } from './client-validate-mcp-notification-params';
 export { DEFAULT_MAX_MCP_OUTPUT_TOKENS, DEFAULT_MCP_CONNECT_TIMEOUT_MS, DEFAULT_MCP_HTTP_KEEPALIVE_INTERVAL_MS, DEFAULT_MCP_TOOL_HEARTBEAT_INTERVAL_MS, DEFAULT_MCP_WS_KEEPALIVE_INTERVAL_MS, MCP_CHANNEL_CAPABILITY, MCP_CHANNEL_PERMISSION_CAPABILITY, MCP_CHARS_PER_TOKEN, MCP_ELICITATION_ACTIONS, MCP_ELICITATION_MODES, MCP_LOG_LEVELS, MCP_MAX_PAGES, MCP_PROTOCOL_VERSION, MCP_TRANSPORTS, MCP_WS_OPEN, getMaxMcpOutputChars, getMaxMcpOutputTokens, getMcpConnectTimeout, getMcpHttpKeepaliveIntervalMs, getMcpToolHeartbeatIntervalMs, getMcpUserAgent, getMcpWsKeepaliveIntervalMs, isMcpWsKeepaliveSuppressed, resolveMcpWebSocketTlsOptions } from './client-mcp-elicitation-request';
@@ -1094,6 +1094,21 @@ export class McpClient extends EventEmitter {
     return classifyMcpTerminalError(err);
   }
 
+  /** Coverage/test seam — delegates to the extracted terminal-error helper. */
+  private errorContext(code: string): string {
+    return mcpTerminalErrorContext(code);
+  }
+
+  /** Coverage/test seam — delegates to the extracted session-expiry body check. */
+  private isSessionExpiredBody(body: string): boolean {
+    return isMcpSessionExpiredBody(body);
+  }
+
+  /** Coverage/test seam — delegates to the extracted reconnect backoff helper. */
+  private reconnectDelay(attempt: number): number {
+    return computeMcpReconnectDelayMs(attempt);
+  }
+
   private assertReady(): void {
     if (this._state !== 'ready') {
       throw new Error(`MCP client not ready (state: ${this._state})`);
@@ -1308,6 +1323,14 @@ export class McpClient extends EventEmitter {
     return this.httpGetStream.activeRequest;
   }
 
+  private set httpStreamReq(req: { destroy: () => void } | null) {
+    this.httpGetStream.testActiveRequest = req;
+  }
+
+  private resetHttpStreamLiveness(): void {
+    this.httpGetStream.armLivenessWatchdog();
+  }
+
   private get httpStreamReconnectAttempts(): number {
     return this.httpGetStream.reconnectAttemptCount;
   }
@@ -1326,6 +1349,11 @@ export class McpClient extends EventEmitter {
 
   private scheduleHttpStreamReconnect(): void {
     this.httpGetStream.scheduleHttpStreamReconnect();
+  }
+
+  /** Coverage/test seam — delegates to the extracted HTTP GET stream buffer. */
+  private processHttpStreamBuffer(chunk?: string): void {
+    this.httpGetStream.processHttpStreamBuffer(chunk ?? '');
   }
 
   private postServerResponse(id: number, payload: { result: unknown } | { error: { code: number; message: string } }): void {

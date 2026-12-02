@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import { McpClient } from '../src/mcp/client';
 
 type Internals = {
-  _state: string; transport: string; ws: unknown; sseUrl: string | null; httpStreamClosed: boolean; httpStreamReq: unknown;
-  httpStreamLastDataActivity: number; startWsKeepalive(): void; stopWsKeepalive(): void; startHttpKeepalive(): void;
+  _state: string; transport: string; ws: unknown; sseUrl: string | null; httpStreamClosed: boolean;
+  httpStreamReq: { destroy: () => void } | null; httpStreamLastDataActivity: number;
+  startWsKeepalive(): void; stopWsKeepalive(): void; startHttpKeepalive(): void;
   stopHttpKeepalive(): void; resetHttpStreamLiveness(): void; scheduleHttpStreamReconnect(): void; ping(): Promise<void>;
   postServerResponse(id: number, payload: unknown): void; buildStreamHeaders(accept: string): Promise<Record<string, string>>;
 };
@@ -55,8 +56,9 @@ describe('stream keep-alive and liveness', () => {
   it('reconnects even when the silent request cannot be destroyed', () => {
     mock.timers.enable({ apis: ['setTimeout'] });
     const client = make({ httpStreamLivenessTimeout: 1000 });
+    const stream = (client as unknown as { httpGetStream: { scheduleHttpStreamReconnect: () => void } }).httpGetStream;
     let reconnects = 0;
-    client.scheduleHttpStreamReconnect = () => { reconnects++; };
+    mock.method(stream, 'scheduleHttpStreamReconnect', () => { reconnects++; });
     client.httpStreamReq = { destroy: () => { throw new Error('gone'); } };
     client.resetHttpStreamLiveness();
     mock.timers.tick(1000);

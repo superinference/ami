@@ -18,6 +18,7 @@ import { describe, it, before, after, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
+import { withProviderInferenceEnvCleared } from './provider-inference-test-env';
 import {
   inferProviderFromBaseUrl,
   inferProviderFromEnv,
@@ -245,19 +246,13 @@ describe('OpenRouter model namespace', () => {
   });
 
   it('inferProviderFromEnv detects openrouter from OPENROUTER_API_KEY', () => {
-    const saved = process.env.OPENROUTER_API_KEY;
-    const savedOthers = stripVertexEnv();
-    process.env.OPENROUTER_API_KEY = 'sk-or-env';
-    try {
+    withProviderInferenceEnvCleared(() => {
+      process.env.OPENROUTER_API_KEY = 'sk-or-env';
       const inferred = inferProviderFromEnv();
       assert.ok(inferred);
       assert.equal(inferred!.provider, 'openrouter');
       assert.equal(inferred!.defaultBaseUrl, 'https://openrouter.ai/api/v1');
-    } finally {
-      if (saved === undefined) delete process.env.OPENROUTER_API_KEY;
-      else process.env.OPENROUTER_API_KEY = saved;
-      restoreEnv(savedOthers);
-    }
+    });
   });
 
   it('resolveAvailableModel: picks the fast+cheap default (first namespaced preference present in the bare catalog)', async () => {

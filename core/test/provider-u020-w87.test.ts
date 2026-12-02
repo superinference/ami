@@ -58,6 +58,7 @@ import {
   resolveAwsCredentialsFilePath,
   AWS_INI_IGNORE_CACHE_ENV,
 } from '../src/utils/aws';
+import { withProviderInferenceEnvCleared } from './provider-inference-test-env';
 
 const ENV_KEYS = [
   'AWS_SHARED_CREDENTIALS_FILE', 'AWS_PROFILE', 'AWS_BEARER_TOKEN_BEDROCK',
@@ -144,15 +145,11 @@ describe('Azure AI Foundry provider', () => {
   });
 
   it('is inferable from AZURE_AI_FOUNDRY_API_KEY', () => {
-    const snap = snapshotEnv();
-    for (const k of ENV_KEYS) delete process.env[k];
-    process.env.AZURE_AI_FOUNDRY_API_KEY = 'foundry-key';
-    try {
+    withProviderInferenceEnvCleared(() => {
+      process.env.AZURE_AI_FOUNDRY_API_KEY = 'foundry-key';
       const inferred = inferProviderFromEnv();
       assert.equal(inferred?.provider, 'azure-foundry');
-    } finally {
-      restoreEnv(snap);
-    }
+    });
   });
 
   it('routes a Foundry-hosted claude model through the OpenAI-compatible endpoint (not api.anthropic.com)', () => {

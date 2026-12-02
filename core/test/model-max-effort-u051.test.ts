@@ -28,21 +28,21 @@ import {
   modelSupportsMaxEffort,
   resolveMaxEffortLevel,
 } from '../src/model-capabilities';
+import { THIRD_PARTY_BASE_URL_ENV } from '../src/model-capabilities-parse-claude-version';
 import { buildThinkingOptions } from '../src/provider';
 
-const THIRD_PARTY_ENV = [
-  'OPENAI_BASE_URL',
-  'ANTHROPIC_BASE_URL',
+const CAPABILITY_PIN_ENV = [
   'ANTHROPIC_DEFAULT_OPUS_MODEL',
   'ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES',
   'ANTHROPIC_DEFAULT_SONNET_MODEL',
   'ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES',
   'ANTHROPIC_DEFAULT_HAIKU_MODEL',
   'ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES',
-];
+] as const;
 
 afterEach(() => {
-  for (const key of THIRD_PARTY_ENV) delete process.env[key];
+  for (const key of THIRD_PARTY_BASE_URL_ENV) delete process.env[key];
+  for (const key of CAPABILITY_PIN_ENV) delete process.env[key];
 });
 
 // Read the anthropic adaptive effort out of buildThinkingOptions' nested shape.
