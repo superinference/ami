@@ -5,47 +5,21 @@ import * as path from 'path';
 import { log as coreLog } from './logger';
 import { parseEnvBool } from './utils/env';
 import { isFsInaccessible } from './utils/errno';
-import { LOCK_STALE_MS, MAX_AGE_DAYS, MAX_JOBS, MIN_INTERVAL_MS, fenceFor, fieldCoversFullRange, formatClockTime, isProcessRunning, localWeekdayForUtc, matchField, parseCronLock, validateCronExpression, validateCronName, validateJitterConfig } from './cron-match-field';
+import { LOCK_STALE_MS, MAX_AGE_DAYS, MAX_JOBS, MIN_INTERVAL_MS, isProcessRunning, parseCronLock, validateCronExpression, validateCronName, validateJitterConfig } from './cron-match-field';
 import type { CronJitterConfig, CronJob } from './cron-match-field';
+import {
+  DEFAULT_CRON_JITTER,
+  buildMissedCronTaskNotification,
+  computeCronNextRun,
+  computeOneShotBackJitter,
+  computeRecurringForwardJitter,
+  formatCronSchedule,
+  resolveCronRuntimeJitter,
+} from './cron-scheduler';
 export { MAX_AGE_DAYS, MAX_CRON_NAME_LEN, fenceFor, fieldCoversFullRange, formatClockTime, isProcessRunning, localTimeZoneLabel, matchField, parseCronLock, to12Hour, validateCronExpression, validateCronName, validateJitterConfig, wrapPromptSafely } from './cron-match-field';
 export type { CronJitterConfig, CronJob, CronLockRecord } from './cron-match-field';
+export { DEFAULT_CRON_JITTER, cronRuntimeBehaviorNote } from './cron-scheduler';
 const MAX_AGE_MS = MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
-/** Minute-resolution scan horizon for next-fire computation. Covers a full leap
- *  cycle (~4 years) so valid-but-rare schedules like "0 0 29 2 *" (Feb 29) resolve
- *  instead of being wrongly reported as unsatisfiable when the next leap day is more
- *  than a year out. Truly impossible dates (e.g. Feb 30) still fall through to null.
- *  (Century non-leap boundaries like 2100, which make the gap 8 years, are out of
- *  scope — they'd read as unsatisfiable, the same conservative behavior as before.) */
-const SCAN_HORIZON_MIN = 4 * 366 * 24 * 60;
-
-export const DEFAULT_CRON_JITTER: CronJitterConfig = {
-  recurringFrac: 0.1,
-  recurringCapMs: 15 * 60 * 1000,
-  oneShotMaxMs: 30 * 1000,
-  oneShotFloorMs: 0,
-  oneShotMinuteMod: 30,
-};
-
-/**
- * PARITY (additive): one-line human description of the scheduler's runtime firing
- * behavior (idle-gated + deterministic jitter), derived from the jitter config so
- * it can NEVER drift from the jitter actually applied in tick()/computeJitter().
- * Surfaced in the cron_create tool description so the model and user know fire
- * times are nudged and only fire while the session is idle. Mirrors the reference's
- * "## Runtime behavior" guidance (src/tools/ScheduleCronTool/prompt.ts).
- */
-export function cronRuntimeBehaviorNote(cfg: CronJitterConfig = DEFAULT_CRON_JITTER): string {
-  const pct = Math.round(cfg.recurringFrac * 100);
-  const capMin = Math.round(cfg.recurringCapMs / 60000);
-  const oneShotSec = Math.round(cfg.oneShotMaxMs / 1000);
-  return (
-    'Runtime behavior: jobs fire ONLY while the session is idle (never mid-query). ' +
-    'The scheduler adds a small deterministic jitter on top of your schedule: ' +
-    `recurring jobs fire up to ${pct}% of their period late (max ${capMin} min); ` +
-    `one-shot jobs landing on a :00 or :30 minute fire up to ${oneShotSec}s early. ` +
-    'Picking an off-minute is still the bigger lever.'
-  );
-}
 
 /** True when a caught fs error is an expected "missing / inaccessible" condition
  *  (so the caller can treat it as an empty state silently) vs a genuine, unexpected
@@ -54,21 +28,6 @@ export function cronRuntimeBehaviorNote(cfg: CronJitterConfig = DEFAULT_CRON_JIT
  *  — the single `ENOENT/EACCES/EPERM/ENOTDIR/ELOOP` classifier — so cron's persisted-state
  *  readers and every other fs catch block share ONE definition (no parallel errno set). */
 export { isFsInaccessible };
-
-/** Deterministic per-job forward jitter for a recurring fire, proportional to the
- *  ACTUAL gap between its next two fires — so at the defaults an hourly job spreads
- *  across minutes while a per-minute job spreads by only a few seconds — capped by
- *  cfg.recurringCapMs. A null/zero gap (no second match, e.g. a pinned yearly date)
- *  carries no herd risk, so it gets no jitter. Mirrors the reference's jitteredNextCronRunMs
- *  (src/utils/cronTasks.ts), which proportions jitter against `t2 - t1` rather than a
- *  crude per-pattern period estimate. */
-function computeJitter(gapMs: number | null, jobId: string, cfg: CronJitterConfig = DEFAULT_CRON_JITTER): number {
-  if (gapMs === null || gapMs <= 0) return 0;
-  const hash = jobId.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0);
-  const normalizedHash = Math.abs(hash) / 2147483647;
-  const maxJitterMs = Math.min(gapMs * cfg.recurringFrac, cfg.recurringCapMs);
-  return Math.floor(normalizedHash * maxJitterMs);
-}
 
 export class CronScheduler {
   private jobs: Map<string, CronJob> = new Map();
@@ -260,25 +219,7 @@ export class CronScheduler {
    *  and reverts the moment the var is cleared. Mirrors the reference's getJitterConfig()
    *  being polled once per tick. Invalid/negative values fall back to the baseline. */
   private resolveRuntimeJitter(): CronJitterConfig {
-    const base = this.baseJitter;
-    const num = (raw: string | undefined, fallback: number): number => {
-      if (raw === undefined) return fallback;
-      const n = Number(raw);
-      return Number.isFinite(n) && n >= 0 ? n : fallback;
-    };
-    const oneShotMaxMs = num(process.env.AMI_CRON_ONESHOT_JITTER_MS, base.oneShotMaxMs);
-    // Clamp the resolved floor to the resolved cap: an env-set floor larger than
-    // the cap would invert the one-shot window, so collapse it to the cap (a floor
-    // == cap means "always fire exactly `cap` early") instead of throwing on a
-    // live, already-running scheduler.
-    const oneShotFloorMs = Math.min(num(process.env.AMI_CRON_ONESHOT_FLOOR_MS, base.oneShotFloorMs), oneShotMaxMs);
-    return {
-      recurringFrac: num(process.env.AMI_CRON_JITTER_FRAC, base.recurringFrac),
-      recurringCapMs: num(process.env.AMI_CRON_JITTER_CAP_MS, base.recurringCapMs),
-      oneShotMaxMs,
-      oneShotFloorMs,
-      oneShotMinuteMod: num(process.env.AMI_CRON_ONESHOT_MINUTE_MOD, base.oneShotMinuteMod) || base.oneShotMinuteMod,
-    };
+    return resolveCronRuntimeJitter(this.baseJitter);
   }
 
   create(opts: { cron: string; prompt: string; name?: string; recurring?: boolean; durable?: boolean; agentId?: string; permanent?: boolean; maxRuns?: number; maxAgeDays?: number; utc?: boolean; model?: string; allowedTools?: string[] }): CronJob {
@@ -482,7 +423,7 @@ export class CronScheduler {
         // window is proportional to the REAL gap between this fire and the next.
         const nextAfter = this.safeComputeNextRun(job.cron, job.nextRun, job.utc);
         const gap = nextAfter !== null ? nextAfter - job.nextRun : null;
-        const jitter = computeJitter(gap, job.id, this.jitterConfig);
+        const jitter = computeRecurringForwardJitter(gap, job.id, this.jitterConfig);
         if (now >= job.nextRun + jitter) due.push(job);
       } else {
         // One-shot: small BACKWARD (early) jitter, gated to non-pinned minutes so
@@ -497,13 +438,7 @@ export class CronScheduler {
   }
 
   private oneShotBackJitter(jobId: string): number {
-    const hash = jobId.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0);
-    const norm = Math.abs(hash) / 2147483647;
-    // Deterministic early-fire in [floor, max]: the configured floor guarantees a
-    // non-pinned one-shot never lands exactly on its nominal (herd) instant, while
-    // the hash spreads the remaining span. floor defaults to 0 (pure 0..max spread).
-    const { oneShotFloorMs: floor, oneShotMaxMs: max } = this.jitterConfig;
-    return floor + Math.floor(norm * (max - floor));
+    return computeOneShotBackJitter(jobId, this.jitterConfig);
   }
 
   markRun(id: string, deferSave = false): void {
@@ -829,19 +764,7 @@ export class CronScheduler {
    *  buildMissedTaskNotification (src/utils/cronScheduler.ts). Returns '' for an
    *  empty list so callers can treat "no missed tasks" uniformly. */
   buildMissedTaskNotification(jobs: CronJob[]): string {
-    if (jobs.length === 0) return '';
-    const plural = jobs.length > 1;
-    const header = plural
-      ? `${jobs.length} scheduled tasks were missed while AMI was not running and have been removed from the schedule.`
-      : `A scheduled task was missed while AMI was not running and has been removed from the schedule.`;
-    const guidance = `Do NOT execute ${plural ? 'these prompts' : 'this prompt'} yet. First use the AskUserQuestion tool to ask whether to run ${plural ? 'each one' : 'it'} now. Only execute if the user confirms.`;
-    const blocks = jobs.map(job => {
-      const fence = fenceFor(job.prompt);
-      const schedule = this.formatSchedule(job.cron);
-      const created = new Date(job.createdAt).toLocaleString();
-      return `[${schedule}, created ${created}]\n${fence}\n${job.prompt}\n${fence}`;
-    });
-    return `${header}\n\n${guidance}\n\n${blocks.join('\n\n')}`;
+    return buildMissedCronTaskNotification(jobs);
   }
 
   /** Startup catch-up for ONE-SHOT tasks whose fire window elapsed while AMI was
@@ -862,167 +785,11 @@ export class CronScheduler {
   }
 
   computeNextRun(cron: string, fromTime?: number, utc = false): number | null {
-    const parts = cron.trim().split(/\s+/);
-    if (parts.length !== 5) {
-      throw new Error(`Invalid cron expression: ${cron}`);
-    }
-    const [minSpec, hourSpec, domSpec, monSpec, dowSpec] = parts;
-    const now = fromTime ? new Date(fromTime) : new Date();
-    const check = new Date(now);
-    // Round up to the next whole minute. Seconds/minutes are tz-agnostic (they move
-    // the absolute instant identically whether read as local or UTC), so this stays
-    // the same for both modes.
-    check.setSeconds(0, 0);
-    check.setMinutes(check.getMinutes() + 1);
-
-    // Field extraction + coarse skip-ahead run in the job's reference zone. A UTC job
-    // (utc:true) reads/writes every calendar field in UTC so the fire lands on the
-    // same absolute instant regardless of the host timezone (server/remote-trigger
-    // parity); the default reads the host's local wall clock. getTime() comparisons
-    // remain absolute in both modes, so only the component accessors differ.
-    const getMonth = utc ? (d: Date) => d.getUTCMonth() : (d: Date) => d.getMonth();
-    const toNextMonth = utc
-      ? (d: Date) => { d.setUTCMonth(d.getUTCMonth() + 1, 1); d.setUTCHours(0, 0, 0, 0); }
-      : (d: Date) => { d.setMonth(d.getMonth() + 1, 1); d.setHours(0, 0, 0, 0); };
-    const getDate = utc ? (d: Date) => d.getUTCDate() : (d: Date) => d.getDate();
-    const getDay = utc ? (d: Date) => d.getUTCDay() : (d: Date) => d.getDay();
-    const toNextDay = utc
-      ? (d: Date) => { d.setUTCDate(d.getUTCDate() + 1); d.setUTCHours(0, 0, 0, 0); }
-      : (d: Date) => { d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); };
-    const getHours = utc ? (d: Date) => d.getUTCHours() : (d: Date) => d.getHours();
-    const toNextHour = utc
-      ? (d: Date) => d.setUTCHours(d.getUTCHours() + 1, 0, 0, 0)
-      : (d: Date) => d.setHours(d.getHours() + 1, 0, 0, 0);
-    const getMinutes = utc ? (d: Date) => d.getUTCMinutes() : (d: Date) => d.getMinutes();
-    const toNextMinute = utc
-      ? (d: Date) => d.setUTCMinutes(d.getUTCMinutes() + 1, 0, 0)
-      : (d: Date) => d.setMinutes(d.getMinutes() + 1, 0, 0);
-
-    // A field that matches EVERY value in its range (e.g. "1-31" for day-of-month,
-    // "0-6"/"0-7"/"*/1" for day-of-week) is a semantic wildcard, not a restriction —
-    // so the dom/dow OR-matching below must treat it as unrestricted. Mirrors the reference's
-    // expand-to-set then length===rangeSize wildcard detection (src/utils/cron.ts).
-    const domRestricted = !fieldCoversFullRange(domSpec, 1, 31);
-    const dowRestricted = !fieldCoversFullRange(dowSpec, 0, 6);
-
-    // Coarse skip-ahead search. The former implementation walked strictly
-    // minute-by-minute and re-matched all five fields on every candidate, burning
-    // O(minutes-in-the-horizon) iterations for sparse crons (yearly, Feb-29, …).
-    // Instead, when a coarse field fails we jump the whole unmatched unit — to the
-    // first minute of the next month, next day, or next hour — so a yearly cron
-    // converges in a handful of jumps. This is behaviour-preserving: the scan
-    // window is bounded by exactly the former horizon (the last candidate the old
-    // loop examined was firstCandidate + (SCAN_HORIZON_MIN-1) minutes), and a
-    // fully-matching candidate is never skipped, so the earliest match found is
-    // identical. A match beyond the window still reads as unsatisfiable (null).
-    const horizonMs = check.getTime() + (SCAN_HORIZON_MIN - 1) * 60_000;
-    while (check.getTime() <= horizonMs) {
-      if (!matchField(getMonth(check) + 1, monSpec, 1, 12)) {
-        toNextMonth(check);
-        continue;
-      }
-      const domMatch = matchField(getDate(check), domSpec, 1, 31);
-      const dowMatch = matchField(getDay(check), dowSpec, 0, 6);
-      // Standard cron: when BOTH dom and dow are restricted, use OR semantics
-      const dayMatch = (domRestricted && dowRestricted) ? (domMatch || dowMatch) : (domMatch && dowMatch);
-      if (!dayMatch) {
-        toNextDay(check);
-        continue;
-      }
-      if (!matchField(getHours(check), hourSpec, 0, 23)) {
-        toNextHour(check);
-        continue;
-      }
-      if (!matchField(getMinutes(check), minSpec, 0, 59)) {
-        toNextMinute(check);
-        continue;
-      }
-      return check.getTime();
-    }
-    // Structurally valid but no match within the leap-cycle horizon (e.g. Feb 30):
-    // return null rather than throwing, so the fire loop degrades gracefully.
-    return null;
+    return computeCronNextRun(cron, fromTime, utc);
   }
 
   formatSchedule(cron: string, opts?: { utc?: boolean }): string {
-    const utc = opts?.utc ?? false;
-    const parts = cron.trim().split(/\s+/);
-    if (parts.length !== 5) return cron;
-    const [min, hour, dom, mon, dow] = parts;
-    const pieces: string[] = [];
-
-    const minPlain = min !== '*' && !min.includes('/') && !min.includes(',') && !min.includes('-');
-    const hourStepMatch = /^\*\/(\d+)$/.exec(hour);
-    const hourPlain = hour !== '*' && !hour.includes('/') && !hour.includes(',') && !hour.includes('-');
-
-    // A specific minute + specific hour reads best as a 12-hour wall-clock time.
-    if (minPlain && hourPlain) {
-      // A UTC job's hour:minute are UTC; render them in the host's local time (with
-      // a short TZ label) so the user sees when it actually fires here. A local job
-      // renders its wall-clock time verbatim. Mirrors the reference's formatLocalTime vs
-      // formatUtcTimeAsLocal split (src/utils/cron.ts).
-      const timeStr = formatClockTime(parseInt(hour, 10), parseInt(min, 10), utc);
-      // When a fixed daily time is NOT further restricted by day-of-month/month,
-      // read the whole schedule as a single fluent phrase that leads with the day
-      // context — "every day at 9:00 am", "every Mon at 9:00 am",
-      // "Weekdays at 9:00 am (Mon to Fri)" — instead of the mechanical
-      // "at 9:00 am, on Mon". Mirrors the reference's cronToHuman day+time phrasing while
-      // keeping AMI's lowercase am/pm style and the Mon-to-Fri expansion (superset).
-      if (dom === '*' && mon === '*') {
-        if (dow === '*') return `every day at ${timeStr}`;
-        if (dow === '1-5') return `Weekdays at ${timeStr} (Mon to Fri)`;
-        const singleDow = /^[0-6]$/.exec(dow);
-        if (singleDow) {
-          const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-          const dowIndex = parseInt(singleDow[0], 10);
-          // For a UTC job the weekday is a UTC weekday; a midnight-crossing TZ offset
-          // can land it on a different LOCAL day, so resolve the actual local weekday
-          // from the UTC instant (parity with the reference's utc dayIndex recomputation).
-          const dayName = utc ? localWeekdayForUtc(dowIndex, parseInt(hour, 10), parseInt(min, 10), names) : names[dowIndex];
-          return `every ${dayName} at ${timeStr}`;
-        }
-      }
-      pieces.push(`at ${timeStr}`);
-    } else if (hourStepMatch && minPlain) {
-      // "every N hours at :MM": an hour STEP paired with a fixed minute. The :MM
-      // suffix is dropped when the minute is :00 (the common top-of-hour case), so
-      // "0 */2 * * *" reads "every 2 hours" while "30 */2 * * *" reads
-      // "every 2 hours at :30". Mirrors the reference's cronToHuman every-N-hours branch.
-      const n = parseInt(hourStepMatch[1], 10);
-      const m = parseInt(min, 10);
-      const suffix = m === 0 ? '' : ` at :${String(m).padStart(2, '0')}`;
-      pieces.push((n === 1 ? 'every hour' : `every ${n} hours`) + suffix);
-    } else {
-      if (min.startsWith('*/')) {
-        const n = min.slice(2);
-        pieces.push(n === '1' ? 'every minute' : `every ${n} minutes`);
-      } else if (min !== '*') pieces.push(`at minute ${min}`);
-      if (hour.startsWith('*/')) {
-        const n = hour.slice(2);
-        pieces.push(n === '1' ? 'every hour' : `every ${n} hours`);
-      } else if (hour !== '*') pieces.push(`at hour ${hour}`);
-    }
-    if (dom !== '*') pieces.push(`on day ${dom}`);
-    if (mon !== '*') pieces.push(`in month ${mon}`);
-    if (dow !== '*') {
-      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-      // The Monday-through-Friday range reads best as "Weekdays"; keep AMI's
-      // explicit day expansion alongside it (superset) so the prose names the
-      // concept the reference labels while still showing the underlying range.
-      if (dow === '1-5') {
-        pieces.push('on Weekdays (Mon to Fri)');
-        return pieces.join(', ') || 'every minute';
-      }
-      const dayNames = dow.split(',').map(d => {
-        if (d.includes('-')) {
-          const [lo, hi] = d.split('-').map(Number);
-          return `${days[lo % 7] || lo} to ${days[hi % 7] || hi}`;
-        }
-        return days[parseInt(d) % 7] || d;
-      }).join(', ');
-      pieces.push(`on ${dayNames}`);
-    }
-    return pieces.join(', ') || 'every minute';
+    return formatCronSchedule(cron, opts);
   }
 
   private expireOld(onDue?: (job: CronJob) => void): void {
