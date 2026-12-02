@@ -1,32 +1,10 @@
 import * as fs from 'fs';
 import 'crypto';
-import { resolveConfigDir } from './reference-journal';
 import './utils/string';
 import * as path from 'path';
 import * as os from 'os';
 
-/**
- * Injectable plugin-discovery seam for loadFromFile / reloadPluginHooks.
- * Production defaults to `require('./plugins').discoverPlugins`; tests inject a
- * throwing discoverer to force the categorized load-failure catch.
- */
-export const hookPluginDiscoverHooks: {
-  discoverPlugins: (dir: string) => Array<{ name: string; root: string; hooksFile?: string }>;
-} = {
-  discoverPlugins: (dir: string) => {
-    const { discoverPlugins } = require('./plugins');
-    return discoverPlugins(dir);
-  },
-};
-
-/**
- * Injectable fs seam for plugin-affecting snapshot mtimes (and related best-
- * effort stats). Production uses real `fs.statSync`; tests inject a throwing
- * stat to hit the unreadable→mtime 0 catch.
- */
-export const hookFsHooks: {
-  statSync: (path: string) => { mtimeMs: number };
-} = { statSync: fs.statSync as typeof hookFsHooks.statSync };
+export { hookFsHooks, hookPluginDiscoverHooks } from './hooks-injectable-seams';
 import type { Message } from './types';
 import { log as coreLog } from './logger';
 import { EventEmitter } from 'events';
@@ -90,6 +68,19 @@ import {
   type HookManagerEngineHttpRunHost,
 } from './hooks-hook-manager-engine-http-run';
 import { runHttpHookViaProxyForManager } from './hooks-hook-manager-http-proxy-run';
+import {
+  clearConfigHooksForManager,
+  clearPluginHooksForManager,
+  configHookArrayForManager,
+  discoverPluginHookSourcesForManager,
+  getPluginAffectingSettingsSnapshotForManager,
+  primePluginHookSnapshotForManager,
+  pruneRemovedPluginHooksForManager,
+  reloadFromDiskForManager,
+  reloadPluginHooksForManager,
+  reloadPluginHooksIfChangedForManager,
+  type HookManagerPluginReloadHost,
+} from './hooks-hook-manager-plugin-reload';
 
 export { HOOK_CONFIG_TYPES, HOOK_EVENTS, SAMPLING_ORIGINS, SENSITIVE_ENV_PATTERNS, SESSION_END_REASONS, SESSION_START_SOURCES, SETUP_TRIGGERS, hasPendingToolCalls, hookJournalHooks, isSamplingOrigin, isSessionEndReason, isSessionStartSource, isSetupTrigger, sanitizeHookEnv, sanitizeHookOutput } from './hooks-session-context';
 export type { CompactContext, HookConfigType, HookContext, HookDecision, HookEvent, HookFn, PostToolUseContext, PostToolUseHookFn, PostToolUseHookResult, PreSamplingContext, PreSamplingHookFn, PreToolUseContext, PreToolUseHookFn, SamplingOrigin, SessionContext, SessionEndReason, SessionStartSource, SetupTrigger, SubagentContext } from './hooks-session-context';
@@ -1153,347 +1144,59 @@ export class HookManager extends EventEmitter {
     this.updateHookConfigSnapshot(cwd);
   }
 
-  /**
-   * Discover the hooks.json sources contributed by currently-ENABLED plugin bundles
-   * under the user (`~/.ami/plugins`) and project (`<cwd>/.ami/plugins`) plugin
-   * trees. A bundle whose root carries a `.disabled` marker (or has no hooks file)
-   * contributes nothing — so a disabled plugin's hooks are never re-registered on a
-   * reload. Each returned source carries the bundle's name + root so a loaded hook
-   * can be attributed to, and later pruned by, its plugin (gh-36995). Shared by
-   * {@link loadFromFile} and {@link reloadPluginHooks} so the discovery rule has one
-   * home. Never throws: a failed discovery (optional subsystem) logs a categorized
-   * remediation hint and yields no plugin sources. Parity: the reference's
-   * loadPluginHooks plugin enumeration.
-   */
+  private pluginReloadHost(): HookManagerPluginReloadHost {
+    return this as unknown as HookManagerPluginReloadHost;
+  }
+
   private discoverPluginHookSources(
     cwd: string,
   ): Array<{ path: string; source: 'project' | 'user'; kind: HookSourceKind; pluginName: string; pluginRoot: string }> {
-    const out: Array<{ path: string; source: 'project' | 'user'; kind: HookSourceKind; pluginName: string; pluginRoot: string }> = [];
-    try {
-      const pluginDirs: Array<[string, 'user' | 'project']> = [
-        [path.join(resolveConfigDir(), 'plugins'), 'user'],
-        [path.join(cwd, '.ami', 'plugins'), 'project'],
-      ];
-      for (const [dir, src] of pluginDirs) {
-        for (const bundle of hookPluginDiscoverHooks.discoverPlugins(dir)) {
-          // A disabled plugin must NOT contribute executable hooks: skip bundles
-          // whose root carries a `.disabled` marker (mirrors skill-manager gating).
-          if (fs.existsSync(path.join(bundle.root, '.disabled'))) {
-            coreLog('hooks', `Skipping hooks from disabled plugin: ${bundle.root}`);
-            continue;
-          }
-          if (bundle.hooksFile) out.push({ path: bundle.hooksFile, source: src, kind: 'plugin', pluginName: bundle.name, pluginRoot: bundle.root });
-        }
-      }
-    } catch (err) {
-      // Plugin discovery failed (optional subsystem) — don't crash the load, but
-      // surface a CATEGORIZED remediation hint (network / permissions / config)
-      // instead of swallowing it silently, so the user can tell WHY plugin hooks
-      // did not load and HOW to fix it. Mirrors the reference's sessionStart
-      // plugin-hook-load guidance.
-      const { category, guidance } = categorizeLoadFailure(err);
-      coreLog('hooks', `Failed to load plugin hooks (${category}): ${err instanceof Error ? err.message : String(err)}. ${guidance}`);
-    }
-    return out;
+    return discoverPluginHookSourcesForManager(this.pluginReloadHost(), cwd);
   }
 
-  /**
-   * Resolve the private per-event hook array that {@link processHookEntry}'s switch
-   * registers a config/frontmatter hook into. Every lifecycle event maps 1:1 to one
-   * array, so this is the inverse of that switch — used to (a) attribute a
-   * just-registered hook fn to its originating source ({@link processHookEntry}) and
-   * (b) surgically remove a plugin-contributed hook on prune/reload
-   * ({@link removeConfigHook}). Returns `undefined` for an unknown event.
-   */
+  /** @see configHookArrayForManager */
   private configHookArray(event: string): Function[] | undefined {
-    // Object map (not a `switch`) so this inverse never introduces duplicate
-    // `case '<event>':` labels that a brittle source-scan test might slice on.
-    const map: Record<string, Function[]> = {
-      preToolUse: this.preToolUseHooks as unknown as Function[],
-      postToolUse: this.postToolUseHooks as unknown as Function[],
-      preSampling: this.preSamplingHooks as unknown as Function[],
-      postSampling: this.postSamplingHooks as unknown as Function[],
-      stop: this.stopHooks as unknown as Function[],
-      error: this.errorHooks as unknown as Function[],
-      sessionStart: this.sessionStartHooks as unknown as Function[],
-      sessionEnd: this.sessionEndHooks as unknown as Function[],
-      subagentStart: this.subagentStartHooks as unknown as Function[],
-      subagentStop: this.subagentStopHooks as unknown as Function[],
-      preCompact: this.preCompactHooks as unknown as Function[],
-      postCompact: this.postCompactHooks as unknown as Function[],
-      permissionRequest: this.permissionRequestHooks as unknown as Function[],
-      permissionDenied: this.permissionDeniedHooks as unknown as Function[],
-      userPromptSubmit: this.userPromptSubmitHooks as unknown as Function[],
-      taskCreated: this.taskCreatedHooks as unknown as Function[],
-      taskCompleted: this.taskCompletedHooks as unknown as Function[],
-      postToolUseFailure: this.postToolUseFailureHooks as unknown as Function[],
-      teammateIdle: this.teammateIdleHooks as unknown as Function[],
-      notification: this.notificationHooks as unknown as Function[],
-      setup: this.setupHooks as unknown as Function[],
-      configChange: this.configChangeHooks as unknown as Function[],
-      instructionsLoaded: this.instructionsLoadedHooks as unknown as Function[],
-      worktreeCreate: this.worktreeCreateHooks as unknown as Function[],
-      worktreeRemove: this.worktreeRemoveHooks as unknown as Function[],
-      cwdChanged: this.cwdChangedHooks as unknown as Function[],
-      fileChanged: this.fileChangedHooks as unknown as Function[],
-      elicitation: this.elicitationHooks as unknown as Function[],
-      elicitationResult: this.elicitationResultHooks as unknown as Function[],
-      stopFailure: this.stopFailureHooks as unknown as Function[],
-    };
-    return Object.prototype.hasOwnProperty.call(map, event) ? map[event] : undefined;
+    return configHookArrayForManager(this.pluginReloadHost(), event);
   }
 
-  /**
-   * Remove one config-registered hook fn from its event array and drop its retained
-   * introspection {@link HookDescriptor} + provenance. Returns true when the fn was
-   * found and removed. The matching descriptor is removed by identity on
-   * (event, type, matcher, content, pluginName) so {@link describeHooks} stays in
-   * sync with the live hook set after a prune/reload.
-   */
-  private removeConfigHook(event: string, fn: Function): boolean {
-    const arr = this.configHookArray(event);
-    if (!arr) return false;
-    const idx = arr.indexOf(fn);
-    if (idx < 0) return false;
-    arr.splice(idx, 1);
-    const prov = this._hookProvenance.get(fn);
-    this._hookProvenance.delete(fn);
-    this._hookTiers.delete(fn);
-    // Drop the first descriptor that matches this hook's (event, plugin) identity so
-    // the introspection view reflects the removal (best-effort — descriptors carry no
-    // fn handle, so match on provenance-derived fields).
-    const di = this._descriptors.findIndex(d =>
-      d.event === event && (prov?.pluginName ? d.pluginName === prov.pluginName : true));
-    if (di >= 0) this._descriptors.splice(di, 1);
-    return true;
-  }
-
-  /**
-   * Remove every config-registered PLUGIN hook (atomic clear — the first half of
-   * the reference's clear-then-register swap in loadPluginHooks). A hook qualifies when
-   * its captured provenance carries a `pluginName`/`pluginRoot`; filesystem
-   * (project/user/config) and runtime/frontmatter hooks are untouched. Returns the
-   * number of hooks removed. Safe to call repeatedly (idempotent: a second call
-   * removes nothing).
-   */
+  /** @see clearPluginHooksForManager */
   clearPluginHooks(): number {
-    const removed = this.removeConfigHooksWhere(
-      prov => prov.pluginName !== undefined || prov.pluginRoot !== undefined,
-    );
-    if (removed > 0) coreLog('hooks', `Cleared ${removed} plugin hook(s)`);
-    return removed;
+    return clearPluginHooksForManager(this.pluginReloadHost());
   }
 
-  /**
-   * Remove every config/file-registered hook whose captured provenance satisfies
-   * `pred`, across all events. The single clear primitive shared by
-   * {@link clearPluginHooks} (plugin-only predicate) and {@link clearConfigHooks}
-   * (clear-all predicate) so neither re-implements the event-array walk + per-fn
-   * provenance lookup. Runtime/engine-registered hooks carry NO provenance and are
-   * therefore never matched (preserved). Returns the number removed.
-   */
-  private removeConfigHooksWhere(
-    pred: (prov: { source: string; pluginName?: string; pluginRoot?: string }) => boolean,
-  ): number {
-    let removed = 0;
-    for (const event of HOOK_EVENTS) {
-      const arr = this.configHookArray(event);
-      if (!arr) continue;
-      for (const fn of [...arr]) {
-        const prov = this._hookProvenance.get(fn);
-        if (prov && pred(prov)) {
-          if (this.removeConfigHook(event, fn)) removed++;
-        }
-      }
-    }
-    return removed;
-  }
-
-  /**
-   * Remove EVERY file/config/plugin-sourced hook registration (anything
-   * {@link processHookEntry} loaded from disk, identified by recorded provenance).
-   * Runtime/engine-registered hooks (no provenance) are preserved. The clear half
-   * of {@link reloadFromDisk}. Returns the number removed.
-   */
+  /** @see clearConfigHooksForManager */
   clearConfigHooks(): number {
-    const removed = this.removeConfigHooksWhere(() => true);
-    if (removed > 0) coreLog('hooks', `Cleared ${removed} config hook(s)`);
-    return removed;
+    return clearConfigHooksForManager(this.pluginReloadHost());
   }
 
-  /**
-   * Force a fresh mid-session re-read of the on-disk hook configuration (the reference
-   * Code's updateHooksConfigSnapshot): clear every file/config/plugin-sourced hook
-   * (via {@link clearConfigHooks}) then re-run {@link loadFromFile}, so an external
-   * edit to `.ami/hooks.json` / `settings.json` made AFTER startup is picked up
-   * without restarting the process. Runtime/engine-registered hooks are preserved.
-   *
-   * Unlike the reference, AMI's hook loader reads each source straight from disk with
-   * `fs.readFileSync` on every load and keeps no settings cache, so this re-read
-   * inherently reflects the current file contents and cannot be defeated by a file
-   * watcher's stability-threshold debounce — the stale-cache race the upstream
-   * `resetSettingsCache()` guards against does not exist here.
-   *
-   * Returns `{ cleared, registered }` (hooks removed, then re-registered from disk)
-   * for the `/hooks refresh` summary. `cwd` defaults to the directory of the last
-   * load (recorded by {@link loadFromFile}).
-   */
+  /** @see reloadFromDiskForManager */
   reloadFromDisk(cwd: string = this._cwd): { cleared: number; registered: number } {
-    const cleared = this.clearConfigHooks();
-    this.loadFromFile(cwd);
-    let registered = 0;
-    for (const event of HOOK_EVENTS) {
-      const arr = this.configHookArray(event);
-      if (!arr) continue;
-      for (const fn of arr) if (this._hookProvenance.has(fn)) registered++;
-    }
-    coreLog('hooks', `reloadFromDisk: cleared ${cleared}, registered ${registered} config hook(s)`);
-    return { cleared, registered };
+    return reloadFromDiskForManager(this.pluginReloadHost(), cwd);
   }
 
-  /**
-   * Immediately revoke the hooks of plugins that are no longer enabled (gh-36995):
-   * drop every registered PLUGIN hook whose originating bundle root is NOT in
-   * `enabledRoots`. Additions are deliberately NOT performed here — a newly enabled
-   * plugin's hooks are picked up by the explicit {@link reloadPluginHooks}/`/reload-
-   * plugins` pass — so a disable/uninstall takes effect at once while a trust-
-   * sensitive add stays gated behind an explicit reload (the reference's prune-only
-   * invalidation). A plugin hook with no recorded root is left in place (it cannot be
-   * attributed to a root, so pruning it would be unsound). Returns the count removed.
-   */
+  /** @see pruneRemovedPluginHooksForManager */
   pruneRemovedPluginHooks(enabledRoots: readonly string[]): number {
-    const enabled = new Set(enabledRoots.map(r => path.resolve(r)));
-    let removed = 0;
-    for (const event of HOOK_EVENTS) {
-      const arr = this.configHookArray(event);
-      if (!arr) continue;
-      for (const fn of [...arr]) {
-        const prov = this._hookProvenance.get(fn);
-        if (!prov?.pluginRoot) continue;
-        if (!enabled.has(path.resolve(prov.pluginRoot))) {
-          if (this.removeConfigHook(event, fn)) removed++;
-        }
-      }
-    }
-    if (removed > 0) coreLog('hooks', `Pruned ${removed} hook(s) from disabled/removed plugins`);
-    return removed;
+    return pruneRemovedPluginHooksForManager(this.pluginReloadHost(), enabledRoots);
   }
 
-  /**
-   * Atomic clear-then-register swap for plugin hooks (the reference's loadPluginHooks
-   * re-registration after a plugin management operation): remove ALL currently-
-   * registered plugin hooks, then re-discover and re-register the hooks of every
-   * still-enabled plugin bundle. Idempotent — re-running with no plugin changes
-   * yields the same live set (a disabled plugin stays gone, an unchanged plugin is
-   * registered exactly once). Returns a `{ cleared, registered }` breakdown for the
-   * `/reload-plugins` summary. `cwd` defaults to the manager's session cwd.
-   */
+  /** @see reloadPluginHooksForManager */
   reloadPluginHooks(cwd: string = this._cwd): { cleared: number; registered: number } {
-    const cleared = this.clearPluginHooks();
-    let registered = 0;
-    if (!canRunHookUnderManagedOnly('plugin', this._allowManagedHooksOnly)) {
-      coreLog('hooks', 'reloadPluginHooks: plugin hooks disabled by allowManagedHooksOnly policy');
-      return { cleared, registered };
-    }
-    for (const { path: p, source, pluginName, pluginRoot } of this.discoverPluginHookSources(cwd)) {
-      let raw: string;
-      try {
-        raw = fs.readFileSync(p, 'utf-8');
-      } catch {
-        continue;
-      }
-      try {
-        const config: HookConfigFile = JSON.parse(stripBom(raw));
-        const entries = Array.isArray(config.hooks) ? config.hooks : normalizeMapKeyedHooks(config.hooks);
-        for (const entry of entries) {
-          entry._source = source;
-          entry.pluginName = pluginName;
-          entry.pluginRoot = pluginRoot;
-          if (entry.hook && entry.hook.type === 'command') entry.hook.pluginRoot = pluginRoot;
-          if (source === 'project' && !this._workspaceTrusted) continue;
-          this.processHookEntry(entry, cwd);
-          registered++;
-        }
-      } catch (err) {
-        this.recordConfigError(p, err);
-      }
-    }
-    coreLog('hooks', `reloadPluginHooks: cleared ${cleared}, registered ${registered} plugin hook(s)`);
-    return { cleared, registered };
+    return reloadPluginHooksForManager(this.pluginReloadHost(), cwd);
   }
 
-  /**
-   * Deterministic, key-sorted fingerprint of every input that affects which plugin
-   * hooks load: the discovered plugin hook sources (which plugins contribute hooks,
-   * each tagged by source tier + plugin name + path) and the policy knobs that gate
-   * them ({@link isAllowManagedHooksOnly}, {@link isAllHooksDisabled}, workspace
-   * trust). Mirrors the reference's `getPluginAffectingSettingsSnapshot` — a stable
-   * multi-field snapshot whose purpose is to decide whether a settings change
-   * actually touches plugin hooks before paying for a clear+re-register. The
-   * top-level keys AND the `sources` list are sorted so the string is
-   * order-independent (two identical configs always produce the same fingerprint).
-   */
+  /** @see getPluginAffectingSettingsSnapshotForManager */
   getPluginAffectingSettingsSnapshot(cwd: string = this._cwd): string {
-    const sources = this.discoverPluginHookSources(cwd)
-      .map((s) => {
-        // Fold the file's mtime into the fingerprint so EDITING a plugin's hooks.json
-        // in place (same path, changed content) also changes the snapshot — not just
-        // adding/removing a plugin. An unreadable source contributes mtime 0.
-        let mtimeMs = 0;
-        try { mtimeMs = hookFsHooks.statSync(s.path).mtimeMs; } catch { /* unreadable → 0 */ }
-        return `${s.source}:${s.pluginName ?? ''}:${s.path}:${mtimeMs}`;
-      })
-      .sort();
-    const snap: Record<string, unknown> = {
-      allowManagedHooksOnly: this._allowManagedHooksOnly,
-      disableAllHooks: this.isAllHooksDisabled(),
-      sources,
-      workspaceTrusted: this._workspaceTrusted,
-    };
-    // Key-sorted serialization (the replacer fixes top-level key order); `sources`
-    // is pre-sorted above, so the whole string is deterministic.
-    return JSON.stringify(snap, Object.keys(snap).sort());
+    return getPluginAffectingSettingsSnapshotForManager(this.pluginReloadHost(), cwd);
   }
 
-  /**
-   * Reload plugin hooks ONLY when the plugin-affecting settings actually changed
-   * since the last gated reload — the automatic settings-change path (the reference's
-   * loadPluginHooks subscriber). Takes the current
-   * {@link getPluginAffectingSettingsSnapshot}; if it matches the stored one, logs
-   * `Plugin hooks: skipping reload, plugin-affecting settings unchanged` and returns
-   * `{cleared:0, registered:0, skipped:true}` (no clear+re-register churn). Otherwise
-   * logs that it is reloading, runs {@link reloadPluginHooks}, stores the fresh
-   * snapshot, and returns the counts with `skipped:false`. Unlike the unconditional
-   * {@link reloadPluginHooks} (the explicit `/reload-plugins` force path), this is the
-   * cheap "pick up an external settings edit" path safe to call on every refresh.
-   */
+  /** @see reloadPluginHooksIfChangedForManager */
   reloadPluginHooksIfChanged(cwd: string = this._cwd): { cleared: number; registered: number; skipped: boolean } {
-    const snapshot = this.getPluginAffectingSettingsSnapshot(cwd);
-    if (this._pluginSettingsSnapshot === snapshot) {
-      coreLog('hooks', 'Plugin hooks: skipping reload, plugin-affecting settings unchanged');
-      return { cleared: 0, registered: 0, skipped: true };
-    }
-    coreLog('hooks', 'Plugin hooks: reloading, plugin-affecting settings changed');
-    const { cleared, registered } = this.reloadPluginHooks(cwd);
-    // Re-snapshot AFTER the reload so a reload that itself changes the source set
-    // (new plugin dir discovered) is reflected and does not re-trigger next time.
-    this._pluginSettingsSnapshot = this.getPluginAffectingSettingsSnapshot(cwd);
-    return { cleared, registered, skipped: false };
+    return reloadPluginHooksIfChangedForManager(this.pluginReloadHost(), cwd);
   }
 
-  /**
-   * Seed the plugin-affecting-settings baseline WITHOUT reloading, so the FIRST
-   * subsequent {@link reloadPluginHooksIfChanged} compares against the real startup
-   * state rather than `undefined` (which always reads as "changed" and forces a
-   * spurious clear+re-register on the first unrelated settings write). Mirrors the reference
-   * Code's setupPluginHookHotReload capturing `lastPluginSettingsSnapshot` at
-   * subscribe time. Idempotent and side-effect-free apart from recording the baseline;
-   * returns the captured snapshot so a caller/test can assert what was primed.
-   */
+  /** @see primePluginHookSnapshotForManager */
   primePluginHookSnapshot(cwd: string = this._cwd): string {
-    const snapshot = this.getPluginAffectingSettingsSnapshot(cwd);
-    this._pluginSettingsSnapshot = snapshot;
-    return snapshot;
+    return primePluginHookSnapshotForManager(this.pluginReloadHost(), cwd);
   }
 
   /**

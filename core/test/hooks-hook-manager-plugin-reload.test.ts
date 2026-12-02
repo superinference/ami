@@ -1,4 +1,5 @@
 /**
+ * hooks-hook-manager-plugin-reload — plugin-hook lifecycle (split from hooks.ts).
  * U007 / w87 — plugin-hook lifecycle management (gh-36995 parity).
  *
  * A disabled or uninstalled plugin's hooks MUST stop firing immediately, and a
@@ -18,8 +19,21 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { HookManager, type PreToolUseContext } from '../src/hooks';
+import { configHookArrayForManager } from '../src/hooks-hook-manager-plugin-reload';
 
 const preCtx: PreToolUseContext = { messages: [], turnCount: 0, toolName: 'bash', toolInput: { command: 'ls' } };
+
+describe('hooks-hook-manager-plugin-reload — configHookArrayForManager', () => {
+  it('returns undefined for an unknown event and the live array for preToolUse', () => {
+    const hm = new HookManager();
+    const host = hm as unknown as Parameters<typeof configHookArrayForManager>[0];
+    assert.equal(configHookArrayForManager(host, 'notAnEvent'), undefined);
+    hm.onPreToolUse(async () => ({ action: 'allow' }));
+    const arr = configHookArrayForManager(host, 'preToolUse');
+    assert.ok(Array.isArray(arr));
+    assert.equal(arr!.length, 1);
+  });
+});
 
 describe('HookManager — plugin-hook lifecycle (clear / prune / reload)', () => {
   let tmp: string;
