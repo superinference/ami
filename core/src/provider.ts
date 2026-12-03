@@ -578,10 +578,14 @@ export async function* streamChatCompletion(
 
     const effectiveTemperature = resolveTemperature(modelId, config.temperature, options?.thinking);
 
-    // OpenAI SDK-native prompt-cache options. The transport-layer extraBody path
-    // (openAIPromptCacheBody) already handles prompt_cache_key for Azure and
-    // compat servers; SDK providerOptions adds promptCacheOptions (mode/ttl)
-    // which the transport layer cannot express.
+    // OpenAI prompt cache is split across two layers (by design):
+    //  - Transport (`openAIPromptCacheBody` on fetch): JSON `prompt_cache_key` for any
+    //    official OpenAI / Azure host and most OpenAI-compat gateways.
+    //  - SDK (`providerOptions.openai` below): `promptCacheKey` + `promptCacheOptions`
+    //    (mode/ttl) — not duplicated onto the wire body; the Vercel AI SDK applies these.
+    // Listing UX uses AMI detectProvider slugs; each catalog row's `litellm_provider`
+    // is joined via ami-litellm-provider-bridge.json. Wire routing uses resolveModel's
+    // @ai-sdk/* adapters (native vs createOpenAI), not LiteLLM provider strings.
     const providerName = config.provider || inferred?.provider;
     const oaiHost = config.baseUrl ?? '';
     const isOfficialOpenAI = oaiHost.includes('api.openai.com') ||

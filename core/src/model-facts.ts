@@ -1,5 +1,11 @@
 // Runtime model facts. The numbers and flags are installed by the orchestration
 // layer from the published catalog. This module holds no model table of its own.
+export {
+  catalogFactFromRow,
+  capabilitiesFromCatalogRow,
+  mapCatalogReasoningEffort,
+} from './catalog-fact-from-row';
+export type { CatalogRow } from './catalog-fact-from-row';
 import type { ModelCapabilities } from './model-capabilities-get-context-window';
 
 export interface ModelFact {

@@ -256,6 +256,7 @@ describe('refreshAdvertisedModelCapabilities — OpenAI-compatible', () => {
 
   it('reads advertised ids from the server without changing listModels', async () => {
     const config = cfg({
+      provider: 'openai',
       baseUrl: `http://127.0.0.1:${port}`,
       apiKey: 'test-key',
     });
@@ -350,7 +351,7 @@ describe('refreshAdvertisedModelCapabilities — in-flight coalescing', () => {
   after(() => { server.close(); });
 
   it('coalesces concurrent listings into one request, then re-fetches later', async () => {
-    const config = cfg({ baseUrl: `http://127.0.0.1:${port}`, apiKey: 'test-key' });
+    const config = cfg({ provider: 'openai', baseUrl: `http://127.0.0.1:${port}`, apiKey: 'test-key' });
     requestCount = 0;
     // Two concurrent callers for the SAME endpoint → exactly one network walk.
     const [a, b] = await withCleanEnvAsync(() =>

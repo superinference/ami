@@ -10,6 +10,7 @@ import { configLockHooks } from '../src/config';
 import { migrateDeprecatedModelAlias } from '../src/reference-journal';
 import { persistPositiveCapability, runGit, isDirOnPath } from '../src/reference-journal-persist-positive-capability';
 import { listModels, validateModel } from '../src/model-registry';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import { logUnexpectedReadError, createFileIfAbsent, worktreeMainRootFromPointer, realpathWithin } from '../src/memory-truncate-entrypoint-content';
 
 let root = '';
@@ -47,15 +48,14 @@ describe('memory file helpers', () => {
   });
 });
 
-describe('model listing from a minimal server', () => {
-  it('copes with entries without ids and a blank model name', async () => {
-    const server = http.createServer((_q, res) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{}, { id: 'a' }] })); });
-    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
-    const config = { provider: 'openai', model: 'a', apiKey: '', baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}` } as never;
-    try {
-      const models = await listModels(config);
-      assert.deepEqual(models.map((m) => m.id).sort(), ['', 'a']);
-      assert.equal((await validateModel(config, undefined as never)).valid, false);
-    } finally { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
+describe('model listing from the published catalog', () => {
+  it('lists installed ids and rejects blank validation input', async () => {
+    installBakedCatalogForCoreTests();
+    const config = { provider: 'openai', model: 'gpt-4o', apiKey: 'k', baseUrl: 'https://api.openai.com/v1' } as never;
+    const models = await listModels(config);
+    assert.ok(models.length > 0);
+    assert.ok(models.some((m) => m.id === 'gpt-4o'));
+    assert.equal((await validateModel(config, undefined as never)).valid, false);
+    assert.equal((await validateModel(config, 'totally-not-in-catalog')).valid, false);
   });
 });

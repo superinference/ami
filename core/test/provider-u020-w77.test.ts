@@ -1,6 +1,8 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
+import { replaceInstalledModelFacts } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import {
   buildThinkingOptions,
   thinkingDisabledByEnv,
@@ -41,7 +43,10 @@ const ALWAYS_ON_MODEL = 'claude-opus-5';
 const THINKING: { enabled: true; level: 'high' } = { enabled: true, level: 'high' };
 
 describe('U020/w77 — disable-thinking / disable-adaptive-thinking env knobs', () => {
-  beforeEach(clearEnv);
+  beforeEach(() => {
+    clearEnv();
+    installBakedCatalogForCoreTests();
+  });
   afterEach(clearEnv);
 
   it('thinkingDisabledByEnv honors both the AMI and Claude spellings', () => {
@@ -69,6 +74,19 @@ describe('U020/w77 — disable-thinking / disable-adaptive-thinking env knobs', 
   });
 
   it('DISABLE_THINKING on an always-on model still sends the minimal config (never a 400)', () => {
+    replaceInstalledModelFacts({
+      [ALWAYS_ON_MODEL]: {
+        capabilities: {
+          reasoning: true,
+          defaultThinkingLevel: 'medium',
+          supportsAdaptiveThinking: true,
+          alwaysOnThinking: true,
+          requiresTemperatureOne: false,
+          temperatureMustBeUnset: false,
+          maxThinkingBudget: 128_000,
+        },
+      },
+    });
     process.env.AMI_DISABLE_THINKING = '1';
     // An always-on-thinking model rejects a no-thinking request, so disable must
     // route through the not-enabled path that still emits the minimal effort floor.

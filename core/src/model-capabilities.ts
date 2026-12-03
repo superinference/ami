@@ -41,6 +41,7 @@ export function clearDynamicCapabilities(): void {
   dynamicCapabilities.clear();
   dynamicOutputCaps.clear();
   cacheReadMemo.clear();
+  for (const key of Object.keys(CONTEXT_WINDOWS)) delete CONTEXT_WINDOWS[key];
 }
 
 export function discoverFromModelList(records: Record<string, unknown>[]): {

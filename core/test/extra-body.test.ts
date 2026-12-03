@@ -270,19 +270,19 @@ describe('streamChatCompletion — extraBody on the wire', () => {
     assert.equal(lastBody!['max_completion_tokens'], 16384);
   });
 
-  it('sends prompt_cache_options when pointing to an official OpenAI host', async () => {
+  it('merges a cache key with extraBody on an official OpenAI host', async () => {
     const config: ProviderConfig = {
       baseUrl: `http://127.0.0.1:${port}/api.openai.com/v1`,
       apiKey: 'test-key',
       provider: 'openai',
       model: 'gpt-6-luna',
       promptCacheKey: 'session-42',
-      promptCacheOptions: { mode: 'explicit', ttl: '12h' },
+      extraBody: { max_completion_tokens: 32768 },
     };
     const ac = new AbortController();
     for await (const _chunk of streamChatCompletion(config, [{ role: 'user', content: 'Hi' }], [], ac.signal)) { /* drain */ }
     assert.equal(lastBody!['prompt_cache_key'], 'session-42');
-    assert.deepEqual(lastBody!['prompt_cache_options'], { mode: 'explicit', ttl: '12h' });
+    assert.equal(lastBody!['max_completion_tokens'], 32768);
   });
 
   it('does not send prompt_cache_options to non-OpenAI hosts', async () => {

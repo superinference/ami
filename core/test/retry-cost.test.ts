@@ -7,6 +7,10 @@ after(() => { setTimeout(() => process.exit(0), 200); });
 import { streamChatCompletionWithRetry, retryHooks } from '../src/provider';
 import { CostTracker } from '../src/cost-tracker';
 import type { ProviderConfig, Message, StreamChunk } from '../src/types';
+import {
+  catalogMillionBlendedCost,
+  installBakedCatalogForCoreTests,
+} from './helpers/catalog-pricing';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -418,6 +422,10 @@ describe('streamChatCompletionWithRetry - max retries exceeded', () => {
 // ---------------------------------------------------------------------------
 
 describe('CostTracker - cost estimation for different models', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
   it('estimates cost for gpt-4o', () => {
     const tracker = new CostTracker('gpt-4o');
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
@@ -440,25 +448,27 @@ describe('CostTracker - cost estimation for different models', () => {
     );
   });
 
-  it('estimates cost for claude-sonnet-4', () => {
-    const tracker = new CostTracker('claude-sonnet-4');
+  it('estimates cost for claude-sonnet-4-6', () => {
+    const model = 'claude-sonnet-4-6';
+    const tracker = new CostTracker(model);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
-    // 1M * $3/M + 1M * $15/M = $18
+    const expected = catalogMillionBlendedCost(model);
     assert.ok(
-      Math.abs(stats.totalCost - 18) < 0.001,
-      `Expected ~$18, got $${stats.totalCost}`,
+      Math.abs(stats.totalCost - expected) < 0.001,
+      `Expected ~$${expected}, got $${stats.totalCost}`,
     );
   });
 
   it('estimates cost for gemini-2.0-flash', () => {
-    const tracker = new CostTracker('gemini-2.0-flash');
+    const model = 'gemini-2.0-flash';
+    const tracker = new CostTracker(model);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
-    // 1M * $0.10/M + 1M * $0.40/M = $0.50
+    const expected = catalogMillionBlendedCost(model);
     assert.ok(
-      Math.abs(stats.totalCost - 0.5) < 0.001,
-      `Expected ~$0.50, got $${stats.totalCost}`,
+      Math.abs(stats.totalCost - expected) < 0.001,
+      `Expected ~$${expected}, got $${stats.totalCost}`,
     );
   });
 

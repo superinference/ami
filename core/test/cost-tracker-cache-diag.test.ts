@@ -6,16 +6,25 @@
  *    extra cache-key dimensions, dual 5min/1h TTL buckets, and
  *    compaction/cache-deletion expected-drop suppression.
  */
-import { describe, it, afterEach } from 'node:test';
+import { before, describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
   formatPrice, formatModelPricing, getModelPricingString, diffStringLists,
   CacheMissDiagnostics, _resetPricingCache, _fetchPricing,
   type CacheDiagRequest,
 } from '../src/cost-tracker';
+import {
+  catalogInputPerMillion,
+  catalogOutputPerMillion,
+  installBakedCatalogForCoreTests,
+} from './helpers/catalog-pricing';
 
 const baseReq = (): CacheDiagRequest => ({
-  toolDefHash: 't1', systemPromptHash: 's1', thinkingMode: 'off', model: 'claude-opus-4',
+  toolDefHash: 't1', systemPromptHash: 's1', thinkingMode: 'off', model: 'claude-opus-4-6',
+});
+
+before(() => {
+  installBakedCatalogForCoreTests();
 });
 
 describe('pricing display helpers', () => {
@@ -30,7 +39,12 @@ describe('pricing display helpers', () => {
     assert.equal(formatModelPricing(3, 15), '$3/$15 per Mtok');
   });
   it('getModelPricingString uses the pricing table for a known model', () => {
-    assert.equal(getModelPricingString('claude-opus-4'), '$15/$75 per Mtok');
+    const model = 'claude-opus-4-6';
+    const expected = formatModelPricing(
+      catalogInputPerMillion(model),
+      catalogOutputPerMillion(model),
+    );
+    assert.equal(getModelPricingString(model), expected);
   });
   it('getModelPricingString returns empty for an unknown model (no guessed price)', () => {
     assert.equal(getModelPricingString('totally-unknown-model-xyz'), '');

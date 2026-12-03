@@ -20,6 +20,7 @@ import {
 } from '../src/model-capabilities';
 import { buildThinkingOptions } from '../src/provider';
 import { listModels } from '../src/model-registry';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 
 // ---------------------------------------------------------------------------
 // U051-w68 — (1) per-model alwaysOnThinking capability (the 5.x Claude line
@@ -221,6 +222,10 @@ describe('model-capabilities cache write/read round-trip (U051-w68)', () => {
 });
 
 describe('warmModelCapabilitiesFromCache seeds the runtime tables (U051-w68)', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
   it('warms context windows and output caps from the cache', () => {
     const dir = mkCacheDir();
     writeModelCapabilitiesCache(dir, [

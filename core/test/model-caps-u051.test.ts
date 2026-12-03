@@ -97,6 +97,7 @@ describe('U051: getModelMaxOutputTokens — default vs upperLimit ladder', () =>
   });
 
   it('a live /models output cap (>=4096) raises the ceiling for the pair', () => {
+    replaceInstalledModelFacts({ 'vllm-served': {} });
     discoverFromModelList([{ id: 'vllm-served', max_output_tokens: 20_000 }]);
     assert.deepEqual(getModelMaxOutputTokens('vllm-served'), { default: 20_000, upperLimit: 20_000 });
   });

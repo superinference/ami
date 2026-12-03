@@ -20,8 +20,9 @@
 // ESM-coverage-safe: no source-text assertions, no mocked globals, env saved +
 // restored per block.
 // ===========================================================================
-import { describe, it, afterEach } from 'node:test';
+import { before, describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 
 import {
   computeAnthropicBetas,
@@ -67,6 +68,9 @@ const SONNET = 'claude-sonnet-4-6';
 
 describe('computeAnthropicBetas memoization (U020/w91)', () => {
   let saved: Record<string, string | undefined>;
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
   afterEach(() => { restoreEnv(saved); clearBetasCaches(); });
 
   it('memoizes the request-independent base set: repeat calls add ONE cache entry per (model,settings)', () => {
@@ -89,7 +93,7 @@ describe('computeAnthropicBetas memoization (U020/w91)', () => {
     saved = saveEnv();
     clearBetasCaches();
     computeAnthropicBetas(SONNET);
-    computeAnthropicBetas('claude-opus-4-1');
+    computeAnthropicBetas('claude-opus-4-6');
     assert.equal(cachedModelBetaSetCount(), 2);
   });
 
@@ -97,7 +101,7 @@ describe('computeAnthropicBetas memoization (U020/w91)', () => {
     saved = saveEnv();
     clearBetasCaches();
     computeAnthropicBetas(SONNET);
-    computeAnthropicBetas('claude-opus-4-1');
+    computeAnthropicBetas('claude-opus-4-6');
     assert.ok(cachedModelBetaSetCount() >= 2);
     clearBetasCaches();
     assert.equal(cachedModelBetaSetCount(), 0);
@@ -150,17 +154,17 @@ describe('computeAnthropicBetas memoization (U020/w91)', () => {
     saved = saveEnv();
     clearBetasCaches();
     process.env.SUPERINFERENCE_STRUCTURED_OUTPUTS = '1';
-    const betas = computeAnthropicBetas('claude-opus-4-1');
+    const betas = computeAnthropicBetas('claude-opus-4-6');
     assert.ok(betas.includes(STRUCTURED_OUTPUTS_BETA));
   });
 
   it('computeBedrockBetaExtraBody reuses the memoized base (shares one cache entry)', () => {
     saved = saveEnv();
     clearBetasCaches();
-    const body = computeBedrockBetaExtraBody('claude-opus-4-1');
+    const body = computeBedrockBetaExtraBody('claude-opus-4-6');
     assert.ok(body && Array.isArray(body.anthropic_beta));
     // The header path for the same model+settings must hit the already-primed entry.
-    computeAnthropicBetas('claude-opus-4-1');
+    computeAnthropicBetas('claude-opus-4-6');
     assert.equal(cachedModelBetaSetCount(), 1);
   });
 

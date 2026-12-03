@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -7,6 +7,11 @@ import {
   THINKING_LEVELS,
   type ThinkingLevel,
 } from '../src/model-capabilities';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
+
+before(() => {
+  installBakedCatalogForCoreTests();
+});
 
 // ---------------------------------------------------------------------------
 // getDefaultThinkingLevel — per-model `auto`/default level resolver (U051)
@@ -17,9 +22,8 @@ describe('getDefaultThinkingLevel (U051)', () => {
     assert.equal(getDefaultThinkingLevel('claude-sonnet-4-5'), 'medium');
   });
 
-  it('honors a per-model default distinct from medium', () => {
-    // Gemini 2.5-flash is classified with a `low` default thinking level.
-    assert.equal(getDefaultThinkingLevel('gemini-2.5-flash'), 'low');
+  it('uses medium for reasoning models without a row-level effort override', () => {
+    assert.equal(getDefaultThinkingLevel('gemini-2.5-flash'), 'medium');
   });
 
   it('returns off for a non-reasoning model (cannot think)', () => {

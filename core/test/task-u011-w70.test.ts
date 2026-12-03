@@ -120,7 +120,7 @@ describe('defaultExploreModel + explore-mode fast default (gap: explore haiku)',
 
   it('AMI_EXPLORE_MODEL override wins; inherit keeps the parent', () => {
     process.env[EXPLORE_MODEL_ENV] = 'sonnet';
-    assert.equal(defaultExploreModel('claude-opus-4-8'), 'claude-sonnet-4');
+    assert.equal(defaultExploreModel('claude-opus-4-8'), 'claude-sonnet-4-6');
     process.env[EXPLORE_MODEL_ENV] = 'inherit';
     assert.equal(defaultExploreModel('claude-opus-4-8'), undefined);
   });

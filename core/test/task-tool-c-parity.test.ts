@@ -19,7 +19,7 @@ describe('F1899 — case-insensitive model/alias normalization in resolveSubagen
 
   it('resolves an upper/mixed-case alias to its default when the parent is a different family', () => {
     // RED before fix: 'OPUS' !== any MODEL_ALIASES key → returned verbatim 'OPUS'.
-    assert.equal(resolveSubagentModel('OPUS', 'claude-sonnet-4-6'), 'claude-opus-4');
+    assert.equal(resolveSubagentModel('OPUS', 'claude-sonnet-4-6'), 'claude-opus-4-6');
     assert.equal(resolveSubagentModel('Haiku', 'gpt-4o'), 'claude-haiku-4-5');
   });
 

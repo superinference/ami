@@ -55,14 +55,16 @@ describe('getRefusalMessage', () => {
     assert.ok(!msg.includes('Edit your last message'));
   });
 
-  it('names a /model switch when not already on the fallback model', () => {
+  it('suggests /model without naming a hardcoded fallback model', () => {
     const msg = getRefusalMessage('claude-opus-4-6', false);
-    assert.ok(msg.includes(`/model ${REFUSAL_FALLBACK_MODEL}`));
+    assert.ok(msg.includes('/model'));
+    assert.ok(!msg.includes('claude-sonnet'));
   });
 
-  it('omits the switch affordance when already on the fallback model', () => {
-    const msg = getRefusalMessage(REFUSAL_FALLBACK_MODEL, false);
-    assert.ok(!msg.includes('/model'));
+  it('uses the non-interactive copy when requested', () => {
+    const msg = getRefusalMessage('claude-opus-4-6', true);
+    assert.ok(msg.includes('Rephrase'));
+    assert.ok(!msg.includes('Edit your last message'));
   });
 });
 

@@ -35,6 +35,10 @@ describe('getContextWindow — exact id, not a substring (U051)', () => {
       'gpt-4o': { contextWindow: 128_000 },
       'qwen2.5-7b': { contextWindow: 131_072 },
       'qwen2.5': { contextWindow: 32_768 },
+      // discoverFromModelList only overlays ids already in the published catalog.
+      'acme-7b': {},
+      'acme-7b-turbo-20250101': {},
+      'fancy-model-xl': {},
     });
   });
 

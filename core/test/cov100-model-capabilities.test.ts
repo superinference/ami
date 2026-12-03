@@ -9,6 +9,7 @@ import {
   clearDynamicCapabilities,
   DEFAULT_CONTEXT_WINDOW,
 } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 
 // These tests target the specific branch arms that the existing model-*
 // test files leave uncovered (branch% 97.78). Each asserts the REAL behaviour
@@ -34,10 +35,20 @@ describe('parseGptMajorVersion via discoverFromModelList', () => {
   // discoverFromModelList -> classifyOpenAIModel. The existing tests only hit
   // the "digitEnd !== -1" arm (e.g. "gpt-5.6" splits at the dot). These cover
   // the two untouched arms.
-  beforeEach(() => clearDynamicCapabilities());
+  beforeEach(() => {
+    clearDynamicCapabilities();
+    replaceInstalledModelFacts({ 'gpt-7': {}, 'gpt-oss': {} });
+  });
   after(() => clearDynamicCapabilities());
 
-  it('does not invent reasoning for an id that only appeared in /models', () => {
+  it('ignores live /models ids that are not in the published catalog', () => {
+    const result = discoverFromModelList([{ id: 'gpt-not-in-catalog' }]);
+    assert.ok(!result.registered.includes('gpt-not-in-catalog'));
+    assert.equal(getModelCapabilities('gpt-not-in-catalog'), null);
+    assert.equal(isReasoningModel('gpt-not-in-catalog'), false);
+  });
+
+  it('does not invent reasoning for a catalog id seen only in /models', () => {
     const result = discoverFromModelList([{ id: 'gpt-7' }]);
     assert.ok(result.registered.includes('gpt-7'));
     assert.equal(getModelCapabilities('gpt-7'), null);

@@ -1,5 +1,6 @@
-import { describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import * as http from 'node:http';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -22,6 +23,10 @@ import {
 } from '../src/provider';
 import { __resetLoggerForTest } from '../src/logger';
 import type { ProviderConfig, Message, StreamChunk } from '../src/types';
+
+before(() => {
+  installBakedCatalogForCoreTests();
+});
 
 async function drain(gen: AsyncGenerator<StreamChunk>): Promise<void> {
   for await (const _ of gen) { /* consume */ }
@@ -217,7 +222,7 @@ describe('withRequestIdDebugTrace', () => {
 // ---------------------------------------------------------------------------
 describe('computeBedrockBetaExtraBody', () => {
   it('emits the interleaved-thinking beta under anthropic_beta for a Claude model', () => {
-    const body = computeBedrockBetaExtraBody('claude-opus-4-1');
+    const body = computeBedrockBetaExtraBody('claude-opus-4-6');
     assert.ok(body, 'a thinking-capable Claude model must produce a body fragment');
     const betas = (body as { anthropic_beta: string[] }).anthropic_beta;
     assert.ok(Array.isArray(betas));
@@ -243,17 +248,17 @@ describe('Bedrock beta routing — body composition (the exact wiring resolveMod
       seenBody = JSON.parse(String(init?.body));
       return new Response('{}');
     }) as unknown as typeof globalThis.fetch;
-    const betaBody = computeBedrockBetaExtraBody('claude-opus-4-1');
+    const betaBody = computeBedrockBetaExtraBody('claude-opus-4-6');
     const bedrockFetch = withExtraBody(betaBody, base) ?? base;
     await bedrockFetch('https://bedrock.example/v1/chat/completions', {
       method: 'POST',
-      body: JSON.stringify({ model: 'claude-opus-4-1', messages: [] }),
+      body: JSON.stringify({ model: 'claude-opus-4-6', messages: [] }),
     } as RequestInit);
     assert.ok(seenBody, 'the request body must have been observed');
     const betas = (seenBody as { anthropic_beta?: unknown }).anthropic_beta;
     assert.ok(Array.isArray(betas) && (betas as string[]).includes(INTERLEAVED_THINKING_BETA),
       'the beta must ride in the body, not a header');
-    assert.equal((seenBody as { model?: string }).model, 'claude-opus-4-1', 'existing body fields preserved');
+    assert.equal((seenBody as { model?: string }).model, 'claude-opus-4-6', 'existing body fields preserved');
   });
 
   it('is a passthrough (no body mutation) for a non-Claude Bedrock model', async () => {
