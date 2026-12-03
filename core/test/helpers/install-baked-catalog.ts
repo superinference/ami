@@ -1,7 +1,7 @@
 /**
  * Loads catalog JSON into the installed-fact registry for core tests.
  * Resolution order: AMI_COMMON_DATA_DIR → ui monorepo common/data →
- * test/catalog-data (synthetic LiteLLM-shaped fixture for public ami CI).
+ * test/catalog-data (committed mirror of common/data for public ami CI).
  * Does not import common/src (layer rule).
  */
 import { existsSync, readFileSync } from 'node:fs';

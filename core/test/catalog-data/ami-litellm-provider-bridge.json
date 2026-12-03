@@ -1,88 +1,31 @@
 {
-  "_comment": "Maps AMI detectProvider() slugs to LiteLLM litellm_provider values (fixture).",
-  "anthropic": [
-    "anthropic"
-  ],
-  "anthropic-vertex": [
-    "anthropic",
-    "vertex_ai-language-models"
-  ],
-  "amazon-bedrock": [
-    "anthropic",
-    "bedrock"
-  ],
-  "openai": [
-    "openai",
-    "text-completion-openai"
-  ],
-  "azure-openai": [
-    "openai"
-  ],
-  "azure-foundry": [
-    "anthropic"
-  ],
-  "google": [
-    "gemini",
-    "vertex_ai-language-models",
-    "vertex_ai"
-  ],
-  "google-vertex": [
-    "gemini",
-    "vertex_ai-language-models",
-    "vertex_ai"
-  ],
-  "deepseek": [
-    "deepseek"
-  ],
-  "xai": [
-    "xai"
-  ],
-  "groq": [
-    "groq"
-  ],
-  "mistral": [
-    "mistral"
-  ],
-  "moonshot": [
-    "moonshot"
-  ],
-  "minimax": [
-    "minimax"
-  ],
-  "zai": [
-    "zai"
-  ],
+  "_comment": "Maps AMI detectProvider() slugs to LiteLLM litellm_provider values from the published catalog.",
+  "anthropic": ["anthropic"],
+  "anthropic-vertex": ["anthropic", "vertex_ai-language-models"],
+  "amazon-bedrock": ["anthropic", "bedrock"],
+  "openai": ["openai", "text-completion-openai"],
+  "azure-openai": ["openai"],
+  "azure-foundry": ["anthropic"],
+  "google": ["gemini", "vertex_ai-language-models", "vertex_ai"],
+  "google-vertex": ["gemini", "vertex_ai-language-models", "vertex_ai"],
+  "deepseek": ["deepseek"],
+  "xai": ["xai"],
+  "groq": ["groq"],
+  "mistral": ["mistral"],
+  "moonshot": ["moonshot"],
+  "minimax": ["minimax"],
+  "zai": ["zai"],
   "openrouter": [],
-  "togetherai": [
-    "together_ai"
-  ],
-  "cohere": [
-    "cohere"
-  ],
-  "fireworks": [
-    "fireworks_ai"
-  ],
-  "perplexity": [
-    "perplexity"
-  ],
-  "deepinfra": [
-    "deepinfra"
-  ],
-  "cerebras": [
-    "cerebras"
-  ],
-  "alibaba": [
-    "dashscope"
-  ],
+  "togetherai": ["together_ai"],
+  "cohere": ["cohere"],
+  "fireworks": ["fireworks_ai"],
+  "perplexity": ["perplexity"],
+  "deepinfra": ["deepinfra"],
+  "cerebras": ["cerebras"],
+  "alibaba": ["dashscope"],
   "luma": [],
-  "huggingface": [
-    "huggingface"
-  ],
-  "nvidia": [
-    "nvidia_nim"
-  ],
+  "huggingface": ["huggingface"],
+  "nvidia": ["nvidia_nim"],
   "ai-gateway": [],
-  "ollama": [
-    "ollama"
-  ]
+  "ollama": ["ollama"]
 }
