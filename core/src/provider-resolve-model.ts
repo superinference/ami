@@ -20,7 +20,7 @@ import { getMTLSConfig, getTLSConnectOptions, describeCATrustStore } from './uti
 import { resolveBedrockModelId, getBedrockInferenceProfiles, AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
 import { assertValidStsEnvCredentials } from './utils/aws';
 import { normalizeModelStringForAPI } from './model-capabilities';
-import { openAiCompatUsesResponses } from './catalog-wire-plan';
+import { openAiCompatUsesResponses } from './catalog-api-surface';
 import type { ProviderConfig, ToolDefinition } from './types';
 import {
   inferProviderFromApiKey, inferProviderFromBaseUrl, inferProviderFromEnv,

@@ -268,6 +268,22 @@ export type { SkillUsageStat, SessionOperatingMode, SessionModeReconciliation, S
   ReplNotification, NotificationPriority } from './types';
 export { getModelCapabilities, registerModelCapabilities, clearDynamicCapabilities, discoverFromModelList, clampEffortLevel, modelSupportsMaxEffort, modelSupportsAdvisor, modelAlwaysOnThinking, resolveMaxEffortLevel, requiresResponsesAPI, is1mContextDisabled, supportsOneMillionContextBeta, normalizeModelStringForAPI, getSmallFastModel, SMALL_FAST_MODEL_ENV_VARS, THINKING_LEVELS, REVIEW_EFFORT_LEVELS, getModelDeprecationWarning, toApiProviderClass, hasUltrathinkKeyword, findThinkingTriggerPositions, get3PModelFallbackSuggestion, getAvailableContextUpgrade } from './model-capabilities';
 export type { ApiProviderClass, ContextUpgrade } from './model-capabilities';
+export {
+  CATALOG_API_SURFACES,
+  formatCatalogApiSurface,
+  openAiCompatUsesResponses,
+  resolveCatalogApiSurface,
+} from './catalog-api-surface';
+export type { CatalogApiSurface } from './catalog-api-surface';
+export {
+  CATALOG_SDK_KINDS,
+  catalogSessionMatchesApiFamily,
+  litellmFamiliesForSession,
+  NATIVE_SDK_AMI_SLUGS,
+  OPENAI_COMPAT_AMI_SLUGS,
+  resolveCatalogWirePlan,
+} from './catalog-wire-plan';
+export type { CatalogSdkKind, CatalogWirePlan, CatalogWireSession } from './catalog-wire-plan';
 export { formatTokenCount } from './token-format';
 export { formatFileSize, formatRelativeTime, formatRelativeTimeAgo, formatLogMetadata } from './utils/format';
 export type { RelativeTimeStyle, RelativeTimeOptions, LogMetadata } from './utils/format';

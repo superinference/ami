@@ -7,7 +7,7 @@ import { CONTEXT_WINDOWS, readAdvertisedContextWindow, readAdvertisedMaxOutputTo
 import type { ModelCapabilities, ThinkingLevel } from './model-capabilities-get-context-window';
 import { isFirstPartyProvider, modelCapabilitiesCachePath, parseCacheFile, sameCacheModels, sortCacheEntries } from './model-capabilities-parse-claude-version';
 import type { ModelCapabilityCacheEntry, ModelCapabilityCacheFile } from './model-capabilities-parse-claude-version';
-import { resolveCatalogApiSurface } from './catalog-wire-plan';
+import { resolveCatalogApiSurface } from './catalog-api-surface';
 import { isCatalogListedModel, lookupInstalledModelFact } from './model-facts';
 import { BUDGET_MAP, DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, applyCapabilityOverrides, getProviderSamplingDefaults, lookupPricing } from './model-capabilities-get3-p-model-capability-override';
 import type { MaxOutputTokenRange } from './model-capabilities-get3-p-model-capability-override';

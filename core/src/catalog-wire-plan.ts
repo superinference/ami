@@ -1,17 +1,27 @@
-// Catalog-driven wire plan: model row + provider metadata + session → API surface & SDK.
+// Session + SDK routing on top of {@link catalog-api-surface}.
 import {
   catalogLitellmProvidersForDetected,
   lookupInstalledModelFact,
-  lookupLitellmProviderMeta,
 } from './model-facts';
+import {
+  formatCatalogApiSurface,
+  resolveCatalogApiSurface,
+  type CatalogApiSurface,
+} from './catalog-api-surface';
+export {
+  CATALOG_API_SURFACES,
+  formatCatalogApiSurface,
+  openAiCompatUsesResponses,
+  resolveCatalogApiSurface,
+  type CatalogApiSurface,
+} from './catalog-api-surface';
 import {
   inferProviderFromBaseUrl,
   type ProviderName,
 } from './provider-interactive-auth-status';
 
-export type CatalogApiSurface = 'chat_completions' | 'responses' | 'messages' | 'unknown';
-
-export type CatalogSdkKind = 'native' | 'openai_compatible' | 'gateway' | 'custom';
+export const CATALOG_SDK_KINDS = ['native', 'openai_compatible', 'gateway', 'custom'] as const;
+export type CatalogSdkKind = (typeof CATALOG_SDK_KINDS)[number];
 
 /** AMI slugs that use a first-party @ai-sdk/* adapter (not createOpenAI). */
 export const NATIVE_SDK_AMI_SLUGS = new Set<ProviderName>([
@@ -27,15 +37,6 @@ export const OPENAI_COMPAT_AMI_SLUGS = new Set<ProviderName>([
 ]);
 
 const GATEWAY_AMI_SLUGS = new Set(['openrouter', 'ollama', 'ai-gateway']);
-
-export function formatCatalogApiSurface(surface: CatalogApiSurface): string {
-  switch (surface) {
-    case 'chat_completions': return '/v1/chat/completions';
-    case 'responses': return '/v1/responses';
-    case 'messages': return '/v1/messages';
-    default: return '(unknown)';
-  }
-}
 
 /** LiteLLM families a session may reach (configured slug + optional base URL). */
 export function litellmFamiliesForSession(
@@ -59,43 +60,6 @@ export function litellmFamiliesForSession(
   return out;
 }
 
-/**
- * Best HTTP API surface for `modelId` — model row first, then provider endpoint snapshot.
- * Priority: explicit `mode: responses` → `mode: chat` → `supported_endpoints` → provider meta.
- */
-export function resolveCatalogApiSurface(modelId: string): CatalogApiSurface {
-  const fact = lookupInstalledModelFact(modelId);
-  if (!fact) return 'chat_completions';
-  if (fact.mode === 'responses' || fact.capabilities?.requiresResponsesApi === true) {
-    return 'responses';
-  }
-  if (fact.mode === 'chat') return 'chat_completions';
-  const eps = fact.supportedEndpoints;
-  if (eps?.length) {
-    if (eps.some((e) => /chat\/completions/i.test(e))) return 'chat_completions';
-    if (eps.some((e) => /\/responses\b/i.test(e))) return 'responses';
-    if (eps.some((e) => /\/messages\b/i.test(e))) return 'messages';
-  }
-  const litellm = fact.provider;
-  if (litellm) {
-    const meta = lookupLitellmProviderMeta(litellm);
-    if (meta?.chatCompletions === true) return 'chat_completions';
-    if (meta?.responses === true) return 'responses';
-  }
-  return 'chat_completions';
-}
-
-/** OpenAI-compatible SDK: `.responses()` vs `.chat()` from catalog surface + host safety. */
-export function openAiCompatUsesResponses(
-  modelId: string,
-  baseUrl: string,
-  effectiveBaseUrl: string,
-): boolean {
-  if (resolveCatalogApiSurface(modelId) !== 'responses') return false;
-  const isOpenAI = !baseUrl || effectiveBaseUrl.includes('api.openai.com');
-  return isOpenAI;
-}
-
 export interface CatalogWireSession {
   configuredProvider?: string;
   baseUrl?: string;
@@ -107,9 +71,7 @@ export interface CatalogWirePlan {
   apiSurfaceLabel: string;
   sdkKind: CatalogSdkKind;
   sdkRoute: string;
-  /** Host family inferred from base URL when set. */
   upstreamProvider?: string;
-  /** Model row `supported_endpoints` when present. */
   supportedEndpoints?: readonly string[];
   sessionCompatible: boolean;
 }
@@ -144,10 +106,6 @@ function formatSdkRoute(kind: CatalogSdkKind, catalogProvider: string, surface: 
   }
 }
 
-/**
- * Full wire plan for a catalog-listed model and live session knobs.
- * Agnostic over provider: all inputs come from installed catalog + bridge + URL inference.
- */
 export function resolveCatalogWirePlan(
   modelId: string,
   session: CatalogWireSession = {},
@@ -172,7 +130,6 @@ export function resolveCatalogWirePlan(
   };
 }
 
-/** Whether configured provider + base URL can serve this catalog API family. */
 export function catalogSessionMatchesApiFamily(
   catalogProvider: string,
   configuredProvider: string,

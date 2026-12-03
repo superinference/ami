@@ -2,7 +2,7 @@
  * Loads the committed catalog JSON into the installed-fact registry for core tests.
  * Reads common/data only — does not import common/src (layer rule).
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalogFactFromRow } from '../../src/catalog-fact-from-row';
@@ -14,7 +14,25 @@ import {
   type LitellmProviderMeta,
 } from '../../src/model-facts';
 
-const DATA_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../../common/data');
+function resolveCommonDataDir(): string {
+  const fromEnv = process.env.AMI_COMMON_DATA_DIR?.trim();
+  if (fromEnv && existsSync(join(fromEnv, 'model_prices_and_context_window.json'))) {
+    return fromEnv;
+  }
+  let dir = dirname(fileURLToPath(import.meta.url));
+  for (let i = 0; i < 10; i++) {
+    const candidate = join(dir, 'common', 'data');
+    if (existsSync(join(candidate, 'model_prices_and_context_window.json'))) {
+      return candidate;
+    }
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return join(dirname(fileURLToPath(import.meta.url)), '../../../../common/data');
+}
+
+const DATA_DIR = resolveCommonDataDir();
 const CATALOG_PATH = join(DATA_DIR, 'model_prices_and_context_window.json');
 const BRIDGE_PATH = join(DATA_DIR, 'ami-litellm-provider-bridge.json');
 const PROVIDER_ENDPOINTS_PATH = join(DATA_DIR, 'provider_endpoints_support.json');
