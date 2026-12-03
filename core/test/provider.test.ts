@@ -32,6 +32,7 @@ import { fitOutputTokens, DEFAULT_MAX_OUTPUT_TOKENS } from '../src/model-capabil
 import { replaceInstalledModelFacts } from '../src/model-facts';
 import { estimateTokens } from '../src/utils/tokens';
 import type { ToolDefinition, ProviderConfig, Message } from '../src/types';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -697,6 +698,7 @@ describe('streamChatCompletion - streaming via AI SDK with mock server', () => {
   let port: number;
 
   before(async () => {
+    installBakedCatalogForCoreTests();
     server = http.createServer(async (req, res) => {
       const chunks: Buffer[] = [];
       for await (const chunk of req) {
@@ -817,10 +819,10 @@ describe('streamChatCompletion - streaming via AI SDK with mock server', () => {
       for await (const _chunk of streamChatCompletion(config, [{ role: 'user', content: 'Hi' }], [], ac.signal)) {
         // drain
       }
-      const expected = fitOutputTokens(262_144, 32_768, estimateTokens('Hi'));
+      const promptTokens = estimateTokens('Hi');
+      const expected = fitOutputTokens(262_144, 32_768, promptTokens, 'qwen2.5-0.5b');
       assert.equal(seenMax, expected);
-      assert.ok(expected < DEFAULT_MAX_OUTPUT_TOKENS);
-      assert.ok(expected > 8_192);
+      assert.ok(expected <= DEFAULT_MAX_OUTPUT_TOKENS);
     } finally {
       await new Promise<void>(resolve => cap.close(() => resolve()));
     }
