@@ -1,7 +1,11 @@
 import { streamText, generateText, jsonSchema, Output } from 'ai';
 import { stripOpenRouterPrefix } from './openrouter-prefix';
 export { stripOpenRouterPrefix } from './openrouter-prefix';
-import { MODEL_PREFERENCE } from './model-preference';
+import {
+  catalogLitellmProvidersForDetected,
+  catalogModelsForDetectedProvider,
+  lookupLitellmProviderMeta,
+} from './model-facts';
 import type { ToolSet, ToolCallRepairFunction } from 'ai';
 import { resolveTemperature, fitOutputTokens, getModelMaxOutputTokens, getContextWindow, collectModelRecords, pickAdvertisedContextWindow, huggingfaceRepoCandidates, normalizeModelStringForAPI } from './model-capabilities';
 import { sanitizeToolCallIds, buildConversationCachePoints, healOrphanedToolCalls, stripUnavailableToolReferences, stripEmptyTextBlocks, stripExcessMediaItems, validateImagesForAPI, getPromptCachingEnabled, getStrictToolResultPairing, ToolPairingError } from './provider-transform';
@@ -58,18 +62,31 @@ const NATIVE_SDK_PROVIDERS = new Set<ProviderName>([
 ]);
 
 export function describeProviders(): ProviderDescriptor[] {
-  return Object.entries(MODEL_PREFERENCE).map(([id, models]) => ({
-    id,
-    envVars: ENV_KEYS.filter(e => e.provider === id).map(e => e.env),
-    baseUrl: PROVIDER_BASE_URLS[id as ProviderName] || '',
-    models,
-    nativeSdk: NATIVE_SDK_PROVIDERS.has(id as ProviderName),
-    keyPrefixes: KEY_PREFIXES.filter(k => k.provider === id).map(k => k.prefix),
-  }));
+  const seen = new Set<string>();
+  const rows: ProviderDescriptor[] = [];
+  for (const { env, provider } of ENV_KEYS) {
+    if (seen.has(provider)) continue;
+    seen.add(provider);
+    const models = catalogModelsForDetectedProvider(provider);
+    const litellmProviders = [...catalogLitellmProvidersForDetected(provider)];
+    const primaryMeta = litellmProviders[0] ? lookupLitellmProviderMeta(litellmProviders[0]) : undefined;
+    rows.push({
+      id: provider,
+      envVars: ENV_KEYS.filter(e => e.provider === provider).map(e => e.env),
+      baseUrl: PROVIDER_BASE_URLS[provider] || '',
+      models,
+      nativeSdk: NATIVE_SDK_PROVIDERS.has(provider),
+      keyPrefixes: KEY_PREFIXES.filter(k => k.provider === provider).map(k => k.prefix),
+      litellmProviders,
+      litellmDocsUrl: primaryMeta?.docsUrl,
+      litellmChatCompletions: primaryMeta?.chatCompletions,
+    });
+  }
+  return rows;
 }
 
-export { resolveAvailableModel, MODEL_PREFERENCE, PROVIDER_BASE_URLS, NATIVE_SDK_PROVIDERS, inferProviderFromBaseUrl, inferProviderFromEnv };
-
+export { resolveAvailableModel, PROVIDER_BASE_URLS, inferProviderFromBaseUrl, inferProviderFromEnv } from './provider-interactive-auth-status';
+export { NATIVE_SDK_PROVIDERS };
 /**
  * Reverse index: any provider-specific model id → its canonical logical key. Built
  * once from {@link CANONICAL_MODEL_EQUIVALENTS} so a configured/overridden id (in

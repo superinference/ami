@@ -1,94 +1,37 @@
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { getContextWindow, getModelCapabilities, readAdvertisedContextWindow, collectModelRecords, pickAdvertisedContextWindow, readHuggingFaceContextWindow, huggingfaceRepoId, huggingfaceRepoCandidates } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 
 describe('Model context windows', () => {
-  it('returns correct window for Claude models', () => {
-    assert.equal(getContextWindow('claude-opus-4-20250514'), 200000);
-    // Sonnet 4+ gets the 1M window: the provider unconditionally sends the
-    // context-1m beta for this family, so the endpoint serves a 1M window (G19).
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-sonnet-4-5': { contextWindow: 200_000 },
+      'claude-sonnet-4-6': { contextWindow: 1_000_000 },
+      'gpt-6-astra': { contextWindow: 922_000 },
+      'grok-4.7': { contextWindow: 500_000 },
+      'o3': { contextWindow: 200_000 },
+    });
+  });
+
+  it('uses the installed window, including a dated or prefixed id of the same model', () => {
     assert.equal(getContextWindow('claude-sonnet-4-6'), 1_000_000);
-    assert.equal(getContextWindow('claude-opus-5-5'), 1_000_000);
-    assert.equal(getContextWindow('claude-sonnet-5-5'), 1_000_000);
-    assert.equal(getContextWindow('claude-fable-5-1'), 1_000_000);
-    assert.equal(getContextWindow('claude-haiku-4-5-20251001'), 200000);
-  });
-
-  it('U4: [1m] context-beta variants report the 1M window, not the 200k base', () => {
-    // A 200k-base id with the [1m] beta marker must not be under-reported via
-    // substring match against the 200k key.
-    assert.equal(getContextWindow('claude-sonnet-4-5[1m]'), 1_000_000);
-    assert.equal(getContextWindow('claude-sonnet-4-6[1m]'), 1_000_000);
-    assert.equal(getContextWindow('claude-opus-4-1-20250805[1m]'), 1_000_000);
-    assert.equal(getContextWindow('claude-sonnet-4-5-1m'), 1_000_000);
-    // a model whose base already exceeds 1M keeps its larger window
-    assert.equal(getContextWindow('gpt-6-astra[1m]'), 1_050_000);
-    // opus-4 has no 1M beta and no marker → stays at its 200k base
-    assert.equal(getContextWindow('claude-opus-4-6'), 200000);
-  });
-
-  it('returns correct window for GPT models', () => {
-    assert.equal(getContextWindow('gpt-4o'), 128000);
-    assert.equal(getContextWindow('gpt-4-turbo-preview'), 128000);
-    assert.equal(getContextWindow('gpt-4.1'), 1048576);
-    assert.equal(getContextWindow('gpt-6-astra'), 1_050_000);
-    assert.equal(getContextWindow('gpt-6.1-sol'), 1_050_000);
-    assert.equal(getContextWindow('gpt-6-luna'), 1_050_000);
-  });
-
-  it('returns correct window for Gemini models', () => {
-    assert.equal(getContextWindow('gemini-2.0-flash'), 1048576);
-    assert.equal(getContextWindow('gemini-2.5-pro'), 1048576);
-    assert.equal(getContextWindow('gemini-3.1-pro-preview'), 2097152);
-  });
-
-  it('returns default 128K for unknown models', () => {
-    assert.equal(getContextWindow('unknown-model-xyz'), 128000);
-  });
-
-  it('returns published xAI windows, with the longer id winning', () => {
+    assert.equal(getContextWindow('openrouter/anthropic/claude-sonnet-4-5'), 200_000);
     assert.equal(getContextWindow('grok-4.7'), 500_000);
-    assert.equal(getContextWindow('grok-4.3'), 1_000_000);
-    assert.equal(getContextWindow('grok-4.20-0309-reasoning'), 1_000_000);
-    assert.equal(getContextWindow('grok-build-0.1'), 256_000);
+    assert.equal(getContextWindow('o3'), 200_000);
   });
 
-  it('returns correct window for O-series models', () => {
-    assert.equal(getContextWindow('o1-preview'), 200000);
-    assert.equal(getContextWindow('o3-mini'), 200000);
-    assert.equal(getContextWindow('o4-mini'), 200000);
-    // A 2-character key must not match inside another id, and a separator still counts.
-    assert.equal(getContextWindow('vendoro1'), 128000);
-    assert.equal(getContextWindow('vendor-o1'), 200000);
-    assert.equal(getContextWindow('vendoro3'), 128000);
-    assert.equal(getContextWindow('vendor-o3'), 200000);
+  it('does not raise a window because the id carries a 1m marker', () => {
+    assert.equal(getContextWindow('claude-sonnet-4-5[1m]'), 200_000);
+    assert.equal(getContextWindow('claude-sonnet-4-5-1m'), 200_000);
+    assert.equal(getContextWindow('gpt-6-astra[1m]'), 922_000);
   });
 
-  it('returns 256k for Qwen3 / Qwen3.8', () => {
-    assert.equal(getContextWindow('Qwen/Qwen3.8-27B'), 262144);
-    assert.equal(getContextWindow('Qwen/Qwen3-235B-A22B'), 262144);
-  });
-
-  it('returns correct context for Qwen2.5 models (size-specific)', () => {
-    assert.equal(getContextWindow('Qwen/Qwen2.5-0.5B-Instruct'), 32768);
-    assert.equal(getContextWindow('Qwen/Qwen2.5-1.5B-Instruct'), 32768);
-    assert.equal(getContextWindow('Qwen/Qwen2.5-3B-Instruct'), 32768);
-    assert.equal(getContextWindow('Qwen/Qwen2.5-7B-Instruct'), 131072);
-    assert.equal(getContextWindow('Qwen/Qwen2.5-14B'), 131072);
-    assert.equal(getContextWindow('Qwen/Qwen2.5-32B'), 131072);
-    assert.equal(getContextWindow('Qwen/Qwen2.5-72B-Instruct'), 131072);
-  });
-
-  it('case-insensitive lookup handles mixed-case HuggingFace IDs', () => {
-    assert.equal(getContextWindow('QWEN2.5-0.5B'), 32768);
-    assert.equal(getContextWindow('qwen2.5-72b-instruct'), 131072);
-    assert.equal(getContextWindow('Qwen/QWEN3-8B'), 262144);
-  });
-
-  it('returns correct context for small open-weight models', () => {
-    assert.equal(getContextWindow('meta-llama/Llama-3.2-1B-Instruct'), 131072);
-    assert.equal(getContextWindow('microsoft/phi-3-mini-4k-instruct'), 4096);
-    assert.equal(getContextWindow('microsoft/Phi-3.5-mini-instruct'), 131072);
+  it('does not let a short key or a marker claim a different model', () => {
+    assert.equal(getContextWindow('vendor-o3'), 128_000);
+    assert.equal(getContextWindow('vendoro3'), 128_000);
+    assert.equal(getContextWindow('unknown-model-xyz'), 128_000);
+    assert.equal(getContextWindow('Qwen/Qwen2.5-7B-Instruct'), 128_000);
   });
 });
 
@@ -251,19 +194,16 @@ describe('Hugging Face model card', () => {
 });
 
 describe('Model capabilities', () => {
-  it('detects Claude as reasoning model', () => {
+  it('reads reasoning only from an installed fact', () => {
+    replaceInstalledModelFacts({
+      'claude-sonnet-4-6': { capabilities: {
+        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true,
+        requiresTemperatureOne: true, temperatureMustBeUnset: false, maxThinkingBudget: 127_999,
+      } },
+    });
     const caps = getModelCapabilities('claude-sonnet-4-6');
-    assert.ok(caps);
-    assert.ok(caps.supportsAdaptiveThinking);
-  });
-
-  it('detects Gemini 2.5 as reasoning model', () => {
-    const caps = getModelCapabilities('gemini-2.5-pro');
-    assert.ok(caps);
-    assert.ok(caps.reasoning);
-  });
-
-  it('returns null for non-reasoning models', () => {
+    assert.equal(caps?.supportsAdaptiveThinking, true);
+    assert.equal(getModelCapabilities('gemini-2.5-pro'), null);
     assert.equal(getModelCapabilities('gpt-4o'), null);
   });
 });

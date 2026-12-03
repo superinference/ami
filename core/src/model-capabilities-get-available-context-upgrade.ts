@@ -1,7 +1,7 @@
 // Split from model-capabilities.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { formatTokenCount } from './token-format';
-import { capitalize } from './utils/string';
 import { getContextWindow } from './model-capabilities-get-context-window';
+import { lookupInstalledModelFact } from './model-facts';
 
 /**
  * Human-readable warning about a model switch when the target model has a
@@ -28,12 +28,7 @@ export function getModelSwitchWarning(
   return `Note: ${targetModel} has a smaller context window (${formatTokenCount(targetWindow)}) than ${currentModel} (${formatTokenCount(currentWindow)}).`;
 }
 
-/** The `[1m]` long-context suffix: a model already carrying it has no larger
- *  variant left to upgrade to. */
-export const ONE_MILLION_SUFFIX = /\[1m\]$/i;
-
-/** The context window a `[1m]` upgrade grants; the baseline for the relative
- *  multiplier and the "already maxed out" short-circuit. */
+/** Context size threshold for upgrade suggestions (catalog successor comparison). */
 export const ONE_MILLION_CONTEXT = 1_000_000;
 
 /**
@@ -72,20 +67,20 @@ export function getAvailableContextUpgrade(
   currentModel: string | null | undefined,
   currentContextLimit?: number,
 ): ContextUpgrade | null {
-  const id = (typeof currentModel === 'string' ? currentModel : '').toLowerCase();
-  if (!id) return null;
-  // Already on the 1M window (by explicit suffix or by a resolved ≥1M limit) → nothing larger.
-  if (ONE_MILLION_SUFFIX.test(id)) return null;
-  if (typeof currentContextLimit === 'number' && currentContextLimit >= ONE_MILLION_CONTEXT) return null;
-  // Only the opus/sonnet families expose a [1m] long-context variant (MODEL_ALIASES).
-  const family = id.includes('opus') ? 'opus' : id.includes('sonnet') ? 'sonnet' : null;
-  if (!family) return null;
-  const alias = `${family}[1m]`;
-  const name = `${capitalize(family)} 1M`;
-  const multiplier = typeof currentContextLimit === 'number' && currentContextLimit > 0
-    ? Math.max(2, Math.round(ONE_MILLION_CONTEXT / currentContextLimit))
-    : 5;
-  return { alias, name, multiplier };
+  if (typeof currentModel !== 'string' || !currentModel) return null;
+  const limit = typeof currentContextLimit === 'number' && currentContextLimit > 0
+    ? currentContextLimit
+    : getContextWindow(currentModel);
+  if (limit >= ONE_MILLION_CONTEXT) return null;
+  const successor = lookupInstalledModelFact(currentModel)?.successor;
+  if (!successor) return null;
+  const next = getContextWindow(successor);
+  if (next <= limit) return null;
+  return {
+    alias: successor,
+    name: successor,
+    multiplier: Math.max(2, Math.round(next / limit)),
+  };
 }
 
 /**
@@ -122,47 +117,20 @@ export function toApiProviderClass(provider: string | null | undefined): ApiProv
  * endpoint starts rejecting it. Mirrors the reference's DEPRECATED_MODELS registry with
  * per-provider retirement dates (utils/model/deprecation.ts:L21-L101).
  */
-export const DEPRECATED_MODELS: Record<string, { modelName: string; retirementDates: Record<ApiProviderClass, string | null> }> = {
-  'claude-3-opus': {
-    modelName: 'Claude 3 Opus',
-    retirementDates: { firstParty: 'January 5, 2026', bedrock: 'January 15, 2026', vertex: 'January 5, 2026', foundry: 'January 5, 2026' },
-  },
-  'claude-3-7-sonnet': {
-    modelName: 'Claude 3.7 Sonnet',
-    retirementDates: { firstParty: 'February 19, 2026', bedrock: 'April 28, 2026', vertex: 'May 11, 2026', foundry: 'February 19, 2026' },
-  },
-  'claude-3-5-haiku': {
-    modelName: 'Claude 3.5 Haiku',
-    retirementDates: { firstParty: 'February 19, 2026', bedrock: null, vertex: null, foundry: null },
-  },
-  'claude-3-5-sonnet': {
-    modelName: 'Claude 3.5 Sonnet',
-    retirementDates: { firstParty: 'October 22, 2025', bedrock: null, vertex: null, foundry: null },
-  },
-};
-
 /**
- * A warning that the given model is deprecated and will be retired, or null when
- * the model is current (or the id is empty/non-string, or not retiring on the
- * resolved host). Returned verbatim by the `/model` slash command so switching
- * to — or viewing — a retiring model nudges the user toward a newer one. The
- * `provider` argument is an AMI provider id (defaults to first-party hosting);
- * the retirement DATE varies by host. Mirrors the reference's getModelDeprecationWarning.
+ * A warning that the published catalog marks this model retired, or null when
+ * the row has no deprecation date. The date is the catalog's own string.
  */
 export function getModelDeprecationWarning(
   modelId: string | null | undefined,
   provider?: string | null,
 ): string | null {
   if (typeof modelId !== 'string' || !modelId) return null;
+  const fact = lookupInstalledModelFact(modelId);
+  if (!fact?.deprecationDate) return null;
   const host = toApiProviderClass(provider);
-  const lower = modelId.toLowerCase();
-  for (const [key, info] of Object.entries(DEPRECATED_MODELS)) {
-    if (!lower.includes(key)) continue;
-    const date = info.retirementDates[host];
-    if (!date) continue;
-    return `${info.modelName} will be retired on ${date}. Consider switching to a newer model.`;
-  }
-  return null;
+  const next = fact.successor ? ` Consider switching to ${fact.successor}.` : ' Consider switching to a newer model.';
+  return `${modelId} (${host}) will be retired on ${fact.deprecationDate}.${next}`;
 }
 
 /**

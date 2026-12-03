@@ -51,7 +51,7 @@ describe('normalizeModelStringForAPI', () => {
 
   it('keeps the context budget sized from the marker while the API id is bare (wiring)', () => {
     // The marker still sizes the local window (config.model keeps it elsewhere)…
-    assert.equal(getContextWindow('claude-opus-4[1m]'), 1_000_000);
+    assert.equal(getContextWindow('claude-opus-4[1m]'), 128_000);
     // …but the id the SDK receives is normalized.
     const m = resolveModel({ apiKey: 'sk-ant-test', provider: 'anthropic', model: 'claude-opus-5[1m]' });
     assert.equal((m as { modelId?: string }).modelId, 'claude-opus-5');

@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { getModelDisplayName, getModelDescription, getModelDescriptionForModel, getNewerVersionHint, getModelMetadata, getAgentModelDisplay } from '../src/model-registry-get-agent-model-options';
-import { parseGptMajorVersion, parseCacheFile, sameCacheModels } from '../src/model-capabilities-parse-claude-version';
+import { parseCacheFile, sameCacheModels } from '../src/model-capabilities-parse-claude-version';
 import { resolveNonClobberingPath, buildMemoryHeader, isSuppressedToolReference, computeRelevanceScore, parseFrontmatter } from '../src/memory-parse-frontmatter';
 import { asyncRewakeDeliveryMessage, tryParseHookJson, parseElicitationResult, substituteHookArguments, sortMatchersByPriority } from '../src/hooks-async-rewake-delivery-message';
 import { truncateToolInputValue, getFileExtensionForAnalytics, sanitizeAnalyticsValue, resolveLocalOnlyFields } from '../src/analytics-truncate-tool-input-value';
@@ -27,10 +27,7 @@ describe('model lookups', () => {
     assert.equal(getAgentModelDisplay('house-model'), 'house-model');
   });
 
-  it('parse versions and cache files defensively', () => {
-    assert.equal(parseGptMajorVersion('gpt-x'), null);
-    assert.equal(parseGptMajorVersion('gpt-5'), 5);
-    assert.equal(parseGptMajorVersion('gpt-' + '9'.repeat(400)), null);
+  it('parse cache files defensively', () => {
     assert.equal(parseCacheFile([1]), null);
     const parsed = parseCacheFile({ timestamp: 1, models: [null, [1], 'x', { id: '' }, { id: 'a', maxOutputTokens: 5 }] });
     assert.deepEqual(parsed?.models, [{ id: 'a', maxOutputTokens: 5 }]);

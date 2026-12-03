@@ -2,17 +2,12 @@
 import type { ProviderConfig } from './types';
 import { toApiProviderClass } from './model-capabilities';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, getBedrockRegionPrefix } from './bedrock';
-import { FAMILY_VERSION_FALLBACKS, detectProvider } from './model-registry-detect-provider';
+import { detectProvider } from './model-registry-detect-provider';
 
+/** There is no static previous-generation ladder. An unknown id has no downgrade. */
 export function suggestFamilyVersionFallback(modelId: string, available: string[] = []): string | undefined {
-  for (const { pattern, fallback } of FAMILY_VERSION_FALLBACKS) {
-    if (pattern.test(modelId)) {
-      // Prefer the prior version the provider actually lists; otherwise return the
-      // canonical prior id so the user still has a concrete target.
-      const live = available.find(id => id.toLowerCase().includes(fallback.toLowerCase()));
-      return live ?? fallback;
-    }
-  }
+  void modelId;
+  void available;
   return undefined;
 }
 
@@ -45,16 +40,13 @@ export const MODEL_FAMILY_ALIASES = ['sonnet', 'opus', 'haiku'] as const;
 
 /** Each accepted alias → the concrete family-default model id it resolves to. */
 export const MODEL_ALIAS_TARGETS: Record<ModelAlias, string> = {
-  'sonnet': 'claude-sonnet-4',
-  'opus': 'claude-opus-4',
+  'sonnet': 'claude-sonnet-4-6',
+  'opus': 'claude-opus-4-6',
   'haiku': 'claude-haiku-4-5',
-  // "best" picks the strongest family; "opusplan" runs Opus for planning.
-  'best': 'claude-opus-4',
-  'opusplan': 'claude-opus-4',
-  // The 1M-context suffix variants resolve to the same base model; the 1M window
-  // itself is governed by model-capabilities, not the model id.
-  'sonnet[1m]': 'claude-sonnet-4',
-  'opus[1m]': 'claude-opus-4',
+  'best': 'claude-opus-4-6',
+  'opusplan': 'claude-opus-4-6',
+  'sonnet[1m]': 'claude-sonnet-4-6',
+  'opus[1m]': 'claude-opus-4-6',
 };
 
 /**
@@ -72,17 +64,13 @@ export const MODEL_ALIAS_TARGETS: Record<ModelAlias, string> = {
  * config-resolver/configs "stable short model keys as a user-facing selector".)
  */
 export const MODEL_SHORT_KEYS: Record<string, string> = {
-  haiku35: 'claude-3-5-haiku',
   haiku45: 'claude-haiku-4-5',
-  sonnet35: 'claude-3-5-sonnet',
-  sonnet37: 'claude-3-7-sonnet',
-  sonnet40: 'claude-sonnet-4',
   sonnet45: 'claude-sonnet-4-5',
   sonnet46: 'claude-sonnet-4-6',
-  opus40: 'claude-opus-4',
-  opus41: 'claude-opus-4-1',
   opus45: 'claude-opus-4-5',
   opus46: 'claude-opus-4-6',
+  opus48: 'claude-opus-4-8',
+  opus5: 'claude-opus-5',
 };
 
 /**

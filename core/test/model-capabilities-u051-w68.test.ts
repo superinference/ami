@@ -1,10 +1,10 @@
-import { describe, it, afterEach, after } from 'node:test';
+import { describe, it, afterEach, after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import {
-  claudeReasoningCapabilities,
   getModelCapabilities,
   modelAlwaysOnThinking,
   clearDynamicCapabilities,
@@ -48,22 +48,29 @@ after(() => {
 });
 
 describe('alwaysOnThinking capability (U051-w68)', () => {
-  it('flags the 5.x Claude line as always-on (rejects disabled thinking)', () => {
-    assert.equal(claudeReasoningCapabilities('claude-opus-5-5')?.alwaysOnThinking, true);
-    assert.equal(claudeReasoningCapabilities('claude-sonnet-5')?.alwaysOnThinking, true);
-    // A dated snapshot of a 5.x id still resolves to always-on.
-    assert.equal(claudeReasoningCapabilities('claude-opus-5-20260101')?.alwaysOnThinking, true);
-  });
+  afterEach(() => replaceInstalledModelFacts({}));
 
-  it('does NOT flag the 4.x family (including adaptive 4.6) as always-on', () => {
-    assert.equal(claudeReasoningCapabilities('claude-opus-4-6')?.alwaysOnThinking, false);
-    assert.equal(claudeReasoningCapabilities('claude-sonnet-4-6')?.alwaysOnThinking, false);
-    assert.equal(claudeReasoningCapabilities('claude-opus-4-5')?.alwaysOnThinking, false);
+  function install(id: string, always: boolean) {
+    replaceInstalledModelFacts({
+      [id]: { capabilities: {
+        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: always,
+        alwaysOnThinking: always, requiresTemperatureOne: true, temperatureMustBeUnset: false,
+        maxThinkingBudget: 127_999,
+      } },
+    });
+  }
+
+  it('follows the catalog always-on flag', () => {
+    install('claude-opus-5-5', true);
+    assert.equal(getModelCapabilities('claude-opus-5-5')?.alwaysOnThinking, true);
+    install('claude-opus-4-5', false);
+    assert.equal(getModelCapabilities('claude-opus-4-5')?.alwaysOnThinking, false);
   });
 
   it('modelAlwaysOnThinking resolves through getModelCapabilities', () => {
+    install('claude-opus-5-5', true);
     assert.equal(modelAlwaysOnThinking('claude-opus-5-5'), true);
-    assert.equal(modelAlwaysOnThinking('claude-sonnet-5'), true);
+    install('claude-opus-4-5', false);
     assert.equal(modelAlwaysOnThinking('claude-opus-4-5'), false);
     assert.equal(modelAlwaysOnThinking('gpt-6'), false);
     assert.equal(modelAlwaysOnThinking(''), false);
@@ -72,13 +79,29 @@ describe('alwaysOnThinking capability (U051-w68)', () => {
   });
 
   it('getModelCapabilities carries the flag for callers', () => {
+    install('claude-opus-5-5', true);
     assert.equal(getModelCapabilities('claude-opus-5-5')?.alwaysOnThinking, true);
+    install('claude-opus-4-5', false);
     assert.equal(getModelCapabilities('claude-opus-4-5')?.alwaysOnThinking, false);
   });
 });
 
 describe('buildThinkingOptions honors alwaysOnThinking (U051-w68)', () => {
-  // RED on revert: without the always-on branch, an always-on model with thinking
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-opus-5-5': { capabilities: {
+        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true,
+        alwaysOnThinking: true, requiresTemperatureOne: true, temperatureMustBeUnset: false,
+        maxThinkingBudget: 127_999,
+      } },
+      'claude-opus-4-5': { capabilities: {
+        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
+        alwaysOnThinking: false, requiresTemperatureOne: true, temperatureMustBeUnset: false,
+        maxThinkingBudget: 31_999,
+      } },
+    });
+  });
+  // An always-on model with thinking off still sends the adaptive floor.
   // OFF returns {} (no thinking sent) — this asserts the adaptive-low floor instead.
   it('sends adaptive low even when thinking is off for an always-on model', () => {
     assert.deepEqual(

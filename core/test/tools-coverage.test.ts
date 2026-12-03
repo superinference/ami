@@ -1451,7 +1451,7 @@ describe('taskTool — model aliases', () => {
     );
 
     assert.ok(capturedConfig);
-    assert.equal(capturedConfig.provider.model, 'claude-sonnet-4');
+    assert.equal(capturedConfig.provider.model, 'claude-sonnet-4-6');
   });
 
   it('resolves "opus" alias', async () => {
@@ -1470,7 +1470,7 @@ describe('taskTool — model aliases', () => {
       }),
     );
 
-    assert.equal(capturedConfig.provider.model, 'claude-opus-4');
+    assert.equal(capturedConfig.provider.model, 'claude-opus-4-6');
   });
 
   it('resolves "haiku" alias', async () => {

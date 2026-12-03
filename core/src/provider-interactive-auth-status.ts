@@ -1,6 +1,6 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { stripOpenRouterPrefix } from './openrouter-prefix';
-import { MODEL_PREFERENCE } from './model-preference';
+import { catalogModelsForDetectedProvider } from './model-facts';
 import { readHuggingFaceContextWindow } from './model-capabilities';
 import { createCombinedAbortSignal } from './utils/combined-abort-signal';
 import { parseRateLimitHeaders } from './rate-limit-parser';
@@ -155,10 +155,11 @@ export const PROVIDER_BASE_URLS: Partial<Record<ProviderName, string>> = {
 export function inferProviderFromApiKey(apiKey: string): InferredProvider | null {
   for (const { prefix, provider } of KEY_PREFIXES) {
     if (apiKey.startsWith(prefix)) {
-      const models = MODEL_PREFERENCE[provider] || MODEL_PREFERENCE.openai;
+      const models = catalogModelsForDetectedProvider(provider);
+      const defaultModel = models[0] ?? 'gpt-4o';
       return {
         provider,
-        defaultModel: models[0]!,
+        defaultModel,
         defaultBaseUrl: PROVIDER_BASE_URLS[provider] || '',
       };
     }
@@ -169,10 +170,11 @@ export function inferProviderFromApiKey(apiKey: string): InferredProvider | null
 export function inferProviderFromBaseUrl(baseUrl: string): InferredProvider | null {
   for (const { pattern, provider } of URL_PATTERNS) {
     if (baseUrl.includes(pattern)) {
-      const models = MODEL_PREFERENCE[provider] || MODEL_PREFERENCE.openai;
+      const models = catalogModelsForDetectedProvider(provider);
+      const defaultModel = models[0] ?? 'gpt-4o';
       return {
         provider,
-        defaultModel: models[0]!,
+        defaultModel,
         defaultBaseUrl: PROVIDER_BASE_URLS[provider] || baseUrl,
       };
     }
@@ -183,10 +185,11 @@ export function inferProviderFromBaseUrl(baseUrl: string): InferredProvider | nu
 export function inferProviderFromEnv(): InferredProvider | null {
   for (const { env, provider } of ENV_KEYS) {
     if (process.env[env]) {
-      const models = MODEL_PREFERENCE[provider] || MODEL_PREFERENCE.openai;
+      const models = catalogModelsForDetectedProvider(provider);
+      const defaultModel = models[0] ?? 'gpt-4o';
       return {
         provider,
-        defaultModel: models[0]!,
+        defaultModel,
         defaultBaseUrl: PROVIDER_BASE_URLS[provider] || '',
       };
     }
@@ -218,58 +221,11 @@ export async function fetchWithTimeout(
 
 export async function resolveAvailableModel(
   provider: ProviderName | string,
-  apiKey: string,
+  _apiKey: string,
 ): Promise<string | null> {
-  const preferences = MODEL_PREFERENCE[provider] || [];
-  try {
-    let availableModels: string[] = [];
-
-    if (provider === 'google' || provider === 'google-vertex') {
-      const res = await fetchWithTimeout(
-        'https://generativelanguage.googleapis.com/v1beta/models',
-        { headers: { 'x-goog-api-key': apiKey } },
-        5000,
-      );
-      if (res.ok) {
-        const data = await res.json() as { models?: Array<{ name: string }> };
-        availableModels = (data.models || []).map(m => m.name.replace('models/', ''));
-      }
-    } else if (provider === 'anthropic') {
-      const res = await fetchWithTimeout('https://api.anthropic.com/v1/models', {
-        headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01' },
-      }, 5000);
-      if (res.ok) {
-        const data = await res.json() as { data?: Array<{ id: string }> };
-        availableModels = (data.data || []).map(m => m.id);
-      }
-    } else {
-      // OpenAI-compatible providers all support GET /models
-      const baseUrl = PROVIDER_BASE_URLS[provider as ProviderName] || 'https://api.openai.com/v1';
-      const res = await fetchWithTimeout(`${baseUrl}/models`, {
-        headers: { Authorization: `Bearer ${apiKey}` },
-      }, 5000);
-      if (res.ok) {
-        const data = await res.json() as { data?: Array<{ id: string }> };
-        availableModels = (data.data || []).map(m => m.id);
-      }
-    }
-
-    if (availableModels.length === 0) return null;
-
-    // OpenRouter's catalog is advertised with bare slugs, but we select and
-    // display models in the `openrouter/` namespace. Match preferences by their
-    // stripped slug, yet return the namespaced id so the API-boundary stripping
-    // in resolveModel stays the single place the prefix is removed.
-    const isOpenRouter = provider === 'openrouter';
-    const available = new Set(availableModels);
-    for (const pref of preferences) {
-      if (available.has(isOpenRouter ? stripOpenRouterPrefix(pref) : pref)) return pref;
-    }
-    const first = availableModels[0] || null;
-    return isOpenRouter && first ? `openrouter/${first}` : first;
-  } catch {
-    return null;
-  }
+  void _apiKey;
+  const catalog = catalogModelsForDetectedProvider(provider);
+  return catalog[0] ?? null;
 }
 
 export interface ProviderDescriptor {
@@ -279,6 +235,12 @@ export interface ProviderDescriptor {
   models: string[];
   nativeSdk: boolean;
   keyPrefixes: string[];
+  /** LiteLLM provider slugs from the published AMI bridge. */
+  litellmProviders: string[];
+  /** Primary LiteLLM provider docs URL when present in provider_endpoints_support. */
+  litellmDocsUrl?: string;
+  /** Whether LiteLLM marks chat_completions on the primary provider slug. */
+  litellmChatCompletions?: boolean;
 }
 
 // ---------------------------------------------------------------------------

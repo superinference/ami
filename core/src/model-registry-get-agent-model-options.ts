@@ -1,4 +1,5 @@
 // Split from model-registry.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { lookupInstalledModelFact } from './model-facts';
 import { MODEL_ALIASES, MODEL_FAMILY_DESCRIPTION, resolveModelAlias } from './model-registry-model-env-toggles';
 import type { ModelFamily } from './model-registry-model-env-toggles';
 
@@ -135,45 +136,16 @@ export function getModelDescriptionForModel(modelId: string): string | undefined
 }
 
 /**
- * The current (newest) concrete model id per the reference family. A pinned model whose
- * display name differs from its family's current model is an OLDER version, so the
- * picker can surface a "newer version available" upgrade affordance. Mirrors the reference
- * Code's getDefault{Opus,Sonnet,Haiku}Model used by getModelFamilyInfo
- * (utils/model/modelOptions.ts:L385-L459); kept in sync with the newest entries of
- * {@link MODEL_SHORT_KEYS}.
- */
-export const FAMILY_CURRENT_MODEL: Record<'opus' | 'sonnet' | 'haiku', string> = {
-  opus: 'claude-opus-4-6',
-  sonnet: 'claude-sonnet-4-6',
-  haiku: 'claude-haiku-4-5',
-};
-
-/** Capitalized family alias to name in the upgrade hint ("Opus"/"Sonnet"/"Haiku"). */
-export const FAMILY_ALIAS_LABEL: Record<'opus' | 'sonnet' | 'haiku', string> = {
-  opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku',
-};
-
-/**
- * Upgrade affordance for a PINNED OLDER model: when `modelId` resolves to a known
- * the reference family (opus/sonnet/haiku) whose current version is a DIFFERENT (newer)
- * build than the pinned one, returns
- * `Newer version available · select <Alias> for <CurrentVersionName>` — otherwise
- * undefined (unknown id, non-the reference family, or already the current version).
- * Mirrors the reference's getKnownModelOption upgrade-hint description
- * (utils/model/modelOptions.ts:L431-L459). Surfaced by the /model picker via
- * {@link getModelMetadata}.
+ * Upgrade affordance when the catalog publishes a {@link ModelFact.successor} for
+ * the pinned model.
  */
 export function getNewerVersionHint(modelId: string): string | undefined {
-  const { base } = splitOneMillionSuffix((modelId ?? '').trim());
-  const hit = matchModelPattern(base);
-  if (!hit) return undefined;
-  const family = hit.family;
-  if (family !== 'opus' && family !== 'sonnet' && family !== 'haiku') return undefined;
-  const current = FAMILY_CURRENT_MODEL[family];
-  const currentName = getModelDisplayName(current);
-  // Same build as the family's current version → nothing to upgrade to.
-  if (hit.name === currentName) return undefined;
-  return `Newer version available · select ${FAMILY_ALIAS_LABEL[family]} for ${currentName}`;
+  const resolved = (modelId ?? '').trim();
+  const fact = lookupInstalledModelFact(resolved);
+  const successor = fact?.successor?.trim();
+  if (!successor || !lookupInstalledModelFact(successor)) return undefined;
+  const name = getModelDisplayName(successor);
+  return `Newer version available · switch to ${name} (${successor})`;
 }
 
 /**

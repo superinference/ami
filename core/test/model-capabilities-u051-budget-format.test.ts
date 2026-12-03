@@ -1,11 +1,11 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, before, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import { formatTokenCount } from '../src/token-format';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import {
   getModelSwitchWarning,
   getModelCapabilities,
-  claudeReasoningCapabilities,
   resolveThinkingBudget,
   getModelMaxOutputTokens,
   clearDynamicCapabilities,
@@ -34,6 +34,13 @@ describe('U051: formatTokenCount (canonical compact token formatter)', () => {
 });
 
 describe('U051: getModelSwitchWarning uses human-readable compact counts', () => {
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-opus-4': { contextWindow: 200_000 },
+      'deepseek-chat': { contextWindow: 64_000 },
+    });
+  });
+
   it('formats the critical warning figures compactly', () => {
     // opus-4 window 200k → deepseek-chat window 64k; 100k tokens exceed target.
     const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', 100_000);
@@ -73,46 +80,37 @@ describe('U051: getModelSwitchWarning uses human-readable compact counts', () =>
 // ---------------------------------------------------------------------------
 
 describe('U051: thinking budget is tied to the model output ceiling', () => {
-  beforeEach(() => clearDynamicCapabilities());
+  beforeEach(() => {
+    clearDynamicCapabilities();
+    replaceInstalledModelFacts({
+      'claude-opus-4': {
+        maxOutputTokens: 32_000,
+        capabilities: {
+          reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
+          requiresTemperatureOne: true, temperatureMustBeUnset: false, maxThinkingBudget: 31_999,
+          maxOutputTokens: 32_000,
+        },
+      },
+      'claude-opus-4-6': {
+        maxOutputTokens: 128_000,
+        capabilities: {
+          reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true,
+          requiresTemperatureOne: true, temperatureMustBeUnset: false, maxThinkingBudget: 127_999,
+          maxOutputTokens: 128_000,
+        },
+      },
+    });
+  });
 
-  it('derives maxThinkingBudget = output upperLimit - 1 for small-output families', () => {
-    // Opus 4.0 caps output at 32k → a 128k thinking budget is impossible.
-    const caps = claudeReasoningCapabilities('claude-opus-4');
-    assert.ok(caps);
+  it('uses the installed thinking budget and output ceiling', () => {
+    const small = getModelCapabilities('claude-opus-4');
     assert.equal(getModelMaxOutputTokens('claude-opus-4').upperLimit, 32_000);
-    assert.equal(caps!.maxThinkingBudget, 31_999);
-    assert.notEqual(caps!.maxThinkingBudget, 128_000, 'must no longer be a flat 128k');
+    assert.equal(small?.maxThinkingBudget, 31_999);
+    const large = getModelCapabilities('claude-opus-4-6');
+    assert.equal(large?.maxThinkingBudget, getModelMaxOutputTokens('claude-opus-4-6').upperLimit - 1);
   });
 
-  it('keeps a 128k-class budget for 128k-output flagships (no regression)', () => {
-    for (const id of ['claude-opus-4-6', 'claude-opus-4-7', 'claude-opus-4-8',
-                      'claude-opus-5', 'claude-opus-5-5', 'claude-sonnet-4-6',
-                      'claude-sonnet-5']) {
-      const caps = getModelCapabilities(id);
-      assert.ok(caps, `${id} should be a reasoning model`);
-      assert.equal(
-        caps!.maxThinkingBudget,
-        getModelMaxOutputTokens(id).upperLimit - 1,
-        `${id} thinking budget must track its output ceiling`,
-      );
-      assert.equal(caps!.maxThinkingBudget, 127_999, `${id} should keep the 128k-class ceiling`);
-    }
-  });
-
-  it('is strictly below the output cap for every Opus/Sonnet version', () => {
-    for (const id of ['claude-opus-4', 'claude-opus-4-5', 'claude-opus-4-6',
-                      'claude-sonnet-4', 'claude-sonnet-4-6', 'claude-opus-5']) {
-      const caps = getModelCapabilities(id)!;
-      assert.ok(
-        caps.maxThinkingBudget < getModelMaxOutputTokens(id).upperLimit,
-        `${id}: thinking must be strictly below the output cap`,
-      );
-    }
-  });
-
-  it('propagates the per-model ceiling through resolveThinkingBudget("max")', () => {
-    // Opus 4.0 (32k output) must resolve to a far smaller max-thinking budget
-    // than Opus 4.6 (128k output).
+  it('propagates the installed ceiling through resolveThinkingBudget("max")', () => {
     const small = resolveThinkingBudget('max', 'claude-opus-4');
     const big = resolveThinkingBudget('max', 'claude-opus-4-6');
     assert.equal(small, 31_999 - 8192);

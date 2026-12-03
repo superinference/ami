@@ -6,6 +6,7 @@ import { partitionAndSortTools } from './tools/tool-utils';
 import type { ProviderConfig, ToolDefinition } from './types';
 import type { OpenAIToolFunction } from './provider-interactive-auth-status';
 import { deepMergeRecords, isPlainRecord, resolveExtraMetadata, resolveMetadataUserId } from './provider-with-eager-tool-streaming';
+import { getModelCapabilities } from './model-capabilities';
 
 /**
  * Convert AMI tool definitions to the OpenAI function-tool wire shape, applying
@@ -305,7 +306,7 @@ export const STRUCTURED_OUTPUTS_BETA = 'structured-outputs-2025-12-15';
  */
 export function supportsInterleavedThinking(modelId: string): boolean {
   if (typeof modelId !== 'string' || !modelId) return false;
-  return /claude-(?:opus|sonnet)-(?:[4-9]|\d{2,})/i.test(modelId);
+  return getModelCapabilities(modelId)?.supportsInterleavedThinking === true;
 }
 
 /**
@@ -318,12 +319,7 @@ export function supportsInterleavedThinking(modelId: string): boolean {
  */
 export function modelSupportsStructuredOutputs(modelId: string): boolean {
   if (typeof modelId !== 'string' || !modelId) return false;
-  const m = modelId.toLowerCase();
-  return (
-    /claude-sonnet-4-(?:[5-9]|\d{2,})/.test(m) ||
-    /claude-haiku-4-(?:[5-9]|\d{2,})/.test(m) ||
-    /claude-opus-4-(?:[1-9]|\d{2,})/.test(m)
-  );
+  return getModelCapabilities(modelId)?.supportsStructuredOutput === true;
 }
 
 /**

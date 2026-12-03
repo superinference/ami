@@ -90,27 +90,6 @@ export type PricingEntry = [
   number, number, number | null, (number | null)?, (number | null)?, (number | null)?,
 ];
 
-// Fallback table used when the gateway fetch fails or hasn't completed yet.
-export const FALLBACK_PRICING: Record<string, PricingEntry> = {
-  'gpt-4o': [2.5, 10, null],
-  'gpt-4o-mini': [0.15, 0.6, null],
-  'gemini-2.0-flash': [0.1, 0.4, null],
-  'gemini-1.5-pro': [1.25, 5, null],
-  'claude-sonnet-4': [3, 15, null],
-  'claude-haiku': [0.25, 1.25, null],
-  'claude-opus-4': [15, 75, null],
-  'o1': [15, 60, null],
-  'o1-mini': [3, 12, null],
-  'o3': [10, 40, null],
-  'o3-mini': [1.10, 4.40, null],
-  'o4-mini': [1.10, 4.40, null],
-  'gemini-2.5-pro': [1.25, 10, null],
-  'gemini-2.5-flash': [0.15, 0.6, null],
-  'deepseek-r1': [0.55, 2.19, null],
-  'gpt-4-turbo': [10, 30, null],
-  'gemini-3': [1.25, 10, null],
-};
-
 export const DEFAULT_PRICING: PricingEntry = [1, 3, null];
 
 /** Default ratio when no explicit cached-input price is available. */

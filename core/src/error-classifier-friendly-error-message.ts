@@ -1,7 +1,7 @@
 // Split from error-classifier.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { classifyZdrError } from './openrouter-zdr';
 import type { ClassifiedError, ErrorCategory } from './error-classifier-classified-error';
-import { getMediaSizeErrorMessage, suggestFallbackModel } from './error-classifier-safety-classifier-failure';
+import { getMediaSizeErrorMessage } from './error-classifier-safety-classifier-failure';
 
 // ---------------------------------------------------------------------------
 // StopFailure error-class taxonomy — a matchable CLASS for the StopFailure hook
@@ -333,14 +333,10 @@ export function friendlyErrorMessage(
     return classified.message;
   }
   // A non-retryable model_unavailable is a 404 model-not-found (vs a retryable
-  // 503/529 overload): name a concrete fallback model to switch to when the
-  // family maps to a known previous generation, else generic /model guidance.
+  // 503/529 overload). There is no previous-generation ladder, so the message
+  // points at /model.
   if (classified.category === 'model_unavailable' && !classified.retryable) {
-    const suggestion = opts?.model ? suggestFallbackModel(opts.model) : undefined;
-    const switchHint = suggestion
-      ? `Run /model ${suggestion} to switch, or /model to pick another.`
-      : 'Run /model to pick a different one.';
-    return `Model not found or no access: ${classified.message}. ${switchHint}`;
+    return `Model not found or no access: ${classified.message}. Run /model to pick a different one.`;
   }
   if (classified.category === 'network_error') {
     return networkErrorHint(classified.message.toLowerCase());
@@ -354,17 +350,6 @@ export function friendlyErrorMessage(
   if (classified.category === 'context_overflow' &&
       classified.actualTokens !== undefined && classified.limitTokens !== undefined) {
     return `Context limit reached (${classified.actualTokens} > ${classified.limitTokens} tokens) — compacting conversation. Run /compact or /clear to continue.`;
-  }
-  // Rate limited on a model that has a lighter sibling (per-model limits are
-  // common — a premium tier can be throttled while its previous generation is
-  // not): name the concrete model to drop to so the user has a one-command
-  // recovery instead of only waiting. Reuses the single `suggestFallbackModel`
-  // family map. Mirrors the reference's model-tier-aware rate-limit fallback.
-  if (classified.category === 'rate_limited') {
-    const suggestion = opts?.model ? suggestFallbackModel(opts.model) : undefined;
-    if (suggestion) {
-      return `${FRIENDLY_MESSAGES.rate_limited} If the limit persists, run /model ${suggestion} to switch to a model with separate limits.`;
-    }
   }
   const friendly = FRIENDLY_MESSAGES[classified.category];
   return friendly ?? classified.message;

@@ -5,79 +5,19 @@ import './utils/string';
 import { instanceScopedTempName } from './utils/runtime-namespace';
 import { CONTEXT_WINDOWS, readAdvertisedContextWindow, readAdvertisedMaxOutputTokens } from './model-capabilities-get-context-window';
 import type { ModelCapabilities, ThinkingLevel } from './model-capabilities-get-context-window';
-import { REASONING_MODELS, classifyOpenAIModel, isFirstPartyProvider, modelCapabilitiesCachePath, parseCacheFile, parseClaudeVersion, sameCacheModels, sortCacheEntries } from './model-capabilities-parse-claude-version';
+import { isFirstPartyProvider, modelCapabilitiesCachePath, parseCacheFile, sameCacheModels, sortCacheEntries } from './model-capabilities-parse-claude-version';
 import type { ModelCapabilityCacheEntry, ModelCapabilityCacheFile } from './model-capabilities-parse-claude-version';
-import { BUDGET_MAP, DEFAULT_MAX_OUTPUT_TOKENS, DOCUMENT_MODEL_PREFIXES, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, OUTPUT_TOKEN_CAPS, VISION_MODEL_PREFIXES, applyCapabilityOverrides, getProviderSamplingDefaults, lookupPricing } from './model-capabilities-get3-p-model-capability-override';
+import { isCatalogListedModel, lookupInstalledModelFact } from './model-facts';
+import { BUDGET_MAP, DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, applyCapabilityOverrides, getProviderSamplingDefaults, lookupPricing } from './model-capabilities-get3-p-model-capability-override';
 import type { MaxOutputTokenRange } from './model-capabilities-get3-p-model-capability-override';
 export { DEFAULT_CONTEXT_WINDOW, REVIEW_EFFORT_LEVELS, SMALL_FAST_MODEL_ENV_VARS, THINKING_LEVELS, THINKING_LEVEL_DESCRIPTIONS, collectModelRecords, getContextWindow, getContextWindowOverride, getSmallFastModel, getThinkingLevelDescription, is1mContextDisabled, normalizeModelStringForAPI, readAdvertisedContextWindow, readAdvertisedMaxOutputTokens, resolveSkillModelOverride, supportsOneMillionContextBeta } from './model-capabilities-get-context-window';
 export type { ModelCapabilities, ReviewEffortLevel, ThinkingLevel } from './model-capabilities-get-context-window';
-export { MODEL_CAPABILITIES_CACHE_FILE, MODEL_CAPABILITY_OVERRIDES, discoveryToCacheEntries, huggingfaceRepoCandidates, huggingfaceRepoId, isFirstPartyProvider, modelCapabilitiesCacheDir, modelCapabilitiesCachePath, parseClaudeVersion, pickAdvertisedContextWindow, readHuggingFaceContextWindow, requiresResponsesAPI } from './model-capabilities-parse-claude-version';
+export { MODEL_CAPABILITIES_CACHE_FILE, MODEL_CAPABILITY_OVERRIDES, discoveryToCacheEntries, huggingfaceRepoCandidates, huggingfaceRepoId, isFirstPartyProvider, modelCapabilitiesCacheDir, modelCapabilitiesCachePath, pickAdvertisedContextWindow, readHuggingFaceContextWindow } from './model-capabilities-parse-claude-version';
 export type { ModelCapabilityCacheEntry, ModelCapabilityCacheFile, ModelCapabilityOverride } from './model-capabilities-parse-claude-version';
 export { DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, MIN_THINKING_BUDGET, OUTPUT_FIT_SAFETY_TOKENS, THINKING_HEADROOM_MARGIN, capThinkingBudget, clampEffortLevel, cycleThinkingLevel, get3PModelCapabilityOverride, getProviderSamplingDefaults, maxToolOutputChars, modelSupportsAdvisor, modelSupportsMaxEffort, modelSwitchNeedsCompaction, resolveMaxEffortLevel } from './model-capabilities-get3-p-model-capability-override';
 export type { MaxOutputTokenRange } from './model-capabilities-get3-p-model-capability-override';
 export { API_PROVIDER_CLASS, findThinkingTriggerPositions, getAvailableContextUpgrade, getModelDeprecationWarning, getModelSwitchWarning, hasUltrathinkKeyword, toApiProviderClass } from './model-capabilities-get-available-context-upgrade';
 export type { ApiProviderClass, ContextUpgrade } from './model-capabilities-get-available-context-upgrade';
-
-/**
- * Capabilities for a thinking-capable Claude model, classified by version. Adaptive thinking
- * (`thinking: { type:'adaptive' }`) is supported ONLY on Claude 4.6+ and the 5.x family; the
- * pre-4.6 Claude 4.x models (opus 4/4.1/4.5, sonnet 4/4.5) REJECT adaptive thinking with an
- * HTTP 400 ("adaptive thinking is not supported on this model") and must use the legacy
- * `{ type:'enabled', budget_tokens }` shape instead. This split is exactly what the
- * @ai-sdk/anthropic provider's own model metadata encodes (supportsAdaptiveThinking) — ui#24.
- * Returns null for non-reasoning the reference families (e.g. haiku), which keep thinking off.
- */
-export function claudeReasoningCapabilities(modelId: string): ModelCapabilities | null {
-  const v = parseClaudeVersion(modelId);
-  if (!v) return null;
-  // Current reasoning scope: Opus / Sonnet. Other families (haiku, …) stay non-reasoning.
-  if (v.family !== 'opus' && v.family !== 'sonnet') return null;
-  const supportsAdaptiveThinking = v.major >= 5 || (v.major === 4 && v.minor >= 6);
-  // The 5.x the reference line defaults to adaptive thinking and rejects a disabled-thinking
-  // request — reasoning cannot be turned off (the reference's AntModel.alwaysOnThinking). The
-  // 4.x family (including the adaptive 4.6+) still accepts an off/disabled request.
-  const alwaysOnThinking = v.major >= 5;
-  return {
-    reasoning: true,
-    defaultThinkingLevel: 'medium',
-    supportsAdaptiveThinking,
-    alwaysOnThinking,
-    requiresTemperatureOne: true,
-    temperatureMustBeUnset: false,
-    // The thinking budget must stay strictly below the model's real output cap —
-    // a model whose completion ceiling is 32k (e.g. Opus 4.0) cannot spend 128k
-    // on thinking. Derive it from the per-family output upperLimit (upperLimit-1,
-    // mirroring the reference's getMaxThinkingTokensForModel) when the model is in the
-    // output-cap table; otherwise keep the 128k default for untabled flagship ids
-    // so a newer model is never under-budgeted. Uses the static lookup directly to
-    // avoid recursing through getModelCapabilities (which calls this function).
-    maxThinkingBudget: deriveMaxThinkingBudget(modelId),
-  };
-}
-
-/**
- * The thinking-token ceiling for a Claude model, tied to its real output cap.
- * Returns the tabled output upperLimit minus one (parity with the reference's
- * getMaxThinkingTokensForModel, utils/context.ts) so thinking can never request
- * more than the model will emit; falls back to 128_000 when the id is not in the
- * static output-cap table (an untabled flagship). Reads the static table directly
- * — NOT getMaxOutputTokens — because getMaxOutputTokens → getModelCapabilities →
- * claudeReasoningCapabilities would recurse.
- */
-function deriveMaxThinkingBudget(modelId: string): number {
-  const lower = modelId.toLowerCase();
-  // A completion cap learned from a live `/models` payload (discoverFromModelList)
-  // bounds the thinking budget exactly as it bounds output — thinking can never
-  // request more tokens than the model will actually emit. Prefer it over the
-  // static family ladder so a server-advertised output cap dynamically resizes the
-  // thinking ceiling (parity with the reference's getMaxThinkingTokensForModel, which
-  // derives the thinking cap from the live output upperLimit). A plain Map read, so
-  // it introduces no recursion back through getModelCapabilities.
-  const dynamicCap = dynamicOutputCaps.get(lower);
-  if (dynamicCap !== undefined && dynamicCap > 0) return Math.max(1_024, dynamicCap - 1);
-  const upperLimit = lookupOutputTokenRange(lower)?.upperLimit;
-  return upperLimit !== undefined ? upperLimit - 1 : 128000;
-}
 
 // ---------------------------------------------------------------------------
 // Dynamic model capability registry — populated at runtime from /v1/models
@@ -87,9 +27,8 @@ const dynamicCapabilities = new Map<string, ModelCapabilities | null>();
 
 /**
  * Max-output-token caps learned from a live `/models` payload, keyed by the
- * lowercased full model id. Checked (exact-match) ahead of the static family
- * table in getMaxOutputTokens so a provider-advertised completion cap overrides
- * the built-in estimate. Populated by discoverFromModelList; cleared alongside
+ * lowercased catalog model id. Populated by discoverFromModelList for listed
+ * models only; cleared alongside
  * the dynamic capability registry.
  */
 const dynamicOutputCaps = new Map<string, number>();
@@ -115,21 +54,23 @@ export function discoverFromModelList(records: Record<string, unknown>[]): {
   for (const record of records) {
     const id = String(record.id ?? record.name ?? '');
     if (!id) continue;
+    if (!isCatalogListedModel(id)) continue;
     const window = readAdvertisedContextWindow(record);
-    if (window !== undefined) {
+    if (window !== undefined && lookupInstalledModelFact(id)?.contextWindow === undefined) {
       CONTEXT_WINDOWS[id] = window;
       contextWindows[id] = window;
+    } else if (window !== undefined) {
+      contextWindows[id] = lookupInstalledModelFact(id)?.contextWindow ?? window;
     }
-    // Learn the completion cap from the live payload so fitOutputTokens clamps to
-    // what the endpoint actually accepts, overriding the static family estimate.
     const outputCap = readAdvertisedMaxOutputTokens(record);
     if (outputCap !== undefined) {
       dynamicOutputCaps.set(id.toLowerCase(), outputCap);
       outputCaps[id] = outputCap;
     }
     if (!dynamicCapabilities.has(id.toLowerCase())) {
-      const caps = classifyOpenAIModel(id);
-      dynamicCapabilities.set(id.toLowerCase(), caps);
+      // A live listing does not invent reasoning, vision, or effort. Those come
+      // from the published catalog. Record the id so the caller knows it was seen.
+      dynamicCapabilities.set(id.toLowerCase(), null);
       registered.push(id);
     }
   }
@@ -196,10 +137,8 @@ export function writeModelCapabilitiesCache(
 /**
  * Seed the in-memory context-window / output-cap tables from the persisted cache
  * so a cold start (or an offline run whose /models fetch fails) is sized from the
- * last-known advertised windows instead of the static defaults. Returns the number
+ * last-known advertised windows instead of the 128k default. Returns the number
  * of models whose windows were warmed; 0 when caching is off or the cache is empty.
- * Only fills runtime tables (never mutates the static family table beyond the same
- * keys discoverFromModelList would add), so a subsequent live discovery still wins.
  */
 export function warmModelCapabilitiesFromCache(dir: string | undefined): number {
   const cache = readModelCapabilitiesCache(dir);
@@ -220,20 +159,12 @@ export function warmModelCapabilitiesFromCache(dir: string | undefined): number 
   return warmed;
 }
 
-/** Auto-detected capabilities (dynamic registry → version-aware the reference → pattern table). */
+/** Installed catalog fact, then a capability registered from a live listing. */
 function detectModelCapabilities(modelId: string): ModelCapabilities | null {
+  const installed = lookupInstalledModelFact(modelId)?.capabilities;
+  if (installed) return installed;
   const dynamic = dynamicCapabilities.get(modelId.toLowerCase());
   if (dynamic !== undefined) return dynamic;
-  // the reference thinking classification is version-aware (adaptive is 4.6+/5.x; pre-4.6 uses
-  // legacy budget_tokens — ui#24), which a flat regex can't do without mis-reading dated
-  // snapshots. Handle it before the generic pattern table.
-  const claudeCaps = claudeReasoningCapabilities(modelId);
-  if (claudeCaps) return claudeCaps;
-  for (const entry of REASONING_MODELS) {
-    if (entry.pattern.test(modelId)) {
-      return entry.capabilities;
-    }
-  }
   return null;
 }
 
@@ -245,64 +176,28 @@ export function getModelCapabilities(modelId: string): ModelCapabilities | null 
 }
 
 export function isReasoningModel(modelId: string): boolean {
-  return getModelCapabilities(modelId) !== null;
+  return getModelCapabilities(modelId)?.reasoning === true;
 }
 
 /**
- * Whether the given model can accept image input. Honors an explicitly
- * registered `supportsVision` capability first, then falls back to the
- * known-vision-family prefix table. Unknown models default to false so images
- * are never sent blindly to a text-only model.
+ * Whether the given model can accept image input (published catalog flag only).
  */
 export function modelSupportsVision(modelId: string): boolean {
   if (typeof modelId !== 'string' || !modelId) return false;
-  const explicit = getModelCapabilities(modelId)?.supportsVision;
-  if (explicit !== undefined) return explicit;
-  const id = modelId.toLowerCase();
-  // Text-only variants whose prefix would otherwise match the vision table.
-  if (/(o1-mini|o3-mini|o4-mini)/.test(id) || /llama-3\.2-(1b|3b)/.test(id)) return false;
-  const candidates = [id, ...id.split('/')];
-  return candidates.some(c => VISION_MODEL_PREFIXES.some(p => c.startsWith(p)));
+  return getModelCapabilities(modelId)?.supportsVision === true;
 }
 
 /**
- * Whether the given model can accept native `document` (e.g. PDF) input. Honors an
- * explicitly registered `supportsDocuments` capability first, then falls back to the
- * known document-capable family prefix table. Unknown models default to false so a
- * document is never sent blindly to a model that would reject it. Parity: the reference's
- * PDF `document` content block (supported on Claude models). */
+ * Whether the given model can accept native `document` (e.g. PDF) input (catalog only). */
 export function modelSupportsDocuments(modelId: string): boolean {
   if (typeof modelId !== 'string' || !modelId) return false;
-  const explicit = getModelCapabilities(modelId)?.supportsDocuments;
-  if (explicit !== undefined) return explicit;
-  const id = modelId.toLowerCase();
-  const candidates = [id, ...id.split('/')];
-  return candidates.some(c => DOCUMENT_MODEL_PREFIXES.some(p => c.startsWith(p)));
+  return getModelCapabilities(modelId)?.supportsDocuments === true;
 }
 
-/**
- * Output-cap entries pre-sorted most-specific (longest key) first, with a stable
- * localeCompare tiebreak, so a substring lookup structurally prefers the most
- * specific id (e.g. `claude-opus-4-8` before `claude-opus-4`) regardless of the
- * table's hand-maintained insertion order. Mirrors the same specificity guarantee
- * getContextWindow already makes for CONTEXT_WINDOWS (ref sortForMatching,
- * utils/model/modelCapabilities.ts:L53-L58) so a future edit that reorders the
- * table can't silently under-report a newer minor version's output cap.
- */
-const OUTPUT_TOKEN_CAP_ENTRIES: Array<[string, MaxOutputTokenRange]> = Object.entries(OUTPUT_TOKEN_CAPS)
-  .sort((a, b) => b[0].length - a[0].length || a[0].localeCompare(b[0]));
-
-/** Most-specific (longest-key) static-table range whose key is a substring of the (lowercased) id. */
-function lookupOutputTokenRange(lowerId: string): MaxOutputTokenRange | undefined {
-  for (const [key, range] of OUTPUT_TOKEN_CAP_ENTRIES) {
-    if (lowerId.includes(key)) return range;
-  }
-  return undefined;
-}
-
-/** A capability-advertised completion cap (registered capability, then a cap
- *  learned from a live /models payload), or undefined when none is known. */
+/** A catalog or live `/models` completion cap, or undefined when none is known. */
 function capabilityOutputCap(lowerId: string, modelId: string): number | undefined {
+  const installed = lookupInstalledModelFact(modelId)?.maxOutputTokens;
+  if (installed !== undefined && installed > 0) return Math.floor(installed);
   const registered = getModelCapabilities(modelId)?.maxOutputTokens;
   if (registered !== undefined && registered > 0) return registered;
   return dynamicOutputCaps.get(lowerId);
@@ -311,40 +206,32 @@ function capabilityOutputCap(lowerId: string, modelId: string): number | undefin
 /**
  * The model's output-token budget as a {@link MaxOutputTokenRange} — the
  * conservative `default` sent by default and the hard `upperLimit` a caller may
- * escalate to. Mirrors the reference's getModelMaxOutputTokens (utils/context.ts):
- * start from the per-family ladder (or the global default/upper for an unlisted
- * model), then let a capability-advertised cap (>= 4096) raise the ceiling and
- * clamp the default not to exceed it. Always returns a defined pair.
+ * escalate to. Uses catalog/discovery caps when present, else global defaults.
  */
 export function getModelMaxOutputTokens(modelId: string): MaxOutputTokenRange {
   const lower = typeof modelId === 'string' ? modelId.toLowerCase() : '';
-  const base = lookupOutputTokenRange(lower)
-    ?? { default: DEFAULT_MAX_OUTPUT_TOKENS, upperLimit: MAX_OUTPUT_TOKENS_UPPER_LIMIT };
-  let { default: defaultTokens, upperLimit } = base;
   const cap = capabilityOutputCap(lower, modelId);
-  if (cap !== undefined && cap >= 4_096) {
-    upperLimit = cap;
-    defaultTokens = Math.min(defaultTokens, upperLimit);
+  if (cap !== undefined && cap > 0) {
+    return { default: Math.min(DEFAULT_MAX_OUTPUT_TOKENS, cap), upperLimit: cap };
   }
-  return { default: defaultTokens, upperLimit };
+  return { default: DEFAULT_MAX_OUTPUT_TOKENS, upperLimit: MAX_OUTPUT_TOKENS_UPPER_LIMIT };
 }
 
 /**
  * The model's own max-output-token ceiling, or undefined when unknown (callers
  * then clamp only against the context window). Honors a dynamically-registered
- * capability first, then a cap learned from a live /models payload, then the
- * static family ladder's `upperLimit`. Unknown/non-Claude models return
- * undefined so no clamp is applied.
+ * catalog-installed cap first, then a cap learned from a live `/models` payload.
  */
 export function getMaxOutputTokens(modelId: string): number | undefined {
   if (typeof modelId !== 'string' || !modelId) return undefined;
-  const registered = getModelCapabilities(modelId)?.maxOutputTokens;
-  if (registered !== undefined && registered > 0) return registered;
-  const lower = modelId.toLowerCase();
-  // A cap learned from the live /models payload overrides the static family table.
-  const discovered = dynamicOutputCaps.get(lower);
-  if (discovered !== undefined) return discovered;
-  return lookupOutputTokenRange(lower)?.upperLimit;
+  return capabilityOutputCap(modelId.toLowerCase(), modelId);
+}
+
+/** True when the catalog row says this model is served by the responses endpoint. */
+export function requiresResponsesAPI(modelId: string): boolean {
+  if (typeof modelId !== 'string' || !modelId) return false;
+  return lookupInstalledModelFact(modelId)?.capabilities?.requiresResponsesApi === true
+    || lookupInstalledModelFact(modelId)?.mode === 'responses';
 }
 
 /**
@@ -421,8 +308,10 @@ export function resolveTemperature(
   configTemperature: number | undefined,
   thinking: { enabled: boolean } | undefined,
 ): number | undefined {
+  const caps = getModelCapabilities(modelId);
+  // A catalog row that rejects sampling omits temperature even when thinking is off.
+  if (caps?.temperatureMustBeUnset) return undefined;
   if (!thinking?.enabled) {
-    // If no explicit temperature configured, use provider-specific defaults
     if (configTemperature === undefined) {
       const defaults = getProviderSamplingDefaults(modelId);
       return defaults.temperature;
@@ -430,7 +319,6 @@ export function resolveTemperature(
     return configTemperature;
   }
 
-  const caps = getModelCapabilities(modelId);
   if (!caps) {
     if (configTemperature === undefined) {
       const defaults = getProviderSamplingDefaults(modelId);
@@ -439,12 +327,7 @@ export function resolveTemperature(
     return configTemperature;
   }
 
-  // the reference: temperature must be omitted (SDK sets it to 1 internally)
   if (caps.requiresTemperatureOne) return undefined;
-
-  // OpenAI o-series: temperature must not be sent at all
-  if (caps.temperatureMustBeUnset) return undefined;
-
   return configTemperature;
 }
 
@@ -470,10 +353,8 @@ export function get3PModelFallbackSuggestion(
 ): string | undefined {
   if (typeof modelId !== 'string' || !modelId) return undefined;
   if (isFirstPartyProvider(env)) return undefined;
-  const m = modelId.toLowerCase();
-  if (m.includes('opus-4-6') || m.includes('opus_4_6')) return 'claude-opus-4-1';
-  if (m.includes('sonnet-4-6') || m.includes('sonnet_4_6')) return 'claude-sonnet-4-5';
-  if (m.includes('sonnet-4-5') || m.includes('sonnet_4_5')) return 'claude-sonnet-4';
+  // There is no static downgrade chain. A published successor, when one exists,
+  // is a newer model and is reported by the deprecation warning instead.
   return undefined;
 }
 

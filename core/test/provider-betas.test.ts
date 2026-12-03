@@ -12,6 +12,7 @@
 // globalThis.fetch (saved + restored), env is saved + restored per block.
 // ===========================================================================
 import { describe, it, before, after, beforeEach, afterEach } from 'node:test';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -60,10 +61,28 @@ function restoreEnv(saved: Record<string, string | undefined>): void {
 // supportsInterleavedThinking — Claude 4+ Opus/Sonnet families only.
 // ---------------------------------------------------------------------------
 describe('supportsInterleavedThinking', () => {
-  it('matches Claude 4+ Opus/Sonnet families', () => {
+  it('follows the published interleaved flag', () => {
+    replaceInstalledModelFacts({
+      'claude-sonnet-4-6': {
+        contextWindow: 1_000_000,
+        capabilities: {
+          reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true,
+          supportsInterleavedThinking: true, requiresTemperatureOne: true, temperatureMustBeUnset: false,
+          maxThinkingBudget: 0,
+        },
+      },
+      'claude-opus-4-1': {
+        contextWindow: 1_000_000,
+        capabilities: {
+          reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
+          supportsInterleavedThinking: true, requiresTemperatureOne: true, temperatureMustBeUnset: false,
+          maxThinkingBudget: 0,
+        },
+      },
+    });
     assert.equal(supportsInterleavedThinking('claude-sonnet-4-6'), true);
     assert.equal(supportsInterleavedThinking('claude-opus-4-1'), true);
-    assert.equal(supportsInterleavedThinking('claude-sonnet-45-beta'), true);
+    assert.equal(supportsInterleavedThinking('claude-sonnet-45-beta'), false);
   });
   it('rejects pre-4 and non-Claude models', () => {
     assert.equal(supportsInterleavedThinking('claude-3-5-sonnet'), false);

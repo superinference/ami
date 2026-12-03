@@ -75,13 +75,11 @@ describe('get3PModelFallbackSuggestion (U051 w69)', () => {
     }
   };
 
-  it('walks the version-downgrade chain on a 3P endpoint', () => {
+  it('does not invent a version-downgrade chain', () => {
     asThirdParty();
-    assert.equal(get3PModelFallbackSuggestion('claude-opus-4-6'), 'claude-opus-4-1');
-    assert.equal(get3PModelFallbackSuggestion('claude-sonnet-4-6'), 'claude-sonnet-4-5');
-    assert.equal(get3PModelFallbackSuggestion('claude-sonnet-4-5'), 'claude-sonnet-4');
-    // underscore separators and gateway prefixes still match
-    assert.equal(get3PModelFallbackSuggestion('vendor/claude_opus_4_6'), 'claude-opus-4-1');
+    assert.equal(get3PModelFallbackSuggestion('claude-opus-4-6'), undefined);
+    assert.equal(get3PModelFallbackSuggestion('claude-sonnet-4-6'), undefined);
+    assert.equal(get3PModelFallbackSuggestion('vendor/claude_opus_4_6'), undefined);
   });
 
   it('returns undefined for first-party, unknown ids, or bad input', () => {

@@ -11,9 +11,10 @@ import {
   inferProviderFromApiKey,
   inferProviderFromBaseUrl,
   inferProviderFromEnv,
-  MODEL_PREFERENCE,
   resolveModel,
 } from '../src/provider';
+import { catalogModelsForDetectedProvider } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ToolDefinition, ProviderConfig, Message, StreamChunk } from '../src/types';
 import { withProviderInferenceEnvCleared } from './provider-inference-test-env';
 
@@ -515,15 +516,14 @@ describe('streamChatCompletionWithRetry — pre-aborted signal', () => {
 });
 
 // ---------------------------------------------------------------------------
-// MODEL_PREFERENCE exported data
+// Catalog-backed default models for major providers
 // ---------------------------------------------------------------------------
-describe('MODEL_PREFERENCE', () => {
+describe('catalog default models', () => {
+  before(() => installBakedCatalogForCoreTests());
   it('has entries for major providers', () => {
-    assert.ok(MODEL_PREFERENCE.openai.length > 0);
-    assert.ok(MODEL_PREFERENCE.anthropic.length > 0);
-    assert.ok(MODEL_PREFERENCE.google.length > 0);
-    assert.ok(MODEL_PREFERENCE.groq.length > 0);
-    assert.ok(MODEL_PREFERENCE.deepseek.length > 0);
+    for (const slug of ['openai', 'anthropic', 'google', 'groq', 'deepseek']) {
+      assert.ok(catalogModelsForDetectedProvider(slug).length > 0, slug);
+    }
   });
 });
 

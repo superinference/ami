@@ -1,6 +1,7 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import type { ToolSet, ToolCallRepairFunction } from 'ai';
 import { getModelCapabilities, resolveThinkingBudget, resolveMaxEffortLevel, modelAlwaysOnThinking } from './model-capabilities';
+import { lookupInstalledModelFact } from './model-facts';
 import { estimateTokens } from './utils/tokens';
 import { sleep } from './utils/sleep';
 import { isEnvTruthy } from './analytics';
@@ -145,8 +146,11 @@ export function buildThinkingOptions(
     };
   }
 
-  // OpenAI o-series — reasoning_effort via providerOptions
-  if (caps?.temperatureMustBeUnset) {
+  // OpenAI reasoning models publish supports_reasoning on an openai row. A row
+  // that rejects sampling also uses this shape. DeepSeek and other providers
+  // do not: their reasoning stays inline.
+  const factProvider = lookupInstalledModelFact(modelId)?.provider;
+  if (caps?.temperatureMustBeUnset || (caps?.reasoning === true && factProvider === 'openai')) {
     return { providerOptions: { openai: { reasoningEffort: OPENAI_EFFORT_BY_LEVEL[thinking.level] ?? 'medium' } } };
   }
 

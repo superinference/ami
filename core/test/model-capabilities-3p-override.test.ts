@@ -15,6 +15,7 @@
  * Run: cd core/core && node --import tsx --test test/model-capabilities-3p-override.test.ts
  */
 import { describe, it, afterEach } from 'node:test';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -164,11 +165,17 @@ describe('get3PModelCapabilityOverride', () => {
 describe('getModelCapabilities — env override wiring', () => {
   afterEach(clearEnv);
 
-  it('leaves auto-detection untouched when no override applies', () => {
+  it('leaves a published fact untouched when no override applies', () => {
     clearEnv();
+    replaceInstalledModelFacts({
+      'claude-opus-5-5': { capabilities: {
+        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true,
+        requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 127_999,
+      } },
+    });
     const caps = getModelCapabilities('claude-opus-5-5');
-    assert.ok(caps);
-    assert.equal(caps.reasoning, true);
+    assert.equal(caps?.reasoning, true);
+    assert.equal(caps?.supportsAdaptiveThinking, true);
   });
 
   it('synthesizes reasoning capabilities for a misdetected gateway model', () => {
@@ -187,8 +194,7 @@ describe('getModelCapabilities — env override wiring', () => {
   it('forces reasoning OFF for a model declared to support nothing', () => {
     clearEnv();
     thirdParty();
-    // This id WOULD auto-detect as a reasoning model via the gpt-5+ pattern...
-    assert.ok(getModelCapabilities('gpt-7-turbo'));
+    assert.equal(getModelCapabilities('gpt-7-turbo'), null);
     // ...but the user pins it and declares an empty capability list.
     process.env.ANTHROPIC_DEFAULT_SONNET_MODEL = 'gpt-7-turbo';
     process.env.ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES = '';

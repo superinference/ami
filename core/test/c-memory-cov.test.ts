@@ -14,7 +14,8 @@ import type { StreamChunk, ProviderConfig, Message } from '../src/types';
 import { searchSessions } from '../src/session-search';
 import { projectStateDir } from '../src/reference-journal';
 import { listModelsDiagnostic } from '../src/model-registry';
-import { MODEL_PREFERENCE } from '../src/provider';
+import { replaceCatalogProviderBridge, replaceInstalledModelFacts } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 
 // ---------------------------------------------------------------------------
 // Shared temp-dir harness
@@ -147,20 +148,17 @@ describe('SessionMemoryExtractor extractFacts branches', () => {
 // model-registry.ts — static provider with no built-in model list
 // ===========================================================================
 describe('model-registry listModelsDiagnostic empty static list', () => {
-  it('reports a diagnostic when a static provider has no MODEL_PREFERENCE entry', async () => {
-    // `luma` is a known static provider; temporarily remove its preference list
-    // so the (MODEL_PREFERENCE[provider] || []) fallback and the empty-list
-    // diagnostic branch both execute. Restored afterwards.
-    const orig = (MODEL_PREFERENCE as Record<string, string[]>).luma;
-    delete (MODEL_PREFERENCE as Record<string, string[]>).luma;
+  it('reports a diagnostic when no catalog models are published for the provider', async () => {
+    replaceInstalledModelFacts({});
+    replaceCatalogProviderBridge({ luma: ['__no_such_litellm_provider__'] });
     try {
       const res = await listModelsDiagnostic({
         provider: 'luma',
       } as ProviderConfig);
       assert.deepEqual(res.models, []);
-      assert.equal(res.diagnostic, 'No built-in model list for luma.');
+      assert.equal(res.diagnostic, 'No catalog models are published for this provider.');
     } finally {
-      (MODEL_PREFERENCE as Record<string, string[]>).luma = orig;
+      installBakedCatalogForCoreTests();
     }
   });
 });

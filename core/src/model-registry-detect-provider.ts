@@ -1,6 +1,7 @@
 // Split from model-registry.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import type { ProviderConfig } from './types';
-import { MODEL_PREFERENCE } from './model-preference';
+import { catalogModelsForDetectedProvider } from './model-facts';
+import { ENV_KEYS } from './provider-interactive-auth-status';
 import { redactSecrets } from './tools/tool-utils';
 import { validateBoundedIntEnvVar } from './config';
 
@@ -156,16 +157,19 @@ export function detectProvider(config: ProviderConfig): string {
 }
 
 export function listProviders(): Array<{ id: string; models: string[] }> {
-  return Object.entries(MODEL_PREFERENCE).map(([id, models]) => ({ id, models }));
+  const seen = new Set<string>();
+  const out: Array<{ id: string; models: string[] }> = [];
+  for (const { provider } of ENV_KEYS) {
+    if (seen.has(provider)) continue;
+    seen.add(provider);
+    out.push({ id: provider, models: catalogModelsForDetectedProvider(provider) });
+  }
+  return out;
 }
 
-/**
- * Built-in static fallback model list for a provider (from MODEL_PREFERENCE), as
- * ModelInfo rows. Used when a live listing is unavailable OR suppressed by the
- * essential-traffic-only privacy opt-out. The single source of the offline list.
- */
+/** Catalog models for a provider slug, as {@link ModelInfo} rows. */
 export function staticModelList(provider: string): ModelInfo[] {
-  return (MODEL_PREFERENCE[provider] || []).map(id => ({ id, name: id }));
+  return catalogModelsForDetectedProvider(provider).map(id => ({ id, name: id }));
 }
 
 /**
@@ -318,103 +322,18 @@ export function connectivityProbeTarget(
   return { url: `${base}/models`, headers };
 }
 
-/**
- * User-declared trusted model ids (comma-separated SI_CUSTOM_MODEL) that bypass
- * provider listing entirely. Mirrors the reference's ANTHROPIC_CUSTOM_MODEL_OPTION: a
- * self-hosted / private model id that a live /models listing will never return
- * can still be force-accepted so validateModel does not reject it. Read at call
- * time so an override set after import takes effect.
- */
-export function customModelIds(): string[] {
-  return (process.env.SI_CUSTOM_MODEL || '')
-    .split(',')
-    .map(s => s.trim())
-    .filter(Boolean);
-}
-
-/**
- * Deprecated / renamed model-id patterns mapped to a currently-recommended
- * successor. Advisory only: feeds `suggestion` when a requested id has NO
- * substring overlap with any live model (e.g. a fully removed id), so the user
- * still gets a concrete "try this instead" target. Mirrors the reference's
- * get3PFallbackSuggestion replacement chain.
- */
-export const DEPRECATED_REPLACEMENTS: ReadonlyArray<{ pattern: RegExp; replacement: string }> = [
-  { pattern: /claude-?3[._-]?5[._-]?sonnet/i, replacement: 'claude-sonnet-4-5' },
-  { pattern: /claude-?3[._-]?5[._-]?haiku/i, replacement: 'claude-haiku-4-5' },
-  { pattern: /claude-?3[._-]?opus/i, replacement: 'claude-opus-4-1' },
-  { pattern: /gpt-?4(?:[._-]?turbo|[._-]?0613|[._-]?1106)/i, replacement: 'gpt-4o' },
-  { pattern: /gpt-?3[._-]?5/i, replacement: 'gpt-4o-mini' },
-];
-
-/**
- * Map a deprecated/removed/renamed model id to its currently-recommended successor,
- * preferring a successor the provider actually lists (`available`) and otherwise the
- * canonical successor id. Returns undefined when `modelId` is not a known-deprecated
- * id. The SINGLE source of the deprecated→successor knowledge (feeds both the
- * advisory `validateModel` suggestion and the persisted-settings startup migration —
- * no parallel deprecation tables). Pass `[]` for `available` to get the canonical
- * successor without a provider round-trip.
- */
-export function suggestDeprecatedReplacement(modelId: string, available: string[]): string | undefined {
-  // Opt-out: CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP=1 suppresses the
-  // deprecated→successor remap entirely (parity with the reference's
-  // useModelMigrationNotifications opt-out env, hooks/notifs/
-  // useModelMigrationNotifications.tsx:L24-L29). With it set, a user who pins a
-  // legacy id is neither auto-migrated (reference-journal's startup migration) nor
-  // nudged with a "did you mean" suggestion — their explicit choice stands.
-  if (isLegacyModelRemapDisabled()) return undefined;
-  for (const { pattern, replacement } of DEPRECATED_REPLACEMENTS) {
-    if (pattern.test(modelId)) {
-      // Prefer the successor the provider actually lists; otherwise suggest the
-      // canonical successor id so the user still has a concrete target.
-      const live = available.find(id => id.toLowerCase().includes(replacement.toLowerCase()));
-      return live ?? replacement;
-    }
-  }
+/** Deprecated: catalog-only policy — no pattern-based successor remap. */
+export function suggestDeprecatedReplacement(_modelId: string, _available: string[] = []): string | undefined {
+  void _modelId;
+  void _available;
   return undefined;
 }
 
-/**
- * The SINGLE canonical name of the env var that opts out of the deprecated→successor
- * model remap (parity with the reference's useModelMigrationNotifications.tsx:L24-L29
- * opt-out). Exported so every consumer — the remap decision ({@link
- * isLegacyModelRemapDisabled}) AND the one-time startup-migration notice that
- * advertises how to disable the auto-remap — references ONE literal instead of
- * re-typing the variable name (no divergent copies).
- */
+/** Kept for settings introspection; remap is disabled. */
 export const LEGACY_MODEL_REMAP_OPT_OUT_ENV = 'CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP';
 
-/**
- * True when the legacy-model remap is opted out via
- * {@link LEGACY_MODEL_REMAP_OPT_OUT_ENV} (parity with the reference's env opt-out,
- * useModelMigrationNotifications.tsx:L24-L29). Accepts the usual truthy spellings
- * (1/true/yes/on, case-insensitive, trimmed). The SINGLE source of the opt-out
- * decision, consumed by both the advisory {@link suggestDeprecatedReplacement}
- * suggestion and the persisted-settings startup auto-migration
- * (reference-journal's migrateDeprecatedModelAlias) so the knob governs every
- * legacy-id remap path identically.
- */
+/** Legacy remap is always off; only catalog models are allowed. */
 export function isLegacyModelRemapDisabled(): boolean {
-  const v = (process.env[LEGACY_MODEL_REMAP_OPT_OUT_ENV] ?? '').trim().toLowerCase();
-  return v === '1' || v === 'true' || v === 'yes' || v === 'on';
+  return true;
 }
 
-/**
- * Family-version fallback: map a FAILING too-new model id DOWN to the previous
- * generation in its own family (e.g. opus-4-6 → opus-4-1, sonnet-4-6 → sonnet-4-5,
- * sonnet-4-5 → sonnet-4, haiku-4-5 → claude-3-5-haiku). Mirrors the reference's
- * get3PModelFallbackSuggestion (services/api/errors.ts:L936-L959): when a
- * third-party / self-hosted provider does not (yet) carry the newest generation,
- * the model-id error names the prior sibling it is likely to have — a concrete
- * "try this instead". This is DISTINCT from {@link suggestDeprecatedReplacement}
- * (which maps a RETIRED old id UP to its current successor); here the id is too new
- * for the endpoint, so we step DOWN. Returns undefined for an unrecognized id.
- */
-export const FAMILY_VERSION_FALLBACKS: ReadonlyArray<{ pattern: RegExp; fallback: string }> = [
-  { pattern: /opus-?4[._-]?6/i, fallback: 'claude-opus-4-1' },
-  { pattern: /sonnet-?4[._-]?6/i, fallback: 'claude-sonnet-4-5' },
-  { pattern: /sonnet-?4[._-]?5/i, fallback: 'claude-sonnet-4' },
-  { pattern: /opus-?4[._-]?5/i, fallback: 'claude-opus-4-1' },
-  { pattern: /haiku-?4[._-]?5/i, fallback: 'claude-3-5-haiku' },
-];

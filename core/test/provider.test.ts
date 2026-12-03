@@ -29,6 +29,7 @@ import {
 } from '../src/provider';
 import type { StreamChunk } from '../src/types';
 import { fitOutputTokens, DEFAULT_MAX_OUTPUT_TOKENS } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import { estimateTokens } from '../src/utils/tokens';
 import type { ToolDefinition, ProviderConfig, Message } from '../src/types';
 
@@ -1065,6 +1066,17 @@ describe('streamChatCompletion - abort signal', () => {
 // buildThinkingOptions parameter format validation
 // ---------------------------------------------------------------------------
 describe('buildThinkingOptions format matches SDK expectations', () => {
+  before(() => {
+    const base = {
+      reasoning: true, defaultThinkingLevel: 'medium' as const, supportsAdaptiveThinking: false,
+      requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 127_999,
+    };
+    replaceInstalledModelFacts({
+      'claude-opus-4-8': { provider: 'anthropic', capabilities: { ...base, supportsAdaptiveThinking: true, supportsMaxReasoningEffort: true } },
+      'o3': { provider: 'openai', capabilities: base },
+    });
+  });
+
   it('Anthropic thinking output matches @ai-sdk/anthropic providerOptions schema', () => {
     // Adaptive thinking is the forward-compatible shape (ui#17): the model decides depth,
     // `effort` is the only knob — so this never needs per-model-version changes again, and
@@ -1254,7 +1266,7 @@ describe('resolveContextWindow', () => {
         provider: 'openai',
       };
       assert.equal(await fetchAdvertisedContextWindow(config), undefined);
-      assert.equal(await resolveContextWindow(config), 1_050_000);
+      assert.equal(await resolveContextWindow(config), 128_000);
     } finally {
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
@@ -1351,7 +1363,7 @@ describe('resolveContextWindow', () => {
         model: 'grok-4.7',
         provider: 'openai',
       };
-      assert.equal(await resolveContextWindow(config), 500_000);
+      assert.equal(await resolveContextWindow(config), 128_000);
       assert.equal(await fetchAdvertisedContextWindow({ ...config, model: '' }), undefined);
     } finally {
       await new Promise<void>(resolve => server.close(() => resolve()));
@@ -1373,7 +1385,7 @@ describe('resolveContextWindow', () => {
         model: 'grok-4.3',
         provider: 'openai',
       };
-      assert.equal(await resolveContextWindow(config), 1_000_000);
+      assert.equal(await resolveContextWindow(config), 128_000);
     } finally {
       await new Promise<void>(resolve => server.close(() => resolve()));
     }
@@ -1661,7 +1673,7 @@ describe('resolveContextWindow', () => {
         apiKey: 'test',
         model: 'Qwen/Qwen2.5-0.5B-Instruct',
         provider: 'openai',
-      }), 32_768);
+      }), 128_000);
     } finally {
       if (savedEndpoint === undefined) delete process.env.HF_ENDPOINT;
       else process.env.HF_ENDPOINT = savedEndpoint;
@@ -1707,7 +1719,7 @@ describe('resolveContextWindow', () => {
         apiKey: 'test',
         model: 'Qwen/Qwen2.5-0.5B-Instruct',
         provider: 'openai',
-      }), 32_768);
+      }), 128_000);
     } finally {
       if (savedEndpoint === undefined) delete process.env.HF_ENDPOINT;
       else process.env.HF_ENDPOINT = savedEndpoint;

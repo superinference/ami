@@ -8,13 +8,14 @@
  *
  * Run: cd core/core && node --import tsx --test test/model-capabilities-u065.test.ts
  */
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
   getModelDeprecationWarning,
   toApiProviderClass,
 } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 
 describe('toApiProviderClass (U065)', () => {
   it('maps bedrock / vertex / foundry providers', () => {
@@ -32,25 +33,28 @@ describe('toApiProviderClass (U065)', () => {
   });
 });
 
-describe('getModelDeprecationWarning — provider-aware dates (U065)', () => {
-  it('keeps the first-party date as the default (back-compat single-arg)', () => {
-    const w = getModelDeprecationWarning('claude-3-opus-20240229');
-    assert.ok(w);
-    assert.match(w, /Claude 3 Opus/);
-    assert.match(w, /January 5, 2026/);
+describe('getModelDeprecationWarning — catalog date (U065)', () => {
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-3-7-sonnet': { deprecationDate: '2026-02-19', successor: 'claude-sonnet-4-6' },
+    });
   });
 
-  it('resolves a DIFFERENT retirement date per hosting provider', () => {
-    // Claude 3.7 Sonnet retires on different dates per host.
-    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'anthropic') ?? '', /February 19, 2026/);
-    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'amazon-bedrock') ?? '', /April 28, 2026/);
-    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'anthropic-vertex') ?? '', /May 11, 2026/);
+  it('uses the published date and names the hosting class', () => {
+    const w = getModelDeprecationWarning('claude-3-7-sonnet');
+    assert.match(w ?? '', /2026-02-19/);
+    assert.match(w ?? '', /firstParty/);
+    assert.match(w ?? '', /claude-sonnet-4-6/);
   });
 
-  it('does NOT warn on a host where the model is not retiring (null date)', () => {
-    // Claude 3.5 Haiku only retires first-party.
-    assert.ok(getModelDeprecationWarning('claude-3-5-haiku', 'anthropic'));
-    assert.equal(getModelDeprecationWarning('claude-3-5-haiku', 'amazon-bedrock'), null);
+  it('names the host from the provider but does not invent a per-host date', () => {
+    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'amazon-bedrock') ?? '', /bedrock/);
+    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'amazon-bedrock') ?? '', /2026-02-19/);
+    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'anthropic-vertex') ?? '', /vertex/);
+  });
+
+  it('returns null when the row has no retirement date', () => {
+    assert.equal(getModelDeprecationWarning('claude-3-5-haiku', 'anthropic'), null);
   });
 
   it('returns null for current models and empty/non-string ids', () => {

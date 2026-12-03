@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
   modelSwitchNeedsCompaction,
@@ -6,6 +6,17 @@ import {
   estimateCompactionCost,
   getContextWindow,
 } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
+
+before(() => {
+  replaceInstalledModelFacts({
+    'claude-opus-4': { contextWindow: 200_000, inputPerMillion: 15, outputPerMillion: 75 },
+    'gpt-4o': { contextWindow: 128_000, inputPerMillion: 2.5, outputPerMillion: 10 },
+    'deepseek-chat': { contextWindow: 64_000, inputPerMillion: 0.14, outputPerMillion: 0.28 },
+    'claude-sonnet-4': { contextWindow: 200_000, inputPerMillion: 3, outputPerMillion: 15 },
+    'gemini-2.5-pro': { contextWindow: 1_048_576, inputPerMillion: 1.25, outputPerMillion: 10 },
+  });
+});
 
 describe('modelSwitchNeedsCompaction', () => {
   it('returns false for same model with low token usage', () => {

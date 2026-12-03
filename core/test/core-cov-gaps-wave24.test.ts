@@ -1172,8 +1172,8 @@ describe('wave24 — tool-utils / error-classifier / reference-journal residuals
     assert.equal(isAbort(ae, { aborted: true }), true);
     assert.ok(getRefusalMessage('other-model').includes(REFUSAL_FALLBACK_MODEL));
     assert.ok(getRefusalMessage(REFUSAL_FALLBACK_MODEL, true).length > 0);
-    assert.equal(suggestFallbackModel('claude-sonnet-4-6'), 'claude-sonnet-4-5');
-    assert.equal(suggestFallbackModel('claude-opus-4-6'), 'claude-opus-4-1');
+    assert.equal(suggestFallbackModel('claude-sonnet-4-6'), undefined);
+    assert.equal(suggestFallbackModel('claude-opus-4-6'), undefined);
     assert.equal(suggestFallbackModel('unknown-model'), undefined);
     assert.equal(REFUSAL_FALLBACK_MODEL, 'claude-sonnet-4-5');
     assert.equal(matchesSslErrorCode('cert_revoked'), true);

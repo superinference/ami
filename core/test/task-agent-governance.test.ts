@@ -68,7 +68,7 @@ describe('resolveSubagentModel anti-downgrade', () => {
   });
 
   it('falls back to the generic alias when the parent is a different family', () => {
-    assert.equal(resolveSubagentModel('opus', 'claude-sonnet-4-6'), 'claude-opus-4');
+    assert.equal(resolveSubagentModel('opus', 'claude-sonnet-4-6'), 'claude-opus-4-6');
     assert.equal(resolveSubagentModel('haiku', 'gpt-4o'), 'claude-haiku-4-5');
   });
 

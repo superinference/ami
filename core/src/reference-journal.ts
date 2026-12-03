@@ -132,42 +132,9 @@ export function resolveCacheDir(env: NodeJS.ProcessEnv = process.env, homedir?: 
  * outcome), or null when nothing was stale. Best-effort: never throws into startup.
  */
 export async function migrateDeprecatedModelAlias(
-  configPath: string | null = getGlobalConfigPath(),
+  _configPath: string | null = getGlobalConfigPath(),
 ): Promise<ModelAliasMigration | null> {
-  if (!configPath) return null;
-  let suggest: (id: string, available: string[]) => string | undefined;
-  try {
-    ({ suggestDeprecatedReplacement: suggest } = await import('./model-registry'));
-  } catch (err) {
-    logError('migrate-model-alias', 'could not load the model-registry', { error: String(err) });
-    return null;
-  }
-  let pending: ModelAliasMigration | null = null;
-  try {
-    const res = updateConfigFile(configPath, current => {
-      const model = current.model;
-      if (typeof model !== 'string' || !model.trim()) return current;
-      const to = suggest(model, []);
-      // Not deprecated, or already current → same reference = no write (idempotent).
-      if (!to || to === model) return current;
-      pending = { from: model, to, path: configPath };
-      return { ...current, model: to };
-    });
-    // The assertion re-widens `pending` (TS keeps the let narrowed to `null` because
-    // the only assignment is inside the updater callback).
-    const migration = pending as ModelAliasMigration | null;
-    if (migration) {
-      if (res.written) {
-        log('migrate-model-alias', `rewrote deprecated model "${migration.from}" -> "${migration.to}"`, { path: configPath }, 'info');
-        return migration;
-      }
-      // The updater matched but the write was refused (corrupt/no-change) — surface it
-      // so a failed settings migration is diagnosable rather than silently dropped.
-      logError('migrate-model-alias', `deprecated model "${migration.from}" not rewritten (${res.reason})`, { path: configPath });
-    }
-  } catch (err) {
-    logError('migrate-model-alias', 'migration failed', { error: String(err) });
-  }
+  void _configPath;
   return null;
 }
 

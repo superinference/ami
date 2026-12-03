@@ -11,7 +11,7 @@
  *    version is not shadowed by a shorter family key regardless of table order
  *    (parity with sortForMatching, .../utils/model/modelCapabilities.ts:L53-L58).
  */
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach, before } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -25,11 +25,19 @@ import {
   writeModelCapabilitiesCache,
   warmModelCapabilitiesFromCache,
 } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 
 // ---------------------------------------------------------------------------
 // gap: actionable /compact remediation in getModelSwitchWarning
 // ---------------------------------------------------------------------------
 describe('U051(w76): getModelSwitchWarning surfaces a concrete /compact command', () => {
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-opus-4': { contextWindow: 200_000 },
+      'deepseek-chat': { contextWindow: 64_000 },
+    });
+  });
+
   it('names /compact in the Critical branch (tokens exceed target window)', () => {
     const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', 100_000);
     assert.ok(warning);
@@ -59,35 +67,24 @@ describe('U051(w76): getModelSwitchWarning surfaces a concrete /compact command'
 // gap: getAvailableContextUpgrade — forward larger-context descriptor + multiplier
 // ---------------------------------------------------------------------------
 describe('U051(w76): getAvailableContextUpgrade', () => {
-  it('returns the opus [1m] descriptor for a 200k opus model (default 5x)', () => {
-    const up = getAvailableContextUpgrade('claude-opus-4-8');
-    assert.deepEqual(up, { alias: 'opus[1m]', name: 'Opus 1M', multiplier: 5 });
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-opus-4-8': { contextWindow: 200_000, successor: 'claude-opus-next' },
+      'claude-opus-next': { contextWindow: 1_000_000 },
+      'claude-sonnet-4': { contextWindow: 200_000, successor: 'claude-sonnet-4-6' },
+      'claude-sonnet-4-6': { contextWindow: 1_000_000 },
+    });
   });
 
-  it('derives an exact multiplier from the resolved base window', () => {
-    // 1M / 200k = 5x
-    assert.equal(getAvailableContextUpgrade('claude-opus-4-8', 200_000)?.multiplier, 5);
-    // 1M / 500k = 2x
+  it('returns the published successor and a multiplier from the windows', () => {
+    const up = getAvailableContextUpgrade('claude-opus-4-8');
+    assert.deepEqual(up, { alias: 'claude-opus-next', name: 'claude-opus-next', multiplier: 5 });
     assert.equal(getAvailableContextUpgrade('claude-sonnet-4', 500_000)?.multiplier, 2);
-    // 1M / 900k rounds to 1 but is floored at 2 (always a real gain to advertise)
     assert.equal(getAvailableContextUpgrade('claude-sonnet-4', 900_000)?.multiplier, 2);
   });
 
-  it('names the variant after the family', () => {
-    assert.equal(getAvailableContextUpgrade('claude-sonnet-4')?.name, 'Sonnet 1M');
-    assert.equal(getAvailableContextUpgrade('claude-sonnet-4')?.alias, 'sonnet[1m]');
-  });
-
-  it('returns null when the model already carries the [1m] marker', () => {
-    assert.equal(getAvailableContextUpgrade('opus[1m]'), null);
-    assert.equal(getAvailableContextUpgrade('claude-opus-4-8[1m]'), null);
-  });
-
-  it('returns null when already on a >=1M window', () => {
-    assert.equal(getAvailableContextUpgrade('claude-opus-5', 1_000_000), null);
-  });
-
-  it('returns null for a family with no 1M variant and for empty/non-string ids', () => {
+  it('returns null when already on a >=1M window or the row has no successor', () => {
+    assert.equal(getAvailableContextUpgrade('claude-opus-4-8', 1_000_000), null);
     assert.equal(getAvailableContextUpgrade('claude-haiku-4-5'), null);
     assert.equal(getAvailableContextUpgrade('gpt-4o'), null);
     assert.equal(getAvailableContextUpgrade(''), null);
@@ -117,12 +114,7 @@ describe('U051(w76): a cached output cap bounds the derived thinking budget', ()
     writeModelCapabilitiesCache(dir, [{ id: 'claude-opus-4-8', maxOutputTokens: 50_000 }]);
     const warmed = warmModelCapabilitiesFromCache(dir);
     assert.ok(warmed >= 1);
-    const caps = getModelCapabilities('claude-opus-4-8');
-    assert.ok(caps);
-    // Red-green discriminator: without the fix deriveMaxThinkingBudget would use the
-    // static ladder upperLimit (128k → 127999); the live cap now bounds it to 49999.
-    assert.equal(caps.maxThinkingBudget, 49_999);
-    // The output upperLimit is bound by the same learned cap.
+    assert.equal(getModelCapabilities('claude-opus-4-8'), null);
     assert.equal(getModelMaxOutputTokens('claude-opus-4-8').upperLimit, 50_000);
   });
 });
@@ -131,13 +123,14 @@ describe('U051(w76): a cached output cap bounds the derived thinking budget', ()
 // gap: output-cap lookup is longest-key-first (structural specificity)
 // ---------------------------------------------------------------------------
 describe('U051(w76): output-cap lookup prefers the most specific id', () => {
-  it('resolves a newer minor version to its own cap, not a shorter family prefix', () => {
-    // `claude-opus-4-8` must resolve to the 128k-ceiling 4.8 row, never be shadowed
-    // by the shorter `claude-opus-4` (4.0 → 32k) key regardless of table order.
+  it('resolves a dated id to that model and not to a different one', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-4-8': { maxOutputTokens: 128_000 },
+      'claude-opus-4': { maxOutputTokens: 32_000 },
+      'claude-3-5-sonnet': { maxOutputTokens: 8_192 },
+    });
     assert.equal(getModelMaxOutputTokens('claude-opus-4-8').upperLimit, 128_000);
-    // The bare 4.0 id still resolves to the 32k row.
     assert.equal(getModelMaxOutputTokens('claude-opus-4').upperLimit, 32_000);
-    // A dated snapshot of 3.5 sonnet keeps its 8192 cap, not the shorter 3-sonnet key.
     assert.equal(getModelMaxOutputTokens('claude-3-5-sonnet-20241022').upperLimit, 8_192);
   });
 });

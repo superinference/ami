@@ -103,30 +103,15 @@ export function isToolPairingError(lowerMsg: string): boolean {
 /** Usage-policy URL cited in a refusal notice. */
 export const AUP_POLICY_URL = 'https://www.anthropic.com/legal/aup';
 
-/**
- * Model this provider's refusals suggest switching to. A refusal is often
- * model-specific, so pointing the user at a known-good model is the fastest
- * recovery. Mirrors the reference's getErrorMessageIfRefusal model-switch affordance.
- */
-export const REFUSAL_FALLBACK_MODEL = 'claude-sonnet-4-5';
+/** Kept for stable imports; refusals no longer name a hardcoded fallback model. */
+export const REFUSAL_FALLBACK_MODEL = '';
 
-/**
- * Build the actionable user-facing notice for a model refusal / content-filter
- * stop reason (the API returned `stop_reason: 'refusal'`, surfaced by the SDK as
- * `finishReason: 'content-filter'`). Explains it is an AUP/policy decision (not a
- * transient error), tells the user how to proceed, and — unless already on the
- * suggested model — names a `/model` switch to try. The wording adapts to
- * non-interactive (detached) sessions, which cannot "press esc to edit".
- * Mirrors the reference's `getErrorMessageIfRefusal`.
- */
-export function getRefusalMessage(model: string, nonInteractive = false): string {
+export function getRefusalMessage(_model: string, nonInteractive = false): string {
+  void _model;
   const base = nonInteractive
     ? `The model refused this request, which appears to violate the provider's usage policy (${AUP_POLICY_URL}). Rephrase the request or try a different approach.`
     : `The model refused this request, which appears to violate the provider's usage policy (${AUP_POLICY_URL}). Edit your last message or start a new session to continue with a different task.`;
-  const suggestion = typeof model === 'string' && model !== REFUSAL_FALLBACK_MODEL
-    ? ` If you see this refusal repeatedly, run /model ${REFUSAL_FALLBACK_MODEL} to switch models.`
-    : '';
-  return base + suggestion;
+  return `${base} If you see this refusal repeatedly, run /model to pick another catalog model.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -134,20 +119,11 @@ export function getRefusalMessage(model: string, nonInteractive = false): string
 // ---------------------------------------------------------------------------
 
 /**
- * Suggest a concrete fallback model when the selected one is unavailable
- * (404 model-not-found), mapping each model family to its previous generation so
- * a deployment that lacks the newest model still has a working option. Returns
- * undefined when there is no sensible suggestion (the caller then falls back to
- * generic "/model to pick another"). Mirrors the reference's get3PModelFallbackSuggestion
- * family→previous-version chain.
+ * There is no static previous-generation ladder. Callers fall back to a generic
+ * "/model" prompt when this returns undefined.
  */
 export function suggestFallbackModel(model: string): string | undefined {
   if (typeof model !== 'string') return undefined;
-  const m = model.toLowerCase();
-  if (m.includes('opus-4-6') || m.includes('opus_4_6')) return 'claude-opus-4-1';
-  if (m.includes('opus-4-5') || m.includes('opus_4_5')) return 'claude-opus-4-1';
-  if (m.includes('sonnet-4-6') || m.includes('sonnet_4_6')) return 'claude-sonnet-4-5';
-  if (m.includes('sonnet-4-5') || m.includes('sonnet_4_5')) return 'claude-sonnet-4';
   return undefined;
 }
 

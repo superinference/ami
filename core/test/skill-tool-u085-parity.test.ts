@@ -39,19 +39,12 @@ function fakeEngineFactory(events: Array<{ type: string; [k: string]: any }>) {
 // GAP: resolveSkillModelOverride — carry [1m] 1M-context suffix on skill model
 // ===========================================================================
 
-describe('resolveSkillModelOverride — carries the session [1m] suffix', () => {
-  it('carries [1m] when the session has it and the skill family supports 1M', () => {
+describe('resolveSkillModelOverride — does not copy a session marker', () => {
+  it('keeps the skill model id even when the session carries [1m]', () => {
     assert.equal(
       resolveSkillModelOverride('claude-opus-5', 'claude-opus-5[1m]'),
-      'claude-opus-5[1m]',
+      'claude-opus-5',
     );
-    assert.equal(
-      resolveSkillModelOverride('claude-sonnet-4-5', 'claude-sonnet-4-5[1m]'),
-      'claude-sonnet-4-5[1m]',
-    );
-  });
-
-  it('does NOT carry [1m] when the skill family has no 1M variant (haiku)', () => {
     assert.equal(
       resolveSkillModelOverride('claude-haiku-4-5', 'claude-opus-5[1m]'),
       'claude-haiku-4-5',
@@ -171,7 +164,7 @@ describe('skillTool.execute — forked skill applies U085 behaviors', () => {
         },
       }),
     );
-    assert.equal(captured.provider.model, 'claude-opus-5[1m]');
+    assert.equal(captured.provider.model, 'claude-opus-5');
   });
 
   it('surfaces tool-restriction warnings in the forked result output + metadata', async () => {

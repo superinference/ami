@@ -1,4 +1,5 @@
 // Split from model-capabilities.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { lookupInstalledModelFact, modelFactCandidateKeys } from './model-facts';
 
 export const THINKING_LEVELS = ['off', 'low', 'medium', 'high', 'max'] as const;
 
@@ -59,80 +60,26 @@ export interface ModelCapabilities {
    * UIs should not advertise `off` as an effective choice for such a model.
    */
   alwaysOnThinking?: boolean;
+  /** Catalog `supports_max_reasoning_effort`. Absent means the model does not advertise max effort. */
+  supportsMaxReasoningEffort?: boolean;
+  /** Catalog signal that this model can drive a secondary advisor. */
+  supportsAdvisor?: boolean;
+  /** Catalog `mode: "responses"`. */
+  requiresResponsesApi?: boolean;
+  /** Catalog `supports_native_structured_output` or `supports_response_schema`. */
+  supportsStructuredOutput?: boolean;
+  /** Catalog signal for interleaved thinking. Absent means not advertised. */
+  supportsInterleavedThinking?: boolean;
 }
 
-/** Used when the server omits a length and the model id is not in the table. */
+/** Used when no catalog fact and no live `/models` record publishes a length. */
 export const DEFAULT_CONTEXT_WINDOW = 128_000;
 
 /**
- * Published context windows. Longer ids come first so `grok-4.20` is not
- * claimed by a shorter `grok-4` prefix. A live `/models` payload overrides
- * this table.
- *
- * Proprietary lengths checked 2026-10-06 against Anthropic's models overview
- * (Fable 5.1, Opus 5.5, Sonnet 5.5 at 1M; Haiku 4.5 stays on the 200k key),
- * OpenAI's models page (GPT-6 Astra, 6.1 Sol, and Luna at 1.05M), and xAI's
- * model pricing (Grok 4.5–4.7 at 500k, Grok 4.3 and 4.20 at 1M).
+ * Windows learned from a live `/models` payload. The published catalog is
+ * installed separately and wins over this map. There is no built-in family table.
  */
-export const CONTEXT_WINDOWS: Record<string, number> = {
-  'claude-fable-5': 1_000_000,
-  'claude-opus-5': 1_000_000,
-  'claude-sonnet-5': 1_000_000,
-  'gpt-5.6-luna': 1_000_000,
-  'gpt-6-astra': 1_050_000,
-  'gpt-6.1-sol': 1_050_000,
-  'gpt-6-luna': 1_050_000,
-  'gpt-6': 1_050_000,
-  'grok-4.20': 1_000_000,
-  'grok-4.7': 500_000,
-  'grok-4.6': 500_000,
-  'grok-4.5': 500_000,
-  'grok-4.3': 1_000_000,
-  'grok-build-0.1': 256_000,
-  'claude-opus-4': 200000,
-  'claude-sonnet-4': 200000,
-  'claude-haiku-3.5': 200000,
-  'claude-haiku-4': 200000,
-  'claude-3-5-sonnet': 200000,
-  'claude-3-opus': 200000,
-  'gpt-4o-mini': 128000,
-  'gpt-4o': 128000,
-  'gpt-4-turbo': 128000,
-  'gpt-4.1': 1048576,
-  'o1-mini': 128000,
-  'o1': 200000,
-  'o3-mini': 200000,
-  'o3': 200000,
-  'o4-mini': 200000,
-  'gemini-2.5-pro': 1048576,
-  'gemini-2.5-flash': 1048576,
-  'gemini-2.0-flash': 1048576,
-  'gemini-3.6': 2097152,
-  'gemini-3.1': 2097152,
-  'gemini-3': 2097152,
-  'gemini-1.5-pro': 1048576,
-  'deepseek-chat': 64000,
-  'deepseek-reasoner': 64000,
-  // Qwen3.x — 256k native context
-  'qwen3.8': 262144,
-  'qwen3': 262144,
-  // Qwen2.5 — size-specific context windows (most specific first)
-  'qwen2.5-0.5b': 32768,
-  'qwen2.5-1.5b': 32768,
-  'qwen2.5-3b': 32768,
-  'qwen2.5-7b': 131072,
-  'qwen2.5-14b': 131072,
-  'qwen2.5-32b': 131072,
-  'qwen2.5-72b': 131072,
-  'qwen2.5': 32768,
-  'qwen2': 32768,
-  // Small open-weight models
-  'llama-3.2-1b': 131072,
-  'llama-3.2-3b': 131072,
-  'phi-3-mini': 4096,
-  'phi-3.5-mini': 131072,
-  'phi-4-mini': 131072,
-};
+export const CONTEXT_WINDOWS: Record<string, number> = {};
 
 /**
  * Detect the Anthropic 1M-context beta marker on a model id: the bracketed
@@ -162,26 +109,12 @@ export function hasOneMillionMarker(modelId: string): boolean {
  *   downgrades, because haiku has no 1M variant and the smaller window is correct.
  */
 export function resolveSkillModelOverride(skillModel: string, currentModel: string): string {
-  if (hasOneMillionMarker(skillModel) || !hasOneMillionMarker(currentModel)) {
-    return skillModel;
-  }
-  if (supportsOneMillionContextBeta(skillModel)) {
-    return `${skillModel}[1m]`;
-  }
+  // The published catalog window already belongs to the model id. A `[1m]`
+  // marker is not copied from the session onto a skill model.
+  void currentModel;
   return skillModel;
 }
 
-/**
- * Anthropic's 1M-context window is gated behind the `context-1m-2025-08-07`
- * beta header. Per Anthropic's docs it is available on the Sonnet 4+ family AND
- * the Opus 5+ family — the reference ships a dedicated `checkOpus1mAccess()`
- * parallel to `checkSonnet1mAccess()`, i.e. Opus is a gated 1M-beta family too
- * (ref utils/model/check1mAccess.ts:L45-L58). We detect conservatively by
- * model-id substring: Sonnet major version 4+ and Opus major version 5+ (Opus 4
- * and earlier stay on their 200k window), so the header is never sent to a model
- * that would reject it. The id may carry a gateway prefix (e.g.
- * `openrouter/anthropic/claude-sonnet-4-5`), so the match is unanchored.
- */
 /**
  * Operator kill-switch to force-disable the Anthropic 1M-context window
  * (compliance / cost control), independent of model detection. When set, the
@@ -199,9 +132,8 @@ export function is1mContextDisabled(): boolean {
 export function supportsOneMillionContextBeta(modelId: string): boolean {
   if (typeof modelId !== 'string' || !modelId) return false;
   if (is1mContextDisabled()) return false;
-  // Sonnet 4+ or Opus 5+ — the two Anthropic families gated behind the 1M beta
-  // (checkSonnet1mAccess / checkOpus1mAccess). Opus 4 and earlier are excluded.
-  return /claude-sonnet-(?:[4-9]|\d{2,})|claude-opus-(?:[5-9]|\d{2,})/i.test(modelId);
+  const window = lookupInstalledModelFact(modelId)?.contextWindow;
+  return window !== undefined && window >= 1_000_000;
 }
 
 /**
@@ -273,39 +205,28 @@ export function getSmallFastModel(
   return fallback;
 }
 
+function discoveredContextWindow(modelId: string): number | undefined {
+  const entries = Object.entries(CONTEXT_WINDOWS);
+  for (const key of modelFactCandidateKeys(modelId)) {
+    for (const [name, tokens] of entries) {
+      if (name.toLowerCase() === key && typeof tokens === 'number' && tokens > 0) return Math.floor(tokens);
+    }
+  }
+  return undefined;
+}
+
 export function getContextWindow(modelId: string): number {
-  // Operator override takes precedence over all detection (table, 1M marker/beta),
-  // so a smaller local budget can be enforced even on a 1M-capable endpoint.
+  // Operator override takes precedence over the catalog and any live discovery.
   const override = getContextWindowOverride();
   if (override !== undefined) return override;
-  const lower = modelId.toLowerCase();
-  // Grant the 1M window either when the id carries an explicit [1m]/-1m marker,
-  // OR when the model is one for which the provider unconditionally sends the
-  // `context-1m-2025-08-07` beta (Sonnet 4+). In the latter case the endpoint
-  // actually serves a 1M window with no id marker, so the local budget must match
-  // or compaction fires far too early. Mirrors the reference's betas+modelSupports1M path.
-  const oneMillion = !is1mContextDisabled() && (hasOneMillionMarker(modelId) || supportsOneMillionContextBeta(modelId));
-  const applyBeta = (tokens: number) => (oneMillion ? Math.max(tokens, 1_000_000) : tokens);
-  const entries = Object.entries(CONTEXT_WINDOWS);
-  // 1. Exact id match (case-insensitive) always wins — the most-specific resolution.
-  //    This matters for runtime-discovered ids appended by discoverFromModelList in
-  //    arbitrary order, where a shorter family key could otherwise shadow the full id.
-  //    Mirrors the reference's getModelCapability (exact-match before substring, utils/model/modelCapabilities.ts:L75-L83).
-  for (const [key, tokens] of entries) {
-    if (key.toLowerCase() === lower) return applyBeta(tokens);
+  const id = typeof modelId === 'string' ? modelId : '';
+  const installed = id ? lookupInstalledModelFact(id)?.contextWindow : undefined;
+  if (installed !== undefined && installed > 0) return Math.floor(installed);
+  if (id) {
+    const discovered = discoveredContextWindow(id);
+    if (discovered !== undefined) return discovered;
   }
-  // 2. Substring match, most-specific (longest key) first with a stable localeCompare
-  //    tiebreak, so most-specific-wins holds regardless of table/insertion order
-  //    (ref sortForMatching, utils/model/modelCapabilities.ts:L53-L58).
-  const byLength = entries.slice().sort((a, b) => b[0].length - a[0].length || a[0].localeCompare(b[0]));
-  for (const [key, tokens] of byLength) {
-    const keyLower = key.toLowerCase();
-    const idx = lower.indexOf(keyLower);
-    if (idx === -1) continue;
-    if (keyLower.length <= 3 && idx > 0 && /[a-zA-Z0-9]/.test(lower[idx - 1])) continue;
-    return applyBeta(tokens);
-  }
-  return applyBeta(DEFAULT_CONTEXT_WINDOW);
+  return DEFAULT_CONTEXT_WINDOW;
 }
 
 export const ADVERTISED_CONTEXT_KEYS = [

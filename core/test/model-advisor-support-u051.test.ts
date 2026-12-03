@@ -17,13 +17,35 @@
 //  - commands/advisor.ts "base model capability gate inactive state for the secondary"
 //  - utils/advisor.ts "per model capability gating for advisor support modelSupportsAdvisor"
 // ===========================================================================
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import { modelSupportsAdvisor } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
+import type { ModelCapabilities } from '../src/model-capabilities';
+
+function advisor(on: boolean): { capabilities: ModelCapabilities } {
+  return { capabilities: {
+    reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: on,
+    alwaysOnThinking: false, requiresTemperatureOne: true, temperatureMustBeUnset: false,
+    supportsAdvisor: on, maxThinkingBudget: 127_999,
+  } };
+}
+
+before(() => {
+  replaceInstalledModelFacts({
+    'claude-opus-4-6': advisor(true),
+    'claude-sonnet-4-6': advisor(true),
+    'claude-sonnet-4-7': advisor(true),
+    'claude-opus-5': advisor(true),
+    'claude-sonnet-5-5': advisor(true),
+    'claude-opus-4-5': advisor(false),
+    'claude-sonnet-4-5': advisor(false),
+  });
+});
 
 describe('modelSupportsAdvisor — per-model advisor-capability gate (U051)', () => {
-  it('is true for the Opus/Sonnet 4.6+ class and the 5.x line', () => {
+  it('follows the published advisor flag, including a provider prefix', () => {
     assert.equal(modelSupportsAdvisor('claude-opus-4-6'), true);
     assert.equal(modelSupportsAdvisor('claude-sonnet-4-6'), true);
     assert.equal(modelSupportsAdvisor('claude-opus-4-6-20251101'), true);

@@ -1,6 +1,21 @@
 import { describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
+import { replaceInstalledModelFacts } from '../src/model-facts';
+
+const ephemeralCatalog: Record<string, object> = {};
+
+function ensureListed(id: string, fact = {}): string {
+  const key = id.toLowerCase();
+  ephemeralCatalog[key] = fact;
+  replaceInstalledModelFacts({ ...ephemeralCatalog });
+  return id;
+}
+
+function clearEphemeralCatalog(): void {
+  for (const key of Object.keys(ephemeralCatalog)) delete ephemeralCatalog[key];
+  replaceInstalledModelFacts({});
+}
 import {
   getContextWindow,
   getModelCapabilities,
@@ -25,328 +40,54 @@ import {
   OUTPUT_FIT_SAFETY_TOKENS,
   MIN_FITTED_OUTPUT_TOKENS,
   MIN_THINKING_BUDGET,
-  parseClaudeVersion,
-  claudeReasoningCapabilities,
   type ThinkingLevel,
 } from '../src/model-capabilities';
 
-describe('parseClaudeVersion (ui#24 — minor-version-aware, date-safe)', () => {
-  it('parses family/major/minor and ignores trailing date snapshots', () => {
-    assert.deepEqual(parseClaudeVersion('claude-sonnet-4-5'), { family: 'sonnet', major: 4, minor: 5 });
-    assert.deepEqual(parseClaudeVersion('claude-sonnet-4-5-20251022'), { family: 'sonnet', major: 4, minor: 5 });
-    // A bare-4.0 dated id: the 8-digit date must NOT be read as the minor version.
-    assert.deepEqual(parseClaudeVersion('claude-sonnet-4-20250514'), { family: 'sonnet', major: 4, minor: 0 });
-    assert.deepEqual(parseClaudeVersion('claude-opus-4'), { family: 'opus', major: 4, minor: 0 });
-    assert.deepEqual(parseClaudeVersion('claude-opus-5-5'), { family: 'opus', major: 5, minor: 5 });
-    assert.deepEqual(parseClaudeVersion('claude-fable-5-2'), { family: 'fable', major: 5, minor: 2 });
-    // Unanchored (provider-prefixed) ids still parse.
-    assert.deepEqual(parseClaudeVersion('openrouter/anthropic/claude-sonnet-4-6'), { family: 'sonnet', major: 4, minor: 6 });
-  });
-  it('returns null for non-Claude or unparseable ids', () => {
-    assert.equal(parseClaudeVersion('gpt-4o'), null);
-    assert.equal(parseClaudeVersion('claude-3-5-haiku-20241022'), null); // family word not after claude-
-    assert.equal(parseClaudeVersion(undefined as any), null);
-  });
-});
-
-describe('claudeReasoningCapabilities (ui#24)', () => {
-  it('opus/sonnet 4.6+ and 5.x support adaptive; pre-4.6 do not; non-opus/sonnet → null', () => {
-    assert.equal(claudeReasoningCapabilities('claude-sonnet-4-6')!.supportsAdaptiveThinking, true);
-    assert.equal(claudeReasoningCapabilities('claude-opus-5')!.supportsAdaptiveThinking, true);
-    assert.equal(claudeReasoningCapabilities('claude-sonnet-4-5')!.supportsAdaptiveThinking, false);
-    assert.equal(claudeReasoningCapabilities('claude-sonnet-4-5')!.reasoning, true);
-    assert.equal(claudeReasoningCapabilities('claude-haiku-4-5'), null); // haiku stays non-reasoning
-    assert.equal(claudeReasoningCapabilities('gpt-4o'), null);
-  });
-});
-
-describe('modelSupportsVision', () => {
-  afterEach(() => clearDynamicCapabilities());
-
-  it('returns true for known vision families (openai/anthropic/google), with or without provider prefix', () => {
-    for (const id of ['gpt-4o', 'gpt-4o-mini', 'claude-sonnet-5-5', 'claude-3-5-sonnet',
-                      'gemini-2.5-pro', 'openai/gpt-4o', 'openrouter/anthropic/claude-opus-5-5']) {
-      assert.equal(modelSupportsVision(id), true, `${id} should support vision`);
-    }
+describe('catalog facts drive capabilities', () => {
+  afterEach(() => {
+    clearDynamicCapabilities();
+    replaceInstalledModelFacts({});
   });
 
-  it('returns false for text-only / unknown models', () => {
-    for (const id of ['deepseek-chat', 'deepseek-reasoner', 'llama-3.3-70b-versatile', 'some-unknown-model', '']) {
-      assert.equal(modelSupportsVision(id), false, `${id} should not support vision`);
-    }
+  it('reads a window, vision, and reasoning only from an installed fact', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-4': {
+        contextWindow: 200_000,
+        maxOutputTokens: 32_000,
+        capabilities: {
+          reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
+          requiresTemperatureOne: true, temperatureMustBeUnset: false, maxThinkingBudget: 31_999,
+          supportsVision: true, maxOutputTokens: 32_000,
+        },
+      },
+      'text-only': {
+        capabilities: {
+          reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
+          requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
+          supportsVision: false,
+        },
+      },
+    });
+    assert.equal(getContextWindow('claude-opus-4'), 200_000);
+    assert.equal(getContextWindow('unknown-model-xyz'), 128_000);
+    assert.equal(modelSupportsVision('claude-opus-4'), true);
+    assert.equal(modelSupportsVision('text-only'), false);
+    assert.equal(modelSupportsVision(''), false);
+    assert.equal(isReasoningModel('claude-opus-4'), true);
+    assert.equal(isReasoningModel('text-only'), false);
+    assert.equal(isReasoningModel('gpt-4o'), false);
+    const caps = getModelCapabilities('claude-opus-4');
+    assert.equal(caps?.maxThinkingBudget, 31_999);
+    assert.equal(caps?.requiresTemperatureOne, true);
   });
 
-  it('returns false for text-only variants that share a vision-family prefix', () => {
-    for (const id of ['o1-mini', 'o3-mini', 'o4-mini', 'llama-3.2-1b', 'llama-3.2-3b-instruct']) {
-      assert.equal(modelSupportsVision(id), false, `${id} is text-only`);
-    }
-    // but the full-size vision variants stay true
-    assert.equal(modelSupportsVision('o1'), true);
-    assert.equal(modelSupportsVision('llama-3.2-90b-vision'), true);
-  });
-
-  it('honors an explicitly registered supportsVision capability over the prefix table', () => {
+  it('honors a registered capability when the catalog has no row', () => {
     registerModelCapabilities('deepseek-chat', {
       reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
       requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
       supportsVision: true,
     });
     assert.equal(modelSupportsVision('deepseek-chat'), true);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getContextWindow
-// ---------------------------------------------------------------------------
-describe('getContextWindow', () => {
-  it('returns 200000 for claude-opus-4', () => {
-    assert.equal(getContextWindow('claude-opus-4'), 200000);
-  });
-
-  it('returns 1M for claude-sonnet-4 (provider unconditionally sends the 1M beta → endpoint serves 1M)', () => {
-    assert.equal(getContextWindow('claude-sonnet-4'), 1_000_000);
-  });
-
-  it('keeps 200000 for claude-opus-4 (no 1M beta for the opus family)', () => {
-    assert.equal(getContextWindow('claude-opus-4'), 200000);
-  });
-
-  it('returns 200000 for claude-haiku-3.5', () => {
-    assert.equal(getContextWindow('claude-haiku-3.5'), 200000);
-  });
-
-  it('returns 128000 for gpt-4o', () => {
-    assert.equal(getContextWindow('gpt-4o'), 128000);
-  });
-
-  it('returns 128000 for gpt-4-turbo', () => {
-    assert.equal(getContextWindow('gpt-4-turbo'), 128000);
-  });
-
-  it('returns 200000 for o1', () => {
-    assert.equal(getContextWindow('o1'), 200000);
-  });
-
-  it('returns 200000 for o3', () => {
-    assert.equal(getContextWindow('o3'), 200000);
-  });
-
-  it('returns 200000 for o4-mini', () => {
-    assert.equal(getContextWindow('o4-mini'), 200000);
-  });
-
-  it('returns 1048576 for gemini-2.0-flash', () => {
-    assert.equal(getContextWindow('gemini-2.0-flash'), 1048576);
-  });
-
-  it('returns 1048576 for gemini-2.5-pro', () => {
-    assert.equal(getContextWindow('gemini-2.5-pro'), 1048576);
-  });
-
-  it('returns 1048576 for gemini-2.5-flash', () => {
-    assert.equal(getContextWindow('gemini-2.5-flash'), 1048576);
-  });
-
-  it('returns 2097152 for gemini-3', () => {
-    assert.equal(getContextWindow('gemini-3'), 2097152);
-  });
-
-  it('returns 128000 for gpt-4o-mini', () => {
-    assert.equal(getContextWindow('gpt-4o-mini'), 128000);
-  });
-
-  it('returns 1048576 for gemini-1.5-pro', () => {
-    assert.equal(getContextWindow('gemini-1.5-pro'), 1048576);
-  });
-
-  it('returns 128000 for o1-mini (exact match)', () => {
-    assert.equal(getContextWindow('o1-mini'), 128000);
-  });
-
-  it('returns 200000 for o3-mini', () => {
-    assert.equal(getContextWindow('o3-mini'), 200000);
-  });
-
-  it('matches by prefix (e.g. gpt-4o-2024-08-06)', () => {
-    assert.equal(getContextWindow('gpt-4o-2024-08-06'), 128000);
-  });
-
-  it('returns default 128000 for unknown models', () => {
-    assert.equal(getContextWindow('unknown-model-xyz'), 128000);
-  });
-
-  it('returns 262144 for Qwen3.8 SWE-bench eval ids', () => {
-    assert.equal(getContextWindow('Qwen/Qwen3.8-27B'), 262144);
-    assert.equal(getContextWindow('Qwen3.8-27B'), 262144);
-    assert.equal(getContextWindow('Qwen/Qwen3-30B'), 262144);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// getModelCapabilities
-// ---------------------------------------------------------------------------
-describe('getModelCapabilities', () => {
-  it('returns capabilities for claude-opus-4 (bare 4.0 — pre-4.6 → legacy budget thinking, ui#24)', () => {
-    const caps = getModelCapabilities('claude-opus-4');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    // Opus 4.0 is pre-4.6: it does NOT support adaptive thinking (rejected with HTTP 400).
-    assert.equal(caps!.supportsAdaptiveThinking, false);
-    assert.equal(caps!.requiresTemperatureOne, true);
-    assert.equal(caps!.temperatureMustBeUnset, false);
-    // Thinking budget is tied to the model's real output ceiling (upperLimit - 1):
-    // Opus 4.0 caps output at 32k, so its thinking budget is 31_999 — not 128k.
-    assert.equal(caps!.maxThinkingBudget, 31_999);
-    assert.equal(caps!.defaultThinkingLevel, 'medium');
-  });
-
-  it('returns capabilities for claude-sonnet-4 (bare 4.0 — pre-4.6 → legacy budget thinking, ui#24)', () => {
-    const caps = getModelCapabilities('claude-sonnet-4');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.supportsAdaptiveThinking, false);
-    assert.equal(caps!.requiresTemperatureOne, true);
-  });
-
-  it('adaptive thinking is 4.6+/5.x only; pre-4.6 Claude 4.x uses legacy budget thinking (ui#24)', () => {
-    // Adaptive-capable (4.6+ and the 5.x family) — matches @ai-sdk/anthropic model metadata.
-    for (const id of ['claude-sonnet-4-6', 'claude-opus-4-6', 'claude-opus-4-7', 'claude-opus-4-8',
-                      'claude-opus-5', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-sonnet-5-5']) {
-      const caps = getModelCapabilities(id);
-      assert.equal(caps?.reasoning, true, `${id} should be a reasoning model`);
-      assert.equal(caps?.supportsAdaptiveThinking, true, `${id} should support adaptive thinking`);
-    }
-    // Pre-4.6 Claude 4.x — adaptive REJECTED on Vertex/Anthropic → must use budget_tokens.
-    for (const id of ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-opus-4-1',
-                      'claude-sonnet-4-5-20251022', 'claude-sonnet-4-20250514',
-                      'openrouter/anthropic/claude-sonnet-4-5']) {
-      const caps = getModelCapabilities(id);
-      assert.equal(caps?.reasoning, true, `${id} should still be a reasoning model`);
-      assert.equal(caps?.supportsAdaptiveThinking, false, `${id} must NOT use adaptive thinking`);
-    }
-  });
-
-  it('returns capabilities for o1 (OpenAI reasoning)', () => {
-    const caps = getModelCapabilities('o1');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.temperatureMustBeUnset, true);
-    assert.equal(caps!.requiresTemperatureOne, false);
-    assert.equal(caps!.maxThinkingBudget, 0);
-  });
-
-  it('returns capabilities for o1-preview (prefix match)', () => {
-    const caps = getModelCapabilities('o1-preview');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.temperatureMustBeUnset, true);
-  });
-
-  it('returns capabilities for o3', () => {
-    const caps = getModelCapabilities('o3');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.temperatureMustBeUnset, true);
-  });
-
-  it('returns capabilities for o3-mini', () => {
-    const caps = getModelCapabilities('o3-mini');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.temperatureMustBeUnset, true);
-  });
-
-  it('returns capabilities for o4-mini', () => {
-    const caps = getModelCapabilities('o4-mini');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.temperatureMustBeUnset, true);
-  });
-
-  it('returns capabilities for gemini-2.5-pro', () => {
-    const caps = getModelCapabilities('gemini-2.5-pro');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.defaultThinkingLevel, 'medium');
-    assert.equal(caps!.maxThinkingBudget, 32768);
-  });
-
-  it('returns capabilities for gemini-2.5-flash', () => {
-    const caps = getModelCapabilities('gemini-2.5-flash');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.defaultThinkingLevel, 'low');
-    assert.equal(caps!.maxThinkingBudget, 32768);
-  });
-
-  it('returns capabilities for deepseek-r1', () => {
-    const caps = getModelCapabilities('deepseek-r1');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.defaultThinkingLevel, 'high');
-    assert.equal(caps!.maxThinkingBudget, 0);
-  });
-
-  it('returns capabilities for deepseek-reasoner', () => {
-    const caps = getModelCapabilities('deepseek-reasoner');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-  });
-
-  it('returns null for non-reasoning models', () => {
-    assert.equal(getModelCapabilities('gpt-4o'), null);
-    assert.equal(getModelCapabilities('gpt-4-turbo'), null);
-    assert.equal(getModelCapabilities('gemini-2.0-flash'), null);
-    assert.equal(getModelCapabilities('unknown-model'), null);
-  });
-
-  it('classifies GPT-5+ as reasoning models via dynamic classification', () => {
-    clearDynamicCapabilities();
-    const caps6 = getModelCapabilities('gpt-6-luna');
-    assert.notEqual(caps6, null, 'gpt-6-luna should be classified as reasoning');
-    assert.equal(caps6!.reasoning, true);
-    assert.equal(caps6!.temperatureMustBeUnset, true);
-
-    const caps5 = getModelCapabilities('gpt-5');
-    assert.notEqual(caps5, null, 'gpt-5 should be classified as reasoning');
-    assert.equal(caps5!.reasoning, true);
-
-    const caps56 = getModelCapabilities('gpt-5.6-sol');
-    assert.notEqual(caps56, null, 'gpt-5.6-sol should be classified as reasoning');
-    assert.equal(caps56!.reasoning, true);
-
-    assert.equal(getModelCapabilities('gpt-4o'), null, 'gpt-4o should not be reasoning');
-    assert.equal(getModelCapabilities('gpt-4-turbo'), null, 'gpt-4-turbo should not be reasoning');
-  });
-});
-
-// ---------------------------------------------------------------------------
-// isReasoningModel
-// ---------------------------------------------------------------------------
-describe('isReasoningModel', () => {
-  it('returns true for reasoning models', () => {
-    assert.equal(isReasoningModel('claude-opus-4'), true);
-    assert.equal(isReasoningModel('claude-sonnet-4'), true);
-    assert.equal(isReasoningModel('o1'), true);
-    assert.equal(isReasoningModel('o3'), true);
-    assert.equal(isReasoningModel('o4-mini'), true);
-    assert.equal(isReasoningModel('gemini-2.5-pro'), true);
-    assert.equal(isReasoningModel('gemini-2.5-flash'), true);
-    assert.equal(isReasoningModel('deepseek-r1'), true);
-  });
-
-  it('returns false for non-reasoning models', () => {
-    assert.equal(isReasoningModel('gpt-4o'), false);
-    assert.equal(isReasoningModel('gpt-4-turbo'), false);
-    assert.equal(isReasoningModel('gemini-2.0-flash'), false);
-    assert.equal(isReasoningModel('llama-3'), false);
-  });
-
-  it('returns true for GPT-5+ family (reasoning models)', () => {
-    assert.equal(isReasoningModel('gpt-6-luna'), true);
-    assert.equal(isReasoningModel('gpt-6-sol'), true);
-    assert.equal(isReasoningModel('gpt-6-astra'), true);
-    assert.equal(isReasoningModel('gpt-6.1-sol'), true);
-    assert.equal(isReasoningModel('gpt-5'), true);
-    assert.equal(isReasoningModel('gpt-5.6-luna'), true);
   });
 });
 
@@ -375,11 +116,15 @@ describe('resolveThinkingBudget', () => {
     assert.equal(budget, 128000 - 8192);
   });
 
-  it('returns model-aware budget for max with Claude Opus 4.6', () => {
-    // Opus 4.6 output ceiling is 128k → thinking budget 127_999, minus the 8k
-    // response headroom resolveThinkingBudget reserves.
-    const budget = resolveThinkingBudget('max', 'claude-opus-4-6');
-    assert.equal(budget, 127999 - 8192);
+  it('returns the installed thinking budget for max', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-4-6': { capabilities: {
+        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true,
+        requiresTemperatureOne: true, temperatureMustBeUnset: false, maxThinkingBudget: 127_999,
+      } },
+    });
+    assert.equal(resolveThinkingBudget('max', 'claude-opus-4-6'), 127_999 - 8192);
+    replaceInstalledModelFacts({});
   });
 
   it('leaves room for response tokens when max', () => {
@@ -393,31 +138,9 @@ describe('resolveThinkingBudget', () => {
 // getProviderSamplingDefaults
 // ---------------------------------------------------------------------------
 describe('getProviderSamplingDefaults', () => {
-  it('returns gemini defaults for gemini models', () => {
-    const defaults = getProviderSamplingDefaults('gemini-2.5-pro');
-    assert.equal(defaults.temperature, 1.0);
-    assert.equal(defaults.topK, 64);
-  });
-
-  it('returns qwen defaults for qwen models', () => {
-    const defaults = getProviderSamplingDefaults('qwen-72b-chat');
-    assert.equal(defaults.temperature, 0.55);
-    assert.equal(defaults.topP, 1);
-  });
-
-  it('returns deepseek defaults for deepseek models', () => {
-    const defaults = getProviderSamplingDefaults('deepseek-coder-v2');
-    assert.equal(defaults.temperature, 0.6);
-  });
-
-  it('returns empty object for unknown models', () => {
-    const defaults = getProviderSamplingDefaults('gpt-4o');
-    assert.deepEqual(defaults, {});
-  });
-
-  it('is case-insensitive', () => {
-    const defaults = getProviderSamplingDefaults('Gemini-2.5-Pro');
-    assert.equal(defaults.temperature, 1.0);
+  it('returns an empty object (catalog/user config owns sampling)', () => {
+    assert.deepEqual(getProviderSamplingDefaults('gemini-2.5-pro'), {});
+    assert.deepEqual(getProviderSamplingDefaults('gpt-4o'), {});
   });
 });
 
@@ -435,8 +158,8 @@ describe('resolveTemperature', () => {
       assert.equal(resolveTemperature('gpt-4o', 0.5, { enabled: false }), 0.5);
     });
 
-    it('returns provider default when no configTemperature and no thinking', () => {
-      assert.equal(resolveTemperature('gemini-2.5-pro', undefined, undefined), 1.0);
+    it('returns undefined when no configTemperature and no provider heuristic', () => {
+      assert.equal(resolveTemperature('gemini-2.5-pro', undefined, undefined), undefined);
     });
 
     it('returns undefined when no configTemperature and unknown model', () => {
@@ -446,14 +169,21 @@ describe('resolveTemperature', () => {
 
   // --- thinking enabled ---
   describe('thinking enabled', () => {
-    it('returns undefined for Claude models (requiresTemperatureOne)', () => {
+    it('omits temperature when the installed fact requires it', () => {
+      replaceInstalledModelFacts({
+        'claude-opus-4': { capabilities: {
+          reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
+          requiresTemperatureOne: true, temperatureMustBeUnset: false, maxThinkingBudget: 0,
+        } },
+        'o3': { capabilities: {
+          reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
+          requiresTemperatureOne: false, temperatureMustBeUnset: true, maxThinkingBudget: 0,
+        } },
+      });
       assert.equal(resolveTemperature('claude-opus-4', 0.5, { enabled: true }), undefined);
-    });
-
-    it('returns undefined for o-series models (temperatureMustBeUnset)', () => {
-      assert.equal(resolveTemperature('o1', 0.5, { enabled: true }), undefined);
       assert.equal(resolveTemperature('o3', 0.5, { enabled: true }), undefined);
-      assert.equal(resolveTemperature('o4-mini', 0.5, { enabled: true }), undefined);
+      assert.equal(resolveTemperature('o1', 0.5, { enabled: true }), 0.5);
+      replaceInstalledModelFacts({});
     });
 
     it('returns configTemperature for gemini thinking models', () => {
@@ -468,9 +198,8 @@ describe('resolveTemperature', () => {
       assert.equal(resolveTemperature('random-model', 0.3, { enabled: true }), 0.3);
     });
 
-    it('returns provider default for unknown model when configTemperature is undefined', () => {
-      // "deepseek-coder" is not a reasoning model but matches deepseek defaults
-      assert.equal(resolveTemperature('deepseek-coder', undefined, { enabled: true }), 0.6);
+    it('returns undefined for non-reasoning model when configTemperature is undefined', () => {
+      assert.equal(resolveTemperature('deepseek-coder', undefined, { enabled: true }), undefined);
     });
 
     it('returns undefined for truly unknown model with thinking enabled and no config temp', () => {
@@ -480,14 +209,20 @@ describe('resolveTemperature', () => {
 });
 
 describe('getMaxOutputTokens + per-model output clamp (G18)', () => {
-  afterEach(() => clearDynamicCapabilities());
+  afterEach(() => {
+    clearDynamicCapabilities();
+    replaceInstalledModelFacts({});
+  });
 
-  it('returns the known output ceiling for small-output families', () => {
+  it('returns the installed output ceiling, including a dated id of the same model', () => {
+    replaceInstalledModelFacts({
+      'claude-3-5-sonnet': { maxOutputTokens: 8192 },
+      'claude-3-opus': { maxOutputTokens: 4096 },
+    });
     assert.equal(getMaxOutputTokens('claude-3-5-sonnet'), 8192);
     assert.equal(getMaxOutputTokens('claude-3-5-sonnet-20241022'), 8192);
     assert.equal(getMaxOutputTokens('claude-3-opus'), 4096);
     assert.equal(getMaxOutputTokens('claude-3-opus-20240229'), 4096);
-    assert.equal(getMaxOutputTokens('gpt-4-turbo'), 4096);
   });
 
   it('returns undefined for an unknown model (no clamp applied)', () => {
@@ -504,13 +239,13 @@ describe('getMaxOutputTokens + per-model output clamp (G18)', () => {
     assert.equal(getMaxOutputTokens('vendor-mini'), 2_000);
   });
 
-  it('fitOutputTokens clamps the ask to the model output cap even when the window is huge', () => {
-    // 200k window easily fits 32768, but claude-3-5-sonnet caps output at 8192.
+  it('fitOutputTokens clamps the ask to the installed output cap even when the window is huge', () => {
+    replaceInstalledModelFacts({
+      'claude-3-5-sonnet': { maxOutputTokens: 8192 },
+      'claude-3-opus': { maxOutputTokens: 4096 },
+    });
     const out = fitOutputTokens(DEFAULT_MAX_OUTPUT_TOKENS, 200_000, 2_000, 'claude-3-5-sonnet');
     assert.equal(out, 8192);
-  });
-
-  it('fitOutputTokens clamps claude-3-opus to 4096', () => {
     assert.equal(fitOutputTokens(DEFAULT_MAX_OUTPUT_TOKENS, 200_000, 2_000, 'claude-3-opus'), 4096);
   });
 
@@ -519,31 +254,26 @@ describe('getMaxOutputTokens + per-model output clamp (G18)', () => {
   });
 
   it('the window clamp still wins when it is tighter than the model cap', () => {
-    // Window leaves 15000-9000-1024 = 4976 < the 8192 model cap, so the window wins.
+    replaceInstalledModelFacts({ 'claude-3-5-sonnet': { maxOutputTokens: 8192 } });
     const out = fitOutputTokens(DEFAULT_MAX_OUTPUT_TOKENS, 15_000, 9_000, 'claude-3-5-sonnet');
     assert.equal(out, 15_000 - 9_000 - OUTPUT_FIT_SAFETY_TOKENS);
     assert.ok(out < 8192);
   });
 });
 
-describe('getContextWindow 1M-beta branch (G19)', () => {
-  it('grants 1M to Sonnet 4+ ids without a [1m] marker (beta is sent unconditionally)', () => {
-    assert.equal(getContextWindow('claude-sonnet-4'), 1_000_000);
-    assert.equal(getContextWindow('claude-sonnet-4-5'), 1_000_000);
+describe('installed context windows', () => {
+  afterEach(() => replaceInstalledModelFacts({}));
+
+  it('uses the published window and does not invent a 1M beta', () => {
+    replaceInstalledModelFacts({
+      'claude-sonnet-4-6': { contextWindow: 1_000_000 },
+      'claude-opus-4': { contextWindow: 200_000 },
+    });
     assert.equal(getContextWindow('openrouter/anthropic/claude-sonnet-4-6'), 1_000_000);
-  });
-
-  it('does not grant 1M to non-beta families (opus-4, haiku, gpt-4o)', () => {
-    assert.equal(getContextWindow('claude-opus-4'), 200000);
-    assert.equal(getContextWindow('claude-haiku-4'), 200000);
-    assert.equal(getContextWindow('gpt-4o'), 128000);
-  });
-
-  it('agrees with supportsOneMillionContextBeta', () => {
-    for (const id of ['claude-sonnet-4', 'claude-sonnet-5']) {
-      assert.equal(supportsOneMillionContextBeta(id), true);
-      assert.ok(getContextWindow(id) >= 1_000_000);
-    }
+    assert.equal(getContextWindow('claude-opus-4'), 200_000);
+    assert.equal(getContextWindow('claude-haiku-4'), 128_000);
+    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4-6'), true);
+    assert.equal(supportsOneMillionContextBeta('claude-opus-4'), false);
   });
 });
 
@@ -588,8 +318,8 @@ describe('output, thinking, and tool-char budgets agree', () => {
     }
   });
 
-  it('max thinking on Claude does not consume the safety margin', () => {
-    const window = getContextWindow('claude-opus-4');
+  it('max thinking on a 200k window does not consume the safety margin', () => {
+    const window = 200_000;
     const prompt = 150_000;
     const output = fitOutputTokens(DEFAULT_MAX_OUTPUT_TOKENS, window, prompt);
     const thinking = capThinkingBudget(resolveThinkingBudget('max', 'claude-opus-4'), window, prompt, output);
@@ -641,25 +371,19 @@ describe('output, thinking, and tool-char budgets agree', () => {
 // ---------------------------------------------------------------------------
 // GPT-6 family context windows
 // ---------------------------------------------------------------------------
-describe('GPT-6 family context windows', () => {
-  it('returns 1050000 for gpt-6-luna', () => {
-    assert.equal(getContextWindow('gpt-6-luna'), 1_050_000);
+describe('installed windows are exact, not a family prefix', () => {
+  afterEach(() => replaceInstalledModelFacts({}));
+
+  it('returns the installed window for that id only', () => {
+    replaceInstalledModelFacts({ 'gpt-6-luna': { contextWindow: 922_000 } });
+    assert.equal(getContextWindow('gpt-6-luna'), 922_000);
+    assert.equal(getContextWindow('gpt-6-sol'), 128_000);
   });
 
-  it('returns 1050000 for gpt-6-sol', () => {
-    assert.equal(getContextWindow('gpt-6-sol'), 1_050_000);
-  });
-
-  it('returns 1050000 for gpt-6-astra', () => {
-    assert.equal(getContextWindow('gpt-6-astra'), 1_050_000);
-  });
-
-  it('returns 1050000 for gpt-6.1-sol', () => {
-    assert.equal(getContextWindow('gpt-6.1-sol'), 1_050_000);
-  });
-
-  it('returns 1050000 for gpt-6 prefix match', () => {
-    assert.equal(getContextWindow('gpt-6-something-new'), 1_050_000);
+  it('does not let a short key claim a different model', () => {
+    replaceInstalledModelFacts({ 'gpt-6': { contextWindow: 1_050_000 } });
+    assert.equal(getContextWindow('gpt-6'), 1_050_000);
+    assert.equal(getContextWindow('gpt-6-something-new'), 128_000);
   });
 });
 
@@ -688,7 +412,7 @@ describe('dynamic model capability registry', () => {
     assert.equal(getModelCapabilities('custom-model'), null);
   });
 
-  it('clearDynamicCapabilities restores static behavior', () => {
+  it('clearDynamicCapabilities drops the registration and does not invent a capability', () => {
     registerModelCapabilities('o1', {
       reasoning: false, defaultThinkingLevel: 'off',
       supportsAdaptiveThinking: false, requiresTemperatureOne: false,
@@ -696,7 +420,8 @@ describe('dynamic model capability registry', () => {
     });
     assert.equal(getModelCapabilities('o1')!.reasoning, false);
     clearDynamicCapabilities();
-    assert.equal(getModelCapabilities('o1')!.reasoning, true);
+    assert.equal(getModelCapabilities('o1'), null);
+    assert.equal(isReasoningModel('o1'), false);
   });
 
   it('is case-insensitive', () => {
@@ -711,48 +436,35 @@ describe('dynamic model capability registry', () => {
 describe('discoverFromModelList', () => {
   afterEach(() => {
     clearDynamicCapabilities();
+    clearEphemeralCatalog();
   });
 
-  it('auto-classifies o-series models as reasoning', () => {
-    const records = [
-      { id: 'o4-mini-2025-04-16', object: 'model' },
-      { id: 'o3-2025-04-16', object: 'model' },
+  it('records a live listing without inventing reasoning', () => {
+    const ids = [
+      ensureListed('o4-mini-2025-04-16'),
+      ensureListed('o3-2025-04-16'),
+      ensureListed('gpt-6-luna'),
     ];
+    const records = ids.map(id => ({ id, object: 'model' }));
     const result = discoverFromModelList(records);
     assert.ok(result.registered.includes('o4-mini-2025-04-16'));
-    assert.ok(result.registered.includes('o3-2025-04-16'));
-    const caps = getModelCapabilities('o4-mini-2025-04-16');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.temperatureMustBeUnset, true);
-  });
-
-  it('auto-classifies gpt-6 models as reasoning', () => {
-    const records = [
-      { id: 'gpt-6-luna', object: 'model' },
-      { id: 'gpt-6-sol', object: 'model' },
-      { id: 'gpt-6-astra', object: 'model' },
-    ];
-    const result = discoverFromModelList(records);
-    assert.ok(result.registered.length === 3);
-    const caps = getModelCapabilities('gpt-6-luna');
-    assert.notEqual(caps, null, 'gpt-6-luna should be reasoning');
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.temperatureMustBeUnset, true);
-    assert.equal(isReasoningModel('gpt-6-luna'), true);
-    assert.equal(isReasoningModel('gpt-6-sol'), true);
+    assert.ok(result.registered.includes('gpt-6-luna'));
+    assert.equal(getModelCapabilities('o4-mini-2025-04-16'), null);
+    assert.equal(isReasoningModel('gpt-6-luna'), false);
   });
 
   it('picks up advertised context windows from records', () => {
+    const id = ensureListed('new-model-x');
     const records = [
-      { id: 'new-model-x', object: 'model', max_input_tokens: 500_000 },
+      { id, object: 'model', max_input_tokens: 500_000 },
     ];
     discoverFromModelList(records);
     assert.equal(getContextWindow('new-model-x'), 500_000);
   });
 
   it('does not re-register already discovered models', () => {
-    const records = [{ id: 'gpt-6-luna', object: 'model' }];
+    const id = ensureListed('gpt-6-luna');
+    const records = [{ id, object: 'model' }];
     discoverFromModelList(records);
     registerModelCapabilities('gpt-6-luna', {
       reasoning: true, defaultThinkingLevel: 'high',
@@ -764,9 +476,11 @@ describe('discoverFromModelList', () => {
   });
 
   it('returns registered ids and context windows', () => {
+    const a = ensureListed('test-model-a');
+    const b = ensureListed('test-model-b');
     const records = [
-      { id: 'test-model-a', object: 'model', context_length: 262144 },
-      { id: 'test-model-b', object: 'model' },
+      { id: a, object: 'model', context_length: 262144 },
+      { id: b, object: 'model' },
     ];
     const result = discoverFromModelList(records);
     assert.ok(result.registered.includes('test-model-a'));
@@ -786,46 +500,45 @@ describe('discoverFromModelList', () => {
     assert.deepEqual(result.registered, []);
   });
 
-  it('classifies o1 variant date-stamped IDs as reasoning', () => {
+  it('does not classify date-stamped ids from a live listing', () => {
     discoverFromModelList([
-      { id: 'o1-2025-12-17' },
-      { id: 'o3-mini-2025-01-31' },
-      { id: 'o4-mini-2025-04-16' },
+      { id: ensureListed('o1-2025-12-17') },
+      { id: ensureListed('o3-mini-2025-01-31') },
+      { id: ensureListed('o4-mini-2025-04-16') },
     ]);
-    assert.equal(isReasoningModel('o1-2025-12-17'), true);
-    assert.equal(isReasoningModel('o3-mini-2025-01-31'), true);
-    assert.equal(isReasoningModel('o4-mini-2025-04-16'), true);
+    assert.equal(isReasoningModel('o1-2025-12-17'), false);
+    assert.equal(isReasoningModel('o3-mini-2025-01-31'), false);
+    assert.equal(isReasoningModel('o4-mini-2025-04-16'), false);
   });
 
   it('does not classify gpt-4 as reasoning', () => {
     discoverFromModelList([
-      { id: 'gpt-4o' },
-      { id: 'chatgpt-4o-latest' },
+      { id: ensureListed('gpt-4o') },
+      { id: ensureListed('chatgpt-4o-latest') },
     ]);
     assert.equal(isReasoningModel('gpt-4o'), false);
     assert.equal(isReasoningModel('chatgpt-4o-latest'), false);
   });
 
-  it('classifies gpt-5+ as reasoning via discover', () => {
+  it('does not classify gpt-5+ from a live listing', () => {
     discoverFromModelList([
-      { id: 'gpt-5.5' },
-      { id: 'gpt-6-luna' },
+      { id: ensureListed('gpt-5.5') },
+      { id: ensureListed('gpt-6-luna') },
     ]);
-    assert.equal(isReasoningModel('gpt-5.5'), true);
-    assert.equal(isReasoningModel('gpt-6-luna'), true);
+    assert.equal(isReasoningModel('gpt-5.5'), false);
+    assert.equal(isReasoningModel('gpt-6-luna'), false);
   });
 
-  it('mixed reasoning and non-reasoning models in one call', () => {
+  it('records every id in one call without inventing reasoning', () => {
     const result = discoverFromModelList([
-      { id: 'o3-2025-04-16' },
-      { id: 'gpt-6-luna' },
-      { id: 'o4-mini-2025-04-16' },
-      { id: 'gpt-4o' },
+      { id: ensureListed('o3-2025-04-16') },
+      { id: ensureListed('gpt-6-luna') },
+      { id: ensureListed('o4-mini-2025-04-16') },
+      { id: ensureListed('gpt-4o') },
     ]);
     assert.equal(result.registered.length, 4);
-    assert.equal(isReasoningModel('o3-2025-04-16'), true);
-    assert.equal(isReasoningModel('gpt-6-luna'), true);
-    assert.equal(isReasoningModel('o4-mini-2025-04-16'), true);
+    assert.equal(isReasoningModel('o3-2025-04-16'), false);
+    assert.equal(isReasoningModel('gpt-6-luna'), false);
     assert.equal(isReasoningModel('gpt-4o'), false);
   });
 });
@@ -855,22 +568,18 @@ describe('getContextWindowOverride + getContextWindow env cap', () => {
   });
 
   it('caps the effective window below the published size', () => {
-    // claude-opus-4 is a 200k model.
-    assert.equal(getContextWindow('claude-opus-4'), 200000);
+    replaceInstalledModelFacts({
+      'claude-opus-4': { contextWindow: 200_000 },
+      'claude-sonnet-4-6': { contextWindow: 1_000_000 },
+    });
+    assert.equal(getContextWindow('claude-opus-4'), 200_000);
     process.env.SUPERINFERENCE_MAX_CONTEXT_TOKENS = '50000';
     assert.equal(getContextWindow('claude-opus-4'), 50_000);
-  });
-
-  it('takes precedence over 1M-beta detection (Sonnet 4+)', () => {
-    // Without the override, Sonnet 4+ resolves to 1M.
-    assert.equal(getContextWindow('claude-sonnet-4'), 1_000_000);
     process.env.SUPERINFERENCE_MAX_CONTEXT_TOKENS = '120000';
-    assert.equal(getContextWindow('claude-sonnet-4'), 120_000);
-  });
-
-  it('does not apply when the override is invalid', () => {
+    assert.equal(getContextWindow('claude-sonnet-4-6'), 120_000);
     process.env.SUPERINFERENCE_MAX_CONTEXT_TOKENS = 'nope';
-    assert.equal(getContextWindow('claude-opus-4'), 200000);
+    assert.equal(getContextWindow('claude-opus-4'), 200_000);
+    replaceInstalledModelFacts({});
   });
 });
 
@@ -880,6 +589,7 @@ describe('getContextWindowOverride + getContextWindow env cap', () => {
 describe('readAdvertisedMaxOutputTokens + live output-cap discovery', () => {
   afterEach(() => {
     clearDynamicCapabilities();
+    clearEphemeralCatalog();
   });
 
   it('reads max_tokens (Anthropic/OpenAI completion cap)', () => {
@@ -903,31 +613,34 @@ describe('readAdvertisedMaxOutputTokens + live output-cap discovery', () => {
   });
 
   it('discoverFromModelList registers the advertised output cap', () => {
+    const id = ensureListed('vllm-served-model');
     const result = discoverFromModelList([
-      { id: 'vllm-served-model', object: 'model', max_tokens: 5000 },
+      { id, object: 'model', max_tokens: 5000 },
     ]);
     assert.equal(result.outputCaps['vllm-served-model'], 5000);
     assert.equal(getMaxOutputTokens('vllm-served-model'), 5000);
   });
 
-  it('the discovered cap overrides the static family table', () => {
-    // claude-3-5-sonnet has a static 8192 cap; a live payload can override it.
-    assert.equal(getMaxOutputTokens('claude-3-5-sonnet'), 8192);
+  it('a live listing supplies an output cap the catalog did not publish', () => {
+    const id = ensureListed('claude-3-5-sonnet', { contextWindow: 200_000 });
+    assert.equal(getMaxOutputTokens(id), undefined);
     discoverFromModelList([
-      { id: 'claude-3-5-sonnet', object: 'model', max_tokens: 64000 },
+      { id, object: 'model', max_tokens: 64000 },
     ]);
-    assert.equal(getMaxOutputTokens('claude-3-5-sonnet'), 64000);
+    assert.equal(getMaxOutputTokens(id), 64000);
   });
 
   it('clearDynamicCapabilities resets discovered output caps', () => {
-    discoverFromModelList([{ id: 'ephemeral-model', max_tokens: 7000 }]);
+    const id = ensureListed('ephemeral-model');
+    discoverFromModelList([{ id, max_tokens: 7000 }]);
     assert.equal(getMaxOutputTokens('ephemeral-model'), 7000);
     clearDynamicCapabilities();
     assert.equal(getMaxOutputTokens('ephemeral-model'), undefined);
   });
 
   it('an explicit registration still wins over a discovered cap', () => {
-    discoverFromModelList([{ id: 'priority-model', max_tokens: 3000 }]);
+    const id = ensureListed('priority-model');
+    discoverFromModelList([{ id, max_tokens: 3000 }]);
     registerModelCapabilities('priority-model', {
       reasoning: true, defaultThinkingLevel: 'medium',
       supportsAdaptiveThinking: false, requiresTemperatureOne: false,
@@ -938,9 +651,9 @@ describe('readAdvertisedMaxOutputTokens + live output-cap discovery', () => {
   });
 
   it('a discovered cap flows into fitOutputTokens clamping', () => {
-    discoverFromModelList([{ id: 'small-out-model', max_input_tokens: 200000, max_tokens: 4096 }]);
-    // Ask for 64k output with plenty of window; the discovered 4096 cap must clamp it.
-    assert.equal(fitOutputTokens(64000, 200000, 1000, 'small-out-model'), 4096);
+    const id = ensureListed('small-out-model');
+    discoverFromModelList([{ id, max_input_tokens: 200000, max_tokens: 4096 }]);
+    assert.equal(fitOutputTokens(64000, 200000, 1000, id), 4096);
   });
 });
 
@@ -1051,57 +764,30 @@ describe('clampEffortLevel', () => {
 // requiresResponsesAPI
 // ---------------------------------------------------------------------------
 describe('requiresResponsesAPI', () => {
-  it('returns true for gpt-5.6+ models', () => {
+  afterEach(() => replaceInstalledModelFacts({}));
+
+  it('is true only when the catalog says the model uses the responses endpoint', () => {
+    replaceInstalledModelFacts({
+      'gpt-5.6-luna': { mode: 'responses', capabilities: {
+        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
+        requiresTemperatureOne: false, temperatureMustBeUnset: true, maxThinkingBudget: 0,
+        requiresResponsesApi: true,
+      } },
+    });
     assert.equal(requiresResponsesAPI('gpt-5.6-luna'), true);
-    assert.equal(requiresResponsesAPI('gpt-6-luna'), true);
-    assert.equal(requiresResponsesAPI('gpt-6-astra'), true);
-    assert.equal(requiresResponsesAPI('gpt-6.1-sol'), true);
-    assert.equal(requiresResponsesAPI('gpt-6'), true);
-    assert.equal(requiresResponsesAPI('gpt-6-sol'), true);
-  });
-
-  it('returns false for gpt-5.5 and below (chat completions still work)', () => {
-    assert.equal(requiresResponsesAPI('gpt-5'), false);
-    assert.equal(requiresResponsesAPI('gpt-5.5'), false);
-    assert.equal(requiresResponsesAPI('gpt-5.4-pro'), false);
-  });
-
-  it('returns false for gpt-4 and older', () => {
     assert.equal(requiresResponsesAPI('gpt-4o'), false);
-    assert.equal(requiresResponsesAPI('gpt-4-turbo'), false);
-    assert.equal(requiresResponsesAPI('gpt-3.5-turbo'), false);
-  });
-
-  it('returns false for non-GPT models', () => {
-    assert.equal(requiresResponsesAPI('o3'), false);
-    assert.equal(requiresResponsesAPI('o4-mini'), false);
-    assert.equal(requiresResponsesAPI('claude-opus-4'), false);
-    assert.equal(requiresResponsesAPI('gemini-2.5-pro'), false);
-    assert.equal(requiresResponsesAPI('deepseek-r1'), false);
+    assert.equal(requiresResponsesAPI(''), false);
   });
 });
 
-describe('supportsOneMillionContextBeta (R2-M31)', () => {
-  it('detects Claude Sonnet 4+ model ids (conservative substring match)', () => {
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4-5'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4-6'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-5'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-5-5'), true);
-    // Carries a gateway/provider prefix — still matched (unanchored).
-    assert.equal(supportsOneMillionContextBeta('openrouter/anthropic/claude-sonnet-4-5'), true);
-    assert.equal(supportsOneMillionContextBeta('CLAUDE-SONNET-4-5'), true);
-  });
+describe('supportsOneMillionContextBeta', () => {
+  afterEach(() => replaceInstalledModelFacts({}));
 
-  it('does not detect non-qualifying ids (be conservative)', () => {
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-3'), false);
-    assert.equal(supportsOneMillionContextBeta('claude-3-5-sonnet'), false);
-    assert.equal(supportsOneMillionContextBeta('claude-opus-4'), false);
-    assert.equal(supportsOneMillionContextBeta('claude-haiku-4'), false);
-    assert.equal(supportsOneMillionContextBeta('gpt-5.6-luna'), false);
+  it('is true only when the installed window is at least 1M and the kill switch is off', () => {
+    replaceInstalledModelFacts({ 'claude-sonnet-4-6': { contextWindow: 1_000_000 } });
+    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4-6'), true);
+    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4'), false);
     assert.equal(supportsOneMillionContextBeta(''), false);
-    // Non-string input is tolerated.
     assert.equal(supportsOneMillionContextBeta(undefined as unknown as string), false);
-    assert.equal(supportsOneMillionContextBeta(null as unknown as string), false);
   });
 });

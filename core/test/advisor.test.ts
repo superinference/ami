@@ -87,7 +87,7 @@ describe('advisorTool — resolveAdvisorModel', () => {
 
   it('an explicit env alias override wins and is alias-resolved', () => {
     process.env[ADVISOR_MODEL_ENV] = 'opus';
-    assert.equal(resolveAdvisorModel(openai), 'claude-opus-4');
+    assert.equal(resolveAdvisorModel(openai), 'claude-opus-4-6');
   });
   it('an explicit non-alias override is used verbatim', () => {
     process.env[ADVISOR_MODEL_ENV] = 'my-custom-model';
@@ -95,11 +95,11 @@ describe('advisorTool — resolveAdvisorModel', () => {
   });
   it('upgrades a first-party Anthropic run to the strongest same-family reviewer', () => {
     delete process.env[ADVISOR_MODEL_ENV];
-    assert.equal(resolveAdvisorModel(anthropic), 'claude-opus-4');
+    assert.equal(resolveAdvisorModel(anthropic), 'claude-opus-4-6');
   });
   it('detects a claude model id even without an explicit provider', () => {
     delete process.env[ADVISOR_MODEL_ENV];
-    assert.equal(resolveAdvisorModel({ model: 'claude-haiku-4-5' } as ProviderConfig), 'claude-opus-4');
+    assert.equal(resolveAdvisorModel({ model: 'claude-haiku-4-5' } as ProviderConfig), 'claude-opus-4-6');
   });
   it('reuses the caller model for a non-Anthropic provider', () => {
     delete process.env[ADVISOR_MODEL_ENV];
@@ -221,8 +221,8 @@ describe('advisorTool — execute', () => {
         ),
       }),
     );
-    assert.equal(seenModel, 'claude-opus-4');
-    assert.equal(r.metadata?.advisorModel, 'claude-opus-4');
+    assert.equal(seenModel, 'claude-opus-4-6');
+    assert.equal(r.metadata?.advisorModel, 'claude-opus-4-6');
   });
   it('surfaces a reviewer stream failure as an error', async () => {
     const r = await advisorTool.execute(

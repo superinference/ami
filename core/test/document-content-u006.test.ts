@@ -8,7 +8,8 @@
  *   2. {@link modelSupportsDocuments} — the capability gate (distinct from vision), and
  *   3. {@link convertMessages} serializing a document block to an AI-SDK `file` part.
  */
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, before, afterEach } from 'node:test';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
 import { convertMessages } from '../src/provider';
@@ -26,31 +27,33 @@ function doc(): DocumentContent {
   return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: PDF_B64 } };
 }
 
+function media(vision: boolean, documents: boolean) {
+  return { capabilities: {
+    reasoning: false, defaultThinkingLevel: 'off' as const, supportsAdaptiveThinking: false,
+    requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
+    supportsVision: vision, supportsDocuments: documents,
+  } };
+}
+
 describe('modelSupportsDocuments', () => {
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-sonnet-5': media(true, true),
+      'gpt-4o': media(true, false),
+    });
+  });
   afterEach(() => clearDynamicCapabilities());
 
-  it('is true for Claude and Gemini document-capable families', () => {
+  it('reads the published vision and document flags', () => {
     assert.equal(modelSupportsDocuments('claude-sonnet-5'), true);
-    assert.equal(modelSupportsDocuments('claude-3-5-sonnet'), true);
-    assert.equal(modelSupportsDocuments('claude-opus-5'), true);
-    assert.equal(modelSupportsDocuments('gemini-2.0-flash'), true);
-    assert.equal(modelSupportsDocuments('gemini-1.5-pro'), true);
-  });
-
-  it('is false for vision-capable but non-document models and unknown ids', () => {
-    // gpt-4o accepts images but is NOT in the document-capable table.
+    assert.equal(modelSupportsDocuments('openrouter/anthropic/claude-sonnet-5'), true);
     assert.equal(modelSupportsVision('gpt-4o'), true);
     assert.equal(modelSupportsDocuments('gpt-4o'), false);
-    assert.equal(modelSupportsDocuments('grok-4'), false);
-    assert.equal(modelSupportsDocuments('test-model'), false);
+    assert.equal(modelSupportsDocuments('openai/gpt-4o'), false);
+    assert.equal(modelSupportsDocuments('gemini-2.0-flash'), false);
     assert.equal(modelSupportsDocuments(''), false);
     // @ts-expect-error — non-string input is handled defensively.
     assert.equal(modelSupportsDocuments(undefined), false);
-  });
-
-  it('resolves a provider-prefixed id via its suffix', () => {
-    assert.equal(modelSupportsDocuments('openrouter/anthropic/claude-sonnet-5'), true);
-    assert.equal(modelSupportsDocuments('openai/gpt-4o'), false);
   });
 
   it('honors an explicitly registered supportsDocuments capability over the prefix table', () => {

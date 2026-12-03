@@ -70,22 +70,12 @@ describe('getRefusalMessage', () => {
 // Per-model-family fallback suggestion
 // ---------------------------------------------------------------------------
 describe('suggestFallbackModel', () => {
-  it('opus 4.6 → opus 4.1', () => {
-    assert.equal(suggestFallbackModel('claude-opus-4-6-20991231'), 'claude-opus-4-1');
-  });
-  it('sonnet 4.6 → sonnet 4.5', () => {
-    assert.equal(suggestFallbackModel('claude-sonnet-4-6'), 'claude-sonnet-4-5');
-  });
-  it('sonnet 4.5 → sonnet 4', () => {
-    assert.equal(suggestFallbackModel('claude-sonnet-4-5-20250929'), 'claude-sonnet-4');
-  });
-  it('opus 4.5 → opus 4.1', () => {
-    assert.equal(suggestFallbackModel('claude-opus-4-5'), 'claude-opus-4-1');
-  });
-  it('underscore variant is matched too', () => {
-    assert.equal(suggestFallbackModel('claude_sonnet_4_6'), 'claude-sonnet-4-5');
-  });
-  it('unknown family → undefined', () => {
+  it('does not invent a previous-generation model', () => {
+    assert.equal(suggestFallbackModel('claude-opus-4-6-20991231'), undefined);
+    assert.equal(suggestFallbackModel('claude-sonnet-4-6'), undefined);
+    assert.equal(suggestFallbackModel('claude-sonnet-4-5-20250929'), undefined);
+    assert.equal(suggestFallbackModel('claude-opus-4-5'), undefined);
+    assert.equal(suggestFallbackModel('claude_sonnet_4_6'), undefined);
     assert.equal(suggestFallbackModel('gpt-4o'), undefined);
   });
   it('non-string → undefined', () => {
@@ -218,10 +208,11 @@ describe('friendlyErrorMessage — new branches', () => {
     assert.equal(friendlyErrorMessage(c, { nonInteractive: true }), getPdfTooLargeErrorMessage(true));
   });
 
-  it('names a concrete fallback model for a 404 model-not-found when the family maps', () => {
+  it('points a 404 model-not-found at /model without inventing a sibling', () => {
     const c = classifyError(apiError(404, 'model claude-opus-4-6 not found'));
     const msg = friendlyErrorMessage(c, { model: 'claude-opus-4-6' });
-    assert.ok(msg.includes('/model claude-opus-4-1'));
+    assert.match(msg, /Run \/model to pick a different one/);
+    assert.ok(!msg.includes('claude-opus-4-1'));
   });
 
   it('falls back to generic /model guidance when no suggestion applies', () => {

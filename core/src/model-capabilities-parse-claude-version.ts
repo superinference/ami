@@ -1,7 +1,6 @@
 // Split from model-capabilities.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as path from 'path';
 import { modelIdsMatch, positiveTokenCount, readAdvertisedContextWindow } from './model-capabilities-get-context-window';
-import type { ModelCapabilities } from './model-capabilities-get-context-window';
 
 /**
  * Choose a window from a models list. An exact id wins. A single-model
@@ -105,122 +104,6 @@ export function huggingfaceRepoCandidates(modelId: string, records: Record<strin
     add(records[0].name);
   }
   return out;
-}
-
-/**
- * Parse a Claude model id into family/major/minor, ignoring any trailing date snapshot
- * (…-YYYYMMDD or …@YYYYMMDD). A flat regex cannot do this reliably because an 8-digit
- * date segment looks like a very large minor version — so we split the post-major segments
- * and treat only a 1-2 digit leading segment as the minor version.
- *
- * Examples:
- *   claude-sonnet-4-5            -> { sonnet, 4, 5 }
- *   claude-sonnet-4-5-20251022  -> { sonnet, 4, 5 }   (date ignored)
- *   claude-sonnet-4-20250514    -> { sonnet, 4, 0 }   (bare 4.0, dated — NOT minor 20250514)
- *   claude-opus-4               -> { opus, 4, 0 }
- *   claude-opus-5-5             -> { opus, 5, 5 }
- *   openrouter/anthropic/claude-sonnet-4-6 -> { sonnet, 4, 6 }  (unanchored)
- */
-export function parseClaudeVersion(
-  modelId: string,
-): { family: string; major: number; minor: number } | null {
-  if (typeof modelId !== 'string') return null;
-  // Simple anchor (no nested quantifier → no ReDoS); the trailing version segments are parsed by
-  // splitting on '-' rather than a `(?:-\d+)*` group.
-  const m = /claude-(opus|sonnet|haiku|fable|mythos)-(\d+)/i.exec(modelId);
-  if (!m) return null;
-  const family = m[1].toLowerCase();
-  const major = parseInt(m[2], 10);
-  const after = modelId.slice(m.index + m[0].length); // e.g. '-5', '-5-20251022', '-20250514', ''
-  const segs = after.split('-').filter(Boolean);
-  // A 1-2 digit leading segment is the minor version; a longer run (a …-YYYYMMDD date) is not.
-  const minor = segs.length > 0 && /^\d{1,2}$/.test(segs[0]) ? parseInt(segs[0], 10) : 0;
-  return { family, major, minor };
-}
-
-export const REASONING_MODELS: Array<{
-  pattern: RegExp;
-  capabilities: ModelCapabilities;
-}> = [
-  // OpenAI reasoning models — reasoning_effort
-  { pattern: /^o1($|-)/,
-    capabilities: { reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: true, maxThinkingBudget: 0 } },
-  { pattern: /^o3($|-)/,
-    capabilities: { reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: true, maxThinkingBudget: 0 } },
-  { pattern: /^o4-mini/,
-    capabilities: { reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: true, maxThinkingBudget: 0 } },
-
-  // OpenAI GPT-5+ — reasoning models with reasoning_effort
-  { pattern: /^gpt-(?:[5-9]|\d{2,})/,
-    capabilities: { reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: true, maxThinkingBudget: 0 } },
-
-  // Google Gemini 2.5+ — thinkingConfig
-  { pattern: /gemini-2\.5-pro/,
-    capabilities: { reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 32768 } },
-  { pattern: /gemini-2\.5-flash/,
-    capabilities: { reasoning: true, defaultThinkingLevel: 'low',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 32768 } },
-
-  // DeepSeek reasoning — inline <think> tags
-  { pattern: /deepseek-r1|deepseek-reasoner/,
-    capabilities: { reasoning: true, defaultThinkingLevel: 'high',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 0 } },
-];
-
-export const OPENAI_REASONING_PATTERN = /^o[1-9]($|-)/;
-
-export function parseGptMajorVersion(modelId: string): number | null {
-  if (!modelId.startsWith('gpt-')) return null;
-  const afterPrefix = modelId.slice(4);
-  const digitEnd = afterPrefix.search(/\D/);
-  const majorStr = digitEnd === -1 ? afterPrefix : afterPrefix.slice(0, digitEnd);
-  if (!majorStr) return null;
-  const major = parseInt(majorStr, 10);
-  return Number.isFinite(major) ? major : null;
-}
-
-export function classifyOpenAIModel(modelId: string): ModelCapabilities | null {
-  if (OPENAI_REASONING_PATTERN.test(modelId)) {
-    return {
-      reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: true, maxThinkingBudget: 0,
-    };
-  }
-  const major = parseGptMajorVersion(modelId);
-  if (major !== null && major >= 5) {
-    return {
-      reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: true, maxThinkingBudget: 0,
-    };
-  }
-  return null;
-}
-
-/**
- * Returns true if the model requires the /v1/responses endpoint for tool use.
- * gpt-5.6+ models do not support function tools with reasoning on /v1/chat/completions.
- */
-export function requiresResponsesAPI(modelId: string): boolean {
-  if (!modelId.startsWith('gpt-')) return false;
-  const afterPrefix = modelId.slice(4);
-  const versionMatch = afterPrefix.match(/^(\d+\.\d+|\d+)/);
-  if (!versionMatch) return false;
-  const version = parseFloat(versionMatch[1]);
-  return version >= 5.6;
 }
 
 // ---------------------------------------------------------------------------

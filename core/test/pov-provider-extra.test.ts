@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildThinkingOptions,
@@ -7,11 +7,13 @@ import {
   describeProviders,
   mergeBetaTokens,
   ONE_MILLION_CONTEXT_BETA,
-  MODEL_PREFERENCE,
   PROVIDER_BASE_URLS,
 } from '../src/provider';
+import { ENV_KEYS } from '../src/provider-interactive-auth-status';
+import { catalogModelsForDetectedProvider } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ThinkingConfig, ProviderConfig } from '../src/types';
-import type { ThinkingLevel } from '../src/model-capabilities';
+import { getContextWindow, getModelCapabilities, type ThinkingLevel } from '../src/model-capabilities';
 
 // ---------------------------------------------------------------------------
 // POV: PURE provider helpers NOT owned by round1's Claude thinking matrix.
@@ -22,6 +24,10 @@ const think = (level: ThinkingLevel, extra: Partial<ThinkingConfig> = {}): Think
   enabled: true,
   level,
   ...extra,
+});
+
+before(() => {
+  installBakedCatalogForCoreTests();
 });
 
 const cfg = (over: Partial<ProviderConfig>): ProviderConfig => ({
@@ -52,9 +58,11 @@ describe('buildThinkingOptions — Gemini (thinkingConfig/thinkingBudget) branch
     assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 10240);
   });
 
-  it('gemini-2.5-pro max derives from caps.maxThinkingBudget (32768 - 8192 = 24576)', () => {
+  it('gemini-2.5-pro max derives from the published maxThinkingBudget cap', () => {
     const opts = buildThinkingOptions('gemini-2.5-pro', think('max')) as any;
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 24576);
+    const maxBudget = getModelCapabilities('gemini-2.5-pro')?.maxThinkingBudget ?? 128_000;
+    assert.ok(maxBudget > 8192);
+    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, maxBudget - 8192);
   });
 
   it('explicit budgetTokens overrides the level-derived budget', () => {
@@ -62,15 +70,16 @@ describe('buildThinkingOptions — Gemini (thinkingConfig/thinkingBudget) branch
     assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 777);
   });
 
-  it('gemini-3 family (no capability entry) still routes to google with the flat budget', () => {
+  it('gemini-3-pro-preview routes to google using catalog-derived budgets', () => {
     const opts = buildThinkingOptions('gemini-3-pro-preview', think('high')) as any;
     assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 32768);
     assert.equal(opts.providerOptions.google.thinkingConfig.includeThoughts, true);
   });
 
-  it('gemini-3 max with no caps falls back to the 128000 default ceiling (128000 - 8192 = 119808)', () => {
+  it('gemini-3 max uses the published maxThinkingBudget minus headroom', () => {
     const opts = buildThinkingOptions('gemini-3-pro-preview', think('max')) as any;
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 119808);
+    const maxBudget = getModelCapabilities('gemini-3-pro-preview')?.maxThinkingBudget ?? 128_000;
+    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, maxBudget - 8192);
   });
 });
 
@@ -85,19 +94,19 @@ describe('buildThinkingOptions — OpenAI o-series / GPT-5+ (reasoningEffort) br
     assert.equal(opts.providerOptions.openai.reasoningEffort, 'high');
   });
 
-  it('low and medium map 1:1', () => {
+  it('low and medium map 1:1 on a catalog reasoning model', () => {
     assert.equal(
-      (buildThinkingOptions('o1-mini', think('low')) as any).providerOptions.openai.reasoningEffort,
+      (buildThinkingOptions('o3-mini', think('low')) as any).providerOptions.openai.reasoningEffort,
       'low',
     );
     assert.equal(
-      (buildThinkingOptions('o1', think('medium')) as any).providerOptions.openai.reasoningEffort,
+      (buildThinkingOptions('o3-mini', think('medium')) as any).providerOptions.openai.reasoningEffort,
       'medium',
     );
   });
 
-  it('gpt-6 (GPT-5+ reasoning family) also uses reasoningEffort', () => {
-    const opts = buildThinkingOptions('gpt-6-astra', think('medium')) as any;
+  it('another OpenAI reasoning catalog model also uses reasoningEffort', () => {
+    const opts = buildThinkingOptions('o3-mini', think('medium')) as any;
     assert.equal(opts.providerOptions.openai.reasoningEffort, 'medium');
   });
 
@@ -150,24 +159,23 @@ describe('resolveContextWindow — explicit override, table lookup, and [1m] mar
     assert.equal(await resolveContextWindow(cfg({})), 128000);
   });
 
-  it('gemini-2.5-pro resolves from the static table (1048576)', async () => {
-    assert.equal(await resolveContextWindow(cfg({ model: 'gemini-2.5-pro' })), 1048576);
+  it('gemini-2.5-pro resolves from the published catalog window', async () => {
+    assert.equal(await resolveContextWindow(cfg({ model: 'gemini-2.5-pro' })), getContextWindow('gemini-2.5-pro'));
   });
 
-  it('claude-opus-5 resolves to the 1M key', async () => {
-    assert.equal(await resolveContextWindow(cfg({ model: 'claude-opus-5' })), 1_000_000);
+  it('claude-opus-4-6 resolves to its catalog window', async () => {
+    assert.equal(await resolveContextWindow(cfg({ model: 'claude-opus-4-6' })), getContextWindow('claude-opus-4-6'));
   });
 
-  it('claude-opus-4 is the 200k key', async () => {
-    assert.equal(await resolveContextWindow(cfg({ model: 'claude-opus-4-20250101' })), 200000);
+  it('a [1m] marker does not change the published window', async () => {
+    assert.equal(
+      await resolveContextWindow(cfg({ model: 'claude-opus-4-6[1m]' })),
+      getContextWindow('claude-opus-4-6[1m]'),
+    );
   });
 
-  it('a [1m] marker promotes a 200k base id to 1M', async () => {
-    assert.equal(await resolveContextWindow(cfg({ model: 'claude-opus-4[1m]' })), 1_000_000);
-  });
-
-  it('a trailing -1m marker on an unknown id promotes the default to 1M', async () => {
-    assert.equal(await resolveContextWindow(cfg({ model: 'mystery-model-1m' })), 1_000_000);
+  it('a trailing -1m marker on an unknown id does not invent a 1M window', async () => {
+    assert.equal(await resolveContextWindow(cfg({ model: 'mystery-model-1m' })), 128_000);
   });
 
   it('an unknown model with no marker gets the default window', async () => {
@@ -180,7 +188,8 @@ describe('inferProviderFromApiKey — prefix dispatch', () => {
     const inferred = inferProviderFromApiKey(key);
     assert.ok(inferred, `expected a provider for key ${key}`);
     assert.equal(inferred!.provider, provider);
-    assert.equal(inferred!.defaultModel, MODEL_PREFERENCE[provider][0]);
+    const expectedDefault = catalogModelsForDetectedProvider(provider)[0] ?? 'gpt-4o';
+    assert.equal(inferred!.defaultModel, expectedDefault);
     assert.equal(inferred!.defaultBaseUrl, (PROVIDER_BASE_URLS as any)[provider] || '');
   };
 
@@ -213,8 +222,9 @@ describe('describeProviders — descriptor shape + cross-field linkage', () => {
   const providers = describeProviders();
   const byId = new Map(providers.map(p => [p.id, p]));
 
-  it('has one descriptor per MODEL_PREFERENCE entry', () => {
-    assert.equal(providers.length, Object.keys(MODEL_PREFERENCE).length);
+  it('has one descriptor per ENV_KEYS provider slug', () => {
+    const unique = new Set(ENV_KEYS.map(e => e.provider));
+    assert.equal(providers.length, unique.size);
   });
 
   it('every descriptor carries the required fields with correct types', () => {
@@ -228,9 +238,9 @@ describe('describeProviders — descriptor shape + cross-field linkage', () => {
     }
   });
 
-  it('models array is the exact MODEL_PREFERENCE list for each provider', () => {
+  it('models array matches the published catalog for each provider', () => {
     for (const p of providers) {
-      assert.deepEqual(p.models, MODEL_PREFERENCE[p.id]);
+      assert.deepEqual(p.models, catalogModelsForDetectedProvider(p.id));
     }
   });
 

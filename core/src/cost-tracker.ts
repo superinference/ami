@@ -3,7 +3,7 @@
  *
  * Tracks token usage, tool calls, turns, and estimates dollar cost.
  * Prices are fetched from the Vercel AI Gateway on first use, with
- * a hardcoded fallback table for offline / timeout scenarios.
+ * the published model catalog; generic DEFAULT_PRICING when unknown.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -13,7 +13,8 @@ import type { UsageStats } from './types';
 
 import { isEssentialTrafficOnly } from './analytics';
 import { getContextWindow, getModelMaxOutputTokens } from './model-capabilities';
-import { BATCH_TIER_DISCOUNT, CACHED_PRICE_RATIO, CACHE_WRITE_1H_PRICE_RATIO, CACHE_WRITE_PRICE_RATIO, DEFAULT_PRICING, FALLBACK_PRICING, FETCH_TIMEOUT_MS, GATEWAY_URL, MIN_CACHE_MISS_TOKENS, PARTIAL_CACHE_BREAK_RATIO, WEB_SEARCH_COST_PER_REQUEST, categorizeTool, diffStringLists, diffToolHashes, formatModelPricing, isExcludedModel, perTokenToPerMillion } from './cost-tracker-cache-diag-request';
+import { lookupInstalledModelFact } from './model-facts';
+import { BATCH_TIER_DISCOUNT, CACHED_PRICE_RATIO, CACHE_WRITE_1H_PRICE_RATIO, CACHE_WRITE_PRICE_RATIO, DEFAULT_PRICING, FETCH_TIMEOUT_MS, GATEWAY_URL, MIN_CACHE_MISS_TOKENS, PARTIAL_CACHE_BREAK_RATIO, WEB_SEARCH_COST_PER_REQUEST, categorizeTool, diffStringLists, diffToolHashes, formatModelPricing, isExcludedModel, perTokenToPerMillion } from './cost-tracker-cache-diag-request';
 import type { CacheBreakCause, CacheDiagRequest, CacheMissCause, ExtendedUsageStats, GatewayModel, ModelCostUsage, ModelSpeed, PricingEntry, ToolSchemaDelta, UsageServiceTier } from './cost-tracker-cache-diag-request';
 import { createUnifiedPatch } from './cost-tracker-create-unified-patch';
 import type { CostState } from './cost-tracker-create-unified-patch';
@@ -28,7 +29,7 @@ let fetchPromise: Promise<void> | null = null;
 async function fetchLivePricing(): Promise<void> {
   // Live pricing is a NONESSENTIAL outbound request — honor the privacy/offline
   // kill-switch (SUPERINFERENCE_/CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC) and skip
-  // the gateway fetch entirely, falling back to the hardcoded table.
+  // the gateway fetch entirely; pricing falls back to catalog facts then DEFAULT_PRICING.
   if (isEssentialTrafficOnly()) return;
   try {
     const controller = new AbortController();
@@ -80,7 +81,7 @@ async function fetchLivePricing(): Promise<void> {
       livePricing = map;
     }
   } catch {
-    // Network error, timeout, or parse failure — fall back to hardcoded.
+    // Network error, timeout, or parse failure — live map stays null.
   }
 }
 
@@ -95,23 +96,20 @@ function ensurePricingFetch(): void {
 // Pricing lookup
 // ---------------------------------------------------------------------------
 
+function installedPricing(model: string): PricingEntry | undefined {
+  const fact = lookupInstalledModelFact(model);
+  if (fact?.inputPerMillion === undefined || fact.outputPerMillion === undefined) return undefined;
+  return [fact.inputPerMillion, fact.outputPerMillion, null];
+}
+
 function matchPricing(model: string, fallbackModel?: string): PricingEntry {
-  const table = livePricing ?? FALLBACK_PRICING;
-
-  if (table[model]) return table[model];
-
-  // Sort keys by length descending so longer (more specific) keys match first
-  const sortedKeys = Object.keys(table).sort((a, b) => b.length - a.length);
-  for (const key of sortedKeys) {
-    if (model.includes(key)) return table[key];
-  }
-  // Unknown model: before using the generic DEFAULT_PRICING, fall back to the
-  // user's configured default (main-loop) model's REAL tier when one was supplied
-  // and is itself priced — mirroring the reference's getModelCosts(), which prices an
-  // unknown model at MODEL_COSTS[defaultMainLoopModel] rather than a flat constant.
-  // The caller still flags the request 'estimated' (isPricedModel is false for it).
-  if (fallbackModel && fallbackModel !== model && isPricedModel(fallbackModel)) {
-    return matchPricing(fallbackModel);
+  const priced = installedPricing(model);
+  if (priced) return priced;
+  const table = livePricing;
+  if (table?.[model]) return table[model];
+  if (fallbackModel && fallbackModel !== model) {
+    const fb = installedPricing(fallbackModel) ?? table?.[fallbackModel];
+    if (fb) return fb;
   }
   return DEFAULT_PRICING;
 }
@@ -123,9 +121,8 @@ function matchPricing(model: string, fallbackModel?: string): PricingEntry {
  */
 export function isPricedModel(model: string): boolean {
   if (!model) return false;
-  const table = livePricing ?? FALLBACK_PRICING;
-  if (table[model]) return true;
-  return Object.keys(table).some(key => model.includes(key));
+  if (installedPricing(model)) return true;
+  return !!(livePricing?.[model]);
 }
 
 /**

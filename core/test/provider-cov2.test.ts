@@ -44,8 +44,9 @@ import {
   MAX_RETRY_AFTER_MS,
   DEFAULT_REQUEST_TIMEOUT_MS,
   stripOpenRouterPrefix,
-  MODEL_PREFERENCE,
 } from '../src/provider';
+import { catalogModelsForDetectedProvider } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig, Message, ToolDefinition, ThinkingConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -222,10 +223,9 @@ describe('OpenRouter model namespace', () => {
     assert.equal(m.config.url({ path: '/chat/completions', modelId: m.modelId }), 'https://openrouter.ai/api/v1/chat/completions');
   });
 
-  it('default preference slugs are namespaced under openrouter/', () => {
-    for (const slug of MODEL_PREFERENCE.openrouter!) {
-      assert.ok(slug.startsWith('openrouter/'), `expected namespaced slug, got ${slug}`);
-    }
+  it('openrouter catalog exposes models from the published snapshot', () => {
+    installBakedCatalogForCoreTests();
+    assert.ok(catalogModelsForDetectedProvider('openrouter').length > 0);
   });
 
   it('resolveModel: openrouter/ model self-selects OpenRouter and strips the prefix for the API, with no key or URL', () => {

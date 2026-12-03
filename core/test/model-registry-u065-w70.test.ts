@@ -120,18 +120,13 @@ describe('migrateDeprecatedModelAlias — honors the remap opt-out (end-to-end)'
   });
 });
 
-describe('suggestFamilyVersionFallback — step a too-new id DOWN to the prior generation', () => {
-  it('maps a newer family version to the prior one', () => {
-    assert.equal(suggestFamilyVersionFallback('claude-opus-4-6'), 'claude-opus-4-1');
-    assert.equal(suggestFamilyVersionFallback('claude-sonnet-4-6'), 'claude-sonnet-4-5');
-    assert.equal(suggestFamilyVersionFallback('claude-sonnet-4-5'), 'claude-sonnet-4');
-    assert.equal(suggestFamilyVersionFallback('claude-haiku-4-5'), 'claude-3-5-haiku');
-  });
-  it('prefers a prior version the provider actually lists', () => {
-    const listed = ['openrouter/anthropic/claude-opus-4-1-20250805'];
-    assert.equal(suggestFamilyVersionFallback('claude-opus-4-6', listed), listed[0]);
-  });
-  it('returns undefined for an unrecognized id', () => {
+describe('suggestFamilyVersionFallback — no static previous-generation ladder', () => {
+  it('returns undefined for every id, listed or not', () => {
+    assert.equal(suggestFamilyVersionFallback('claude-opus-4-6'), undefined);
+    assert.equal(suggestFamilyVersionFallback('claude-sonnet-4-6'), undefined);
+    assert.equal(suggestFamilyVersionFallback('claude-sonnet-4-5'), undefined);
+    assert.equal(suggestFamilyVersionFallback('claude-haiku-4-5'), undefined);
+    assert.equal(suggestFamilyVersionFallback('claude-opus-4-6', ['openrouter/anthropic/claude-opus-4-1-20250805']), undefined);
     assert.equal(suggestFamilyVersionFallback('gpt-4o'), undefined);
     assert.equal(suggestFamilyVersionFallback('claude-sonnet-4'), undefined);
   });
@@ -194,12 +189,7 @@ describe('validateModel — family-version fallback suggestion (integration via 
   });
   after(async () => { await new Promise<void>(r => server.close(() => r())); });
 
-  it('suggests the prior family version when the requested newer model is absent', async () => {
-    // The family-version downgrade is INTENTIONALLY third-party-only (mirrors
-    // get3PModelFallbackSuggestion, which self-gates on isFirstPartyProvider): on a
-    // first-party endpoint a too-new id yields no downgrade nudge. isFirstPartyProvider
-    // keys off the THIRD_PARTY_BASE_URL_ENV vars, so declare one for this run to put
-    // validateModel on a third-party endpoint where the fallback is meaningful.
+  it('does not invent a prior family version when the requested model is absent', async () => {
     const prevBaseUrl = process.env.OPENAI_BASE_URL;
     process.env.OPENAI_BASE_URL = `http://127.0.0.1:${port}/v1`;
     try {
@@ -208,11 +198,7 @@ describe('validateModel — family-version fallback suggestion (integration via 
         'claude-opus-4-6',
       );
       assert.equal(res.valid, false);
-      assert.ok(res.suggestion, 'should produce a fallback suggestion');
-      assert.ok(
-        res.suggestion!.includes('claude-opus-4-1'),
-        `expected an opus-4-1 fallback, got ${res.suggestion}`,
-      );
+      assert.equal(res.suggestion, undefined);
     } finally {
       if (prevBaseUrl === undefined) delete process.env.OPENAI_BASE_URL;
       else process.env.OPENAI_BASE_URL = prevBaseUrl;

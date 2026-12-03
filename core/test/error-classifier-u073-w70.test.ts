@@ -92,10 +92,9 @@ describe('connectionErrorDiagnostic', () => {
 describe('friendlyErrorMessage — rate-limit model fallback', () => {
   const classified = classifyError('HTTP 429 rate limit exceeded');
 
-  it('names a concrete lighter model when the current model has a sibling', () => {
+  it('does not invent a lighter sibling for a rate-limited model', () => {
     const msg = friendlyErrorMessage(classified, { model: 'claude-opus-4-6' });
-    assert.match(msg, /Rate limited by the provider/);
-    assert.match(msg, /\/model claude-opus-4-1 to switch to a model with separate limits/);
+    assert.equal(msg, 'Rate limited by the provider — retrying after a delay.');
   });
 
   it('falls back to the generic rate-limit message when no sibling exists', () => {

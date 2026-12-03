@@ -1,4 +1,6 @@
-import { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, before, beforeEach, afterEach } from 'node:test';
+import { catalogModelsForDetectedProvider, installedCatalogModelIds, replaceInstalledModelFacts } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -24,7 +26,6 @@ import {
   THINKING_HEADROOM_MARGIN,
   type ModelCapabilities,
 } from '../src/model-capabilities';
-import { MODEL_PREFERENCE } from '../src/provider';
 import type { ProviderConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -39,6 +40,10 @@ import type { ProviderConfig } from '../src/types';
 function cfg(partial: Partial<ProviderConfig>): ProviderConfig {
   return { baseUrl: '', apiKey: '', model: '', ...partial };
 }
+
+before(() => {
+  installBakedCatalogForCoreTests();
+});
 
 // Credential prefixes are detection markers, not live secrets; split anyway so
 // no contiguous key-shaped literal appears in source (push-protection safe).
@@ -162,30 +167,32 @@ describe('detectProvider — base URL patterns and default', () => {
   });
 });
 
-describe('listProviders — mirrors the MODEL_PREFERENCE table', () => {
-  it('returns one entry per configured provider with its model list', () => {
+describe('listProviders — catalog-backed model lists', () => {
+  it('returns ENV-configured providers with catalog model ids', () => {
     const got = listProviders();
-    const expected = Object.entries(MODEL_PREFERENCE).map(([id, models]) => ({ id, models }));
-    assert.deepEqual(got, expected);
+    assert.ok(got.length > 0);
+    for (const row of got) {
+      assert.deepEqual(row.models, catalogModelsForDetectedProvider(row.id));
+    }
   });
-  it('anthropic entry carries the static preference list', () => {
+  it('anthropic entry carries catalog anthropic models', () => {
     const anthropic = listProviders().find(p => p.id === 'anthropic');
     assert.ok(anthropic);
-    assert.deepEqual(anthropic!.models, MODEL_PREFERENCE.anthropic);
+    assert.deepEqual(anthropic!.models, catalogModelsForDetectedProvider('anthropic'));
+    assert.ok(anthropic!.models.length > 0);
   });
 });
 
-describe('listModels — static providers map the preference table (no network)', () => {
-  it('anthropic returns {id,name} for each preferred model', async () => {
+describe('listModels — static providers use the catalog (no network)', () => {
+  it('anthropic returns {id,name} for each catalog model', async () => {
+    const expected = catalogModelsForDetectedProvider('anthropic');
     const models = await listModels(cfg({ provider: 'anthropic' }));
-    assert.deepEqual(
-      models,
-      MODEL_PREFERENCE.anthropic.map(id => ({ id, name: id })),
-    );
+    assert.deepEqual(models, expected.map(id => ({ id, name: id })));
   });
-  it('groq static list is returned verbatim', async () => {
+  it('groq catalog list is returned verbatim', async () => {
+    const expected = catalogModelsForDetectedProvider('groq');
     const models = await listModels(cfg({ provider: 'groq' }));
-    assert.deepEqual(models.map(m => m.id), MODEL_PREFERENCE.groq);
+    assert.deepEqual(models.map(m => m.id), expected);
   });
   it('a non-static provider with no base URL falls back to [] when it has no static list', async () => {
     // ollama is OpenAI-compatible (not static) and has no MODEL_PREFERENCE entry;
@@ -195,31 +202,29 @@ describe('listModels — static providers map the preference table (no network)'
   });
 });
 
-describe('validateModel — behavioral (driven off the static anthropic list)', () => {
-  it('an exact model id is valid and echoes the available list', async () => {
-    const known = MODEL_PREFERENCE.anthropic[0];
+describe('validateModel — catalog allowlist only', () => {
+  it('an exact catalog id is valid and echoes the full catalog list', async () => {
+    const known = catalogModelsForDetectedProvider('anthropic')[0];
+    assert.ok(known);
     const res = await validateModel(cfg({ provider: 'anthropic' }), known);
     assert.equal(res.valid, true);
-    assert.deepEqual(res.available, MODEL_PREFERENCE.anthropic);
+    assert.deepEqual(res.available, installedCatalogModelIds());
   });
-  it('a totally unknown id is invalid with no substring suggestion', async () => {
+  it('a totally unknown id is invalid with no suggestion', async () => {
     const res = await validateModel(cfg({ provider: 'anthropic' }), 'totally-made-up-zzz');
     assert.equal(res.valid, false);
     assert.equal(res.suggestion, undefined);
-    assert.deepEqual(res.available, MODEL_PREFERENCE.anthropic);
+    assert.deepEqual(res.available, installedCatalogModelIds());
   });
-  it('a substring query is invalid but offers a suggestion', async () => {
+  it('a partial id is invalid without fuzzy suggestion', async () => {
     const res = await validateModel(cfg({ provider: 'anthropic' }), 'claude-sonnet');
     assert.equal(res.valid, false);
-    assert.ok(res.suggestion);
-    assert.ok(res.suggestion!.includes('claude-sonnet'));
+    assert.equal(res.suggestion, undefined);
   });
-  it('when the list cannot be retrieved it declines to invalidate (soft, with reason)', async () => {
+  it('rejects ids that are not in the published catalog', async () => {
     const res = await validateModel(cfg({ provider: 'ollama', baseUrl: '' }), 'anything');
-    assert.equal(res.valid, true);
-    assert.deepEqual(res.available, []);
-    // Soft failure: not an auth error, so it is allowed through but the reason is surfaced.
-    assert.notEqual(res.errorKind, 'auth');
+    assert.equal(res.valid, false);
+    assert.deepEqual(res.available, installedCatalogModelIds());
   });
 });
 
@@ -233,52 +238,48 @@ describe('formatModelList', () => {
   });
 });
 
-describe('getContextWindow — static table + prefix precedence', () => {
-  it('returns the exact published window for table entries', () => {
+describe('getContextWindow — installed facts, not a static table', () => {
+  afterEach(() => installBakedCatalogForCoreTests());
+
+  it('returns the installed window, including a provider prefix', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-5': { contextWindow: 1_000_000 },
+      'grok-4.7': { contextWindow: 500_000 },
+      'grok-4.20': { contextWindow: 1_000_000 },
+      'o1': { contextWindow: 200_000 },
+      'o1-mini': { contextWindow: 128_000 },
+    });
     assert.equal(getContextWindow('claude-opus-5'), 1_000_000);
-    assert.equal(getContextWindow('gpt-6'), 1_050_000);
-    assert.equal(getContextWindow('gemini-2.5-pro'), 1_048_576);
-    assert.equal(getContextWindow('deepseek-chat'), 64_000);
-  });
-  it('a longer key wins over a shorter prefix (grok-4.20 vs grok-4.7)', () => {
+    assert.equal(getContextWindow('openrouter/anthropic/claude-opus-5'), 1_000_000);
     assert.equal(getContextWindow('grok-4.20'), 1_000_000);
     assert.equal(getContextWindow('grok-4.7'), 500_000);
-  });
-  it('an unknown model id falls back to the default window', () => {
     assert.equal(getContextWindow('totally-unknown-model-xyz'), DEFAULT_CONTEXT_WINDOW);
   });
-  it('a gateway-prefixed id still matches the base key (unanchored)', () => {
-    assert.equal(getContextWindow('openrouter/anthropic/claude-opus-5'), 1_000_000);
-  });
-});
 
-describe('getContextWindow — [1m] / -1m marker bumps the window to >=1M', () => {
-  it('bracketed [1m] on a 200k base id bumps to 1M', () => {
-    // claude-haiku-4 base = 200k; the 1m beta marker forces at least 1M.
-    assert.equal(getContextWindow('claude-haiku-4-5[1m]'), 1_000_000);
+  it('strips a 1m marker and does not invent a larger window', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-5': { contextWindow: 1_000_000 },
+      'grok-4.7': { contextWindow: 500_000 },
+      'grok-4.20': { contextWindow: 1_000_000 },
+      'o1': { contextWindow: 200_000 },
+      'o1-mini': { contextWindow: 128_000 },
+    });
+    assert.equal(getContextWindow('claude-haiku-4-5[1m]'), DEFAULT_CONTEXT_WINDOW);
+    assert.equal(getContextWindow('mystery-model-1m'), DEFAULT_CONTEXT_WINDOW);
+    assert.equal(getContextWindow('grok-4.7[1m]'), 500_000);
   });
-  it('trailing -1m bumps a base window up to 1M', () => {
-    assert.equal(getContextWindow('claude-sonnet-4-5-1m'), 1_000_000);
-  });
-  it('the marker on an unknown id bumps the default up to 1M', () => {
-    assert.equal(getContextWindow('mystery-model-1m'), 1_000_000);
-  });
-  it('the marker never shrinks an already-larger window', () => {
-    // gpt-6 is 1.05M; the marker must not pull it down to 1M.
-    assert.equal(getContextWindow('gpt-6-1m'), 1_050_000);
-  });
-});
 
-describe('getContextWindow — short-key boundary guard', () => {
-  it('a <=3-char key preceded by an alnum char is NOT matched', () => {
-    // 'o1' only appears mid-token (after an alnum), so it must be rejected and
-    // the id falls through to the default window.
+  it('does not match a short key inside another id', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-5': { contextWindow: 1_000_000 },
+      'grok-4.7': { contextWindow: 500_000 },
+      'grok-4.20': { contextWindow: 1_000_000 },
+      'o1': { contextWindow: 200_000 },
+      'o1-mini': { contextWindow: 128_000 },
+    });
     assert.equal(getContextWindow('abco1def'), DEFAULT_CONTEXT_WINDOW);
-  });
-  it('a short key at the start of the id IS matched', () => {
-    // 'o1' key = 200k (distinct from the longer 'o1-mini' key = 128k).
     assert.equal(getContextWindow('o1'), 200_000);
-    assert.equal(getContextWindow('o1-preview'), 200_000);
+    assert.equal(getContextWindow('o1-preview'), DEFAULT_CONTEXT_WINDOW);
     assert.equal(getContextWindow('o1-mini'), 128_000);
   });
 });
@@ -340,10 +341,18 @@ describe('capThinkingBudget — clamps to window - prompt - output headroom', ()
 
 describe('discoverFromModelList + dynamic capability registry round-trip', () => {
   beforeEach(() => clearDynamicCapabilities());
-  afterEach(() => clearDynamicCapabilities());
+  afterEach(() => {
+    clearDynamicCapabilities();
+    installBakedCatalogForCoreTests();
+  });
+
+  function listCatalogId(suffix: string): string {
+    replaceInstalledModelFacts({ [`catalog-discovery-${suffix}`]: {} });
+    return `catalog-discovery-${suffix}`;
+  }
 
   it('registers advertised windows so getContextWindow resolves them', () => {
-    const id = 'vendor/custom-served-model-aaa';
+    const id = listCatalogId('aaa');
     const res = discoverFromModelList([{ id, context_length: 50_000 }]);
     assert.equal(res.contextWindows[id], 50_000);
     assert.ok(res.registered.includes(id));
@@ -351,24 +360,22 @@ describe('discoverFromModelList + dynamic capability registry round-trip', () =>
     assert.equal(getContextWindow(id), 50_000);
   });
 
-  it('classifies a gpt>=5 discovered id as a reasoning model', () => {
-    const id = 'gpt-7-experimental-bbb';
+  it('does not invent reasoning for a discovered id', () => {
+    const id = listCatalogId('bbb');
     discoverFromModelList([{ id, context_length: 60_000 }]);
-    const caps = getModelCapabilities(id);
-    assert.ok(caps);
-    assert.equal(caps!.reasoning, true);
-    assert.equal(caps!.temperatureMustBeUnset, true);
+    assert.equal(getContextWindow(id), 60_000);
+    assert.equal(getModelCapabilities(id), null);
   });
 
   it('classifies a plain chat id as non-reasoning (null) but still registered', () => {
-    const id = 'plain-chat-model-ccc';
+    const id = listCatalogId('ccc');
     const res = discoverFromModelList([{ id, max_model_len: 8000 }]);
     assert.ok(res.registered.includes(id));
     assert.equal(getModelCapabilities(id), null);
   });
 
   it('does not re-register an id already present in the dynamic map', () => {
-    const id = 'plain-chat-model-ddd';
+    const id = listCatalogId('ddd');
     discoverFromModelList([{ id, context_length: 9000 }]);
     const second = discoverFromModelList([{ id, context_length: 9000 }]);
     assert.ok(!second.registered.includes(id));
@@ -381,7 +388,7 @@ describe('discoverFromModelList + dynamic capability registry round-trip', () =>
   });
 
   it('records without an advertised window register caps but no window entry', () => {
-    const id = 'windowless-model-eee';
+    const id = listCatalogId('eee');
     const res = discoverFromModelList([{ id }]);
     assert.ok(res.registered.includes(id));
     assert.equal(res.contextWindows[id], undefined);
@@ -407,18 +414,12 @@ describe('registerModelCapabilities / clearDynamicCapabilities round-trip', () =
     assert.deepEqual(getModelCapabilities('MY-CUSTOM-MODEL'), caps);
   });
 
-  it('an explicit null override beats the pattern table (forces non-reasoning)', () => {
-    // 'o1-foo' would otherwise classify as a reasoning model via the pattern table.
-    assert.ok(getModelCapabilities('o1-foo'));
-    registerModelCapabilities('o1-foo', null);
+  it('an explicit null registration does not invent a capability', () => {
     assert.equal(getModelCapabilities('o1-foo'), null);
-  });
-
-  it('clearing the registry restores pattern-table classification', () => {
     registerModelCapabilities('o1-foo', null);
     assert.equal(getModelCapabilities('o1-foo'), null);
     clearDynamicCapabilities();
-    assert.ok(getModelCapabilities('o1-foo'));
+    assert.equal(getModelCapabilities('o1-foo'), null);
   });
 
   it('non-string input is rejected by getModelCapabilities', () => {

@@ -7,7 +7,8 @@
  *
  * Run: cd core/core && node --import tsx --test test/model-capabilities-u051.test.ts
  */
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach, before } from 'node:test';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -27,39 +28,38 @@ afterEach(() => {
   delete process.env.SUPERINFERENCE_MAX_CONTEXT_TOKENS;
 });
 
-describe('getContextWindow — exact-match-first + longest-id-first (U051)', () => {
-  it('still resolves the known static-table windows (no regression)', () => {
-    assert.equal(getContextWindow('claude-opus-4'), 200000);
-    assert.equal(getContextWindow('gpt-4o'), 128000);
-    assert.equal(getContextWindow('o1-mini'), 128000);
-    assert.equal(getContextWindow('gpt-4o-2024-08-06'), 128000);
-    assert.equal(getContextWindow('unknown-model-xyz'), 128000);
+describe('getContextWindow — exact id, not a substring (U051)', () => {
+  before(() => {
+    replaceInstalledModelFacts({
+      'claude-opus-4': { contextWindow: 200_000 },
+      'gpt-4o': { contextWindow: 128_000 },
+      'qwen2.5-7b': { contextWindow: 131_072 },
+      'qwen2.5': { contextWindow: 32_768 },
+    });
   });
 
-  it('keeps the 1M-beta uplift for the gated families', () => {
-    assert.equal(getContextWindow('claude-sonnet-4'), 1_000_000);
+  it('resolves an installed window and the default for an unpublished id', () => {
+    assert.equal(getContextWindow('claude-opus-4'), 200_000);
+    assert.equal(getContextWindow('gpt-4o'), 128_000);
+    assert.equal(getContextWindow('gpt-4o-2024-08-06'), 128_000);
+    assert.equal(getContextWindow('unknown-model-xyz'), 128_000);
+    assert.equal(getContextWindow('claude-sonnet-4'), 128_000);
   });
 
-  it('prefers an exact id match over a shorter family substring key', () => {
-    // A runtime-discovered id whose exact length-based ordering could otherwise be
-    // shadowed. 'qwen2.5-7b' (131072) must win over the shorter 'qwen2.5' (32768).
-    assert.equal(getContextWindow('qwen2.5-7b'), 131072);
-    assert.equal(getContextWindow('qwen2.5'), 32768);
+  it('prefers an exact id and does not let a shorter key claim a longer one', () => {
+    assert.equal(getContextWindow('qwen2.5-7b'), 131_072);
+    assert.equal(getContextWindow('qwen2.5'), 32_768);
+    assert.equal(getContextWindow('qwen2.5-7b-extra'), 128_000);
   });
 
-  it('resolves most-specific substring regardless of registration order', () => {
-    // Register a SHORT family key AFTER a longer one so insertion order would,
-    // without longest-first sorting, return the short key for the long id.
+  it('resolves a discovered id exactly and not by substring', () => {
     discoverFromModelList([
       { id: 'acme-7b', max_input_tokens: 40000 },
       { id: 'acme-7b-turbo-20250101', max_input_tokens: 90000 },
     ]);
-    // The full id is an exact match → its own window.
     assert.equal(getContextWindow('acme-7b-turbo-20250101'), 90000);
-    // A longer-than-any-key id falls back to substring; the longest matching key
-    // ('acme-7b-turbo-20250101', 22 chars) wins over 'acme-7b' (7 chars).
-    assert.equal(getContextWindow('vendor/acme-7b-turbo-20250101-preview'), 90000);
-    // A bare short id still resolves to the short key.
+    assert.equal(getContextWindow('vendor/acme-7b-turbo-20250101'), 90000);
+    assert.equal(getContextWindow('vendor/acme-7b-turbo-20250101-preview'), 128_000);
     assert.equal(getContextWindow('acme-7b'), 40000);
   });
 
@@ -91,15 +91,18 @@ describe('THINKING_LEVEL_DESCRIPTIONS / getThinkingLevelDescription (U051)', () 
 });
 
 describe('getModelDeprecationWarning (U051)', () => {
-  it('warns for a deprecated model (substring + dated snapshot + gateway prefix)', () => {
+  it('warns from the published date and successor', () => {
+    replaceInstalledModelFacts({
+      'claude-3-opus': { deprecationDate: '2026-01-05', successor: 'claude-opus-4-6' },
+    });
     const w = getModelDeprecationWarning('claude-3-opus-20240229');
-    assert.ok(w && /Claude 3 Opus/.test(w), w ?? 'expected a warning');
-    assert.ok(/retired on/.test(w!));
-    assert.ok(getModelDeprecationWarning('openrouter/anthropic/claude-3-7-sonnet'));
-    assert.ok(getModelDeprecationWarning('claude-3-5-haiku-latest'));
+    assert.ok(w);
+    assert.match(w!, /retired on 2026-01-05/);
+    assert.match(w!, /claude-opus-4-6/);
+    assert.match(w!, /firstParty/);
   });
 
-  it('returns null for a current model', () => {
+  it('returns null when the catalog has no retirement date', () => {
     assert.equal(getModelDeprecationWarning('claude-opus-4-6'), null);
     assert.equal(getModelDeprecationWarning('gpt-4o'), null);
   });

@@ -21,13 +21,15 @@
 // wiring in provider.ts, sonnet-4-6 + level 'max' sent effort:'max'; after, it
 // sends effort:'high'.
 // ===========================================================================
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
   modelSupportsMaxEffort,
   resolveMaxEffortLevel,
 } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
+import type { ModelCapabilities } from '../src/model-capabilities';
 import { THIRD_PARTY_BASE_URL_ENV } from '../src/model-capabilities-parse-claude-version';
 import { buildThinkingOptions } from '../src/provider';
 
@@ -52,8 +54,28 @@ function anthropicEffort(opts: Record<string, unknown>): unknown {
   return anthropic?.effort;
 }
 
+function effortFact(maxEffort: boolean): { capabilities: ModelCapabilities } {
+  return { capabilities: {
+    reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true,
+    alwaysOnThinking: false, requiresTemperatureOne: true, temperatureMustBeUnset: false,
+    supportsMaxReasoningEffort: maxEffort, maxThinkingBudget: 127_999,
+  } };
+}
+
+before(() => {
+  replaceInstalledModelFacts({
+    'claude-opus-4-6': effortFact(true),
+    'claude-opus-4-7': effortFact(true),
+    'claude-opus-4-8': effortFact(true),
+    'claude-opus-5': effortFact(true),
+    'claude-opus-5-5': effortFact(true),
+    'claude-sonnet-4-6': effortFact(false),
+    'claude-opus-4-5': effortFact(false),
+  });
+});
+
 describe('modelSupportsMaxEffort — per-model max-effort gate (U051)', () => {
-  it('is true for the Opus 4.6+ class (and the 5.x line)', () => {
+  it('is true only when the catalog publishes the flag', () => {
     assert.equal(modelSupportsMaxEffort('claude-opus-4-6'), true);
     assert.equal(modelSupportsMaxEffort('claude-opus-4-6-20251101'), true);
     assert.equal(modelSupportsMaxEffort('claude-opus-4-7'), true);

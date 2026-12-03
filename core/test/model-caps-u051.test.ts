@@ -13,6 +13,7 @@
 // behavior-preserving streamTextImpl injection already present in provider.ts.
 // ===========================================================================
 import { describe, it, afterEach } from 'node:test';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -32,43 +33,27 @@ import type { ProviderConfig, Message, StreamChunk } from '../src/types';
 // ---------------------------------------------------------------------------
 // Opus-family 1M-context beta gating (checkOpus1mAccess parity)
 // ---------------------------------------------------------------------------
-describe('U051: Opus-family 1M-context beta gating', () => {
+describe('U051: a 1M window comes from the installed fact', () => {
   afterEach(() => { delete process.env.SUPERINFERENCE_DISABLE_1M_CONTEXT; });
 
-  it('grants the 1M beta to Opus 5+ (the gated Opus family)', () => {
-    assert.equal(supportsOneMillionContextBeta('claude-opus-5'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-opus-5-5'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-opus-8'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-opus-10'), true);
-    // Gateway/provider prefix is tolerated (unanchored).
-    assert.equal(supportsOneMillionContextBeta('openrouter/anthropic/claude-opus-5-5'), true);
-    assert.equal(supportsOneMillionContextBeta('CLAUDE-OPUS-5'), true);
-  });
-
-  it('still excludes Opus 4 and earlier (conservative)', () => {
+  it('is true only for a published window of at least 1M', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-4-6': { contextWindow: 1_000_000 },
+      'claude-opus-4': { contextWindow: 200_000 },
+    });
+    assert.equal(supportsOneMillionContextBeta('claude-opus-4-6'), true);
+    assert.equal(supportsOneMillionContextBeta('openrouter/anthropic/claude-opus-4-6'), true);
     assert.equal(supportsOneMillionContextBeta('claude-opus-4'), false);
-    assert.equal(supportsOneMillionContextBeta('claude-opus-4-6'), false);
-    assert.equal(supportsOneMillionContextBeta('claude-opus-3'), false);
-    assert.equal(supportsOneMillionContextBeta('claude-3-opus'), false);
+    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4'), false);
+    assert.equal(getContextWindow('claude-opus-4-6'), 1_000_000);
+    assert.equal(getContextWindow('claude-opus-5-8'), 128_000);
   });
 
-  it('keeps the existing Sonnet 4+ gating untouched', () => {
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-5'), true);
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-3'), false);
-  });
-
-  it('honors the operator kill-switch for the Opus family too', () => {
+  it('honors the operator kill-switch without shrinking the published window', () => {
+    replaceInstalledModelFacts({ 'claude-opus-4-6': { contextWindow: 1_000_000 } });
     process.env.SUPERINFERENCE_DISABLE_1M_CONTEXT = '1';
-    assert.equal(supportsOneMillionContextBeta('claude-opus-5'), false);
-  });
-
-  it('getContextWindow grants 1M to an Opus 5+ id not in the static table (via beta)', () => {
-    // claude-opus-5-8 is not an explicit CONTEXT_WINDOWS key; the beta path lifts
-    // it to 1M so compaction timing matches what the endpoint serves.
-    assert.equal(getContextWindow('claude-opus-5-8'), 1_000_000);
-    // Opus 4 stays on its base 200k window (no beta).
-    assert.equal(getContextWindow('claude-opus-4'), 200_000);
+    assert.equal(supportsOneMillionContextBeta('claude-opus-4-6'), false);
+    assert.equal(getContextWindow('claude-opus-4-6'), 1_000_000);
   });
 });
 
@@ -78,26 +63,15 @@ describe('U051: Opus-family 1M-context beta gating', () => {
 describe('U051: getModelMaxOutputTokens — default vs upperLimit ladder', () => {
   afterEach(() => clearDynamicCapabilities());
 
-  it('returns a default BELOW the ceiling for modern families', () => {
-    assert.deepEqual(getModelMaxOutputTokens('claude-opus-4-6'), { default: 64_000, upperLimit: 128_000 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-sonnet-4-6'), { default: 32_000, upperLimit: 128_000 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-opus-4-5'), { default: 32_000, upperLimit: 64_000 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-sonnet-4-5'), { default: 32_000, upperLimit: 64_000 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-haiku-4-5'), { default: 32_000, upperLimit: 64_000 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-opus-4-1'), { default: 32_000, upperLimit: 32_000 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-opus-4'), { default: 32_000, upperLimit: 32_000 });
-  });
-
-  it('places default == ceiling for older single-knob families', () => {
+  it('uses the installed ceiling and keeps the default send at most 32768', () => {
+    replaceInstalledModelFacts({
+      'claude-opus-4-6': { maxOutputTokens: 128_000 },
+      'claude-3-5-sonnet': { maxOutputTokens: 8192 },
+      'claude-sonnet-4': { maxOutputTokens: 64_000 },
+    });
+    assert.deepEqual(getModelMaxOutputTokens('claude-opus-4-6'), { default: 32_768, upperLimit: 128_000 });
+    assert.deepEqual(getModelMaxOutputTokens('claude-opus-4-6-20260101'), { default: 32_768, upperLimit: 128_000 });
     assert.deepEqual(getModelMaxOutputTokens('claude-3-5-sonnet'), { default: 8192, upperLimit: 8192 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-3-opus'), { default: 4096, upperLimit: 4096 });
-    assert.deepEqual(getModelMaxOutputTokens('claude-3-sonnet'), { default: 8192, upperLimit: 8192 });
-  });
-
-  it('respects ladder ordering: opus-4-6 is not shadowed by opus-4; sonnet-4-6 not by sonnet-4', () => {
-    assert.equal(getModelMaxOutputTokens('claude-opus-4-6-20260101').upperLimit, 128_000);
-    assert.equal(getModelMaxOutputTokens('claude-sonnet-4-6-20260101').upperLimit, 128_000);
-    // A dated sonnet-4 snapshot still resolves to the sonnet-4 (not sonnet-4-6) branch.
     assert.equal(getModelMaxOutputTokens('claude-sonnet-4-20250514').upperLimit, 64_000);
   });
 
@@ -127,26 +101,26 @@ describe('U051: getModelMaxOutputTokens — default vs upperLimit ladder', () =>
     assert.deepEqual(getModelMaxOutputTokens('vllm-served'), { default: 20_000, upperLimit: 20_000 });
   });
 
-  it('ignores a tiny capability cap (<4096) for the pair (Claude >=4096 guard)', () => {
+  it('honors a small registered cap', () => {
     registerModelCapabilities('tiny-cap', {
       reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
       requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
       maxOutputTokens: 2_000,
     });
-    assert.deepEqual(getModelMaxOutputTokens('tiny-cap'), {
-      default: DEFAULT_MAX_OUTPUT_TOKENS,
-      upperLimit: MAX_OUTPUT_TOKENS_UPPER_LIMIT,
-    });
+    assert.deepEqual(getModelMaxOutputTokens('tiny-cap'), { default: 2_000, upperLimit: 2_000 });
   });
 });
 
 describe('U051: getMaxOutputTokens (ceiling) stays consistent with the ladder', () => {
   afterEach(() => clearDynamicCapabilities());
 
-  it('returns the upperLimit for known families, undefined for unknown', () => {
+  it('returns the installed ceiling and undefined when nothing is published', () => {
+    replaceInstalledModelFacts({
+      'claude-3-5-sonnet': { maxOutputTokens: 8192 },
+      'claude-opus-4-6': { maxOutputTokens: 128_000 },
+    });
     assert.equal(getMaxOutputTokens('claude-3-5-sonnet'), 8192);
     assert.equal(getMaxOutputTokens('claude-opus-4-6'), 128_000);
-    assert.equal(getMaxOutputTokens('claude-sonnet-4-5'), 64_000);
     assert.equal(getMaxOutputTokens('some-unknown-model'), undefined);
     assert.equal(getMaxOutputTokens(''), undefined);
   });
@@ -173,14 +147,14 @@ describe('U051: streamChatCompletion uses the model DEFAULT budget when maxToken
     return captured;
   }
 
-  it('sends opus-4-6 its 64k default (not the flat global constant)', async () => {
-    // opus-4-6: default 64k, 200k window -> fits -> 64000.
-    // Before the default-knob wiring this was DEFAULT_MAX_OUTPUT_TOKENS (32768).
+  it('sends the global default when the catalog ceiling is higher', async () => {
+    replaceInstalledModelFacts({ 'claude-opus-4-6': { maxOutputTokens: 128_000, contextWindow: 200_000 } });
     const got = await captureMaxOutput('claude-opus-4-6');
-    assert.equal(got, 64_000);
+    assert.equal(got, DEFAULT_MAX_OUTPUT_TOKENS);
   });
 
-  it('sends claude-3-5-sonnet its 8192 ceiling as the default budget', async () => {
+  it('sends a published ceiling when it is below the global default', async () => {
+    replaceInstalledModelFacts({ 'claude-3-5-sonnet': { maxOutputTokens: 8192, contextWindow: 200_000 } });
     const got = await captureMaxOutput('claude-3-5-sonnet');
     assert.equal(got, 8192);
   });

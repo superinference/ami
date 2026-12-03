@@ -14,19 +14,13 @@ import {
 // test files leave uncovered (branch% 97.78). Each asserts the REAL behaviour
 // of the uncovered path, not merely that the function can be called.
 
-describe('getContextWindow: 1M marker on an id absent from the table', () => {
-  // Covers the FINAL return's `oneMillion === true` arm (line 110): no table
-  // key matches the id, yet the [-_]1m beta marker is present, so the window
-  // must widen to 1M rather than fall back to the 128k default. The existing
-  // 1m tests all use ids that DO match a table key (the line-108 arm), leaving
-  // this no-match arm uncovered.
-  it('widens an unknown model with a -1m suffix to the 1M window', () => {
-    // "zzz-custom-1m" contains no CONTEXT_WINDOWS key substring.
-    assert.equal(getContextWindow('zzz-custom-1m'), 1_000_000);
+describe('getContextWindow: a 1M marker does not invent a window', () => {
+  it('keeps the default for an unknown model with a -1m suffix', () => {
+    assert.equal(getContextWindow('zzz-custom-1m'), DEFAULT_CONTEXT_WINDOW);
   });
 
-  it('widens an unknown model with a [1m] marker to the 1M window', () => {
-    assert.equal(getContextWindow('wholly-unknown[1m]'), 1_000_000);
+  it('strips a [1m] marker and still uses the default when unpublished', () => {
+    assert.equal(getContextWindow('wholly-unknown[1m]'), DEFAULT_CONTEXT_WINDOW);
   });
 
   it('still returns the default for an unknown model without the marker', () => {
@@ -43,16 +37,11 @@ describe('parseGptMajorVersion via discoverFromModelList', () => {
   beforeEach(() => clearDynamicCapabilities());
   after(() => clearDynamicCapabilities());
 
-  it('all-digits-after-prefix id (digitEnd === -1) classifies as reasoning', () => {
-    // afterPrefix "7" has no non-digit char -> search(/\D/) === -1 -> the
-    // `? afterPrefix` arm is taken, majorStr = "7", major 7 >= 5 -> reasoning.
+  it('does not invent reasoning for an id that only appeared in /models', () => {
     const result = discoverFromModelList([{ id: 'gpt-7' }]);
     assert.ok(result.registered.includes('gpt-7'));
-    const caps = getModelCapabilities('gpt-7');
-    assert.ok(caps, 'gpt-7 should classify as a known capability set');
-    assert.equal(caps?.reasoning, true);
-    assert.equal(caps?.temperatureMustBeUnset, true);
-    assert.equal(isReasoningModel('gpt-7'), true);
+    assert.equal(getModelCapabilities('gpt-7'), null);
+    assert.equal(isReasoningModel('gpt-7'), false);
   });
 
   it('non-digit-first gpt id (empty majorStr) classifies as null', () => {
@@ -75,8 +64,8 @@ describe('requiresResponsesAPI: gpt id without a leading version number', () => 
     assert.equal(requiresResponsesAPI('gpt-oss'), false);
   });
 
-  it('contrast: a >= 5.6 version still requires the responses API', () => {
-    assert.equal(requiresResponsesAPI('gpt-5.6-luna'), true);
+  it('does not require the responses API from a version number alone', () => {
+    assert.equal(requiresResponsesAPI('gpt-5.6-luna'), false);
   });
 
   it('contrast: a < 5.6 version does not require the responses API', () => {

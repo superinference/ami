@@ -2,7 +2,7 @@ import * as https from 'https';
 import * as http from 'http';
 import { URL } from 'url';
 import type { ProviderConfig } from './types';
-import { MODEL_PREFERENCE } from './model-preference';
+import { catalogModelsForDetectedProvider } from './model-facts';
 import {
   discoverFromModelList,
   modelCapabilitiesCacheDir,
@@ -18,7 +18,8 @@ import { isEssentialTrafficOnly } from './analytics';
 import { log } from './logger';
 import './config';
 import { parseRetryAfterHeader } from './rate-limit-parser';
-import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, customModelIds, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, providerKeyHint, sanitizeHeaderValue, staticModelList, suggestDeprecatedReplacement } from './model-registry-detect-provider';
+import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, providerKeyHint, sanitizeHeaderValue, staticModelList, suggestDeprecatedReplacement } from './model-registry-detect-provider';
+import { installedCatalogModelIds, isCatalogListedModel } from './model-facts';
 import type { ModelInfo, ProviderConnectivityResult, ValidateModelResult } from './model-registry-detect-provider';
 import { buildModelStrings, modelMatchesVersionPrefix, modelStringsInitHooks, modelStringsSignature, rankClosestMatches, resolveModelAlias, suggestFamilyVersionFallback } from './model-registry-model-env-toggles';
 import type { ProviderModelString } from './model-registry-model-env-toggles';
@@ -162,45 +163,11 @@ async function httpGetJSONRetrying(
   throw lastErr;
 }
 
-export async function listModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]> {
+export async function listModels(config: ProviderConfig, _signal?: AbortSignal): Promise<ModelInfo[]> {
   const provider = detectProvider(config);
-
-  // Warm the in-memory context-window / output-cap tables from the persisted
-  // capability cache (opt-in via SUPERINFERENCE_MODEL_CACHE_DIR) so even a cold
-  // start — or a run whose live /models fetch is skipped/fails below — is sized
-  // from the last-known advertised windows. A successful live discovery still wins.
-  const cacheDir = modelCapabilitiesCacheDir();
-  if (cacheDir) warmModelCapabilitiesFromCache(cacheDir);
-
-  // Providers with known static model lists (no API listing endpoint)
-  if (STATIC_MODEL_PROVIDERS.has(provider)) {
-    // Bedrock: await the model-string init barrier so the region/profile-correct
-    // strings are resolved before the option list is built/returned, instead of
-    // interim defaults (parity: the reference's ensureModelStringsInitialized before
-    // generating model options). A no-op await for every other static provider.
-    if (toApiProviderClass(provider) === 'bedrock') await ensureModelStringsInitialized(config);
-    return staticModelList(provider);
-  }
-
-  // Respect the essential-traffic-only privacy opt-out: a live model-list
-  // discovery request is nonessential background traffic, so fall back to the
-  // built-in static list instead of reaching the network. Mirrors the reference's
-  // modelCapabilities honoring *_DISABLE_NONESSENTIAL_TRAFFIC before discovery.
-  if (isEssentialTrafficOnly()) {
-    log('modelCapabilities', '[modelCapabilities] model-list discovery skipped (essential-traffic-only)');
-    return staticModelList(provider);
-  }
-
-  try {
-    // Coalesced: concurrent callers for the same endpoint share one /models walk.
-    return await fetchProviderModels(provider, config, signal);
-  } catch (err) {
-    // Fallback to static list if API call fails
-    log('modelCapabilities', `[modelCapabilities] fetch failed: ${diagnoseModelDiscovery(err, provider)}`);
-    const models = MODEL_PREFERENCE[provider] || [];
-    if (models.length > 0) return models.map(id => ({ id, name: id }));
-    return [];
-  }
+  if (toApiProviderClass(provider) === 'bedrock') await ensureModelStringsInitialized(config);
+  const ids = catalogModelsForDetectedProvider(provider);
+  return ids.map(id => ({ id, name: id }));
 }
 
 /**
@@ -211,48 +178,15 @@ export async function listModels(config: ProviderConfig, signal?: AbortSignal): 
  */
 export async function listModelsDiagnostic(
   config: ProviderConfig,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
 ): Promise<{ models: ModelInfo[]; diagnostic: string | null }> {
   const provider = detectProvider(config);
-
-  if (STATIC_MODEL_PROVIDERS.has(provider)) {
-    // Bedrock: ensure region/profile-correct model strings are resolved before the
-    // option list is built (parity: the reference's ensureModelStringsInitialized).
-    if (toApiProviderClass(provider) === 'bedrock') await ensureModelStringsInitialized(config);
-    const models = staticModelList(provider);
-    return {
-      models,
-      diagnostic: models.length > 0 ? null : `No built-in model list for ${provider}.`,
-    };
-  }
-
-  // Essential-traffic-only opt-out: skip the live discovery request (nonessential
-  // background traffic) and surface the built-in static list, with a diagnostic
-  // naming the knob to unset when no offline list exists for the provider.
-  if (isEssentialTrafficOnly()) {
-    const models = staticModelList(provider);
-    return {
-      models,
-      diagnostic: models.length > 0
-        ? null
-        : `Model-list discovery skipped for ${provider}: nonessential network traffic is disabled. Unset SUPERINFERENCE_DISABLE_NONESSENTIAL_TRAFFIC to enable live discovery.`,
-    };
-  }
-
-  try {
-    // Coalesced: concurrent callers for the same endpoint share one /models walk.
-    const models = await fetchProviderModels(provider, config, signal);
-    return {
-      models,
-      diagnostic: models.length > 0
-        ? null
-        : `${provider} returned an empty model list. Verify ${providerKeyHint(provider)} has model-list access.`,
-    };
-  } catch (err) {
-    const diagnostic = diagnoseModelDiscovery(err, provider);
-    log('modelCapabilities', `[modelCapabilities] fetch failed: ${diagnostic}`);
-    return { models: [], diagnostic };
-  }
+  if (toApiProviderClass(provider) === 'bedrock') await ensureModelStringsInitialized(config);
+  const models = await listModels(config);
+  return {
+    models,
+    diagnostic: models.length > 0 ? null : 'No catalog models are published for this provider.',
+  };
 }
 
 async function listOpenAIModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]> {
@@ -465,91 +399,29 @@ export function getBuiltinModelStrings(config: ProviderConfig): ProviderModelStr
 export async function validateModel(
   config: ProviderConfig,
   modelId: string,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
 ): Promise<ValidateModelResult> {
-  // Normalize the argument up front so leading/trailing whitespace does not
-  // silently defeat exact matching, and an empty/whitespace id gets a clear,
-  // self-contained error rather than falling through to the substring branch
-  // (where `id.includes('')` is always true and every model "matches").
+  void config;
   const normalized = (modelId ?? '').trim();
+  const available = installedCatalogModelIds();
   if (normalized === '') {
-    return { valid: false, available: [], reason: 'Model name cannot be empty', errorKind: 'none' };
+    return { valid: false, available, reason: 'Model name cannot be empty', errorKind: 'none' };
   }
 
-  // A recognized short alias (opus/sonnet/haiku/best/opusplan/[1m]) resolves to
-  // its canonical family id, so the rest of this function matches/suggests as if
-  // the user had typed that id. AMI resolves the alias to a concrete id rather
-  // than blindly accepting the bare alias (the reference passes it through verbatim),
-  // because AMI's providers require a concrete model id — resolving here avoids
-  // validating-then-persisting an unusable bare alias like "opus".
   const effective = resolveModelAlias(normalized) ?? normalized;
 
-  // A user-declared trusted id is accepted without any provider round-trip.
-  if (customModelIds().some(c => c.toLowerCase() === effective.toLowerCase())) {
-    return { valid: true, available: [], errorKind: 'none' };
+  if (!isCatalogListedModel(effective)) {
+    return {
+      valid: false,
+      available,
+      reason: `Model "${effective}" is not in the published catalog.`,
+      errorKind: 'none',
+    };
   }
 
   const cacheKey = `${detectProvider(config)}:::${config.baseUrl ?? ''}:::${effective}`;
-  if (validModelCache.has(cacheKey)) return { valid: true, available: [] };
-
-  const { models, diagnostic } = await listModelsDiagnostic(config, signal);
-
-  if (models.length === 0) {
-    const errorKind = classifyDiscoveryDiagnostic(diagnostic);
-    // Authentication failure is definitive — the model cannot be used with these
-    // credentials, so do NOT fail open. A transient network/API error is soft:
-    // keep valid=true so a blip doesn't block a switch, but surface the reason.
-    if (errorKind === 'auth') {
-      return { valid: false, available: [], reason: diagnostic ?? undefined, errorKind };
-    }
-    return { valid: true, available: [], reason: diagnostic ?? undefined, errorKind };
-  }
-
-  const ids = models.map(m => m.id);
-  // Exact match first, then a case-insensitive exact match (providers differ in
-  // id casing), before falling back to substring matching.
-  const exact = ids.find(id => id === effective)
-    ?? ids.find(id => id.toLowerCase() === effective.toLowerCase());
-  if (exact) {
-    validModelCache.add(cacheKey);
-    return { valid: true, available: ids, errorKind: 'none' };
-  }
-
-  // Suggestion ranking: prefer a SEGMENT-BOUNDARY version-prefix match so a
-  // precise request ("claude-opus-4-5") resolves to the dated build
-  // ("claude-opus-4-5-20251101") and never a sibling ("claude-opus-4-50-preview").
-  // Only when no boundary match exists do we fall back to the looser substring
-  // "did you mean" (e.g. "gpt-4" → "gpt-4o"), then to a deprecated/renamed-id
-  // replacement for ids with no overlap with any live model at all.
-  const boundary = ids.filter(id =>
-    modelMatchesVersionPrefix(id, effective) || modelMatchesVersionPrefix(effective, id),
-  );
-  const partial = boundary.length > 0
-    ? boundary
-    : ids.filter(id => id.includes(effective) || effective.includes(id));
-  // FUNCTIONAL (additive): within the chosen match tier, rank the candidates so the
-  // CLOSEST id wins instead of the provider's arbitrary list order (the old
-  // `partial[0]`). "Closest" = smallest length delta from the requested id (the
-  // tightest super/substring), tie-broken by shorter id then lexicographically for
-  // determinism. So `gpt-4` against `[gpt-4o, gpt-4o-mini]` suggests `gpt-4o`, not
-  // whichever the endpoint happened to return first.
-  const ranked = rankClosestMatches(partial, effective);
-  // Ranking of the "did you mean" suggestion when there is no match:
-  //  1. a boundary/substring partial (handled above),
-  //  2. a RETIRED-id successor (suggestDeprecatedReplacement maps old → new),
-  //  3. a too-new family id stepped DOWN to the prior generation the endpoint is
-  //     likelier to carry (suggestFamilyVersionFallback — parity with the reference's
-  //     get3PModelFallbackSuggestion for third-party/self-hosted providers). This
-  //     step-down is INTENTIONALLY third-party-only (mirrors get3PModelFallbackSuggestion,
-  //     which self-gates on isFirstPartyProvider): on a first-party endpoint a
-  //     too-new id has no "prior generation the gateway likely carries" rationale,
-  //     so we leave the suggestion undefined rather than nudge a downgrade.
-  const suggestion = ranked.length > 0
-    ? ranked[0]
-    : (suggestDeprecatedReplacement(effective, ids)
-        ?? (isFirstPartyProvider() ? undefined : suggestFamilyVersionFallback(effective, ids)));
-
-  return { valid: false, available: ids, suggestion, errorKind: 'none' };
+  validModelCache.add(cacheKey);
+  return { valid: true, available, errorKind: 'none' };
 }
 
 /**

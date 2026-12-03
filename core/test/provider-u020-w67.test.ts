@@ -21,7 +21,8 @@
 // ESM-coverage-safe: no source-text assertions; env is snapshotted + restored
 // per test; the only injected dependency is the streamText seam.
 // ===========================================================================
-import { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, before, beforeEach, afterEach } from 'node:test';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -90,7 +91,23 @@ async function drain(gen: AsyncGenerator<StreamChunk>): Promise<StreamChunk[]> {
 
 // ---------------------------------------------------------------------------
 describe('modelSupportsStructuredOutputs', () => {
-  it('accepts Opus 4.1+ and Sonnet/Haiku 4.5+', () => {
+  before(() => {
+    const on = { capabilities: {
+      reasoning: true, defaultThinkingLevel: 'medium' as const, supportsAdaptiveThinking: false,
+      requiresTemperatureOne: true, temperatureMustBeUnset: false, maxThinkingBudget: 0,
+      supportsStructuredOutput: true,
+    } };
+    replaceInstalledModelFacts({
+      'claude-sonnet-4-5': on,
+      'claude-sonnet-4-6': on,
+      'claude-haiku-4-5': on,
+      'claude-opus-4-1': on,
+      'claude-opus-4-5': on,
+      'claude-opus-4-6': on,
+    });
+  });
+
+  it('follows the published structured-output flag', () => {
     for (const m of [
       'claude-sonnet-4-5', 'claude-sonnet-4-6', 'claude-sonnet-4-5-20251101',
       'claude-haiku-4-5', 'claude-opus-4-1', 'claude-opus-4-5', 'claude-opus-4-6',

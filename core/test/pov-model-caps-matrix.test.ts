@@ -2,13 +2,11 @@ import { describe, it, before, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
-  getModelCapabilities,
-  parseClaudeVersion,
-  claudeReasoningCapabilities,
   clearDynamicCapabilities,
-  getModelMaxOutputTokens,
   type ThinkingLevel,
 } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
+import type { ModelCapabilities } from '../src/model-capabilities';
 import { buildThinkingOptions } from '../src/provider';
 
 // ---------------------------------------------------------------------------
@@ -22,11 +20,6 @@ import { buildThinkingOptions } from '../src/provider';
 // expectation from that first-principles rule, never guess, and drive the real
 // functions on a big model-id matrix.
 // ---------------------------------------------------------------------------
-
-/** First-principles classifier — the spec, not the implementation. */
-function expectAdaptive(major: number, minor: number): boolean {
-  return major >= 5 || (major === 4 && minor >= 6);
-}
 
 // The dynamic capability registry is a module-global Map consulted FIRST by
 // getModelCapabilities. Nothing registers it in this suite, but clear it so a
@@ -45,155 +38,27 @@ function anthropicThinking(modelId: string, thinking = THINK_HIGH): Record<strin
   return opts.providerOptions?.anthropic;
 }
 
-describe('pov-model-caps-matrix: parseClaudeVersion family/major/minor + date safety', () => {
-  const cases: Array<[string, { family: string; major: number; minor: number } | null]> = [
-    ['claude-opus-4', { family: 'opus', major: 4, minor: 0 }],
-    ['claude-opus-4-1', { family: 'opus', major: 4, minor: 1 }],
-    ['claude-opus-4-5', { family: 'opus', major: 4, minor: 5 }],
-    ['claude-opus-4-6', { family: 'opus', major: 4, minor: 6 }],
-    ['claude-opus-4-7', { family: 'opus', major: 4, minor: 7 }],
-    ['claude-opus-4-8', { family: 'opus', major: 4, minor: 8 }],
-    ['claude-sonnet-4', { family: 'sonnet', major: 4, minor: 0 }],
-    ['claude-sonnet-4-5', { family: 'sonnet', major: 4, minor: 5 }],
-    ['claude-sonnet-4-6', { family: 'sonnet', major: 4, minor: 6 }],
-    ['claude-opus-5', { family: 'opus', major: 5, minor: 0 }],
-    ['claude-opus-5-5', { family: 'opus', major: 5, minor: 5 }],
-    ['claude-sonnet-5', { family: 'sonnet', major: 5, minor: 0 }],
-    ['claude-sonnet-5-5', { family: 'sonnet', major: 5, minor: 5 }],
-    ['claude-fable-5-2', { family: 'fable', major: 5, minor: 2 }],
-    ['claude-haiku-4-5', { family: 'haiku', major: 4, minor: 5 }],
-    // Dated snapshots — the 8-digit date segment must NOT be read as the minor.
-    ['claude-sonnet-4-5-20251022', { family: 'sonnet', major: 4, minor: 5 }],
-    ['claude-sonnet-4-20250514', { family: 'sonnet', major: 4, minor: 0 }],
-    ['claude-opus-4-6-20260101', { family: 'opus', major: 4, minor: 6 }],
-    // @-dated snapshot form: the '5@20251022' segment is not a bare 1-2 digit
-    // run, so the minor is NOT parsed from it (falls back to 0). Date-safe, and
-    // we never misread the date as a huge minor.
-    ['claude-sonnet-4-5@20251022', { family: 'sonnet', major: 4, minor: 0 }],
-    // Provider/gateway-prefixed — the match is unanchored.
-    ['openrouter/anthropic/claude-sonnet-4-5', { family: 'sonnet', major: 4, minor: 5 }],
-    ['openrouter/anthropic/claude-sonnet-4-6', { family: 'sonnet', major: 4, minor: 6 }],
-    ['vertex/claude-opus-5-5', { family: 'opus', major: 5, minor: 5 }],
-    // Non-claude → null.
-    ['gpt-4o', null],
-    ['gemini-2.5-pro', null],
-    ['o3', null],
-    ['', null],
-  ];
 
-  for (const [id, expected] of cases) {
-    it(`parses ${JSON.stringify(id)}`, () => {
-      assert.deepEqual(parseClaudeVersion(id), expected);
-    });
-  }
-
-  it('non-string input is null (no throw)', () => {
-    assert.equal(parseClaudeVersion(undefined as unknown as string), null);
-    assert.equal(parseClaudeVersion(null as unknown as string), null);
-    assert.equal(parseClaudeVersion(42 as unknown as string), null);
-  });
-
-  it('a date segment is NEVER read as the minor version (Vertex regression guard)', () => {
-    // The exact bug class: an 8-digit date looks like a huge minor. Assert the
-    // minor stays the bare major (0) and never becomes the date.
-    const v = parseClaudeVersion('claude-sonnet-4-20250514');
-    assert.ok(v);
-    assert.equal(v!.minor, 0);
-    assert.notEqual(v!.minor, 20250514);
-    // And the dated 4-5 snapshot keeps minor 5, not the date.
-    const v2 = parseClaudeVersion('claude-sonnet-4-5-20251022');
-    assert.equal(v2!.minor, 5);
-  });
-});
-
-describe('pov-model-caps-matrix: adaptive classification (major>=5 OR (major==4 && minor>=6))', () => {
-  // Opus/Sonnet reasoning models — each classified against the first-principles rule.
-  const reasoning: Array<[string, number, number]> = [
-    ['claude-opus-4', 4, 0],
-    ['claude-opus-4-1', 4, 1],
-    ['claude-opus-4-5', 4, 5],
-    ['claude-opus-4-6', 4, 6],
-    ['claude-opus-4-7', 4, 7],
-    ['claude-opus-4-8', 4, 8],
-    ['claude-sonnet-4', 4, 0],
-    ['claude-sonnet-4-5', 4, 5],
-    ['claude-sonnet-4-6', 4, 6],
-    ['claude-opus-5', 5, 0],
-    ['claude-opus-5-5', 5, 5],
-    ['claude-sonnet-5', 5, 0],
-    ['claude-sonnet-5-5', 5, 5],
-    ['claude-sonnet-4-5-20251022', 4, 5],
-    ['claude-sonnet-4-20250514', 4, 0],
-    ['openrouter/anthropic/claude-sonnet-4-5', 4, 5],
-    ['openrouter/anthropic/claude-sonnet-4-6', 4, 6],
-  ];
-
-  for (const [id, major, minor] of reasoning) {
-    const want = expectAdaptive(major, minor);
-    it(`${id} → supportsAdaptiveThinking === ${want}`, () => {
-      const caps = claudeReasoningCapabilities(id);
-      assert.ok(caps, `expected reasoning caps for ${id}`);
-      assert.equal(caps!.reasoning, true);
-      assert.equal(caps!.supportsAdaptiveThinking, want);
-      assert.equal(caps!.requiresTemperatureOne, true);
-      assert.equal(caps!.defaultThinkingLevel, 'medium');
-      // Thinking budget is tied to the model's real output ceiling (upperLimit - 1,
-      // parity with the reference's getMaxThinkingTokensForModel) rather than a flat 128k.
-      assert.equal(caps!.maxThinkingBudget, getModelMaxOutputTokens(id).upperLimit - 1);
-      // getModelCapabilities must agree with claudeReasoningCapabilities.
-      const viaGet = getModelCapabilities(id);
-      assert.deepEqual(viaGet, caps);
-    });
-  }
-
-  it('Vertex sonnet-4-5 (bare + dated + prefixed) is NEVER adaptive — the adaptive-400 guard', () => {
-    for (const id of [
-      'claude-sonnet-4-5',
-      'claude-sonnet-4-5-20251022',
-      'openrouter/anthropic/claude-sonnet-4-5',
-      'claude-opus-4-5',
-      'claude-opus-4',
-      'claude-sonnet-4',
-    ]) {
-      assert.equal(
-        claudeReasoningCapabilities(id)!.supportsAdaptiveThinking,
-        false,
-        `${id} must stay legacy (adaptive would 400)`,
-      );
-    }
-  });
-
-  it('non-reasoning Claude families (haiku, fable) return null caps', () => {
-    for (const id of ['claude-haiku-4-5', 'claude-haiku-3-5', 'claude-fable-5-2', 'claude-mythos-6']) {
-      assert.equal(claudeReasoningCapabilities(id), null, `${id} should be non-reasoning`);
-      assert.equal(getModelCapabilities(id), null, `${id} should be non-reasoning via getModelCapabilities`);
-    }
-  });
-
-  it('non-claude ids return null from claudeReasoningCapabilities', () => {
-    for (const id of ['gpt-4o', 'gemini-2.5-pro', 'o3', '']) {
-      assert.equal(claudeReasoningCapabilities(id), null);
-    }
-  });
-});
-
-describe('pov-model-caps-matrix: property sweep over major/minor', () => {
-  it('every opus/sonnet major 3..7 × minor 0..9 obeys the adaptive rule', () => {
-    for (const family of ['opus', 'sonnet']) {
-      for (let major = 3; major <= 7; major++) {
-        for (let minor = 0; minor <= 9; minor++) {
-          const id = `claude-${family}-${major}-${minor}`;
-          const caps = claudeReasoningCapabilities(id);
-          assert.ok(caps, `expected caps for ${id}`);
-          assert.equal(
-            caps!.supportsAdaptiveThinking,
-            expectAdaptive(major, minor),
-            `${id} adaptive mismatch`,
-          );
-        }
-      }
-    }
-  });
+function fact(adaptive: boolean, always = false): { capabilities: ModelCapabilities } {
+  return { capabilities: {
+    reasoning: true,
+    defaultThinkingLevel: 'medium',
+    supportsAdaptiveThinking: adaptive,
+    alwaysOnThinking: always,
+    requiresTemperatureOne: true,
+    temperatureMustBeUnset: false,
+    supportsMaxReasoningEffort: adaptive,
+    maxThinkingBudget: adaptive ? 127_999 : 128_000,
+  } };
+}
+const ADAPTIVE = ['claude-opus-4-6','claude-opus-4-7','claude-opus-4-8','claude-sonnet-4-6','claude-opus-5','claude-opus-5-5','claude-sonnet-5','claude-sonnet-5-5'];
+const ALWAYS = new Set(['claude-opus-5', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+const LEGACY = ['claude-opus-4','claude-opus-4-1','claude-opus-4-5','claude-sonnet-4','claude-sonnet-4-5','claude-sonnet-4-5-20251022','claude-sonnet-4-20250514'];
+before(() => {
+  const facts: Record<string, { capabilities: ModelCapabilities }> = {};
+  for (const id of ADAPTIVE) facts[id] = fact(true, ALWAYS.has(id));
+  for (const id of LEGACY) facts[id] = fact(false);
+  replaceInstalledModelFacts(facts);
 });
 
 describe('pov-model-caps-matrix: buildThinkingOptions emits the correct shape', () => {

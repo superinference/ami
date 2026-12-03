@@ -1,35 +1,38 @@
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, afterEach, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
   is1mContextDisabled,
   supportsOneMillionContextBeta,
   getContextWindow,
 } from '../src/model-capabilities';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 
 describe('1M-context kill-switch', () => {
+  before(() => {
+    replaceInstalledModelFacts({ 'claude-sonnet-4-6': { contextWindow: 1_000_000 } });
+  });
   afterEach(() => { delete process.env.SUPERINFERENCE_DISABLE_1M_CONTEXT; });
 
-  it('is off by default', () => {
+  it('is off by default and follows the published window', () => {
     assert.equal(is1mContextDisabled(), false);
-    assert.equal(supportsOneMillionContextBeta('claude-sonnet-5'), true);
-    assert.equal(getContextWindow('claude-sonnet-5'), 1_000_000);
+    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4-6'), true);
+    assert.equal(getContextWindow('claude-sonnet-4-6'), 1_000_000);
+    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4'), false);
   });
 
   for (const val of ['1', 'true', 'yes', 'TRUE']) {
     it(`honors SUPERINFERENCE_DISABLE_1M_CONTEXT=${val}`, () => {
       process.env.SUPERINFERENCE_DISABLE_1M_CONTEXT = val;
       assert.equal(is1mContextDisabled(), true);
-      // Beta-eligible model no longer advertises the 1M window...
-      assert.equal(supportsOneMillionContextBeta('claude-sonnet-5'), false);
-      // ...and its local budget falls back to the 200k table key.
-      assert.equal(getContextWindow('claude-sonnet-4'), 200000);
+      assert.equal(supportsOneMillionContextBeta('claude-sonnet-4-6'), false);
+      assert.equal(getContextWindow('claude-sonnet-4-6'), 1_000_000);
     });
   }
 
-  it('ignores an explicit [1m] id marker when disabled', () => {
+  it('does not invent a window from a [1m] marker when the switch is on', () => {
     process.env.SUPERINFERENCE_DISABLE_1M_CONTEXT = '1';
-    // claude-sonnet-4[1m] would otherwise be forced to 1M by the marker.
-    assert.equal(getContextWindow('claude-sonnet-4[1m]'), 200000);
+    assert.equal(getContextWindow('claude-sonnet-4[1m]'), 128_000);
+    assert.equal(supportsOneMillionContextBeta('claude-sonnet-4-6'), false);
   });
 
   it('treats an empty / falsey value as not-disabled', () => {
