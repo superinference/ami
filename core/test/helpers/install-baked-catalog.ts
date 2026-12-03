@@ -1,8 +1,8 @@
 /**
  * Loads catalog JSON into the installed-fact registry for core tests.
- * Resolution order: AMI_COMMON_DATA_DIR → ui monorepo common/data →
- * test/catalog-data (committed mirror of common/data for public ami CI).
- * Does not import common/src (layer rule).
+ * Uses AMI_COMMON_DATA_DIR when set (optional local override), else the
+ * committed mirror at test/catalog-data. Core never walks parent dirs or
+ * other repos. Does not import common/src (layer rule).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,26 +18,18 @@ import {
 
 const MARKER = 'model_prices_and_context_window.json';
 
-/** Catalog JSON for core tests (ami CI, monorepo, or AMI_COMMON_DATA_DIR). */
+/** Self-contained catalog dir for core tests (see test/catalog-data/). */
 export function resolveCoreTestCatalogDataDir(): string {
   const fromEnv = process.env.AMI_COMMON_DATA_DIR?.trim();
   if (fromEnv && existsSync(join(fromEnv, MARKER))) {
     return fromEnv;
   }
-  const helperDir = dirname(fileURLToPath(import.meta.url));
-  const bundled = join(helperDir, '../catalog-data');
-  if (existsSync(join(bundled, MARKER))) {
-    return bundled;
-  }
-  let dir = helperDir;
-  for (let i = 0; i < 10; i++) {
-    const candidate = join(dir, 'common', 'data');
-    if (existsSync(join(candidate, MARKER))) {
-      return candidate;
-    }
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
+  const bundled = join(dirname(fileURLToPath(import.meta.url)), '../catalog-data');
+  if (!existsSync(join(bundled, MARKER))) {
+    throw new Error(
+      `Core test catalog missing at ${bundled} (${MARKER}). ` +
+        'Refresh test/catalog-data from the ui repo (scripts/sync-core-test-catalog.mjs).',
+    );
   }
   return bundled;
 }

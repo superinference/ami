@@ -1,11 +1,11 @@
 # Core test catalog mirror
 
-LiteLLM-shaped JSON committed so **public** `superinference/ami` CI can preload the same catalog as the ui monorepo (`common/data`). Not a second source of truth — refresh from ui:
+Committed LiteLLM-shaped JSON so **public** `superinference/ami` CI and standalone checkouts run the full core test suite without any parent-repo layout.
+
+Regenerate from the **ui** monorepo (not from ami):
 
 ```bash
-# from repo root (ui monorepo)
-node scripts/update-model-catalog.mjs   # if catalog changed
-node core/core/scripts/sync-test-catalog-data.mjs
+node scripts/sync-core-test-catalog.mjs
 ```
 
-Then commit the updated files under this directory in the ami submodule.
+Commit the updated files here in the ami submodule after `common/data` changes.
