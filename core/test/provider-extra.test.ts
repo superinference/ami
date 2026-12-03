@@ -521,9 +521,10 @@ describe('streamChatCompletionWithRetry — pre-aborted signal', () => {
 describe('catalog default models', () => {
   before(() => installBakedCatalogForCoreTests());
   it('has entries for major providers', () => {
-    for (const slug of ['openai', 'anthropic', 'google', 'groq', 'deepseek']) {
+    for (const slug of ['openai', 'anthropic', 'google', 'deepseek', 'xai']) {
       assert.ok(catalogModelsForDetectedProvider(slug).length > 0, slug);
     }
+    assert.equal(catalogModelsForDetectedProvider('groq').length, 0, 'groq bridge exists but catalog has no groq rows yet');
   });
 });
 
@@ -770,14 +771,24 @@ describe('inferProviderFromEnv — with env vars', () => {
 import { resolveAvailableModel } from '../src/provider';
 
 describe('resolveAvailableModel', () => {
-  it('returns null for provider with invalid API key', async () => {
+  before(() => installBakedCatalogForCoreTests());
+
+  it('returns the first catalog id (api key is not consulted)', async () => {
+    const expected = catalogModelsForDetectedProvider('openai')[0];
+    assert.ok(expected);
     const result = await resolveAvailableModel('openai', 'invalid-key-for-testing');
+    assert.equal(result, expected);
+  });
+
+  it('returns null when the provider bridge has no catalog rows', async () => {
+    const result = await resolveAvailableModel('groq', 'fake-key');
     assert.equal(result, null);
   });
 
-  it('returns null for unknown provider name', async () => {
-    const result = await resolveAvailableModel('nonexistent-provider', 'fake-key');
-    assert.equal(result, null);
+  it('unknown slug falls back to the first installed catalog id', async () => {
+    const first = catalogModelsForDetectedProvider('nonexistent-provider')[0];
+    assert.ok(first);
+    assert.equal(await resolveAvailableModel('nonexistent-provider', 'fake-key'), first);
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, it, afterEach } from 'node:test';
+import { describe, it, before, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -14,7 +14,14 @@ import {
   type CacheDiagRequest,
 } from '../src/cost-tracker';
 
+import { catalogInputPerMillion, installBakedCatalogForCoreTests } from './helpers/catalog-pricing';
+
 const ZERO = { uncachedPromptTokens: 0, cachedPromptTokens: 0, cacheCreationTokens: 0, completionTokens: 0 };
+const OPUS = 'claude-opus-4-6';
+
+before(() => {
+  installBakedCatalogForCoreTests();
+});
 
 describe('estimateUsageCost — web-search request component', () => {
   it('adds a flat per-request web-search charge', () => {
@@ -32,17 +39,15 @@ describe('CostTracker — per-model usage map (cost survives model switches)', (
   it('attributes tokens/cost per model and keeps a single running total', () => {
     const t = new CostTracker('gpt-4o');
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 }, 'gpt-4o');
-    t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 }, 'claude-opus-4');
+    t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 }, OPUS);
     const s = t.getStats();
     assert.equal(s.requestCount, 2);
     assert.ok(s.byModel['gpt-4o']);
-    assert.ok(s.byModel['claude-opus-4']);
+    assert.ok(s.byModel[OPUS]);
     assert.equal(s.byModel['gpt-4o'].requestCount, 1);
-    assert.equal(s.byModel['claude-opus-4'].requestCount, 1);
-    // opus input ($15/Mtok) costs more than gpt-4o ($2.5/Mtok)
-    assert.ok(s.byModel['claude-opus-4'].cost > s.byModel['gpt-4o'].cost);
-    // running total equals the sum of per-model costs
-    const sum = s.byModel['gpt-4o'].cost + s.byModel['claude-opus-4'].cost;
+    assert.equal(s.byModel[OPUS].requestCount, 1);
+    assert.ok(s.byModel[OPUS].cost > s.byModel['gpt-4o'].cost);
+    const sum = s.byModel['gpt-4o'].cost + s.byModel[OPUS].cost;
     assert.ok(Math.abs(s.totalCost - sum) < 1e-9);
   });
 
@@ -186,7 +191,7 @@ describe('diffToolHashes', () => {
 
 describe('CacheMissDiagnostics — partial cache break detection', () => {
   const req = (over: Partial<CacheDiagRequest> = {}): CacheDiagRequest => ({
-    toolDefHash: 'tools-v1', systemPromptHash: 'sys-v1', thinkingMode: 'off', model: 'claude-opus-4', ...over,
+    toolDefHash: 'tools-v1', systemPromptHash: 'sys-v1', thinkingMode: 'off', model: OPUS, ...over,
   });
 
   it('flags a partial break when cache reads shrink past both thresholds', () => {

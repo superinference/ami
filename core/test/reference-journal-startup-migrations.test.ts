@@ -59,13 +59,10 @@ describe('runStartupMigrations', () => {
 
     assert.equal(res.ranVersion, CURRENT_MIGRATION_VERSION, 'the set ran and reports the stamped generation');
     assert.ok(res.relocatedDirs.includes('plugins'), 'the legacy ~/.superinference/plugins dir was relocated');
-    // The deprecated-model migration is now actually INVOKED by the runner (the fix).
-    assert.ok(res.modelAlias, 'a deprecated pinned model produces a rewrite outcome');
-    assert.equal(res.modelAlias!.from, 'claude-3-5-sonnet');
-    assert.equal(res.modelAlias!.to, 'claude-sonnet-4-5');
-    // On disk: config rewritten + version stamped; legacy dir moved into ~/.ami.
+    // Catalog-only policy: deprecated model ids are not rewritten at startup.
+    assert.equal(res.modelAlias, null);
     const after = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
-    assert.equal(after.model, 'claude-sonnet-4-5', 'model id rewritten in settings');
+    assert.equal(after.model, 'claude-3-5-sonnet', 'pinned model left unchanged');
     assert.equal(after.migrationVersion, CURRENT_MIGRATION_VERSION, 'version stamped');
     assert.equal(after.permissionMode, 'ask', 'unrelated keys preserved');
     assert.ok(fs.existsSync(path.join(home, '.ami', 'plugins')), 'plugins relocated under ~/.ami');

@@ -125,8 +125,13 @@ describe('getNewerVersionHint / getModelMetadata.upgrade', () => {
 
   it('returns undefined when the catalog lists no successor', () => {
     assert.equal(getNewerVersionHint('claude-opus-4-6'), undefined);
-    assert.equal(getNewerVersionHint('gpt-4o'), undefined);
+    assert.equal(getNewerVersionHint('claude-sonnet-4-6'), undefined);
     assert.equal(getNewerVersionHint(''), undefined);
+  });
+
+  it('can surface a successor when the catalog publishes one', () => {
+    const hint = getNewerVersionHint('gpt-4o');
+    assert.ok(hint?.includes('gpt-6-luna') || hint?.includes('Newer version available'));
   });
 
   it('getModelMetadata carries upgrade from the same catalog successor', () => {

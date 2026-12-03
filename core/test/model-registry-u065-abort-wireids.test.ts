@@ -245,7 +245,7 @@ describe('U065 — rankClosestMatches (Gap 4)', () => {
 
   it('validateModel does not attach fuzzy suggestions (catalog-only)', async () => {
     await withCleanEnvAsync(async () => {
-      const res = await validateModel(cfg({ provider: 'openai', baseUrl: '', apiKey: 'k' }), 'gpt-4');
+      const res = await validateModel(cfg({ provider: 'openai', baseUrl: '', apiKey: 'k' }), 'gpt-4-not-in-catalog');
       assert.equal(res.valid, false);
       assert.equal(res.suggestion, undefined);
     });

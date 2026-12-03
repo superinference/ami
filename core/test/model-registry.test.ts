@@ -230,7 +230,7 @@ describe('refreshAdvertisedModelCapabilities — OpenAI-compatible', () => {
   before(async () => {
     const s = http.createServer(async (req, res) => {
       for await (const _ of req) { /* drain */ }
-      if (req.url === '/models') {
+      if (req.url === '/models' || req.url?.endsWith('/models')) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           data: [
@@ -288,7 +288,7 @@ describe('validateModel — alias resolution', () => {
 
   it('does not fuzzy-match partial ids', async () => {
     const config = cfg({ apiKey: 'test-key' });
-    const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4'));
+    const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4o-not-listed'));
     assert.equal(result.valid, false);
     assert.equal(result.suggestion, undefined);
   });

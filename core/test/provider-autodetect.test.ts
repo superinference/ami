@@ -1,27 +1,33 @@
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { inferProviderFromApiKey } from '../src/provider';
+import { catalogModelsForDetectedProvider } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 
 describe('inferProviderFromApiKey', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
   it('detects Google API key', () => {
     const result = inferProviderFromApiKey('AIzaSyBe12345678901234567890');
     assert.ok(result);
     assert.equal(result.provider, 'google');
-    assert.equal(result.defaultModel, 'gemini-2.5-pro');
+    assert.equal(result.defaultModel, catalogModelsForDetectedProvider('google')[0]);
   });
 
   it('detects Anthropic API key', () => {
     const result = inferProviderFromApiKey('sk-ant-api03-abcdefghijklmnop');
     assert.ok(result);
     assert.equal(result.provider, 'anthropic');
-    assert.equal(result.defaultModel, 'claude-sonnet-4-6');
+    assert.equal(result.defaultModel, catalogModelsForDetectedProvider('anthropic')[0]);
   });
 
   it('detects OpenAI API key', () => {
     const result = inferProviderFromApiKey('sk-proj-abcdefghijklmnop');
     assert.ok(result);
     assert.equal(result.provider, 'openai');
-    assert.equal(result.defaultModel, 'gpt-5.6-luna');
+    assert.equal(result.defaultModel, catalogModelsForDetectedProvider('openai')[0]);
   });
 
   it('detects classic OpenAI key', () => {
