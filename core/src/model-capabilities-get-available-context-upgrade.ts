@@ -2,7 +2,7 @@
 import { formatTokenCount } from './token-format';
 import { getContextWindow } from './model-capabilities-get-context-window';
 import { lookupInstalledModelFact } from './model-facts';
-import { getModelDisplayName } from './model-registry-get-agent-model-options';
+import { getModelDisplayName } from './model-display-patterns';
 
 function formatDeprecationDate(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
