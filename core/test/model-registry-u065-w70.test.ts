@@ -35,7 +35,12 @@ import {
   MODEL_ENV_TOGGLES,
 } from '../src/model-registry';
 import { migrateDeprecatedModelAlias } from '../src/reference-journal';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig } from '../src/types';
+
+before(() => {
+  installBakedCatalogForCoreTests();
+});
 
 // Env keys this suite toggles — snapshot + restore so no test leaks state.
 const ENV_KEYS = [
@@ -69,54 +74,32 @@ describe('detectProvider — explicit Bedrock opt-in toggle', () => {
   });
 });
 
-describe('isLegacyModelRemapDisabled — CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP opt-out', () => {
-  it('is false when unset', () => {
-    assert.equal(isLegacyModelRemapDisabled(), false);
-  });
-  it('accepts the usual truthy spellings (case/space tolerant)', () => {
-    for (const v of ['1', 'true', 'TRUE', 'yes', ' on ']) {
-      process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP = v;
-      assert.equal(isLegacyModelRemapDisabled(), true, `expected truthy for ${JSON.stringify(v)}`);
-    }
-  });
-  it('is false for a non-truthy value', () => {
+describe('isLegacyModelRemapDisabled — catalog-only policy', () => {
+  it('is always enabled (legacy pattern remap is off)', () => {
+    delete process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP;
+    assert.equal(isLegacyModelRemapDisabled(), true);
     process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP = '0';
-    assert.equal(isLegacyModelRemapDisabled(), false);
-    process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP = 'off';
-    assert.equal(isLegacyModelRemapDisabled(), false);
+    assert.equal(isLegacyModelRemapDisabled(), true);
   });
-  it('suppresses suggestDeprecatedReplacement when opted out', () => {
-    // Without the opt-out, a legacy id maps to its successor.
-    assert.equal(suggestDeprecatedReplacement('claude-3-5-sonnet', []), 'claude-sonnet-4-5');
+
+  it('suggestDeprecatedReplacement is always undefined', () => {
+    assert.equal(suggestDeprecatedReplacement('claude-3-5-sonnet', []), undefined);
     process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP = '1';
     assert.equal(suggestDeprecatedReplacement('claude-3-5-sonnet', []), undefined);
   });
 });
 
-describe('migrateDeprecatedModelAlias — honors the remap opt-out (end-to-end)', () => {
-  const tmpdirs: string[] = [];
-  function cfgPath(obj: Record<string, unknown>): string {
+describe('migrateDeprecatedModelAlias — catalog-only (no rewrite)', () => {
+  it('is a no-op regardless of config contents', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'u065w70-mig-'));
-    tmpdirs.push(dir);
-    const p = path.join(dir, 'config.json');
-    fs.writeFileSync(p, JSON.stringify(obj));
-    return p;
-  }
-  after(() => { for (const d of tmpdirs.splice(0)) fs.rmSync(d, { recursive: true, force: true }); });
-
-  it('does NOT rewrite a deprecated pinned model when the opt-out is set, but DOES when unset', async () => {
-    // Opted out → the user's explicit (legacy) choice stands, no rewrite.
-    process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP = '1';
-    const pOut = cfgPath({ model: 'claude-3-5-sonnet' });
-    assert.equal(await migrateDeprecatedModelAlias(pOut), null);
-    assert.equal(JSON.parse(fs.readFileSync(pOut, 'utf8')).model, 'claude-3-5-sonnet');
-
-    // Opt-out cleared → the migration rewrites to the successor.
-    delete process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP;
-    const pIn = cfgPath({ model: 'claude-3-5-sonnet' });
-    const out = await migrateDeprecatedModelAlias(pIn);
-    assert.ok(out, 'migration should run when not opted out');
-    assert.equal(JSON.parse(fs.readFileSync(pIn, 'utf8')).model, 'claude-sonnet-4-5');
+    try {
+      const p = path.join(dir, 'config.json');
+      fs.writeFileSync(p, JSON.stringify({ model: 'claude-3-5-sonnet' }));
+      assert.equal(await migrateDeprecatedModelAlias(p), null);
+      assert.equal(JSON.parse(fs.readFileSync(p, 'utf8')).model, 'claude-3-5-sonnet');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -133,32 +116,23 @@ describe('suggestFamilyVersionFallback — no static previous-generation ladder'
 });
 
 describe('getNewerVersionHint / getModelMetadata.upgrade', () => {
-  it('surfaces an upgrade hint for a pinned OLDER family build', () => {
-    const hint = getNewerVersionHint('claude-opus-4-1');
-    assert.ok(hint, 'opus 4.1 should have a newer-version hint');
-    assert.match(hint!, /^Newer version available · select Opus for /);
-    assert.ok(hint!.includes(getModelDisplayName('claude-opus-4-6')), 'names the current version');
+  it('surfaces a catalog successor hint when published', () => {
+    const hint = getNewerVersionHint('claude-opus-4-5');
+    assert.ok(hint, 'claude-opus-4-5 should expose a catalog successor hint');
+    assert.match(hint!, /^Newer version available · switch to /);
+    assert.ok(hint!.includes('claude-opus-5-5'));
   });
-  it('maps the family alias label correctly per family', () => {
-    assert.match(getNewerVersionHint('claude-sonnet-4-5')!, /select Sonnet for /);
-    assert.match(getNewerVersionHint('claude-3-5-haiku')!, /select Haiku for /);
-  });
-  it('returns undefined when the pinned model IS the current version', () => {
+
+  it('returns undefined when the catalog lists no successor', () => {
     assert.equal(getNewerVersionHint('claude-opus-4-6'), undefined);
-    assert.equal(getNewerVersionHint('claude-sonnet-4-6'), undefined);
-    assert.equal(getNewerVersionHint('claude-haiku-4-5'), undefined);
-  });
-  it('returns undefined for unknown / non-Claude ids', () => {
     assert.equal(getNewerVersionHint('gpt-4o'), undefined);
-    assert.equal(getNewerVersionHint('some-custom-model'), undefined);
     assert.equal(getNewerVersionHint(''), undefined);
   });
-  it('getModelMetadata carries the upgrade field alongside displayName/description', () => {
-    const meta = getModelMetadata('claude-opus-4-1');
-    assert.equal(meta.displayName, 'Opus 4.1');
-    assert.ok(meta.description);
-    assert.ok(meta.upgrade && meta.upgrade.includes('Newer version available'));
-    // Current version → no upgrade field.
+
+  it('getModelMetadata carries upgrade from the same catalog successor', () => {
+    const meta = getModelMetadata('claude-opus-4-5');
+    assert.ok(meta.displayName.length > 0);
+    assert.ok(meta.upgrade && meta.upgrade.includes('claude-opus-5-5'));
     assert.equal(getModelMetadata('claude-opus-4-6').upgrade, undefined);
   });
 });
@@ -175,52 +149,22 @@ describe('MODEL_ENV_TOGGLES — introspection surface', () => {
   });
 });
 
-describe('validateModel — family-version fallback suggestion (integration via mock /models)', () => {
-  let server: http.Server;
-  let port = 0;
-  before(async () => {
-    server = http.createServer((_req, res) => {
-      res.setHeader('content-type', 'application/json');
-      // The endpoint carries the PRIOR generation but NOT the requested 4.6.
-      res.end(JSON.stringify({ data: [{ id: 'claude-opus-4-1-20250805' }, { id: 'gpt-4o' }] }));
-    });
-    await new Promise<void>(r => server.listen(0, () => r()));
-    port = (server.address() as import('net').AddressInfo).port;
-  });
-  after(async () => { await new Promise<void>(r => server.close(() => r())); });
-
-  it('does not invent a prior family version when the requested model is absent', async () => {
-    const prevBaseUrl = process.env.OPENAI_BASE_URL;
-    process.env.OPENAI_BASE_URL = `http://127.0.0.1:${port}/v1`;
-    try {
-      const res = await validateModel(
-        { provider: 'openai', apiKey: 'k', baseUrl: `http://127.0.0.1:${port}/v1`, model: 'm' } as ProviderConfig,
-        'claude-opus-4-6',
-      );
-      assert.equal(res.valid, false);
-      assert.equal(res.suggestion, undefined);
-    } finally {
-      if (prevBaseUrl === undefined) delete process.env.OPENAI_BASE_URL;
-      else process.env.OPENAI_BASE_URL = prevBaseUrl;
-    }
+describe('validateModel — catalog allowlist (no family downgrade)', () => {
+  it('accepts a catalog-listed id without consulting /models', async () => {
+    const res = await validateModel(
+      { provider: 'anthropic', apiKey: 'k', baseUrl: '', model: 'm' } as ProviderConfig,
+      'claude-opus-4-6',
+    );
+    assert.equal(res.valid, true);
+    assert.equal(res.suggestion, undefined);
   });
 
-  it('offers NO family-version downgrade on a first-party endpoint', async () => {
-    // Discriminator for the first-party gate: with no THIRD_PARTY_BASE_URL_ENV set,
-    // a too-new id is invalid but carries no downgrade suggestion (the step-down is
-    // third-party-only — parity with get3PModelFallbackSuggestion).
-    const envKeys = ['ANTHROPIC_BASE_URL', 'OPENAI_BASE_URL', 'AI_BASE_URL', 'PROVIDER_BASE_URL', 'OLLAMA_BASE_URL'];
-    const saved: Record<string, string | undefined> = {};
-    for (const k of envKeys) { saved[k] = process.env[k]; delete process.env[k]; }
-    try {
-      const res = await validateModel(
-        { provider: 'openai', apiKey: 'k', baseUrl: `http://127.0.0.1:${port}/v1`, model: 'm' } as ProviderConfig,
-        'claude-opus-4-6',
-      );
-      assert.equal(res.valid, false);
-      assert.equal(res.suggestion, undefined, 'no downgrade suggestion on a first-party endpoint');
-    } finally {
-      for (const k of envKeys) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
-    }
+  it('rejects an unknown id with no suggestion', async () => {
+    const res = await validateModel(
+      { provider: 'openai', apiKey: 'k', baseUrl: '', model: 'm' } as ProviderConfig,
+      'claude-opus-9-9-9',
+    );
+    assert.equal(res.valid, false);
+    assert.equal(res.suggestion, undefined);
   });
 });

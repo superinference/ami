@@ -216,8 +216,10 @@ describe('U065 — getBuiltinModelStrings (Gap 1)', () => {
       const sonnet45 = rows.find(r => r.key === 'sonnet45');
       assert.equal(sonnet45!.wireId, 'eu.anthropic.claude-sonnet-4-5-v1:0');
       // A key with no matching profile falls back to the canonical id unchanged.
-      const haiku35 = rows.find(r => r.key === 'haiku35');
-      assert.equal(haiku35!.wireId, 'claude-3-5-haiku');
+      const haiku45 = rows.find(r => r.key === 'haiku45');
+      assert.ok(haiku45);
+      assert.equal(haiku45!.firstParty, 'claude-haiku-4-5');
+      assert.equal(haiku45!.wireId, 'claude-haiku-4-5');
     } finally {
       for (const [k, v] of Object.entries(saved)) {
         if (v !== undefined) process.env[k] = v; else delete process.env[k];
@@ -227,9 +229,9 @@ describe('U065 — getBuiltinModelStrings (Gap 1)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Gap 4 — closest-first suggestion ranking (rankClosestMatches + validateModel).
+// Gap 4 — closest-first suggestion ranking (rankClosestMatches).
 // ---------------------------------------------------------------------------
-describe('U065 — rankClosestMatches + closest-first suggestion (Gap 4)', () => {
+describe('U065 — rankClosestMatches (Gap 4)', () => {
   it('orders candidates by smallest length delta, then shortest, then lexicographic', () => {
     const ranked = rankClosestMatches(['gpt-4o-mini', 'gpt-4o', 'gpt-4o-2024'], 'gpt-4');
     assert.equal(ranked[0], 'gpt-4o'); // closest in length to 'gpt-4'
@@ -241,30 +243,11 @@ describe('U065 — rankClosestMatches + closest-first suggestion (Gap 4)', () =>
     assert.deepEqual(out.slice(0, 2), ['aa', 'cc']);
   });
 
-  let server: http.Server;
-  let port = 0;
-  before(async () => {
-    const s = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      // Decoy longer match listed FIRST so arbitrary list order would pick it.
-      res.end(JSON.stringify({ data: [
-        { id: 'gpt-4o-realtime-preview' },
-        { id: 'gpt-4o' },
-      ] }));
-    });
-    await new Promise<void>(r => { s.listen(0, '127.0.0.1', () => r()); });
-    server = s;
-    port = (s.address() as { port: number }).port;
-  });
-  after(() => { server.close(); });
-
-  it('suggests the CLOSEST (shortest-delta) match, not the provider list order', async () => {
+  it('validateModel does not attach fuzzy suggestions (catalog-only)', async () => {
     await withCleanEnvAsync(async () => {
-      const res = await validateModel(cfg({ provider: 'openai', baseUrl: `http://127.0.0.1:${port}`, apiKey: 'k' }), 'gpt-4');
+      const res = await validateModel(cfg({ provider: 'openai', baseUrl: '', apiKey: 'k' }), 'gpt-4');
       assert.equal(res.valid, false);
-      // Without closest-first ranking this would be 'gpt-4o-realtime-preview' (first listed).
-      assert.equal(res.suggestion, 'gpt-4o');
+      assert.equal(res.suggestion, undefined);
     });
   });
 });

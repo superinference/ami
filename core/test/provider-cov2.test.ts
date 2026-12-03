@@ -119,66 +119,33 @@ describe('inferProviderFromEnv', () => {
 });
 
 // ---------------------------------------------------------------------------
-// resolveAvailableModel — google / anthropic / openai-compat branches, the
-// preference match, the first-model fallback, empty → null, and the catch.
-// fetch is mocked via mock.method(globalThis,'fetch') (a sanctioned mock, not a
-// namespace monkeypatch) and always restored.
+// resolveAvailableModel — first catalog id for the provider (no live listing).
 // ---------------------------------------------------------------------------
 describe('resolveAvailableModel', () => {
-  function mockFetch(impl: typeof globalThis.fetch): void {
-    mock.method(globalThis, 'fetch', impl);
-  }
-  const jsonRes = (body: unknown, ok = true): Response =>
-    ({ ok, json: async () => body } as unknown as Response);
-
-  it('google: returns the first preferred model present in the list', async () => {
-    mockFetch(async (url: any) => {
-      assert.ok(String(url).includes('generativelanguage.googleapis.com'));
-      return jsonRes({ models: [{ name: 'models/gemini-2.5-flash' }, { name: 'models/gemini-2.5-pro' }] });
-    });
-    try {
-      // gemini-2.5-pro is preference[0] for google and is present → chosen over flash.
-      assert.equal(await resolveAvailableModel('google', 'AIzaSyKEY'), 'gemini-2.5-pro');
-    } finally { mock.restoreAll(); }
+  before(() => {
+    installBakedCatalogForCoreTests();
   });
 
-  it('anthropic: maps data[].id and honors preference order', async () => {
-    mockFetch(async (url: any) => {
-      assert.ok(String(url).includes('api.anthropic.com'));
-      return jsonRes({ data: [{ id: 'claude-legacy' }, { id: 'claude-sonnet-4-6' }] });
-    });
-    try {
-      assert.equal(await resolveAvailableModel('anthropic', 'sk-ant-key'), 'claude-sonnet-4-6');
-    } finally { mock.restoreAll(); }
+  it('returns the first sorted catalog id per provider', async () => {
+    const google = catalogModelsForDetectedProvider('google');
+    const anthropic = catalogModelsForDetectedProvider('anthropic');
+    const openai = catalogModelsForDetectedProvider('openai');
+    assert.ok(google.length > 0);
+    assert.ok(anthropic.length > 0);
+    assert.ok(openai.length > 0);
+    assert.equal(await resolveAvailableModel('google', 'AIzaSyKEY'), google[0]);
+    assert.equal(await resolveAvailableModel('anthropic', 'sk-ant-key'), anthropic[0]);
+    assert.equal(await resolveAvailableModel('openai', 'sk-key'), openai[0]);
   });
 
-  it('openai-compat: with no preference hit returns the first advertised model', async () => {
-    mockFetch(async () => jsonRes({ data: [{ id: 'first-unlisted' }, { id: 'second-unlisted' }] }));
-    try {
-      // groq preferences are not present → fall back to availableModels[0].
-      assert.equal(await resolveAvailableModel('groq', 'gsk_key'), 'first-unlisted');
-    } finally { mock.restoreAll(); }
+  it('returns null when the provider bridge has no matching catalog rows', async () => {
+    assert.equal(await resolveAvailableModel('groq', 'gsk_key'), null);
   });
 
-  it('returns null when the server advertises an empty list', async () => {
-    mockFetch(async () => jsonRes({ data: [] }));
-    try {
-      assert.equal(await resolveAvailableModel('mistral', 'key'), null);
-    } finally { mock.restoreAll(); }
-  });
-
-  it('returns null when the response is not ok', async () => {
-    mockFetch(async () => jsonRes({ data: [{ id: 'x' }] }, false));
-    try {
-      assert.equal(await resolveAvailableModel('deepseek', 'key'), null);
-    } finally { mock.restoreAll(); }
-  });
-
-  it('returns null (catch) when fetch rejects', async () => {
-    mockFetch(async () => { throw new Error('network down'); });
-    try {
-      assert.equal(await resolveAvailableModel('openai', 'sk-key'), null);
-    } finally { mock.restoreAll(); }
+  it('unknown provider slug falls back to the first installed catalog id', async () => {
+    const all = catalogModelsForDetectedProvider('definitely-not-a-provider');
+    assert.ok(all.length > 0);
+    assert.equal(await resolveAvailableModel('definitely-not-a-provider', 'key'), all[0]);
   });
 });
 
@@ -255,34 +222,11 @@ describe('OpenRouter model namespace', () => {
     });
   });
 
-  it('resolveAvailableModel: picks the fast+cheap default (first namespaced preference present in the bare catalog)', async () => {
-    mockFetch(async (url: any) => {
-      assert.ok(String(url).includes('openrouter.ai'));
-      return jsonRes({ data: [{ id: 'google/gemini-2.5-flash' }, { id: 'anthropic/claude-sonnet-4.6' }] });
-    });
-    try {
-      assert.equal(
-        await resolveAvailableModel('openrouter', 'sk-or-key'),
-        'openrouter/google/gemini-2.5-flash',
-      );
-    } finally { mock.restoreAll(); }
-  });
-
-  it('resolveAvailableModel: falls through to a later namespaced preference when earlier ones are absent', async () => {
-    mockFetch(async () => jsonRes({ data: [{ id: 'anthropic/claude-sonnet-4.6' }] }));
-    try {
-      assert.equal(
-        await resolveAvailableModel('openrouter', 'sk-or-key'),
-        'openrouter/anthropic/claude-sonnet-4.6',
-      );
-    } finally { mock.restoreAll(); }
-  });
-
-  it('resolveAvailableModel: with no preference hit, namespaces the first advertised slug', async () => {
-    mockFetch(async () => jsonRes({ data: [{ id: 'some/exotic-model' }] }));
-    try {
-      assert.equal(await resolveAvailableModel('openrouter', 'sk-or-key'), 'openrouter/some/exotic-model');
-    } finally { mock.restoreAll(); }
+  it('resolveAvailableModel: first openrouter catalog id (no live /models)', async () => {
+    installBakedCatalogForCoreTests();
+    const ids = catalogModelsForDetectedProvider('openrouter');
+    assert.ok(ids.length > 0);
+    assert.equal(await resolveAvailableModel('openrouter', 'sk-or-key'), ids[0]);
   });
 });
 
@@ -554,7 +498,7 @@ describe('buildThinkingOptions', () => {
   // Vertex/Anthropic ("adaptive thinking is not supported on this model", HTTP 400). They
   // must emit the legacy { type: 'enabled', budget_tokens } shape — the mirror image of ui#17.
   // RED on the pre-fix code (which classified claude-sonnet-4-5 as adaptive → type:'adaptive').
-  for (const model of ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-sonnet-4-5-20251022', 'claude-opus-4-1']) {
+  for (const model of ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-sonnet-4-5-20251022']) {
     it(`${model} emits legacy budget thinking, NOT adaptive (ui#24 reproducer — adaptive 400s here)`, () => {
       const opts = buildThinkingOptions(model, { enabled: true, level: 'medium' }) as any;
       assert.equal(opts.providerOptions.anthropic.thinking.type, 'enabled');
