@@ -1,4 +1,55 @@
 {
+  "Qwen/Qwen2.5-0.5B-Instruct": {
+    "litellm_provider": "openai",
+    "max_input_tokens": 32768,
+    "max_output_tokens": 4096,
+    "mode": "chat",
+    "input_cost_per_token": 1e-7,
+    "output_cost_per_token": 2e-7
+  },
+  "Qwen/Qwen3.8-27B": {
+    "litellm_provider": "openai",
+    "max_input_tokens": 200000,
+    "max_output_tokens": 16384,
+    "mode": "chat",
+    "supports_reasoning": true,
+    "input_cost_per_token": 0.000001,
+    "output_cost_per_token": 0.000002
+  },
+  "claude-3-5-sonnet": {
+    "litellm_provider": "anthropic",
+    "max_input_tokens": 200000,
+    "max_output_tokens": 8192,
+    "mode": "chat",
+    "supports_reasoning": true,
+    "deprecation_date": "2025-08-13",
+    "successor_model": "claude-sonnet-4-6",
+    "input_cost_per_token": 0.000003,
+    "output_cost_per_token": 0.000015
+  },
+  "claude-3-7-sonnet": {
+    "litellm_provider": "anthropic",
+    "max_input_tokens": 200000,
+    "max_output_tokens": 64000,
+    "mode": "chat",
+    "supports_reasoning": true,
+    "supports_adaptive_thinking": true,
+    "deprecation_date": "2026-02-19",
+    "successor_model": "claude-sonnet-4-6",
+    "input_cost_per_token": 0.000003,
+    "output_cost_per_token": 0.000015
+  },
+  "claude-3-opus-20240229": {
+    "litellm_provider": "anthropic",
+    "max_input_tokens": 200000,
+    "max_output_tokens": 4096,
+    "mode": "chat",
+    "supports_reasoning": true,
+    "deprecation_date": "2026-01-05",
+    "successor_model": "claude-opus-4-6",
+    "input_cost_per_token": 0.000015,
+    "output_cost_per_token": 0.000075
+  },
   "claude-fable-5": {
     "supports_low_reasoning_effort": true,
     "supports_web_search": true,
@@ -435,6 +486,17 @@
       "us": 1.1
     }
   },
+  "claude-opus-4-1": {
+    "litellm_provider": "anthropic",
+    "max_input_tokens": 200000,
+    "max_output_tokens": 64000,
+    "mode": "chat",
+    "supports_reasoning": true,
+    "supports_adaptive_thinking": true,
+    "input_cost_per_token": 0.000005,
+    "output_cost_per_token": 0.000025,
+    "successor_model": "claude-opus-4-6"
+  },
   "claude-opus-4-5": {
     "cache_creation_input_token_cost": 0.00000625,
     "cache_creation_input_token_cost_above_1hr": 0.00001,
@@ -821,6 +883,18 @@
     "supports_fast_mode": true,
     "prompt_cache_min_tokens": 512,
     "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
+  "claude-opus-5-20991231": {
+    "litellm_provider": "anthropic",
+    "max_input_tokens": 1000000,
+    "max_output_tokens": 128000,
+    "mode": "chat",
+    "supports_reasoning": true,
+    "supports_adaptive_thinking": true,
+    "thinking_always_on": true,
+    "thinking_on_by_default": true,
+    "input_cost_per_token": 0.000005,
+    "output_cost_per_token": 0.000025
   },
   "claude-opus-5-5": {
     "supports_low_reasoning_effort": true,

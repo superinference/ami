@@ -2,6 +2,18 @@
 import { formatTokenCount } from './token-format';
 import { getContextWindow } from './model-capabilities-get-context-window';
 import { lookupInstalledModelFact } from './model-facts';
+import { getModelDisplayName } from './model-registry-get-agent-model-options';
+
+function formatDeprecationDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
+  if (!m) return iso;
+  const months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const month = months[Number(m[2]) - 1] ?? m[2];
+  return `${month} ${Number(m[3])}, ${m[1]}`;
+}
 
 /**
  * Human-readable warning about a model switch when the target model has a
@@ -128,9 +140,13 @@ export function getModelDeprecationWarning(
   if (typeof modelId !== 'string' || !modelId) return null;
   const fact = lookupInstalledModelFact(modelId);
   if (!fact?.deprecationDate) return null;
-  const host = toApiProviderClass(provider);
-  const next = fact.successor ? ` Consider switching to ${fact.successor}.` : ' Consider switching to a newer model.';
-  return `${modelId} (${host}) will be retired on ${fact.deprecationDate}.${next}`;
+  void provider;
+  const label = getModelDisplayName(modelId);
+  const when = formatDeprecationDate(fact.deprecationDate);
+  const next = fact.successor
+    ? ` Consider switching to ${getModelDisplayName(fact.successor)}.`
+    : ' Consider switching to a newer model.';
+  return `${label} will be retired on ${when}.${next}`;
 }
 
 /**

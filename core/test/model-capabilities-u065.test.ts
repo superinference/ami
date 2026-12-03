@@ -40,17 +40,17 @@ describe('getModelDeprecationWarning — catalog date (U065)', () => {
     });
   });
 
-  it('uses the published date and names the hosting class', () => {
+  it('uses the published date in user-facing form', () => {
     const w = getModelDeprecationWarning('claude-3-7-sonnet');
-    assert.match(w ?? '', /2026-02-19/);
-    assert.match(w ?? '', /firstParty/);
-    assert.match(w ?? '', /claude-sonnet-4-6/);
+    assert.match(w ?? '', /February 19, 2026/);
+    assert.match(w ?? '', /Sonnet 4\.6/);
   });
 
-  it('names the host from the provider but does not invent a per-host date', () => {
-    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'amazon-bedrock') ?? '', /bedrock/);
-    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'amazon-bedrock') ?? '', /2026-02-19/);
-    assert.match(getModelDeprecationWarning('claude-3-7-sonnet', 'anthropic-vertex') ?? '', /vertex/);
+  it('returns the same catalog date for every hosting class', () => {
+    const base = getModelDeprecationWarning('claude-3-7-sonnet');
+    assert.match(base ?? '', /February 19, 2026/);
+    assert.equal(getModelDeprecationWarning('claude-3-7-sonnet', 'amazon-bedrock'), base);
+    assert.equal(getModelDeprecationWarning('claude-3-7-sonnet', 'anthropic-vertex'), base);
   });
 
   it('returns null when the row has no retirement date', () => {

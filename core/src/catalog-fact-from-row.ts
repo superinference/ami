@@ -42,7 +42,8 @@ export function capabilitiesFromCatalogRow(
 ): ModelCapabilities | undefined {
   const reasoning = boolField(row, 'supports_reasoning');
   const adaptive = boolField(row, 'supports_adaptive_thinking');
-  const always = boolField(row, 'thinking_always_on');
+  const always = boolField(row, 'thinking_always_on')
+    ?? boolField(row, 'thinking_on_by_default');
   const vision = boolField(row, 'supports_vision');
   const documents = boolField(row, 'supports_pdf_input');
   const tools = boolField(row, 'supports_function_calling');

@@ -101,9 +101,8 @@ describe('getModelDeprecationWarning (U051)', () => {
     });
     const w = getModelDeprecationWarning('claude-3-opus-20240229');
     assert.ok(w);
-    assert.match(w!, /retired on 2026-01-05/);
-    assert.match(w!, /claude-opus-4-6/);
-    assert.match(w!, /firstParty/);
+    assert.match(w!, /retired on January 5, 2026/);
+    assert.match(w!, /Opus 4\.6/);
   });
 
   it('returns null when the catalog has no retirement date', () => {
