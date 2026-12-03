@@ -27,6 +27,7 @@ export const LAYERS = {
     incompatible: new Set([]),
     testFilter: (f) => f.endsWith('.test.ts'),
     coverageInclude: ['src/'],
+    nodeImports: ['test/preload-catalog.ts'],
   },
 };
 
@@ -127,10 +128,22 @@ export async function buildLayerTree(layerName, opts = {}) {
     }
   }
 
+  const catalogData = join(layer.base, 'test/catalog-data');
+  const catalogLink = join(outRoot, 'test/catalog-data');
+  if (existsSync(catalogData) && !existsSync(catalogLink)) {
+    mkdirSync(dirname(catalogLink), { recursive: true });
+    symlinkSync(catalogData, catalogLink, 'dir');
+  }
+
   const testMjs = testFiles.map(
     (f) => join(outRoot, relative(layer.base, f)).replace(/\.ts$/, '.mjs'));
-  const nodeImports = (layer.nodeImports ?? [])
-    .map((p) => join(layer.base, p));
+  const nodeImports = (layer.nodeImports ?? []).map((p) => {
+    const tsPath = join(layer.base, p);
+    if (p.endsWith('.ts')) {
+      return join(outRoot, relative(layer.base, tsPath)).replace(/\.ts$/, '.mjs');
+    }
+    return tsPath;
+  });
 
   return {
     layer,

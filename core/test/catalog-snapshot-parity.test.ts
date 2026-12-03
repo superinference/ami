@@ -1,17 +1,19 @@
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import {
   catalogModelsForDetectedProvider,
   installedCatalogModelIds,
   lookupLitellmProviderMeta,
 } from '../src/model-facts';
 import { describeProviders, inferProviderFromApiKey } from '../src/provider';
-import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
+import {
+  installBakedCatalogForCoreTests,
+  resolveCoreTestCatalogDataDir,
+} from './helpers/install-baked-catalog';
 
-const DATA_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../common/data');
+const DATA_DIR = resolveCoreTestCatalogDataDir();
 
 before(() => installBakedCatalogForCoreTests());
 
@@ -36,6 +38,7 @@ describe('catalog snapshot drives runtime provider configuration', () => {
 
   it('installed catalog size matches the committed model JSON key count', () => {
     const raw = JSON.parse(readFileSync(join(DATA_DIR, 'model_prices_and_context_window.json'), 'utf8'));
-    assert.equal(installedCatalogModelIds().length, Object.keys(raw).length);
+    const modelKeys = Object.keys(raw).filter((k) => !k.startsWith('_'));
+    assert.equal(installedCatalogModelIds().length, modelKeys.length);
   });
 });
