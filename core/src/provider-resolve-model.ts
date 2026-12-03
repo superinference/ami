@@ -19,7 +19,8 @@ import { log } from './logger';
 import { getMTLSConfig, getTLSConnectOptions, describeCATrustStore } from './utils/mtls';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
 import { assertValidStsEnvCredentials } from './utils/aws';
-import { requiresResponsesAPI, normalizeModelStringForAPI } from './model-capabilities';
+import { normalizeModelStringForAPI } from './model-capabilities';
+import { openAiCompatUsesResponses } from './catalog-wire-plan';
 import type { ProviderConfig, ToolDefinition } from './types';
 import {
   inferProviderFromApiKey, inferProviderFromBaseUrl, inferProviderFromEnv,
@@ -49,22 +50,10 @@ import {
 import { resolveModelForProvider } from './provider';
 
 
-const NATIVE_PROVIDERS = new Set<ProviderName>([
-  'anthropic', 'anthropic-vertex', 'google', 'google-vertex',
-  'xai', 'mistral', 'cohere', 'deepseek', 'groq',
-  'togetherai', 'fireworks', 'alibaba', 'deepinfra', 'cerebras',
-  'huggingface',
-]);
-
 // The Bedrock bearer-token env-var name is declared canonically in `./bedrock`
 // (alongside the other Bedrock env knobs) and re-exported here so this module's
 // existing importers keep resolving it from `provider`.
 export { AWS_BEARER_TOKEN_BEDROCK_ENV };
-
-// Providers that always route through OpenAI-compatible endpoint
-const OPENAI_COMPAT_PROVIDERS = new Set<ProviderName>([
-  'openai', 'perplexity', 'openrouter', 'ollama', 'luma', 'nvidia', 'ai-gateway',
-]);
 
 export function resolveProxyForUrl(env: NodeJS.ProcessEnv, url: string): string | undefined {
   let parsed: URL;
@@ -480,9 +469,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // Remaining OpenAI-compatible providers (openai, openrouter, nvidia, perplexity, ollama, luma, ai-gateway)
   const effectiveBaseUrl = baseUrl || PROVIDER_BASE_URLS[provider as ProviderName] || 'https://api.openai.com/v1';
   const openai = createOpenAI({ baseURL: effectiveBaseUrl, apiKey, fetch });
-  // gpt-6+ on OpenAI require /v1/responses for tool use with reasoning
-  const isOpenAI = !baseUrl || effectiveBaseUrl.includes('api.openai.com');
-  if (isOpenAI && requiresResponsesAPI(model)) {
+  if (openAiCompatUsesResponses(model, baseUrl, effectiveBaseUrl)) {
     return openai.responses(model);
   }
   return openai.chat(model);

@@ -18,6 +18,8 @@ export interface ModelFact {
   successor?: string;
   aliasOf?: string;
   mode?: string;
+  /** LiteLLM `supported_endpoints` paths for this model (e.g. `/v1/chat/completions`). */
+  supportedEndpoints?: string[];
   /** Catalog provider name. Selects the request shape, not a capability guess. */
   provider?: string;
 }
@@ -63,6 +65,14 @@ function followAlias(key: string, fact: ModelFact, seen: Set<string>): ModelFact
 /** Replace the installed catalog. Pass an empty object to clear it. */
 export function replaceInstalledModelFacts(facts: Record<string, ModelFact>): void {
   installed.clear();
+  for (const [key, fact] of Object.entries(facts)) {
+    if (!fact || typeof fact !== 'object') continue;
+    installed.set(key.trim().toLowerCase(), fact);
+  }
+}
+
+/** Test seam — add or overwrite facts without clearing the installed catalog. */
+export function mergeInstalledModelFacts(facts: Record<string, ModelFact>): void {
   for (const [key, fact] of Object.entries(facts)) {
     if (!fact || typeof fact !== 'object') continue;
     installed.set(key.trim().toLowerCase(), fact);
@@ -115,6 +125,7 @@ export interface LitellmProviderMeta {
   displayName?: string;
   docsUrl?: string;
   chatCompletions?: boolean;
+  responses?: boolean;
 }
 
 let litellmProviderMeta: Record<string, LitellmProviderMeta> = {};

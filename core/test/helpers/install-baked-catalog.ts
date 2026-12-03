@@ -29,6 +29,7 @@ function loadProviderEndpointMeta(): Record<string, LitellmProviderMeta> {
       displayName: row.display_name,
       docsUrl: row.url,
       chatCompletions: row.endpoints?.chat_completions === true,
+      responses: row.endpoints?.responses === true,
     };
   }
   return out;

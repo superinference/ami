@@ -7,6 +7,7 @@ import { CONTEXT_WINDOWS, readAdvertisedContextWindow, readAdvertisedMaxOutputTo
 import type { ModelCapabilities, ThinkingLevel } from './model-capabilities-get-context-window';
 import { isFirstPartyProvider, modelCapabilitiesCachePath, parseCacheFile, sameCacheModels, sortCacheEntries } from './model-capabilities-parse-claude-version';
 import type { ModelCapabilityCacheEntry, ModelCapabilityCacheFile } from './model-capabilities-parse-claude-version';
+import { resolveCatalogApiSurface } from './catalog-wire-plan';
 import { isCatalogListedModel, lookupInstalledModelFact } from './model-facts';
 import { BUDGET_MAP, DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, applyCapabilityOverrides, getProviderSamplingDefaults, lookupPricing } from './model-capabilities-get3-p-model-capability-override';
 import type { MaxOutputTokenRange } from './model-capabilities-get3-p-model-capability-override';
@@ -231,8 +232,7 @@ export function getMaxOutputTokens(modelId: string): number | undefined {
 /** True when the catalog row says this model is served by the responses endpoint. */
 export function requiresResponsesAPI(modelId: string): boolean {
   if (typeof modelId !== 'string' || !modelId) return false;
-  return lookupInstalledModelFact(modelId)?.capabilities?.requiresResponsesApi === true
-    || lookupInstalledModelFact(modelId)?.mode === 'responses';
+  return resolveCatalogApiSurface(modelId) === 'responses';
 }
 
 /**

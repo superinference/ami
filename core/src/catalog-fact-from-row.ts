@@ -113,6 +113,12 @@ export function catalogFactFromRow(row: CatalogRow): ModelFact {
     fact.aliasOf = row.alias_of.trim().toLowerCase();
   }
   if (typeof row.mode === 'string' && row.mode.trim()) fact.mode = row.mode.trim();
+  if (Array.isArray(row.supported_endpoints)) {
+    const endpoints = row.supported_endpoints
+      .filter((e): e is string => typeof e === 'string' && e.trim().length > 0)
+      .map((e) => e.trim());
+    if (endpoints.length > 0) fact.supportedEndpoints = endpoints;
+  }
   if (typeof row.litellm_provider === 'string' && row.litellm_provider.trim()) {
     fact.provider = row.litellm_provider.trim().toLowerCase();
   }
