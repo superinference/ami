@@ -9,7 +9,7 @@
   },
   "Qwen/Qwen3.8-27B": {
     "litellm_provider": "openai",
-    "max_input_tokens": 200000,
+    "max_input_tokens": 262144,
     "max_output_tokens": 16384,
     "mode": "chat",
     "supports_reasoning": true,
@@ -486,6 +486,50 @@
       "us": 1.1
     }
   },
+  "claude-opus-4": {
+    "supports_low_reasoning_effort": true,
+    "supports_web_search": true,
+    "supports_anthropic_compaction": true,
+    "cache_creation_input_token_cost": 0.00000625,
+    "cache_creation_input_token_cost_above_1hr": 0.00001,
+    "cache_creation_input_token_cost_batches": 0.000003125,
+    "cache_read_input_token_cost": 5e-7,
+    "cache_read_input_token_cost_batches": 2.5e-7,
+    "input_cost_per_token": 0.000005,
+    "input_cost_per_token_batches": 0.0000025,
+    "litellm_provider": "anthropic",
+    "max_input_tokens": 1000000,
+    "max_output_tokens": 128000,
+    "mode": "chat",
+    "output_cost_per_token": 0.000025,
+    "output_cost_per_token_batches": 0.0000125,
+    "search_context_cost_per_query": {
+      "search_context_size_high": 0.01,
+      "search_context_size_low": 0.01,
+      "search_context_size_medium": 0.01
+    },
+    "supports_adaptive_thinking": true,
+    "supports_legacy_thinking": true,
+    "supports_assistant_prefill": false,
+    "supports_computer_use": true,
+    "supports_function_calling": true,
+    "supports_pdf_input": true,
+    "supports_prompt_caching": true,
+    "supports_thinking_cache_preservation": true,
+    "supports_reasoning": true,
+    "supports_response_schema": true,
+    "supports_native_structured_output": true,
+    "supports_tool_choice": true,
+    "supports_vision": true,
+    "provider_specific_entry": {
+      "us": 1.1
+    },
+    "supports_output_config": true,
+    "supports_max_reasoning_effort": true,
+    "supports_speed": true,
+    "prompt_cache_min_tokens": 4096,
+    "source": "https://platform.claude.com/docs/en/about-claude/pricing"
+  },
   "claude-opus-4-1": {
     "litellm_provider": "anthropic",
     "max_input_tokens": 200000,
@@ -948,6 +992,49 @@
   },
   "claude-opus-latest": {
     "alias_of": "claude-opus-5-5"
+  },
+  "claude-sonnet-4": {
+    "supports_low_reasoning_effort": true,
+    "supports_web_search": true,
+    "supports_anthropic_compaction": true,
+    "cache_creation_input_token_cost": 0.00000375,
+    "cache_creation_input_token_cost_above_1hr": 0.000006,
+    "cache_creation_input_token_cost_batches": 0.000001875,
+    "cache_read_input_token_cost": 3e-7,
+    "cache_read_input_token_cost_batches": 1.5e-7,
+    "input_cost_per_token": 0.000003,
+    "input_cost_per_token_batches": 0.0000015,
+    "litellm_provider": "anthropic",
+    "max_input_tokens": 1000000,
+    "max_output_tokens": 128000,
+    "mode": "chat",
+    "output_cost_per_token": 0.000015,
+    "output_cost_per_token_batches": 0.0000075,
+    "search_context_cost_per_query": {
+      "search_context_size_high": 0.01,
+      "search_context_size_low": 0.01,
+      "search_context_size_medium": 0.01
+    },
+    "supports_adaptive_thinking": true,
+    "supports_legacy_thinking": true,
+    "supports_assistant_prefill": false,
+    "supports_computer_use": true,
+    "supports_function_calling": true,
+    "supports_pdf_input": true,
+    "supports_prompt_caching": true,
+    "supports_thinking_cache_preservation": true,
+    "supports_reasoning": true,
+    "supports_response_schema": true,
+    "supports_native_structured_output": true,
+    "supports_max_reasoning_effort": true,
+    "supports_tool_choice": true,
+    "supports_vision": true,
+    "supports_output_config": true,
+    "prompt_cache_min_tokens": 1024,
+    "provider_specific_entry": {
+      "us": 1.1
+    },
+    "source": "https://platform.claude.com/docs/en/about-claude/pricing"
   },
   "claude-sonnet-4-5": {
     "cache_creation_input_token_cost": 0.00000375,
@@ -13757,5 +13844,14 @@
     "supports_tool_choice": false,
     "supports_vision": true,
     "supports_pdf_input": true
+  },
+  "qwen2.5-0.5b": {
+    "alias_of": "qwen/qwen2.5-0.5b-instruct",
+    "litellm_provider": "openai",
+    "max_input_tokens": 32768,
+    "max_output_tokens": 4096,
+    "mode": "chat",
+    "input_cost_per_token": 1e-7,
+    "output_cost_per_token": 2e-7
   }
 }
