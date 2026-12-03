@@ -16,7 +16,7 @@ import { isEssentialTrafficOnly } from './analytics';
 import { log } from './logger';
 import './config';
 import { parseRetryAfterHeader } from './rate-limit-parser';
-import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, providerKeyHint, sanitizeHeaderValue, suggestDeprecatedReplacement } from './model-registry-detect-provider';
+import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, sanitizeHeaderValue, suggestDeprecatedReplacement } from './model-registry-detect-provider';
 import { installedCatalogModelIds, isCatalogListedModel } from './model-facts';
 import type { ModelInfo, ProviderConnectivityResult, ValidateModelResult } from './model-registry-detect-provider';
 import { buildModelStrings, modelMatchesVersionPrefix, modelStringsInitHooks, modelStringsSignature, rankClosestMatches, resolveModelAlias, suggestFamilyVersionFallback } from './model-registry-model-env-toggles';

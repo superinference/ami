@@ -1,5 +1,4 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { stripOpenRouterPrefix } from './openrouter-prefix';
 import { catalogModelsForDetectedProvider } from './model-facts';
 import { readHuggingFaceContextWindow } from './model-capabilities';
 import { createCombinedAbortSignal } from './utils/combined-abort-signal';

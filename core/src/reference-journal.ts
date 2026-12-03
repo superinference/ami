@@ -24,7 +24,7 @@ import 'child_process';
 import { assertPathWithin } from './path-safety';
 import { atomicWriteFileSync, secureMkdirSync, OWNER_ONLY_FILE_MODE } from './utils/fs-atomic';
 import { memoizeWithLRU } from './utils/memoize';
-import { log, logError } from './logger';
+import { logError } from './logger';
 import { getGlobalConfigPath, updateConfigFile, loadConfigFileChecked, stripBom, runConfigKeyMigrations } from './config';
 
 import { CURRENT_MIGRATION_VERSION, GIT_ROOT_CACHE_MAX, expandConfigDir, isDangerousStorageRoot, migrateLegacyDataDir, resolveHome, resolveStorageOverride } from './reference-journal-persist-positive-capability';
