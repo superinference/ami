@@ -31,6 +31,7 @@ import {
   rankClosestMatches,
   MODEL_SHORT_KEYS,
 } from '../src/model-registry';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig } from '../src/types';
 
 // Env keys that interfere with provider detection / Bedrock resolution.
@@ -67,6 +68,10 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
   let port = 0;
   let requestCount = 0;
 
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
   before(async () => {
     const s = http.createServer(async (req, res) => {
       for await (const _ of req) { /* drain */ }
@@ -96,10 +101,9 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
         setTimeout(() => ac.abort(), 30);
         const res = await listModelsDiagnostic(config, ac.signal);
         const elapsed = Date.now() - started;
-        // The held request cannot answer; abort makes the fetch reject fast, so
-        // listModelsDiagnostic falls back to its (empty for openai) list + diagnostic.
+        // The held request cannot answer; abort tears down capability refresh fast.
         assert.ok(elapsed < 2000, `aborted listing must settle fast, took ${elapsed}ms`);
-        assert.equal(res.models.length, 0);
+        assert.ok(res.models.length > 0, 'catalog picker list is unchanged');
         assert.ok(res.diagnostic, 'an aborted listing surfaces a diagnostic');
       } finally {
         delete process.env.SI_MODEL_LIST_TIMEOUT_MS;
@@ -119,13 +123,12 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
     });
   });
 
-  it('validateModel honors an already-aborted signal (fails open with a reason)', async () => {
+  it('validateModel ignores abort (catalog allowlist only)', async () => {
     await withCleanEnvAsync(async () => {
       const ac = new AbortController();
       ac.abort();
       const config = cfg({ provider: 'openai', baseUrl: `http://127.0.0.1:${port}`, apiKey: 'k' });
       const res = await validateModel(config, 'gpt-4o', ac.signal);
-      // No models retrieved (aborted) → soft/transient failure fails open.
       assert.equal(res.valid, true);
     });
   });
@@ -162,8 +165,8 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
       // Two cancellable callers must each get their OWN request so one abort cannot
       // tear down the other's socket — two requests, never one coalesced walk.
       assert.equal(requestCount - before, 2, 'cancellable listings must not coalesce');
-      assert.deepEqual(a.models.map(m => m.id), ['gpt-4o']);
-      assert.deepEqual(b.models.map(m => m.id), ['gpt-4o']);
+      assert.ok(a.models.some(m => m.id === 'gpt-4o'));
+      assert.deepEqual(a.models.map(m => m.id), b.models.map(m => m.id));
     });
   });
 

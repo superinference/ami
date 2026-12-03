@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -9,6 +9,17 @@ import {
   WEB_SEARCH_COST_PER_REQUEST,
   type CacheDiagRequest,
 } from '../src/cost-tracker';
+import {
+  DEFAULT_INPUT_PER_MILLION,
+  catalogInputPerMillion,
+  installBakedCatalogForCoreTests,
+} from './helpers/catalog-pricing';
+
+const OPUS = 'claude-opus-4-6';
+
+before(() => {
+  installBakedCatalogForCoreTests();
+});
 
 const ZERO = { uncachedPromptTokens: 0, cachedPromptTokens: 0, cacheCreationTokens: 0, completionTokens: 0 };
 
@@ -21,15 +32,15 @@ describe('CostTracker — per-model web-search request count (U083)', () => {
   it('attributes web-search requests to the model that issued them', () => {
     const t = new CostTracker('gpt-4o');
     t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 3 }, 'gpt-4o');
-    t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 5 }, 'claude-opus-4');
+    t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 5 }, OPUS);
     const s = t.getStats();
     assert.equal(s.byModel['gpt-4o'].webSearchRequests, 3);
-    assert.equal(s.byModel['claude-opus-4'].webSearchRequests, 5);
+    assert.equal(s.byModel[OPUS].webSearchRequests, 5);
     // Session total equals the sum of per-model counts.
     assert.equal(s.webSearchRequests, 8);
     // Each per-model cost includes its own flat web-search charge.
     assert.ok(Math.abs(s.byModel['gpt-4o'].cost - 3 * WEB_SEARCH_COST_PER_REQUEST) < 1e-9);
-    assert.ok(Math.abs(s.byModel['claude-opus-4'].cost - 5 * WEB_SEARCH_COST_PER_REQUEST) < 1e-9);
+    assert.ok(Math.abs(s.byModel[OPUS].cost - 5 * WEB_SEARCH_COST_PER_REQUEST) < 1e-9);
   });
 
   it('defaults the per-model web-search count to 0 and clears it on reset', () => {
@@ -53,29 +64,31 @@ describe('estimateUsageCost — unknown-model fallback to default model tier (U0
   it('prices an unknown model at the supplied default model tier, not the generic constant', () => {
     // 1M uncached input tokens. Generic DEFAULT_PRICING input is $1/Mtok; opus is $15/Mtok.
     const generic = estimateUsageCost('totally-unknown-xyz', { ...ZERO, uncachedPromptTokens: 1_000_000 });
-    const withFallback = estimateUsageCost('totally-unknown-xyz', { ...ZERO, uncachedPromptTokens: 1_000_000 }, 'claude-opus-4');
-    assert.ok(Math.abs(generic - 1) < 1e-9, `generic should be $1, got $${generic}`);
-    assert.ok(Math.abs(withFallback - 15) < 1e-9, `fallback should be $15 (opus tier), got $${withFallback}`);
+    const withFallback = estimateUsageCost('totally-unknown-xyz', { ...ZERO, uncachedPromptTokens: 1_000_000 }, OPUS);
+    assert.ok(Math.abs(generic - DEFAULT_INPUT_PER_MILLION) < 1e-9, `generic should be $${DEFAULT_INPUT_PER_MILLION}, got $${generic}`);
+    const opusInput = catalogInputPerMillion(OPUS);
+    assert.ok(Math.abs(withFallback - opusInput) < 1e-9, `fallback should be $${opusInput} (opus tier), got $${withFallback}`);
   });
 
   it('ignores an unknown fallback model and uses the generic default', () => {
     const cost = estimateUsageCost('unknown-a', { ...ZERO, uncachedPromptTokens: 1_000_000 }, 'also-unknown-b');
-    assert.ok(Math.abs(cost - 1) < 1e-9, `should fall back to generic $1, got $${cost}`);
+    assert.ok(Math.abs(cost - DEFAULT_INPUT_PER_MILLION) < 1e-9, `should fall back to generic $${DEFAULT_INPUT_PER_MILLION}, got $${cost}`);
   });
 
   it('prices a known model by its own tier, ignoring the fallback', () => {
-    const cost = estimateUsageCost('gpt-4o', { ...ZERO, uncachedPromptTokens: 1_000_000 }, 'claude-opus-4');
-    assert.ok(Math.abs(cost - 2.5) < 1e-9, `gpt-4o input is $2.5, got $${cost}`);
+    const cost = estimateUsageCost('gpt-4o', { ...ZERO, uncachedPromptTokens: 1_000_000 }, OPUS);
+    assert.ok(Math.abs(cost - catalogInputPerMillion('gpt-4o')) < 1e-9, `gpt-4o input tier, got $${cost}`);
   });
 });
 
 describe('CostTracker — unknown per-call model uses the constructor model tier (U083)', () => {
   it('prices an unknown per-call model at the tracker default model tier but still flags estimated', () => {
-    const t = new CostTracker('claude-opus-4');
+    const t = new CostTracker(OPUS);
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 }, 'unknown-side-model');
     const s = t.getStats();
     // Priced at opus $15/Mtok via the constructor-model fallback, not generic $1.
-    assert.ok(Math.abs(s.byModel['unknown-side-model'].cost - 15) < 1e-9, `got $${s.byModel['unknown-side-model'].cost}`);
+    assert.ok(Math.abs(s.byModel['unknown-side-model'].cost - catalogInputPerMillion(OPUS)) < 1e-9,
+      `got $${s.byModel['unknown-side-model'].cost}`);
     // Inaccuracy is still surfaced.
     assert.equal(s.costAccuracy, 'estimated');
     assert.deepEqual(s.unknownModels, ['unknown-side-model']);

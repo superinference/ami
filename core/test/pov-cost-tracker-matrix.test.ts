@@ -12,7 +12,7 @@
  * All expected values are COMPUTED by calling the real code (or by the pricing
  * ratios documented in the source), never by reading the .ts text.
  */
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, before, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -27,8 +27,22 @@ import {
   type CacheMissCause,
   type CacheDiagRequest,
 } from '../src/cost-tracker';
+import {
+  CACHED_PRICE_RATIO,
+  DEFAULT_INPUT_PER_MILLION,
+  DEFAULT_OUTPUT_PER_MILLION,
+  catalogFullComponentMillion,
+  catalogInputPerMillion,
+  catalogMillionBlendedCost,
+  catalogOutputPerMillion,
+  installBakedCatalogForCoreTests,
+} from './helpers/catalog-pricing';
 
-// Keep every test on the deterministic hardcoded fallback table (no live fetch).
+before(() => {
+  installBakedCatalogForCoreTests();
+});
+
+// Keep every test on the published catalog (no live fetch).
 beforeEach(() => {
   _resetPricingCache();
 });
@@ -41,7 +55,7 @@ const ZERO = { uncachedPromptTokens: 0, cachedPromptTokens: 0, cacheCreationToke
 
 describe('estimateUsageCost — component additivity', () => {
   it('total cost equals the sum of each component priced alone (behavioral property)', () => {
-    const models = ['gpt-4o', 'claude-opus-4', 'gemini-2.5-pro', 'o1', 'deepseek-r1'];
+    const models = ['gpt-4o', 'claude-opus-4-6', 'gemini-2.5-pro', 'o1', 'deepseek-r1'];
     for (const model of models) {
       const u = {
         uncachedPromptTokens: 123_456,
@@ -59,16 +73,14 @@ describe('estimateUsageCost — component additivity', () => {
     }
   });
 
-  it('prices exactly from the documented fallback table for claude-opus-4', () => {
-    // claude-opus-4 fallback: [15 input, 75 output, null cached].
-    // cached null -> input * 0.1 = 1.5 ; cache-create -> input * 1.25 = 18.75 per Mtok.
-    const cost = estimateUsageCost('claude-opus-4', {
+  it('prices exactly from the published catalog for claude-opus-4-6', () => {
+    const cost = estimateUsageCost('claude-opus-4-6', {
       uncachedPromptTokens: 1_000_000,
       cachedPromptTokens: 1_000_000,
       cacheCreationTokens: 1_000_000,
       completionTokens: 1_000_000,
     });
-    const expected = 15 + 1.5 + 18.75 + 75;
+    const expected = catalogFullComponentMillion('claude-opus-4-6');
     assert.ok(Math.abs(cost - expected) < 1e-6, `expected ${expected}, got ${cost}`);
   });
 
@@ -94,7 +106,7 @@ describe('estimateUsageCost — component additivity', () => {
   });
 
   it('all-zero usage costs exactly $0', () => {
-    for (const model of ['gpt-4o', 'claude-opus-4', 'unknown-xyz']) {
+    for (const model of ['gpt-4o', 'claude-opus-4-6', 'unknown-xyz']) {
       assert.equal(estimateUsageCost(model, ZERO), 0);
     }
   });
@@ -106,7 +118,8 @@ describe('estimateUsageCost — component additivity', () => {
       cacheCreationTokens: -5,
       completionTokens: 1_000_000, // only this counts: 10/Mtok
     });
-    assert.ok(Math.abs(cost - 10) < 1e-6, `expected 10, got ${cost}`);
+    const expected = catalogOutputPerMillion('gpt-4o');
+    assert.ok(Math.abs(cost - expected) < 1e-6, `expected ${expected}, got ${cost}`);
   });
 });
 
@@ -122,20 +135,22 @@ describe('estimateUsageCost — unknown model falls back to DEFAULT_PRICING', ()
       cacheCreationTokens: 0,
       completionTokens: 1_000_000,
     });
-    // input 1 + cached (1*0.1) + output 3 = 4.1
-    assert.ok(Math.abs(cost - 4.1) < 1e-6, `expected 4.1, got ${cost}`);
+    const expected = DEFAULT_INPUT_PER_MILLION
+      + DEFAULT_INPUT_PER_MILLION * CACHED_PRICE_RATIO
+      + DEFAULT_OUTPUT_PER_MILLION;
+    assert.ok(Math.abs(cost - expected) < 1e-6, `expected ${expected}, got ${cost}`);
   });
 
   it('empty model string still resolves to DEFAULT_PRICING (non-negative, documented)', () => {
     const cost = estimateUsageCost('', { ...ZERO, uncachedPromptTokens: 1_000_000 });
-    assert.ok(Math.abs(cost - 1) < 1e-6, `expected 1, got ${cost}`);
+    assert.ok(Math.abs(cost - DEFAULT_INPUT_PER_MILLION) < 1e-6, `expected ${DEFAULT_INPUT_PER_MILLION}, got ${cost}`);
   });
 
-  it('substring match beats default (claude-opus-4-20250514 prices as claude-opus-4)', () => {
-    const viaSub = estimateUsageCost('claude-opus-4-20250514', { ...ZERO, uncachedPromptTokens: 1_000_000 });
-    const viaExact = estimateUsageCost('claude-opus-4', { ...ZERO, uncachedPromptTokens: 1_000_000 });
-    assert.equal(viaSub, viaExact);
-    assert.ok(viaSub > 4, 'opus input (15) must exceed the default (1)');
+  it('catalog ids price above DEFAULT_PRICING', () => {
+    const opus = estimateUsageCost('claude-opus-4-6', { ...ZERO, uncachedPromptTokens: 1_000_000 });
+    const generic = estimateUsageCost('totally-made-up-model-9000', { ...ZERO, uncachedPromptTokens: 1_000_000 });
+    assert.ok(opus > generic);
+    assert.ok(opus > DEFAULT_INPUT_PER_MILLION + DEFAULT_OUTPUT_PER_MILLION);
   });
 });
 
@@ -144,14 +159,18 @@ describe('estimateUsageCost — unknown model falls back to DEFAULT_PRICING', ()
 // ---------------------------------------------------------------------------
 
 describe('isPricedModel', () => {
-  it('true for every exact fallback-table key', () => {
-    for (const m of ['gpt-4o', 'gpt-4o-mini', 'claude-sonnet-4', 'claude-opus-4', 'o1', 'o3-mini', 'gemini-3']) {
+  it('true for every catalog-listed id', () => {
+    for (const m of ['gpt-4o', 'gpt-4o-mini', 'claude-sonnet-4-6', 'claude-opus-4-6', 'o3-mini', 'gemini-2.0-flash', 'deepseek-r1']) {
       assert.equal(isPricedModel(m), true, `${m} should be priced`);
     }
   });
 
-  it('true for substring matches of a table key', () => {
-    assert.equal(isPricedModel('anthropic/claude-opus-4-latest'), true);
+  it('false for ids with no catalog row', () => {
+    assert.equal(isPricedModel('anthropic/claude-opus-4-latest'), false);
+    assert.equal(isPricedModel('totally-unpriced-wire-id'), false);
+  });
+
+  it('true for slash-prefixed ids when the catalog lists them verbatim', () => {
     assert.equal(isPricedModel('openai/gpt-4o-2024-08-06'), true);
   });
 
@@ -164,7 +183,7 @@ describe('isPricedModel', () => {
   it('agrees with estimateUsageCost: unpriced models get the generic default rate', () => {
     assert.equal(isPricedModel('some-random-model'), false);
     const defaultInput = estimateUsageCost('some-random-model', { ...ZERO, uncachedPromptTokens: 1_000_000 });
-    assert.ok(Math.abs(defaultInput - 1) < 1e-9, 'unpriced -> default 1/Mtok');
+    assert.ok(Math.abs(defaultInput - DEFAULT_INPUT_PER_MILLION) < 1e-9, 'unpriced -> default input/Mtok');
   });
 });
 
@@ -219,8 +238,9 @@ describe('CostTracker — accumulation across calls', () => {
 
     const some = new CostTracker('gpt-4o');
     some.trackUsage({ promptTokens: 1_000_000, completionTokens: 0, cachedPromptTokens: 1_000_000 });
-    // savings = full input (2.5) - cached (2.5*0.1=0.25) = 2.25
-    assert.ok(Math.abs(some.getStats().cachedCostSavings - 2.25) < 1e-6, `got ${some.getStats().cachedCostSavings}`);
+    const input = catalogInputPerMillion('gpt-4o');
+    const expectedSavings = input - input * CACHED_PRICE_RATIO;
+    assert.ok(Math.abs(some.getStats().cachedCostSavings - expectedSavings) < 1e-6, `got ${some.getStats().cachedCostSavings}`);
   });
 
   it('tool-call categorization accumulates byCategory', () => {

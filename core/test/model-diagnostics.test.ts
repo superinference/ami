@@ -11,6 +11,7 @@ import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import * as http from 'http';
 import { diagnoseModelDiscovery, listModelsDiagnostic } from '../src/model-registry';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig } from '../src/types';
 
 describe('diagnoseModelDiscovery — typed empty-state diagnostics', () => {
@@ -73,6 +74,10 @@ describe('listModelsDiagnostic — empty vs populated', () => {
   let mode: 'ok' | 'empty' | 'unauthorized' = 'ok';
   let port: number;
 
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
   before(async () => {
     server = http.createServer(async (req, res) => {
       for await (const _ of req) { /* drain */ }
@@ -94,28 +99,28 @@ describe('listModelsDiagnostic — empty vs populated', () => {
     baseUrl: `http://127.0.0.1:${port}`, apiKey: 'test-key', provider: 'openai',
   } as ProviderConfig);
 
-  it('returns models and no diagnostic on success', async () => {
+  it('returns the catalog and no diagnostic when capability refresh succeeds', async () => {
     mode = 'ok';
     const res = await listModelsDiagnostic(cfg());
-    assert.equal(res.models.length, 1);
+    assert.ok(res.models.length > 0);
     assert.equal(res.diagnostic, null);
   });
 
-  it('returns an empty-list diagnostic when the provider returns zero models', async () => {
+  it('returns an empty-list diagnostic when the refresh endpoint returns zero models', async () => {
     mode = 'empty';
     const res = await listModelsDiagnostic(cfg());
-    assert.equal(res.models.length, 0);
+    assert.ok(res.models.length > 0);
     assert.match(String(res.diagnostic), /empty model list/i);
   });
 
   it('returns a key-rejected diagnostic on 401', async () => {
     mode = 'unauthorized';
     const res = await listModelsDiagnostic(cfg());
-    assert.equal(res.models.length, 0);
+    assert.ok(res.models.length > 0);
     assert.match(String(res.diagnostic), /rejected|401/i);
   });
 
-  it('reports a null diagnostic for a static provider with a built-in list', async () => {
+  it('reports a null diagnostic for a catalog provider with no refresh baseUrl', async () => {
     const res = await listModelsDiagnostic({ provider: 'anthropic', baseUrl: '', apiKey: '' } as ProviderConfig);
     assert.ok(res.models.length > 0);
     assert.equal(res.diagnostic, null);
@@ -123,7 +128,7 @@ describe('listModelsDiagnostic — empty vs populated', () => {
 
   it('reports an unreachable diagnostic when the endpoint is down', async () => {
     const res = await listModelsDiagnostic({ provider: 'openai', baseUrl: 'http://127.0.0.1:1', apiKey: 'k' } as ProviderConfig);
-    assert.equal(res.models.length, 0);
+    assert.ok(res.models.length > 0);
     assert.ok(res.diagnostic);
   });
 

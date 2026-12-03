@@ -22,9 +22,10 @@ import {
   diagnoseModelDiscovery,
   listModelsDiagnostic,
   validateModel,
-  listModels,
+  refreshAdvertisedModelCapabilities,
 } from '../src/model-registry';
 import { fsHooks } from '../src/logger';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig } from '../src/types';
 
 function cfg(overrides: Partial<ProviderConfig>): ProviderConfig {
@@ -64,6 +65,9 @@ describe('diagnoseModelDiscovery — appends server detail', () => {
 describe('listModelsDiagnostic — surfaces the server body on HTTP error', () => {
   let server: http.Server;
   let port = 0;
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
   before(async () => {
     server = http.createServer((_req, res) => {
       res.statusCode = 404;
@@ -77,7 +81,7 @@ describe('listModelsDiagnostic — surfaces the server body on HTTP error', () =
 
   it('includes the server-reported reason in the diagnostic', async () => {
     const { models, diagnostic } = await listModelsDiagnostic(cfg({ baseUrl: `http://127.0.0.1:${port}/v1` }));
-    assert.deepEqual(models, []);
+    assert.ok(models.length > 0, 'picker list stays on the published catalog');
     assert.ok(diagnostic && diagnostic.includes('no such model: gpt-foo'),
       `diagnostic should surface server body, got: ${diagnostic}`);
   });
@@ -100,33 +104,24 @@ describe('modelMatchesVersionPrefix — segment-boundary + claude- shorthand', (
   });
 });
 
-describe('validateModel — boundary-aware suggestion (no sibling over-match)', () => {
-  let server: http.Server;
-  let port = 0;
-  before(async () => {
-    server = http.createServer((_req, res) => {
-      res.setHeader('content-type', 'application/json');
-      // Decoy sibling listed FIRST so a naive substring filter would suggest it.
-      res.end(JSON.stringify({ data: [
-        { id: 'claude-opus-4-50-preview' },
-        { id: 'claude-opus-4-5-20251101' },
-      ] }));
-    });
-    await new Promise<void>(r => server.listen(0, () => r()));
-    port = (server.address() as import('net').AddressInfo).port;
+describe('validateModel — catalog only (no live suggestion)', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
   });
-  after(async () => { await new Promise<void>(r => server.close(() => r())); });
 
-  it('suggests the boundary-correct dated id, not the sibling decoy', async () => {
-    const res = await validateModel(cfg({ baseUrl: `http://127.0.0.1:${port}/v1` }), 'claude-opus-4-5');
+  it('rejects a partial id without a suggestion', async () => {
+    const res = await validateModel(cfg({ baseUrl: '' }), 'claude-opus');
     assert.equal(res.valid, false);
-    assert.equal(res.suggestion, 'claude-opus-4-5-20251101');
+    assert.equal(res.suggestion, undefined);
   });
 });
 
 describe('[modelCapabilities] discovery logging', () => {
   let server: http.Server;
   let port = 0;
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
   before(async () => {
     server = http.createServer((_req, res) => {
       res.setHeader('content-type', 'application/json');
@@ -137,27 +132,21 @@ describe('[modelCapabilities] discovery logging', () => {
   });
   after(async () => { await new Promise<void>(r => server.close(() => r())); });
 
-  it('writes a "cached N models" line via the logger', async () => {
+  it('writes a refresh summary via the logger', async () => {
     const spy = mock.method(fsHooks, 'appendFileSync', () => {});
     try {
-      await listModels(cfg({ baseUrl: `http://127.0.0.1:${port}/v1` }));
+      await refreshAdvertisedModelCapabilities(cfg({ baseUrl: `http://127.0.0.1:${port}/v1` }));
     } finally {
       const lines = spy.mock.calls.map(c => String(c.arguments[1] ?? ''));
       spy.mock.restore();
-      assert.ok(lines.some(l => /\[modelCapabilities\] cached 2 models/.test(l)),
-        `expected a cached-models log line, got: ${lines.join(' | ')}`);
+      assert.ok(lines.some(l => /\[modelCapabilities\] refreshed 2 advertised models/.test(l)),
+        `expected a refresh log line, got: ${lines.join(' | ')}`);
     }
   });
 
-  it('writes a "fetch failed" line on a listing error', async () => {
-    const spy = mock.method(fsHooks, 'appendFileSync', () => {});
-    try {
-      await listModels(cfg({ baseUrl: 'http://127.0.0.1:1' }));
-    } finally {
-      const lines = spy.mock.calls.map(c => String(c.arguments[1] ?? ''));
-      spy.mock.restore();
-      assert.ok(lines.some(l => /\[modelCapabilities\] fetch failed:/.test(l)),
-        `expected a fetch-failed log line, got: ${lines.join(' | ')}`);
-    }
+  it('surfaces refresh failures through listModelsDiagnostic', async () => {
+    const res = await listModelsDiagnostic(cfg({ baseUrl: 'http://127.0.0.1:1' }));
+    assert.ok(res.models.length > 0);
+    assert.ok(res.diagnostic && /Could not reach|refused/i.test(res.diagnostic));
   });
 });

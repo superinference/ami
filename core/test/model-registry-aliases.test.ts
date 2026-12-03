@@ -1,6 +1,6 @@
-import { describe, it, before, after } from 'node:test';
+import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
-import * as http from 'http';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import {
   MODEL_ALIASES,
   MODEL_FAMILY_ALIASES,
@@ -50,13 +50,13 @@ describe('model aliases — canonical table', () => {
   });
 
   it('resolveModelAlias maps each alias to its canonical family-default id', () => {
-    assert.equal(resolveModelAlias('sonnet'), 'claude-sonnet-4');
-    assert.equal(resolveModelAlias('Opus'), 'claude-opus-4');
+    assert.equal(resolveModelAlias('sonnet'), 'claude-sonnet-4-6');
+    assert.equal(resolveModelAlias('Opus'), 'claude-opus-4-6');
     assert.equal(resolveModelAlias('  HAIKU '), 'claude-haiku-4-5');
-    assert.equal(resolveModelAlias('best'), 'claude-opus-4');
-    assert.equal(resolveModelAlias('opusplan'), 'claude-opus-4');
-    assert.equal(resolveModelAlias('opus[1m]'), 'claude-opus-4');
-    assert.equal(resolveModelAlias('sonnet[1m]'), 'claude-sonnet-4');
+    assert.equal(resolveModelAlias('best'), 'claude-opus-4-6');
+    assert.equal(resolveModelAlias('opusplan'), 'claude-opus-4-6');
+    assert.equal(resolveModelAlias('opus[1m]'), 'claude-opus-4-6');
+    assert.equal(resolveModelAlias('sonnet[1m]'), 'claude-sonnet-4-6');
     // A full/unknown id is not an alias — resolver returns undefined so the
     // caller passes it through verbatim.
     assert.equal(resolveModelAlias('claude-opus-4-6'), undefined);
@@ -70,54 +70,38 @@ describe('model aliases — consolidated subagent resolution (tools/task)', () =
   // ('best'/'opusplan'/[1m]) resolve there too (previously only sonnet/opus/haiku
   // were understood and anything else passed through verbatim).
   it('resolves the expanded alias set for a subagent model override', () => {
-    assert.equal(resolveSubagentModel('best', undefined), 'claude-opus-4');
-    assert.equal(resolveSubagentModel('opusplan', undefined), 'claude-opus-4');
-    assert.equal(resolveSubagentModel('opus[1m]', undefined), 'claude-opus-4');
+    assert.equal(resolveSubagentModel('best', undefined), 'claude-opus-4-6');
+    assert.equal(resolveSubagentModel('opusplan', undefined), 'claude-opus-4-6');
+    assert.equal(resolveSubagentModel('opus[1m]', undefined), 'claude-opus-4-6');
   });
 
   it('still honors anti-downgrade + verbatim pass-through for full ids', () => {
     // bare family alias inherits the parent's exact same-family model
     assert.equal(resolveSubagentModel('opus', 'claude-opus-4-8'), 'claude-opus-4-8');
     // non-family alias does NOT trigger anti-downgrade
-    assert.equal(resolveSubagentModel('best', 'claude-opus-4-8'), 'claude-opus-4');
+    assert.equal(resolveSubagentModel('best', 'claude-opus-4-8'), 'claude-opus-4-6');
     // full/unknown id returned verbatim (case preserved)
     assert.equal(resolveSubagentModel('GPT-4o', 'claude-opus-4-8'), 'GPT-4o');
   });
 });
 
 describe('model aliases — validateModel resolves aliases before matching', () => {
-  it('resolves a non-substring alias ("best") to a concrete suggestion (static provider)', async () => {
-    // Anthropic uses a static built-in list. "best" shares no substring with any
-    // listed id, so WITHOUT alias resolution there is no suggestion; WITH it, the
-    // alias resolves to claude-opus-4 and the opus family model is suggested.
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
+  it('accepts the alias "best" once it resolves to a catalog id', async () => {
     const res = await validateModel(cfg({ provider: 'anthropic', baseUrl: '' }), 'best');
-    assert.equal(res.valid, false);
-    assert.ok(res.suggestion && res.suggestion.includes('opus'),
-      `expected an opus-family suggestion, got ${res.suggestion}`);
+    assert.equal(res.valid, true);
   });
 
-  let server: http.Server;
-  let port = 0;
-  before(async () => {
-    server = http.createServer((_req, res) => {
-      res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify({ data: [{ id: 'claude-opus-4' }, { id: 'gpt-4o' }] }));
-    });
-    await new Promise<void>(r => server.listen(0, () => r()));
-    port = (server.address() as import('net').AddressInfo).port;
-  });
-  after(async () => { await new Promise<void>(r => server.close(() => r())); });
-
-  it('accepts a bare alias whose resolved id the provider actually lists', async () => {
-    // WITHOUT alias resolution, "opus" is not an exact id and only partial-matches
-    // → valid:false. WITH resolution it becomes claude-opus-4, an exact listed id
-    // → valid:true.
-    const res = await validateModel(cfg({ baseUrl: `http://127.0.0.1:${port}/v1` }), 'opus');
+  it('accepts a bare family alias when the target is in the catalog', async () => {
+    const res = await validateModel(cfg({ provider: 'anthropic', baseUrl: '' }), 'opus');
     assert.equal(res.valid, true);
   });
 
   it('still validates a full concrete id unchanged (non-alias pass-through)', async () => {
-    const res = await validateModel(cfg({ baseUrl: `http://127.0.0.1:${port}/v1` }), 'gpt-4o');
+    const res = await validateModel(cfg({ provider: 'openai', baseUrl: '' }), 'gpt-4o');
     assert.equal(res.valid, true);
   });
 });

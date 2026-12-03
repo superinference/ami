@@ -283,10 +283,10 @@ export function idleInteractiveAuthStatus(): InteractiveAuthStatus {
 // the reference's configs.ts binds ONE logical model to its provider-specific id
 // across every provider (firstParty / bedrock / vertex / foundry), with a
 // `satisfies ModelConfig` compile-time guarantee that EVERY model resolves under
-// EVERY provider, plus a CANONICAL_ID_TO_KEY reverse map. AMI's per-provider
-// MODEL_PREFERENCE lists were independent, opaque strings with no equivalence, so
-// a model chosen under one provider had no translation to the active provider and
-// could surface as an invalid-model error after a provider switch. This table +
+// EVERY provider, plus a CANONICAL_ID_TO_KEY reverse map. Independent per-provider
+// model lists had no cross-provider equivalence, so a model chosen on one provider
+// had no translation to the active provider and could surface as an invalid-model
+// error after a provider switch. This table +
 // {@link resolveModelForProvider} supply that single source of truth and the
 // per-provider translation, consumed by {@link resolveModel}.
 // ---------------------------------------------------------------------------

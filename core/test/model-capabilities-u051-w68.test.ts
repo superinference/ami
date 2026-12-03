@@ -233,15 +233,15 @@ describe('warmModelCapabilitiesFromCache seeds the runtime tables (U051-w68)', (
     assert.equal(getMaxOutputTokens('si-warm-out'), 44444);
   });
 
-  it('listModels warms the cache before returning a static provider list (end-to-end)', async () => {
+  it('warmModelCapabilitiesFromCache loads windows before catalog listing', async () => {
     const dir = mkCacheDir();
     writeModelCapabilitiesCache(dir, [{ id: 'si-e2e-warm', contextWindow: 321000 }], 1);
     clearDynamicCapabilities();
     process.env[CACHE_ENV] = dir;
-    // anthropic is a static provider → listModels returns the offline list, but the
-    // warm step runs first, so the cached window is now live.
+    const warmed = warmModelCapabilitiesFromCache(dir);
+    assert.ok(warmed >= 1);
     const models = await listModels({ provider: 'anthropic' });
-    assert.ok(Array.isArray(models));
+    assert.ok(models.length > 0);
     assert.equal(getContextWindow('si-e2e-warm'), 321000);
   });
 });

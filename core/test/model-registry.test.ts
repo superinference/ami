@@ -180,22 +180,34 @@ describe('formatModelList', () => {
 });
 
 // ---------------------------------------------------------------------------
-// validateModel (requires mocking listModels — we test the logic paths)
+// validateModel — catalog allowlist (no live /models probe)
 // ---------------------------------------------------------------------------
-describe('validateModel', () => {
-  // We can test validateModel by providing an HTTP server or by testing
-  // the "empty models" path (network error), since listModels catches errors.
-  // For a more complete test, we use a config that will fail to connect.
+import { installedCatalogModelIds, replaceInstalledModelFacts } from '../src/model-facts';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 
-  it('returns valid=true when models list is empty (cannot validate)', async () => {
-    // Using an unreachable base URL so listModels returns []
-    const config = cfg({
-      baseUrl: 'http://127.0.0.1:1',
-      apiKey: 'test',
-      model: 'gpt-4o',
-    });
+describe('validateModel', () => {
+  it('accepts an id that is in the published catalog', async () => {
+    installBakedCatalogForCoreTests();
+    const config = cfg({ apiKey: 'test', model: 'gpt-4o' });
     const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4o'));
     assert.equal(result.valid, true);
+    assert.deepEqual(result.available, installedCatalogModelIds());
+  });
+
+  it('rejects an id that is not in the catalog', async () => {
+    installBakedCatalogForCoreTests();
+    const config = cfg({ apiKey: 'test' });
+    const result = await withCleanEnvAsync(() => validateModel(config, 'totally-unknown-model'));
+    assert.equal(result.valid, false);
+    assert.equal(result.suggestion, undefined);
+    assert.match(result.reason ?? '', /not in the published catalog/);
+  });
+
+  it('when the catalog is empty every id is rejected', async () => {
+    replaceInstalledModelFacts({});
+    const config = cfg({ baseUrl: 'http://127.0.0.1:1', apiKey: 'test' });
+    const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4o'));
+    assert.equal(result.valid, false);
     assert.deepEqual(result.available, []);
   });
 });
@@ -205,11 +217,15 @@ describe('validateModel', () => {
 // ---------------------------------------------------------------------------
 import { before, after } from 'node:test';
 import * as http from 'http';
-import { listModels } from '../src/model-registry';
+import { listModels, refreshAdvertisedModelCapabilities } from '../src/model-registry';
 
-describe('listModels — OpenAI-compatible', () => {
+describe('refreshAdvertisedModelCapabilities — OpenAI-compatible', () => {
   let server: http.Server;
   let port: number;
+
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
 
   before(async () => {
     const s = http.createServer(async (req, res) => {
@@ -238,112 +254,41 @@ describe('listModels — OpenAI-compatible', () => {
 
   after(() => { server.close(); });
 
-  it('lists OpenAI-compatible models from server', async () => {
+  it('reads advertised ids from the server without changing listModels', async () => {
     const config = cfg({
       baseUrl: `http://127.0.0.1:${port}`,
       apiKey: 'test-key',
     });
-    const models = await withCleanEnvAsync(() => listModels(config));
-    assert.equal(models.length, 3);
-    assert.equal(models[0].id, 'gpt-4o');
-    assert.equal(models[0].owned_by, 'openai');
+  const refreshed = await withCleanEnvAsync(() => refreshAdvertisedModelCapabilities(config));
+    assert.equal(refreshed.advertised.length, 3);
+    assert.equal(refreshed.advertised[0].id, 'gpt-4o');
+    const catalog = await listModels(config);
+    assert.ok(catalog.some(m => m.id === 'gpt-4o'));
+    assert.ok(!catalog.every(m => refreshed.advertised.some(a => a.id === m.id)));
   });
 });
 
-describe('listModels — Gemini provider', () => {
-  let server: http.Server;
-  let port: number;
-
-  before(async () => {
-    const s = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        models: [
-          { name: 'models/gemini-2.5-pro', displayName: 'Gemini 2.5 Pro' },
-          { name: 'models/gemini-2.5-flash', displayName: 'Gemini 2.5 Flash' },
-        ],
-      }));
-    });
-
-    await new Promise<void>(resolve => {
-      s.listen(0, '127.0.0.1', () => resolve());
-    });
-    server = s;
-    port = (s.address() as { port: number }).port;
-  });
-
-  after(() => { server.close(); });
-
-  it('lists Gemini models via Google API', async () => {
-    // We can't easily redirect the hardcoded googleapis.com URL,
-    // but we can test that detectProvider routes 'google' provider to listGeminiModels.
-    // For full coverage, the catch path in listModels also matters.
-    const config = cfg({
-      baseUrl: `http://127.0.0.1:${port}`,
-      apiKey: 'test-key',
-      provider: 'google',
-    });
-    // listModels calls listGeminiModels for 'google' provider, which uses
-    // the hardcoded googleapis.com URL, so this will fail and return [].
-    // That's fine — it exercises the catch path (line 76-77).
-    const models = await listModels(config);
-    assert.ok(Array.isArray(models));
+describe('listModels — Google provider uses catalog only', () => {
+  it('returns gemini rows from the published catalog', async () => {
+    const models = await listModels(cfg({ provider: 'google', apiKey: 'AIza', baseUrl: '' }));
+    assert.ok(models.some(m => m.id.startsWith('gemini-')));
   });
 });
 
-describe('validateModel — with live server', () => {
-  let server: http.Server;
-  let port: number;
-
-  before(async () => {
-    const s = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        data: [
-          { id: 'gpt-4o' },
-          { id: 'gpt-4o-mini' },
-          { id: 'gpt-3.5-turbo' },
-        ],
-      }));
-    });
-
-    await new Promise<void>(resolve => {
-      s.listen(0, '127.0.0.1', () => resolve());
-    });
-    server = s;
-    port = (s.address() as { port: number }).port;
+describe('validateModel — alias resolution', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
   });
 
-  after(() => { server.close(); });
-
-  it('validates exact match returns valid=true', async () => {
-    const config = cfg({
-      baseUrl: `http://127.0.0.1:${port}`,
-      apiKey: 'test-key',
-    });
-    const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4o'));
+  it('resolves a short alias to the catalog target', async () => {
+    const config = cfg({ apiKey: 'test-key' });
+    const result = await withCleanEnvAsync(() => validateModel(config, 'opus'));
     assert.equal(result.valid, true);
-    assert.equal(result.available.length, 3);
   });
 
-  it('returns valid=false and suggestion for partial match', async () => {
-    const config = cfg({
-      baseUrl: `http://127.0.0.1:${port}`,
-      apiKey: 'test-key',
-    });
+  it('does not fuzzy-match partial ids', async () => {
+    const config = cfg({ apiKey: 'test-key' });
     const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4'));
-    assert.equal(result.valid, false);
-    assert.ok(result.suggestion, 'Should suggest a partial match');
-  });
-
-  it('returns valid=false without suggestion for no match', async () => {
-    const config = cfg({
-      baseUrl: `http://127.0.0.1:${port}`,
-      apiKey: 'test-key',
-    });
-    const result = await withCleanEnvAsync(() => validateModel(config, 'totally-unknown-model'));
     assert.equal(result.valid, false);
     assert.equal(result.suggestion, undefined);
   });
@@ -378,7 +323,7 @@ describe('formatModelList — additional coverage', () => {
 // ---------------------------------------------------------------------------
 import { listModelsDiagnostic, getAgentModelOptions, MODEL_ALIASES, getModelDescriptionForModel } from '../src/model-registry';
 
-describe('listModels — in-flight coalescing', () => {
+describe('refreshAdvertisedModelCapabilities — in-flight coalescing', () => {
   let server: http.Server;
   let port: number;
   let requestCount = 0;
@@ -409,15 +354,17 @@ describe('listModels — in-flight coalescing', () => {
     requestCount = 0;
     // Two concurrent callers for the SAME endpoint → exactly one network walk.
     const [a, b] = await withCleanEnvAsync(() =>
-      Promise.all([listModelsDiagnostic(config), listModelsDiagnostic(config)]),
+      Promise.all([
+        refreshAdvertisedModelCapabilities(config),
+        refreshAdvertisedModelCapabilities(config),
+      ]),
     );
     assert.equal(requestCount, 1, 'concurrent callers must share a single /models request');
-    assert.deepEqual(a.models.map(m => m.id), ['gpt-4o', 'gpt-4o-mini']);
-    assert.deepEqual(b.models.map(m => m.id), a.models.map(m => m.id));
-    // A caller arriving AFTER the first settled must re-fetch (in-flight only).
-    const c = await withCleanEnvAsync(() => listModelsDiagnostic(config));
+    assert.deepEqual(a.advertised.map(m => m.id), ['gpt-4o', 'gpt-4o-mini']);
+    assert.deepEqual(b.advertised.map(m => m.id), a.advertised.map(m => m.id));
+    const c = await withCleanEnvAsync(() => refreshAdvertisedModelCapabilities(config));
     assert.equal(requestCount, 2, 'a later call must not reuse a settled listing');
-    assert.deepEqual(c.models.map(m => m.id), ['gpt-4o', 'gpt-4o-mini']);
+    assert.deepEqual(c.advertised.map(m => m.id), ['gpt-4o', 'gpt-4o-mini']);
   });
 });
 
@@ -432,7 +379,7 @@ describe('getAgentModelOptions', () => {
     // Family aliases carry a one-line description resolved from the canonical id.
     const opus = opts.find(o => o.value === 'opus');
     assert.ok(opus);
-    assert.equal(opus!.label, 'Opus 4');
+    assert.equal(opus!.label, 'Opus 4.6');
     assert.ok(opus!.description && opus!.description.length > 0);
   });
 
@@ -611,7 +558,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as nodePath from 'path';
 
-describe('listModels — capability cache reuse', () => {
+describe('refreshAdvertisedModelCapabilities — capability cache reuse', () => {
   let server: http.Server;
   let port: number;
   let cacheDir: string;
@@ -640,13 +587,12 @@ describe('listModels — capability cache reuse', () => {
 
   it('does not rewrite the cache file when the model set is unchanged', async () => {
     const config = cfg({ provider: 'openai', baseUrl: `http://127.0.0.1:${port}`, apiKey: 'test-key' });
-    await withCleanEnvAsync(() => listModels(config));
+    await withCleanEnvAsync(() => refreshAdvertisedModelCapabilities(config));
     const files = fs.readdirSync(cacheDir).filter(f => f.endsWith('.json'));
     assert.ok(files.length >= 1, 'expected a capability cache file to be written');
     const file = nodePath.join(cacheDir, files[0]);
     const first = fs.readFileSync(file, 'utf8');
-    // Second identical discovery must take the skip-when-unchanged branch (no rewrite).
-    await withCleanEnvAsync(() => listModels(config));
+  await withCleanEnvAsync(() => refreshAdvertisedModelCapabilities(config));
     assert.equal(fs.readFileSync(file, 'utf8'), first);
   });
 });

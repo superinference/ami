@@ -1,21 +1,35 @@
-import { describe, it, beforeEach } from 'node:test';
+import { describe, it, before, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import { CostTracker, categorizeTool, estimateUsageCost, isPricedModel, _resetPricingCache, _fetchPricing } from '../src/cost-tracker';
+import {
+  catalogInputPerMillion,
+  catalogMillionBlendedCost,
+  catalogInputPlusCacheWriteMillion,
+  DEFAULT_INPUT_PER_MILLION,
+  DEFAULT_OUTPUT_PER_MILLION,
+  installBakedCatalogForCoreTests,
+} from './helpers/catalog-pricing';
+
+before(() => {
+  installBakedCatalogForCoreTests();
+});
 
 // Ensure each test group uses the fallback table (no live fetch interference)
 beforeEach(() => {
   _resetPricingCache();
 });
 
+const millionTokenCost = catalogMillionBlendedCost;
+
 describe('estimateUsageCost (shared pure pricing — live + reader)', () => {
   it('prices uncached/cached/cache-creation/output from the same table as trackUsage', () => {
     _resetPricingCache();
-    // gpt-4o fallback: input 2.5/Mtok, output 10/Mtok.
+    const expected = millionTokenCost('gpt-4o');
     const cost = estimateUsageCost('gpt-4o', {
       uncachedPromptTokens: 1_000_000, cachedPromptTokens: 0, cacheCreationTokens: 0, completionTokens: 1_000_000,
     });
-    assert.ok(Math.abs(cost - (2.5 + 10)) < 1e-6, `expected ~12.5, got ${cost}`);
+    assert.ok(Math.abs(cost - expected) < 1e-6, `expected ~${expected}, got ${cost}`);
     // A live CostTracker.trackUsage on the same inputs must agree (single source of truth).
     const t = new CostTracker('gpt-4o');
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
@@ -31,10 +45,10 @@ describe('estimateUsageCost (shared pure pricing — live + reader)', () => {
 });
 
 describe('isPricedModel (pricing-coverage detection)', () => {
-  it('true for table models (exact + substring), false for unknown + empty', () => {
+  it('true for catalog models, false for unknown + empty', () => {
     _resetPricingCache();
-    assert.equal(isPricedModel('gpt-4o'), true);           // exact
-    assert.equal(isPricedModel('claude-opus-4-20250514'), true); // substring 'claude-opus-4'
+    assert.equal(isPricedModel('gpt-4o'), true);
+    assert.equal(isPricedModel('claude-opus-4-6'), true);
     assert.equal(isPricedModel('totally-unknown-xyz'), false);
     assert.equal(isPricedModel(''), false);
   });
@@ -159,39 +173,35 @@ describe('CostTracker cost estimation', () => {
     return tracker.getStats().totalCost;
   }
 
-  it('gpt-4o pricing: $2.50 input / $10 output per million', () => {
+  it('gpt-4o pricing follows the published catalog', () => {
     const cost = costFor('gpt-4o', 1_000_000, 1_000_000);
-    assert.equal(cost, 12.5);
+    assert.equal(cost, millionTokenCost('gpt-4o'));
   });
 
-  it('gpt-4o-mini pricing: $0.15 input / $0.60 output per million', () => {
+  it('gpt-4o-mini pricing follows the published catalog', () => {
     const cost = costFor('gpt-4o-mini', 1_000_000, 1_000_000);
-    assert.equal(cost, 0.75);
+    assert.equal(cost, millionTokenCost('gpt-4o-mini'));
   });
 
-  it('gemini-2.0-flash pricing: $0.10 input / $0.40 output per million', () => {
+  it('gemini-2.0-flash pricing follows the published catalog', () => {
     const cost = costFor('gemini-2.0-flash', 1_000_000, 1_000_000);
-    assert.equal(cost, 0.5);
+    assert.equal(cost, millionTokenCost('gemini-2.0-flash'));
   });
 
-  it('claude-sonnet-4 pricing: $3 input / $15 output per million', () => {
-    const cost = costFor('claude-sonnet-4', 1_000_000, 1_000_000);
-    assert.equal(cost, 18);
+  it('claude-sonnet-4-6 pricing follows the published catalog', () => {
+    const cost = costFor('claude-sonnet-4-6', 1_000_000, 1_000_000);
+    assert.equal(cost, millionTokenCost('claude-sonnet-4-6'));
   });
 
-  it('unknown model uses default pricing: $1 input / $3 output per million', () => {
+  it('unknown model uses DEFAULT_PRICING', () => {
     const cost = costFor('totally-unknown-model', 1_000_000, 1_000_000);
-    assert.equal(cost, 4);
-  });
-
-  it('substring model matching works (e.g. gpt-4o-2024-08-06)', () => {
-    const cost = costFor('gpt-4o-2024-08-06', 1_000_000, 1_000_000);
-    assert.equal(cost, 12.5);
+    assert.equal(cost, DEFAULT_INPUT_PER_MILLION + DEFAULT_OUTPUT_PER_MILLION);
   });
 
   it('small token counts produce proportional costs', () => {
     const cost = costFor('gpt-4o', 1000, 0);
-    assert.ok(Math.abs(cost - 0.0025) < 1e-10);
+    const expected = catalogInputPerMillion('gpt-4o') / 1_000_000 * 1000;
+    assert.ok(Math.abs(cost - expected) < 1e-10);
   });
 
   it('cost accumulates across multiple trackUsage calls', () => {
@@ -200,7 +210,7 @@ describe('CostTracker cost estimation', () => {
     tracker.trackUsage({ promptTokens: 500_000, completionTokens: 500_000 });
 
     const stats = tracker.getStats();
-    assert.ok(Math.abs(stats.totalCost - 12.5) < 1e-10);
+    assert.ok(Math.abs(stats.totalCost - millionTokenCost('gpt-4o')) < 1e-10);
   });
 });
 
@@ -259,13 +269,10 @@ describe('CostTracker – prompt caching', () => {
 });
 
 describe('CostTracker – cache-write (cache_creation) pricing', () => {
+  const SONNET = 'claude-sonnet-4-6';
+
   it('prices cache_creation tokens at 1.25x the input rate, additive to input', () => {
-    // claude-sonnet-4 input = $3/M. 1M uncached input + 1M cache-write:
-    //   input      = 1M/1M * 3            = 3.00
-    //   cache-write = 1M/1M * 3 * 1.25    = 3.75
-    //   total                              = 6.75
-    // Without pricing cache writes they'd be billed free → total would be 3.00.
-    const tracker = new CostTracker('claude-sonnet-4');
+    const tracker = new CostTracker(SONNET);
     tracker.trackUsage({
       promptTokens: 1_000_000,
       completionTokens: 0,
@@ -274,23 +281,25 @@ describe('CostTracker – cache-write (cache_creation) pricing', () => {
 
     const stats = tracker.getStats();
     assert.equal(stats.cacheCreationTokens, 1_000_000);
+    const expected = catalogInputPlusCacheWriteMillion(SONNET);
     assert.ok(
-      Math.abs(stats.totalCost - 6.75) < 1e-6,
-      `expected $6.75 (input 3 + cache-write 3.75), got $${stats.totalCost}`,
+      Math.abs(stats.totalCost - expected) < 1e-6,
+      `expected $${expected}, got $${stats.totalCost}`,
     );
   });
 
   it('defaults cache_creation to 0 and leaves cost unchanged when absent', () => {
-    const tracker = new CostTracker('claude-sonnet-4');
+    const tracker = new CostTracker(SONNET);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 });
 
     const stats = tracker.getStats();
     assert.equal(stats.cacheCreationTokens, 0);
-    assert.ok(Math.abs(stats.totalCost - 3) < 1e-6, `expected $3 input-only, got $${stats.totalCost}`);
+    const expected = catalogInputPerMillion(SONNET);
+    assert.ok(Math.abs(stats.totalCost - expected) < 1e-6, `expected $${expected} input-only, got $${stats.totalCost}`);
   });
 
   it('accumulates and resets cache_creation tokens', () => {
-    const tracker = new CostTracker('claude-sonnet-4');
+    const tracker = new CostTracker(SONNET);
     tracker.trackUsage({ promptTokens: 0, completionTokens: 0, cacheCreationTokens: 400_000 });
     tracker.trackUsage({ promptTokens: 0, completionTokens: 0, cacheCreationTokens: 600_000 });
     assert.equal(tracker.getStats().cacheCreationTokens, 1_000_000);

@@ -6,7 +6,7 @@
 //   - src/provider-coordinator.ts (health, credential pool, compaction fallback)
 //   - src/cost-tracker.ts        (live-pricing fetch branches, cache diagnostics)
 //   - src/rate-limiter.ts        (parseDuration units + getStatus branches)
-//   - src/model-registry.ts      (diagnostics, listGemini, httpGetJSON errors)
+//   - src/model-registry.ts      (catalog listing, capability refresh, diagnostics)
 //
 // ESM-coverage-safe (runs under `node --import tsx` AND scripts/coverage-esm.mjs):
 //   - No source-text assertions (no readFileSync of any .ts).
@@ -44,10 +44,13 @@ import {
   listProviders,
   listModels,
   listModelsDiagnostic,
+  refreshAdvertisedModelCapabilities,
   diagnoseModelDiscovery,
   validateModel,
   formatModelList,
 } from '../src/model-registry';
+import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
+import { installedCatalogModelIds } from '../src/model-facts';
 
 // ---------------------------------------------------------------------------
 // Shared helpers
@@ -516,6 +519,9 @@ describe('streamChatCompletion — stream parts and catch (streamTextImpl seam)'
 // provider.ts — resolveModel / resolveAvailableModel / inferProviderFromBaseUrl
 // ===========================================================================
 describe('provider.ts — model resolution fallbacks', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
   const VE = ['CLAUDE_CODE_USE_VERTEX', 'ANTHROPIC_VERTEX_PROJECT_ID', 'GOOGLE_VERTEX_PROJECT', 'CLOUD_ML_REGION', 'GOOGLE_VERTEX_LOCATION', 'GROQ_API_KEY', 'MISTRAL_API_KEY', 'XAI_API_KEY', 'DEEPSEEK_API_KEY', 'TOGETHER_AI_API_KEY', 'COHERE_API_KEY', 'FIREWORKS_API_KEY', 'PERPLEXITY_API_KEY', 'DEEPINFRA_API_KEY', 'CEREBRAS_API_KEY', 'ALIBABA_API_KEY', 'DASHSCOPE_API_KEY', 'LUMA_API_KEY', 'HF_TOKEN', 'AZURE_OPENAI_API_KEY', 'AWS_ACCESS_KEY_ID', 'GOOGLE_APPLICATION_CREDENTIALS'];
   function withCleanEnv<T>(fn: () => T): T {
     const saved: Record<string, string | undefined> = {};
@@ -539,27 +545,19 @@ describe('provider.ts — model resolution fallbacks', () => {
     assert.ok(r.defaultModel.length > 0, 'falls back to the openai preference list');
   });
 
-  it('resolveAvailableModel returns null when the endpoint reports no models (every provider shape)', async () => {
-    mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({}) }));
-    assert.equal(await resolveAvailableModel('google', 'k'), null);     // (data.models || [])
-    assert.equal(await resolveAvailableModel('anthropic', 'k'), null);  // (data.data || [])
-    assert.equal(await resolveAvailableModel('openai', 'k'), null);     // (data.data || [])
+  it('resolveAvailableModel returns the first catalog id per provider (no network)', async () => {
+    const openai = await resolveAvailableModel('openai', 'k');
+    const anthropic = await resolveAvailableModel('anthropic', 'k');
+    const google = await resolveAvailableModel('google', 'k');
+    assert.ok(openai && openai.length > 0);
+    assert.ok(anthropic && anthropic.length > 0);
+    assert.ok(google && google.length > 0);
   });
 
-  it('resolveAvailableModel prefers a listed preference, else the first model', async () => {
-    mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ data: [{ id: 'z-model' }, { id: 'o4-mini' }] }) }));
-    assert.equal(await resolveAvailableModel('openai', 'k'), 'o4-mini'); // preference hit
-    mock.restoreAll();
-    mock.method(globalThis, 'fetch', async () => ({ ok: true, json: async () => ({ data: [{ id: 'only-this' }] }) }));
-    assert.equal(await resolveAvailableModel('openai', 'k'), 'only-this'); // first fallback
-  });
-
-  it('resolveAvailableModel returns null on a non-ok response or a fetch rejection', async () => {
-    mock.method(globalThis, 'fetch', async () => ({ ok: false, json: async () => ({}) }));
-    assert.equal(await resolveAvailableModel('openai', 'k'), null);
-    mock.restoreAll();
-    mock.method(globalThis, 'fetch', async () => { throw new Error('down'); });
-    assert.equal(await resolveAvailableModel('openai', 'k'), null);
+  it('resolveAvailableModel falls back to the first installed id when no bridge exists', async () => {
+    const first = installedCatalogModelIds()[0];
+    assert.ok(first);
+    assert.equal(await resolveAvailableModel('weird-unknown-provider', 'k'), first);
   });
 });
 
@@ -1051,6 +1049,10 @@ describe('RateLimitTracker — parseDuration units and getStatus branches', () =
 // model-registry.ts
 // ===========================================================================
 describe('model-registry — listProviders / formatModelList / validateModel', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
   it('detectProvider honors an explicit provider and every key/url/env signal', () => {
     // Explicit provider wins (checked before the vertex-env short-circuit).
     assert.equal(detectProvider({ provider: 'cohere', apiKey: 'x' }), 'cohere');
@@ -1122,28 +1124,16 @@ describe('model-registry — listProviders / formatModelList / validateModel', (
     assert.match(formatModelList([], 'openai'), /Could not retrieve/);
   });
 
-  it('validateModel short-circuits as valid when the provider returns no list', async () => {
-    // ollama has no static catalog; with no baseUrl the live listing throws and
-    // listModels returns [] -> validateModel cannot validate -> valid:true.
+  it('validateModel rejects unknown ids for providers with no catalog rows', async () => {
     const res = await validateModel({ provider: 'ollama', apiKey: '', baseUrl: '' }, 'anything');
-    assert.equal(res.valid, true);
-    assert.deepEqual(res.available, []);
+    assert.equal(res.valid, false);
+    assert.deepEqual(res.available, installedCatalogModelIds());
   });
 
-  it('validateModel reports exact and partial matches from a live list', async () => {
-    const server = http.createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'gpt-foo-123' }, { id: 'gpt-bar-456' }] }));
-    });
-    await listen(server);
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
-    const exact = await validateModel(cfg, 'gpt-foo-123');
-    const partial = await validateModel(cfg, 'gpt-foo'); // substring -> suggestion
-    const miss = await validateModel(cfg, 'nothing-like-this');
-    await new Promise<void>((r) => server.close(() => r()));
-    assert.equal(exact.valid, true);
-    assert.equal(partial.valid, false);
-    assert.equal(partial.suggestion, 'gpt-foo-123');
+  it('validateModel accepts catalog ids without a live listing', async () => {
+    const res = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' }, 'gpt-4o');
+    assert.equal(res.valid, true);
+    const miss = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' }, 'nothing-like-this');
     assert.equal(miss.valid, false);
     assert.equal(miss.suggestion, undefined);
   });
@@ -1179,8 +1169,12 @@ describe('model-registry — diagnoseModelDiscovery (credential-safe diagnostics
   });
 });
 
-describe('model-registry — listModels / listModelsDiagnostic over real transports', () => {
-  it('returns the static list for a provider with a built-in catalog (anthropic)', async () => {
+describe('model-registry — catalog listing + capability refresh', () => {
+  before(() => {
+    installBakedCatalogForCoreTests();
+  });
+
+  it('returns the published catalog for anthropic without network', async () => {
     const models = await listModels({ provider: 'anthropic', apiKey: 'sk-ant-xxx' });
     assert.ok(models.length > 0);
     assert.ok(models.every((m) => m.id && m.name));
@@ -1189,141 +1183,39 @@ describe('model-registry — listModels / listModelsDiagnostic over real transpo
     assert.ok(diag.models.length > 0);
   });
 
-  it('lists models from an OpenAI-compatible endpoint and feeds capability discovery', async () => {
+  it('refreshAdvertisedModelCapabilities reads advertised ids from the endpoint', async () => {
     const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'local-model-a', owned_by: 'me' }, { id: 'local-model-b' }] }));
+      res.end(JSON.stringify({ data: [{ id: 'gpt-4o', owned_by: 'openai' }] }));
     });
     await listen(server);
     const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
-    const models = await listModels(cfg);
-    const diag = await listModelsDiagnostic(cfg);
+    const refreshed = await refreshAdvertisedModelCapabilities(cfg);
+    const catalog = await listModels(cfg);
     await new Promise<void>((r) => server.close(() => r()));
-    assert.deepEqual(models.map((m) => m.id).sort(), ['local-model-a', 'local-model-b']);
-    assert.equal(diag.diagnostic, null);
+    assert.deepEqual(refreshed.advertised.map((m) => m.id), ['gpt-4o']);
+    assert.ok(catalog.some((m) => m.id === 'gpt-4o'));
   });
 
-  it('lists models without an Authorization header when no api key is set, tolerating a missing data field', async () => {
-    const seen: Array<string | undefined> = [];
-    const server = http.createServer((req, res) => {
-      seen.push(req.headers.authorization);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({})); // no `data` field -> data.data || []
-    });
-    await listen(server);
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: '', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
-    const models = await listModels(cfg);
-    await new Promise<void>((r) => server.close(() => r()));
-    assert.deepEqual(models, []);
-    assert.equal(seen[0], undefined, 'no Authorization header sent without an api key');
-  });
-
-  it('reports an empty-list diagnostic when the endpoint returns no models', async () => {
-    const server = http.createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ data: [] }));
-    });
-    await listen(server);
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
-    const diag = await listModelsDiagnostic(cfg);
-    await new Promise<void>((r) => server.close(() => r()));
-    assert.ok(diag.diagnostic && /empty model list/i.test(diag.diagnostic));
-  });
-
-  it('diagnoses an HTTP error status from the endpoint', async () => {
+  it('listModelsDiagnostic surfaces refresh errors while keeping the catalog list', async () => {
     const server = http.createServer((req, res) => { res.writeHead(500); res.end('nope'); });
     await listen(server);
     const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
     const diag = await listModelsDiagnostic(cfg);
-    const models = await listModels(cfg); // falls back to static (openai prefs)
     await new Promise<void>((r) => server.close(() => r()));
+    assert.ok(diag.models.length > 0);
     assert.ok(diag.diagnostic && /HTTP 500/.test(diag.diagnostic));
-    assert.ok(models.length > 0, 'listModels falls back to the static openai list');
   });
 
-  it('diagnoses invalid JSON from the endpoint', async () => {
-    const server = http.createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end('not json at all');
-    });
-    await listen(server);
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
-    const diag = await listModelsDiagnostic(cfg);
-    await new Promise<void>((r) => server.close(() => r()));
-    assert.ok(diag.diagnostic && /non-JSON response/i.test(diag.diagnostic));
-  });
-
-  it('reports "No base URL configured" when an OpenAI-compatible provider has no baseUrl', async () => {
+  it('skips refresh when no baseUrl is configured', async () => {
     const diag = await listModelsDiagnostic({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' });
-    assert.ok(diag.diagnostic && /No base URL configured/.test(diag.diagnostic));
+    assert.equal(diag.diagnostic, null);
+    assert.ok(diag.models.length > 0);
   });
 
-  it('diagnoses a refused connection as unreachable', async () => {
-    const tmp = http.createServer();
-    await listen(tmp);
-    const port = portOf(tmp);
-    await new Promise<void>((r) => tmp.close(() => r()));
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${port}/v1` };
-    const diag = await listModelsDiagnostic(cfg);
-    assert.ok(diag.diagnostic && diag.diagnostic.length > 0);
-  });
-
-  it('lists Gemini models from the (env-overridable) Gemini endpoint', async () => {
-    const server = http.createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ models: [{ name: 'models/gemini-test-pro', displayName: 'Gemini Test Pro' }] }));
-    });
-    await listen(server);
-    const saved = process.env.SI_GEMINI_MODELS_URL;
-    process.env.SI_GEMINI_MODELS_URL = `http://127.0.0.1:${portOf(server)}/v1beta/models`;
-    try {
-      const models = await listModels({ provider: 'google', apiKey: 'AIzaKey' });
-      assert.deepEqual(models, [{ id: 'gemini-test-pro', name: 'Gemini Test Pro' }]);
-    } finally {
-      if (saved === undefined) delete process.env.SI_GEMINI_MODELS_URL; else process.env.SI_GEMINI_MODELS_URL = saved;
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-
-  it('tolerates a Gemini response with no models field', async () => {
-    const server = http.createServer((req, res) => {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({})); // no `models` -> data.models || []
-    });
-    await listen(server);
-    const saved = process.env.SI_GEMINI_MODELS_URL;
-    process.env.SI_GEMINI_MODELS_URL = `http://127.0.0.1:${portOf(server)}/v1beta/models`;
-    try {
-      const diag = await listModelsDiagnostic({ provider: 'google', apiKey: 'AIzaKey' });
-      assert.deepEqual(diag.models, []);
-      assert.ok(diag.diagnostic && /empty model list/i.test(diag.diagnostic));
-    } finally {
-      if (saved === undefined) delete process.env.SI_GEMINI_MODELS_URL; else process.env.SI_GEMINI_MODELS_URL = saved;
-      await new Promise<void>((r) => server.close(() => r()));
-    }
-  });
-
-  it('times out a model-list request when the endpoint never responds', async () => {
-    const server = http.createServer(() => { /* accept the connection, never reply */ });
-    await listen(server);
-    const saved = process.env.SI_MODEL_LIST_TIMEOUT_MS;
-    process.env.SI_MODEL_LIST_TIMEOUT_MS = '60';
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
-    try {
-      const diag = await listModelsDiagnostic(cfg);
-      assert.ok(diag.diagnostic && /Timed out/i.test(diag.diagnostic), `got ${diag.diagnostic}`);
-    } finally {
-      if (saved === undefined) delete process.env.SI_MODEL_LIST_TIMEOUT_MS; else process.env.SI_MODEL_LIST_TIMEOUT_MS = saved;
-      server.close();
-    }
-  });
-
-  it('exercises the Gemini listing path (returns the static fallback on failure)', async () => {
-    // google is a non-static provider -> listGeminiModels runs against the real
-    // Google endpoint. Without valid creds it fails fast and listModels returns
-    // the static google catalog; the function body is executed either way.
-    const models = await listModels({ provider: 'google', apiKey: 'AIzaInvalidKeyForTest' });
-    assert.ok(Array.isArray(models));
+  it('listModels for google returns catalog gemini ids only', async () => {
+    const models = await listModels({ provider: 'google', apiKey: 'AIzaKey' });
+    assert.ok(models.some((m) => m.id.startsWith('gemini-')));
   });
 });
 

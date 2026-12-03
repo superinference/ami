@@ -194,11 +194,10 @@ describe('listModels — static providers use the catalog (no network)', () => {
     const models = await listModels(cfg({ provider: 'groq' }));
     assert.deepEqual(models.map(m => m.id), expected);
   });
-  it('a non-static provider with no base URL falls back to [] when it has no static list', async () => {
-    // ollama is OpenAI-compatible (not static) and has no MODEL_PREFERENCE entry;
-    // listOpenAIModels throws before any network call because baseUrl is empty.
+  it('ollama with no base URL still returns only catalog-listed ollama ids (no network)', async () => {
+    const expected = catalogModelsForDetectedProvider('ollama');
     const models = await listModels(cfg({ provider: 'ollama', baseUrl: '' }));
-    assert.deepEqual(models, []);
+    assert.deepEqual(models.map(m => m.id), expected);
   });
 });
 

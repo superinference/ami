@@ -55,25 +55,25 @@ describe('getRuntimeMainLoopModel — permission-mode-aware runtime resolution',
   it('resolves the deferred opusplan alias to Opus in plan mode', () => {
     assert.equal(
       getRuntimeMainLoopModel({ permissionMode: 'plan', mainLoopModel: 'opusplan' }),
-      'claude-opus-4',
+      'claude-opus-4-6',
     );
   });
 
   it('resolves the deferred opusplan alias to Sonnet outside plan mode', () => {
     assert.equal(
       getRuntimeMainLoopModel({ permissionMode: 'acceptEdits', mainLoopModel: 'opusplan' }),
-      'claude-sonnet-4',
+      'claude-sonnet-4-6',
     );
     assert.equal(
       getRuntimeMainLoopModel({ mainLoopModel: 'opusplan' }),
-      'claude-sonnet-4',
+      'claude-sonnet-4-6',
     );
   });
 
   it('is case/whitespace tolerant for the opusplan alias', () => {
     assert.equal(
       getRuntimeMainLoopModel({ permissionMode: 'plan', mainLoopModel: '  OpusPlan ' }),
-      'claude-opus-4',
+      'claude-opus-4-6',
     );
   });
 
@@ -93,19 +93,19 @@ describe('task inherit path — re-resolves the inherited model by permission mo
   it('a plan-mode subagent inheriting an opusplan parent runs Opus', async () => {
     const h = await runTask({ prompt: 'do x', model: 'inherit', permission_mode: 'plan' });
     assert.equal(h.isError, undefined);
-    assert.equal(h.cfg?.provider?.model, 'claude-opus-4');
+    assert.equal(h.cfg?.provider?.model, 'claude-opus-4-6');
   });
 
   it('an executing subagent inheriting an opusplan parent runs Sonnet', async () => {
     const h = await runTask({ prompt: 'do x', model: 'inherit', permission_mode: 'acceptEdits' });
     assert.equal(h.isError, undefined);
-    assert.equal(h.cfg?.provider?.model, 'claude-sonnet-4');
+    assert.equal(h.cfg?.provider?.model, 'claude-sonnet-4-6');
   });
 
   it('an implicit inherit (no model specified) also routes through runtime resolution', async () => {
     const h = await runTask({ prompt: 'do x', permission_mode: 'plan' });
     assert.equal(h.isError, undefined);
-    assert.equal(h.cfg?.provider?.model, 'claude-opus-4');
+    assert.equal(h.cfg?.provider?.model, 'claude-opus-4-6');
   });
 
   it('an explicitly-pinned model is NOT rewritten by runtime resolution', async () => {

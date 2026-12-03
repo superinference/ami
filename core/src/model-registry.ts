@@ -6,10 +6,8 @@ import { catalogModelsForDetectedProvider } from './model-facts';
 import {
   discoverFromModelList,
   modelCapabilitiesCacheDir,
-  warmModelCapabilitiesFromCache,
   writeModelCapabilitiesCache,
   discoveryToCacheEntries,
-  isFirstPartyProvider,
   toApiProviderClass,
 } from './model-capabilities';
 import { getBedrockInferenceProfiles } from './bedrock';
@@ -18,7 +16,7 @@ import { isEssentialTrafficOnly } from './analytics';
 import { log } from './logger';
 import './config';
 import { parseRetryAfterHeader } from './rate-limit-parser';
-import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, providerKeyHint, sanitizeHeaderValue, staticModelList, suggestDeprecatedReplacement } from './model-registry-detect-provider';
+import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, providerKeyHint, sanitizeHeaderValue, suggestDeprecatedReplacement } from './model-registry-detect-provider';
 import { installedCatalogModelIds, isCatalogListedModel } from './model-facts';
 import type { ModelInfo, ProviderConnectivityResult, ValidateModelResult } from './model-registry-detect-provider';
 import { buildModelStrings, modelMatchesVersionPrefix, modelStringsInitHooks, modelStringsSignature, rankClosestMatches, resolveModelAlias, suggestFamilyVersionFallback } from './model-registry-model-env-toggles';
@@ -30,13 +28,6 @@ export { MODEL_ALIASES, MODEL_ENV_TOGGLES, MODEL_FAMILY_ALIASES, MODEL_SHORT_KEY
 export type { ModelAlias, ProviderModelString, RuntimeMainLoopModelRequest } from './model-registry-model-env-toggles';
 export { formatModelList, getAgentModelDisplay, getAgentModelOptions, getModelDescription, getModelDescriptionForModel, getModelDisplayName, getModelMetadata, getNewerVersionHint, resolveOverriddenModel } from './model-registry-get-agent-model-options';
 export type { AgentModelOption, ModelOverridesAffordance } from './model-registry-get-agent-model-options';
-
-const STATIC_MODEL_PROVIDERS = new Set([
-  'anthropic', 'anthropic-vertex', 'google-vertex', 'azure-openai',
-  'amazon-bedrock', 'groq', 'mistral', 'xai', 'deepseek',
-  'togetherai', 'cohere', 'fireworks', 'perplexity', 'deepinfra',
-  'cerebras', 'alibaba', 'luma', 'huggingface',
-]);
 
 /**
  * Low-level JSON GET for model discovery / connectivity probing.
@@ -135,8 +126,7 @@ export const modelListRetryHooks: { random: () => number; sleep: (ms: number) =>
  * (captured onto the error by httpGetJSON) over blind backoff; otherwise waits
  * {@link MODEL_LIST_BASE_DELAY_MS} × 2^attempt with equal jitter (50–100%) to
  * de-synchronize concurrent callers. Rethrows the last error once attempts are
- * exhausted or the failure is non-transient, so the existing listModels fallback
- * to the static list still fires.
+ * exhausted or the failure is non-transient.
  */
 async function httpGetJSONRetrying(
   url: string,
@@ -176,108 +166,109 @@ export async function listModels(config: ProviderConfig, _signal?: AbortSignal):
  * null whenever at least one model is returned), so callers that only need the
  * list can keep using listModels.
  */
+const ESSENTIAL_TRAFFIC_SKIP_MSG =
+  'Model capability refresh skipped: nonessential network traffic is disabled. '
+  + 'Unset SUPERINFERENCE_DISABLE_NONESSENTIAL_TRAFFIC to enable live discovery.';
+
+function openAiCompatRefreshAllowed(config: ProviderConfig): boolean {
+  const base = (config.baseUrl ?? '').trim();
+  if (!base) return false;
+  const provider = detectProvider(config);
+  if (provider === 'google') return false;
+  return true;
+}
+
+const inFlightCapabilityRefresh = new Map<string, Promise<{ advertised: ModelInfo[]; registered: number }>>();
+
+/**
+ * Fetch an OpenAI-compatible `/models` payload and merge advertised context windows
+ * and output caps into the dynamic capability overlay (catalog-listed ids only).
+ * The committed catalog remains the picker allowlist; this call only enriches caps.
+ */
+export async function refreshAdvertisedModelCapabilities(
+  config: ProviderConfig,
+  signal?: AbortSignal,
+): Promise<{ advertised: ModelInfo[]; registered: number }> {
+  if (isEssentialTrafficOnly()) {
+    throw new Error(ESSENTIAL_TRAFFIC_SKIP_MSG);
+  }
+  if (!openAiCompatRefreshAllowed(config)) {
+    throw new Error('baseUrl is required for OpenAI-compatible capability refresh');
+  }
+  const provider = detectProvider(config);
+  const key = `refresh:::${provider}:::${config.baseUrl ?? ''}:::${config.apiKey ?? ''}`;
+  if (!signal) {
+    const existing = inFlightCapabilityRefresh.get(key);
+    if (existing) return existing;
+  }
+  const run = async (): Promise<{ advertised: ModelInfo[]; registered: number }> => {
+    const baseUrl = config.baseUrl!.replace(/\/+$/, '');
+    const url = `${baseUrl}/models`;
+    const headers: Record<string, string> = {};
+    if (config.apiKey) headers.Authorization = `Bearer ${sanitizeHeaderValue(config.apiKey)}`;
+    const data = await httpGetJSONRetrying(url, headers, signal) as { data?: Array<Record<string, unknown>> };
+    const raw = data.data || [];
+    const models: ModelInfo[] = raw.map(m => ({
+      id: String(m.id ?? ''),
+      name: String(m.id ?? ''),
+      owned_by: typeof m.owned_by === 'string' ? m.owned_by : undefined,
+    }));
+    const discovery = discoverFromModelList(raw);
+    const cacheDir = modelCapabilitiesCacheDir();
+    if (cacheDir) {
+      const entries = discoveryToCacheEntries(discovery);
+      if (entries.length > 0) {
+        const wrote = writeModelCapabilitiesCache(cacheDir, entries);
+        if (!wrote) log('modelCapabilities', '[modelCapabilities] cache unchanged, skipping write');
+      }
+    }
+    log('modelCapabilities',
+      `[modelCapabilities] refreshed ${models.length} advertised models`,
+      {
+        registered: discovery.registered.length,
+        contextWindows: Object.keys(discovery.contextWindows).length,
+      },
+    );
+    return { advertised: models, registered: discovery.registered.length };
+  };
+  const pending = run().finally(() => { inFlightCapabilityRefresh.delete(key); });
+  if (!signal) inFlightCapabilityRefresh.set(key, pending);
+  return pending;
+}
+
+async function maybeRefreshAdvertisedCapabilities(
+  config: ProviderConfig,
+  signal?: AbortSignal,
+): Promise<string | null> {
+  if (!openAiCompatRefreshAllowed(config)) return null;
+  if (isEssentialTrafficOnly()) return ESSENTIAL_TRAFFIC_SKIP_MSG;
+  try {
+    const { advertised } = await refreshAdvertisedModelCapabilities(config, signal);
+    if (advertised.length === 0) {
+      return 'The model list endpoint returned an empty model list.';
+    }
+    return null;
+  } catch (err) {
+    return diagnoseModelDiscovery(err, detectProvider(config));
+  }
+}
+
 export async function listModelsDiagnostic(
   config: ProviderConfig,
-  _signal?: AbortSignal,
+  signal?: AbortSignal,
 ): Promise<{ models: ModelInfo[]; diagnostic: string | null }> {
   const provider = detectProvider(config);
   if (toApiProviderClass(provider) === 'bedrock') await ensureModelStringsInitialized(config);
   const models = await listModels(config);
-  return {
-    models,
-    diagnostic: models.length > 0 ? null : 'No catalog models are published for this provider.',
-  };
-}
-
-async function listOpenAIModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]> {
-  if (!config.baseUrl) throw new Error('baseUrl is required for OpenAI-compatible model listing');
-  const baseUrl = config.baseUrl.replace(/\/+$/, '');
-  const url = `${baseUrl}/models`;
-  const headers: Record<string, string> = {};
-  if (config.apiKey) headers['Authorization'] = `Bearer ${sanitizeHeaderValue(config.apiKey)}`;
-
-  const data = await httpGetJSONRetrying(url, headers, signal) as { data?: Array<Record<string, unknown>> };
-  const raw = data.data || [];
-  const models: ModelInfo[] = raw.map(m => ({
-    id: String(m.id ?? ''),
-    name: String(m.id ?? ''),
-    owned_by: typeof m.owned_by === 'string' ? m.owned_by : undefined,
-  }));
-  // Learn capabilities from the RAW records (not the stripped {id,name,owned_by}
-  // projection) so a provider-advertised context window / output cap
-  // (context_window, max_output_tokens, …) is actually captured and persisted —
-  // the mapped rows carry no such fields, so discovery must see the originals.
-  const discovery = discoverFromModelList(raw);
-  // Persist the freshly-advertised windows/caps to the on-disk cache (opt-in via
-  // SUPERINFERENCE_MODEL_CACHE_DIR) so the next cold start can warm them without a
-  // round-trip. Skipped automatically when the model set is unchanged (no mtime churn).
-  const cacheDir = modelCapabilitiesCacheDir();
-  if (cacheDir) {
-    const entries = discoveryToCacheEntries(discovery);
-    if (entries.length > 0) {
-      // writeModelCapabilitiesCache returns false when the freshly-advertised set
-      // is byte-identical to what is already on disk (no mtime churn). Report that
-      // skip so operators can see the cache was reused unchanged — the third of
-      // the reference's model-capability debug lines ('cache unchanged, skipping
-      // write'), alongside 'cached N models' and 'fetch failed' below/above.
-      const wrote = writeModelCapabilitiesCache(cacheDir, entries);
-      if (!wrote) log('modelCapabilities', '[modelCapabilities] cache unchanged, skipping write');
-    }
+  let diagnostic: string | null = models.length > 0
+    ? null
+    : 'No catalog models are published for this provider.';
+  const refreshNote = await maybeRefreshAdvertisedCapabilities(config, signal);
+  if (refreshNote) {
+    if (!diagnostic || refreshNote.includes('nonessential')) diagnostic = refreshNote;
+    else if (models.length === 0) diagnostic = refreshNote;
   }
-  // Debug/introspection: report the outcome of capability discovery (how many
-  // models the endpoint returned and how many advertised a context window), so
-  // operators can see which models/windows were learned. Mirrors the reference's
-  // `[modelCapabilities] cached N models` debug line. Gated by log level.
-  log('modelCapabilities',
-    `[modelCapabilities] cached ${models.length} models`,
-    {
-      registered: discovery.registered.length,
-      contextWindows: Object.keys(discovery.contextWindows).length,
-    },
-  );
-  return models;
-}
-
-async function listGeminiModels(config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]> {
-  // Default to the public Gemini endpoint; overridable via env (e.g. an offline
-  // mirror, or a test server) without changing the default behavior.
-  const url = process.env.SI_GEMINI_MODELS_URL || 'https://generativelanguage.googleapis.com/v1beta/models';
-  const data = await httpGetJSONRetrying(url, { 'x-goog-api-key': sanitizeHeaderValue(config.apiKey) }, signal) as { models?: Array<{ name: string; displayName: string }> };
-  return (data.models || []).map(m => ({
-    id: m.name.replace('models/', ''),
-    name: m.displayName,
-  }));
-}
-
-// ---------------------------------------------------------------------------
-// In-flight listing coalescing — mirrors the reference's `sequential()`-guarded,
-// null-rechecked background model-string init (utils/model/modelStrings.ts:
-// L102-L134): multiple concurrent callers (a startup preconnect AND a `/model`
-// invocation, say) must not each fire a provider `/models` request. A fetch that
-// is still pending for the SAME provider+baseUrl+apiKey is shared by every
-// concurrent caller and cleared the instant it settles — so the network walk (and
-// its on-disk capability-cache write) runs ONCE per concurrent burst, while a call
-// that arrives AFTER it settles still re-fetches (coalescing in-flight work only,
-// never a stale permanent memoization). Both listModels and listModelsDiagnostic
-// route through this single guard so the de-duplication is consistent everywhere.
-// ---------------------------------------------------------------------------
-const inFlightListings = new Map<string, Promise<ModelInfo[]>>();
-
-function fetchProviderModels(provider: string, config: ProviderConfig, signal?: AbortSignal): Promise<ModelInfo[]> {
-  const run = (): Promise<ModelInfo[]> =>
-    provider === 'google' ? listGeminiModels(config, signal) : listOpenAIModels(config, signal);
-  // A cancellable listing runs on its OWN request (never coalesced): aborting it
-  // must tear down only that caller's socket, never a listing shared with other
-  // concurrent (non-cancellable) callers. Uncancellable calls still coalesce.
-  if (signal) return run();
-  // Key on the full credential+endpoint tuple so different providers, base URLs,
-  // or keys never share a listing (correctness over aggressiveness).
-  const key = `${provider}:::${config.baseUrl ?? ''}:::${config.apiKey ?? ''}`;
-  const existing = inFlightListings.get(key);
-  if (existing) return existing;
-  const pending = run().finally(() => { inFlightListings.delete(key); });
-  inFlightListings.set(key, pending);
-  return pending;
+  return { models, diagnostic };
 }
 
 // Models that have already validated (provider+baseUrl+id) are never re-probed.
@@ -409,17 +400,18 @@ export async function validateModel(
   }
 
   const effective = resolveModelAlias(normalized) ?? normalized;
+  const catalogKey = effective.toLowerCase();
 
-  if (!isCatalogListedModel(effective)) {
+  if (!isCatalogListedModel(catalogKey)) {
     return {
       valid: false,
       available,
-      reason: `Model "${effective}" is not in the published catalog.`,
+      reason: `Model "${catalogKey}" is not in the published catalog.`,
       errorKind: 'none',
     };
   }
 
-  const cacheKey = `${detectProvider(config)}:::${config.baseUrl ?? ''}:::${effective}`;
+  const cacheKey = `${detectProvider(config)}:::${config.baseUrl ?? ''}:::${catalogKey}`;
   validModelCache.add(cacheKey);
   return { valid: true, available, errorKind: 'none' };
 }

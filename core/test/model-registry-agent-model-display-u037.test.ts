@@ -22,7 +22,7 @@ describe('getAgentModelDisplay', () => {
   });
 
   it('resolves a family alias to its friendly display name', () => {
-    assert.equal(getAgentModelDisplay('opus'), 'Opus 4');
+    assert.equal(getAgentModelDisplay('opus'), 'Opus 4.6');
     assert.equal(getAgentModelDisplay('sonnet'), 'Sonnet 4');
   });
 

@@ -74,11 +74,11 @@ export function makeAbortError(): Error {
 // Transient-failure retry for model-list discovery — a small bounded retry loop
 // around httpGetJSON so a momentary rate-limit (HTTP 429), a provider restart
 // (HTTP 503), or a dropped/half-open socket (ECONNRESET / ETIMEDOUT) does not
-// make listModels fall straight through to the static fallback list on the first
-// blip. Mirrors the reference's withRetry (services/api/withRetry.ts): retry only
+// so a momentary blip does not fail capability refresh on the first attempt.
+// Mirrors the reference's withRetry (services/api/withRetry.ts): retry only
 // genuinely transient conditions, honor a server Retry-After when present, and
-// otherwise back off exponentially with equal jitter. Scoped to the discovery
-// fetch path (listOpenAIModels / listGeminiModels); the point-in-time
+// otherwise back off exponentially with equal jitter. Scoped to OpenAI-compatible
+// `/models` fetches used by refreshAdvertisedModelCapabilities; the point-in-time
 // connectivity probe deliberately does NOT retry so its latency reading and
 // reachable/unreachable verdict stay single-shot.
 // ---------------------------------------------------------------------------
@@ -167,8 +167,8 @@ export function listProviders(): Array<{ id: string; models: string[] }> {
   return out;
 }
 
-/** Catalog models for a provider slug, as {@link ModelInfo} rows. */
-export function staticModelList(provider: string): ModelInfo[] {
+/** Catalog models for a provider slug, as {@link ModelInfo} rows (no network fetch). */
+export function catalogModelList(provider: string): ModelInfo[] {
   return catalogModelsForDetectedProvider(provider).map(id => ({ id, name: id }));
 }
 
