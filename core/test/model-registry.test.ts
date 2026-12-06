@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import { CLAUDE_TOP, GPT_MAIN, GPT_SMALL } from './helpers/catalog-pricing';
 import * as assert from 'node:assert/strict';
 
 import { detectProvider, formatModelList, validateModel } from '../src/model-registry';
@@ -141,11 +142,11 @@ describe('formatModelList', () => {
   });
 
   it('formats a short list correctly', () => {
-    const models = ['gpt-4o', 'gpt-4-turbo', 'gpt-3.5-turbo'];
+    const models = [GPT_MAIN, 'gpt-4-turbo', 'gpt-3.5-turbo'];
     const result = formatModelList(models, 'openai');
     assert.ok(result.includes('Available models (openai'));
     assert.ok(result.includes('3)'));
-    assert.ok(result.includes('  gpt-4o'));
+    assert.ok(result.includes(`  ${GPT_MAIN}`));
     assert.ok(result.includes('  gpt-4-turbo'));
     assert.ok(result.includes('  gpt-3.5-turbo'));
   });
@@ -188,8 +189,8 @@ import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog
 describe('validateModel', () => {
   it('accepts an id that is in the published catalog', async () => {
     installBakedCatalogForCoreTests();
-    const config = cfg({ apiKey: 'test', model: 'gpt-4o' });
-    const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4o'));
+    const config = cfg({ apiKey: 'test', model: GPT_MAIN });
+    const result = await withCleanEnvAsync(() => validateModel(config, GPT_MAIN));
     assert.equal(result.valid, true);
     assert.deepEqual(result.available, installedCatalogModelIds());
   });
@@ -206,7 +207,7 @@ describe('validateModel', () => {
   it('when the catalog is empty every id is rejected', async () => {
     replaceInstalledModelFacts({});
     const config = cfg({ baseUrl: 'http://127.0.0.1:1', apiKey: 'test' });
-    const result = await withCleanEnvAsync(() => validateModel(config, 'gpt-4o'));
+    const result = await withCleanEnvAsync(() => validateModel(config, GPT_MAIN));
     assert.equal(result.valid, false);
     assert.deepEqual(result.available, []);
   });
@@ -234,8 +235,8 @@ describe('refreshAdvertisedModelCapabilities — OpenAI-compatible', () => {
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({
           data: [
-            { id: 'gpt-4o', owned_by: 'openai' },
-            { id: 'gpt-4o-mini', owned_by: 'openai' },
+            { id: GPT_MAIN, owned_by: 'openai' },
+            { id: GPT_SMALL, owned_by: 'openai' },
             { id: 'gpt-3.5-turbo', owned_by: 'openai' },
           ],
         }));
@@ -262,9 +263,9 @@ describe('refreshAdvertisedModelCapabilities — OpenAI-compatible', () => {
     });
   const refreshed = await withCleanEnvAsync(() => refreshAdvertisedModelCapabilities(config));
     assert.equal(refreshed.advertised.length, 3);
-    assert.equal(refreshed.advertised[0].id, 'gpt-4o');
+    assert.equal(refreshed.advertised[0].id, GPT_MAIN);
     const catalog = await listModels(config);
-    assert.ok(catalog.some(m => m.id === 'gpt-4o'));
+    assert.ok(catalog.some(m => m.id === GPT_MAIN));
     assert.ok(!catalog.every(m => refreshed.advertised.some(a => a.id === m.id)));
   });
 });
@@ -337,7 +338,7 @@ describe('refreshAdvertisedModelCapabilities — in-flight coalescing', () => {
         // Small delay so a concurrent second caller would race in without coalescing.
         await new Promise<void>(r => setTimeout(r, 25));
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ data: [{ id: 'gpt-4o' }, { id: 'gpt-4o-mini' }] }));
+        res.end(JSON.stringify({ data: [{ id: GPT_MAIN }, { id: GPT_SMALL }] }));
       } else {
         res.writeHead(404);
         res.end();
@@ -361,11 +362,11 @@ describe('refreshAdvertisedModelCapabilities — in-flight coalescing', () => {
       ]),
     );
     assert.equal(requestCount, 1, 'concurrent callers must share a single /models request');
-    assert.deepEqual(a.advertised.map(m => m.id), ['gpt-4o', 'gpt-4o-mini']);
+    assert.deepEqual(a.advertised.map(m => m.id), [GPT_MAIN, GPT_SMALL]);
     assert.deepEqual(b.advertised.map(m => m.id), a.advertised.map(m => m.id));
     const c = await withCleanEnvAsync(() => refreshAdvertisedModelCapabilities(config));
     assert.equal(requestCount, 2, 'a later call must not reuse a settled listing');
-    assert.deepEqual(c.advertised.map(m => m.id), ['gpt-4o', 'gpt-4o-mini']);
+    assert.deepEqual(c.advertised.map(m => m.id), [GPT_MAIN, GPT_SMALL]);
   });
 });
 
@@ -428,7 +429,7 @@ describe('getAgentModelOptions', () => {
 // ---------------------------------------------------------------------------
 describe('getModelDescriptionForModel', () => {
   it('resolves a family-level model-facing description for a known id', () => {
-    assert.match(getModelDescriptionForModel('claude-opus-4-6')!, /most capable/i);
+    assert.match(getModelDescriptionForModel(CLAUDE_TOP)!, /most capable/i);
     assert.match(getModelDescriptionForModel('claude-sonnet-4-5-20251022')!, /everyday/i);
     assert.match(getModelDescriptionForModel('haiku')!, /fastest/i);
   });
@@ -471,7 +472,7 @@ describe('probeProviderConnectivity', () => {
       }
       if (req.url === '/models') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ data: [{ id: 'gpt-4o' }] }));
+        res.end(JSON.stringify({ data: [{ id: GPT_MAIN }] }));
         return;
       }
       res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -569,7 +570,7 @@ describe('refreshAdvertisedModelCapabilities — capability cache reuse', () => 
     const s = http.createServer(async (req, res) => {
       for await (const _ of req) { /* drain */ }
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'gpt-4o', owned_by: 'openai', context_window: 128000 }] }));
+      res.end(JSON.stringify({ data: [{ id: GPT_MAIN, owned_by: 'openai', context_window: 128000 }] }));
     });
     await new Promise<void>(resolve => { s.listen(0, '127.0.0.1', () => resolve()); });
     server = s;

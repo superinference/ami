@@ -1,4 +1,5 @@
 import { defaultCatalogModel } from '../src/model-facts';
+import { CLAUDE_TOP, GEMINI_PRO, GPT_MAIN, GPT_REASONING, GPT_REASONING_2, factOf, syntheticModel } from './helpers/catalog-pricing';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -40,7 +41,7 @@ const cfg = (over: Partial<ProviderConfig>): ProviderConfig => ({
 
 describe('buildThinkingOptions — Gemini (thinkingConfig/thinkingBudget) branch', () => {
   it('gemini-2.5-pro high uses the model max budget (32768) + includeThoughts', () => {
-    const opts = buildThinkingOptions('gemini-2.5-pro', think('high'));
+    const opts = buildThinkingOptions(GEMINI_PRO, think('high'));
     assert.deepEqual(opts, {
       providerOptions: {
         google: { thinkingConfig: { thinkingBudget: 32768, includeThoughts: true } },
@@ -55,19 +56,19 @@ describe('buildThinkingOptions — Gemini (thinkingConfig/thinkingBudget) branch
   });
 
   it('gemini-2.5-pro medium maps to the medium budget (10240)', () => {
-    const opts = buildThinkingOptions('gemini-2.5-pro', think('medium')) as any;
+    const opts = buildThinkingOptions(GEMINI_PRO, think('medium')) as any;
     assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 10240);
   });
 
   it('gemini-2.5-pro max derives from the published maxThinkingBudget cap', () => {
-    const opts = buildThinkingOptions('gemini-2.5-pro', think('max')) as any;
-    const maxBudget = getModelCapabilities('gemini-2.5-pro')?.maxThinkingBudget ?? 128_000;
+    const opts = buildThinkingOptions(GEMINI_PRO, think('max')) as any;
+    const maxBudget = getModelCapabilities(GEMINI_PRO)?.maxThinkingBudget ?? 128_000;
     assert.ok(maxBudget > 8192);
     assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, maxBudget - 8192);
   });
 
   it('explicit budgetTokens overrides the level-derived budget', () => {
-    const opts = buildThinkingOptions('gemini-2.5-pro', think('high', { budgetTokens: 777 })) as any;
+    const opts = buildThinkingOptions(GEMINI_PRO, think('high', { budgetTokens: 777 })) as any;
     assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 777);
   });
 
@@ -86,34 +87,34 @@ describe('buildThinkingOptions — Gemini (thinkingConfig/thinkingBudget) branch
 
 describe('buildThinkingOptions — OpenAI o-series / GPT-5+ (reasoningEffort) branch', () => {
   it('o3-mini high -> reasoningEffort high', () => {
-    const opts = buildThinkingOptions('o3-mini', think('high'));
+    const opts = buildThinkingOptions(GPT_REASONING, think('high'));
     assert.deepEqual(opts, { providerOptions: { openai: { reasoningEffort: 'high' } } });
   });
 
   it('max maps to high (effort scale has no "max")', () => {
-    const opts = buildThinkingOptions('o3-mini', think('max')) as any;
+    const opts = buildThinkingOptions(GPT_REASONING, think('max')) as any;
     assert.equal(opts.providerOptions.openai.reasoningEffort, 'high');
   });
 
   it('low and medium map 1:1 on a catalog reasoning model', () => {
     assert.equal(
-      (buildThinkingOptions('o3-mini', think('low')) as any).providerOptions.openai.reasoningEffort,
+      (buildThinkingOptions(GPT_REASONING, think('low')) as any).providerOptions.openai.reasoningEffort,
       'low',
     );
     assert.equal(
-      (buildThinkingOptions('o3-mini', think('medium')) as any).providerOptions.openai.reasoningEffort,
+      (buildThinkingOptions(GPT_REASONING, think('medium')) as any).providerOptions.openai.reasoningEffort,
       'medium',
     );
   });
 
   it('another OpenAI reasoning catalog model also uses reasoningEffort', () => {
-    const opts = buildThinkingOptions('o3-mini', think('medium')) as any;
+    const opts = buildThinkingOptions(GPT_REASONING, think('medium')) as any;
     assert.equal(opts.providerOptions.openai.reasoningEffort, 'medium');
   });
 
   it('o-series is chosen before any gemini check (model id cannot mislead it)', () => {
-    // o4-mini is temperatureMustBeUnset -> openai branch, never google.
-    const opts = buildThinkingOptions('o4-mini', think('high')) as any;
+    // An OpenAI reasoning model takes the openai branch, never google.
+    const opts = buildThinkingOptions(GPT_REASONING_2, think('high')) as any;
     assert.ok(opts.providerOptions.openai);
     assert.equal(opts.providerOptions.google, undefined);
   });
@@ -129,7 +130,7 @@ describe('buildThinkingOptions — DeepSeek / other (empty) branch', () => {
   });
 
   it('a plain non-reasoning chat model yields no provider options even with thinking on', () => {
-    assert.deepEqual(buildThinkingOptions('gpt-4o', think('high')), {});
+    assert.deepEqual(buildThinkingOptions(syntheticModel('ami-test-openai-plain', 'openai', {}), think('high')), {});
   });
 
   it('an entirely unknown model id yields no provider options', () => {
@@ -139,21 +140,21 @@ describe('buildThinkingOptions — DeepSeek / other (empty) branch', () => {
 
 describe('buildThinkingOptions — disabled / absent thinking short-circuits to {}', () => {
   it('undefined thinking -> {}', () => {
-    assert.deepEqual(buildThinkingOptions('gemini-2.5-pro', undefined), {});
+    assert.deepEqual(buildThinkingOptions(GEMINI_PRO, undefined), {});
   });
 
   it('enabled:false -> {} even on a thinking-capable model', () => {
-    assert.deepEqual(buildThinkingOptions('o3-mini', { enabled: false, level: 'high' }), {});
+    assert.deepEqual(buildThinkingOptions(GPT_REASONING, { enabled: false, level: 'high' }), {});
   });
 });
 
 describe('resolveContextWindow — explicit override, table lookup, and [1m] marker', () => {
   it('an explicit positive contextWindow wins over everything', async () => {
-    assert.equal(await resolveContextWindow(cfg({ contextWindow: 512345, model: 'gpt-4o' })), 512345);
+    assert.equal(await resolveContextWindow(cfg({ contextWindow: 512345, model: GPT_MAIN })), 512345);
   });
 
   it('a non-positive contextWindow is ignored and falls through to the table', async () => {
-    assert.equal(await resolveContextWindow(cfg({ contextWindow: 0, model: 'gpt-4o' })), 128000);
+    assert.equal(await resolveContextWindow(cfg({ contextWindow: 0, model: GPT_MAIN })), factOf('openai', GPT_MAIN).contextWindow);
   });
 
   it('empty model with no override returns the default window (128000)', async () => {
@@ -161,11 +162,11 @@ describe('resolveContextWindow — explicit override, table lookup, and [1m] mar
   });
 
   it('gemini-2.5-pro resolves from the published catalog window', async () => {
-    assert.equal(await resolveContextWindow(cfg({ model: 'gemini-2.5-pro' })), getContextWindow('gemini-2.5-pro'));
+    assert.equal(await resolveContextWindow(cfg({ model: GEMINI_PRO })), getContextWindow(GEMINI_PRO));
   });
 
   it('claude-opus-4-6 resolves to its catalog window', async () => {
-    assert.equal(await resolveContextWindow(cfg({ model: 'claude-opus-4-6' })), getContextWindow('claude-opus-4-6'));
+    assert.equal(await resolveContextWindow(cfg({ model: CLAUDE_TOP })), getContextWindow(CLAUDE_TOP));
   });
 
   it('a [1m] marker does not change the published window', async () => {
@@ -189,7 +190,7 @@ describe('inferProviderFromApiKey — prefix dispatch', () => {
     const inferred = inferProviderFromApiKey(key);
     assert.ok(inferred, `expected a provider for key ${key}`);
     assert.equal(inferred!.provider, provider);
-    const expectedDefault = defaultCatalogModel(provider) ?? 'gpt-4o';
+    const expectedDefault = defaultCatalogModel(provider) ?? GPT_MAIN;
     assert.equal(inferred!.defaultModel, expectedDefault);
     assert.equal(inferred!.defaultBaseUrl, (PROVIDER_BASE_URLS as any)[provider] || '');
   };

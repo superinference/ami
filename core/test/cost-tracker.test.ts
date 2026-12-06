@@ -1,8 +1,10 @@
 import { describe, it, before, beforeEach } from 'node:test';
+import { CLAUDE_MID, CLAUDE_TOP, GEMINI_FAST, GPT_MAIN, GPT_SMALL } from './helpers/catalog-pricing';
 import * as assert from 'node:assert/strict';
 
 import { CostTracker, categorizeTool, estimateUsageCost, isPricedModel, _resetPricingCache, _fetchPricing } from '../src/cost-tracker';
 import {
+  catalogCacheReadPerMillion,
   catalogInputPerMillion,
   catalogMillionBlendedCost,
   catalogInputPlusCacheWriteMillion,
@@ -25,19 +27,19 @@ const millionTokenCost = catalogMillionBlendedCost;
 describe('estimateUsageCost (shared pure pricing — live + reader)', () => {
   it('prices uncached/cached/cache-creation/output from the same table as trackUsage', () => {
     _resetPricingCache();
-    const expected = millionTokenCost('gpt-4o');
-    const cost = estimateUsageCost('gpt-4o', {
+    const expected = millionTokenCost(GPT_MAIN);
+    const cost = estimateUsageCost(GPT_MAIN, {
       uncachedPromptTokens: 1_000_000, cachedPromptTokens: 0, cacheCreationTokens: 0, completionTokens: 1_000_000,
     });
     assert.ok(Math.abs(cost - expected) < 1e-6, `expected ~${expected}, got ${cost}`);
     // A live CostTracker.trackUsage on the same inputs must agree (single source of truth).
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     assert.ok(Math.abs(t.getStats().totalCost - cost) < 1e-6, 'tracker and pure fn agree');
   });
   it('floors negative token counts to 0 (never negative cost)', () => {
     _resetPricingCache();
-    const cost = estimateUsageCost('gpt-4o', {
+    const cost = estimateUsageCost(GPT_MAIN, {
       uncachedPromptTokens: -100, cachedPromptTokens: -1, cacheCreationTokens: -1, completionTokens: -1,
     });
     assert.equal(cost, 0);
@@ -47,8 +49,8 @@ describe('estimateUsageCost (shared pure pricing — live + reader)', () => {
 describe('isPricedModel (pricing-coverage detection)', () => {
   it('true for catalog models, false for unknown + empty', () => {
     _resetPricingCache();
-    assert.equal(isPricedModel('gpt-4o'), true);
-    assert.equal(isPricedModel('claude-opus-4-6'), true);
+    assert.equal(isPricedModel(GPT_MAIN), true);
+    assert.equal(isPricedModel(CLAUDE_TOP), true);
     assert.equal(isPricedModel('totally-unknown-xyz'), false);
     assert.equal(isPricedModel(''), false);
   });
@@ -59,7 +61,7 @@ describe('isPricedModel (pricing-coverage detection)', () => {
 // ---------------------------------------------------------------------------
 describe('CostTracker', () => {
   it('trackUsage() accumulates prompt and completion tokens', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 100, completionTokens: 50 });
 
     const stats = tracker.getStats();
@@ -70,7 +72,7 @@ describe('CostTracker', () => {
   });
 
   it('multiple trackUsage() calls accumulate correctly', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 100, completionTokens: 50 });
     tracker.trackUsage({ promptTokens: 200, completionTokens: 100 });
     tracker.trackUsage({ promptTokens: 300, completionTokens: 150 });
@@ -83,7 +85,7 @@ describe('CostTracker', () => {
   });
 
   it('trackToolCall() increments tool call count', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackToolCall();
     tracker.trackToolCall();
     tracker.trackToolCall();
@@ -92,7 +94,7 @@ describe('CostTracker', () => {
   });
 
   it('trackTurn() increments turn count', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackTurn();
     tracker.trackTurn();
 
@@ -100,7 +102,7 @@ describe('CostTracker', () => {
   });
 
   it('getStats() returns all accumulated stats', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 1000, completionTokens: 500 });
     tracker.trackToolCall();
     tracker.trackToolCall();
@@ -117,7 +119,7 @@ describe('CostTracker', () => {
   });
 
   it('getStats() returns a defensive copy', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 100, completionTokens: 50 });
 
     const stats1 = tracker.getStats();
@@ -132,7 +134,7 @@ describe('CostTracker', () => {
   });
 
   it('reset() clears everything', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 500, completionTokens: 200 });
     tracker.trackToolCall();
     tracker.trackTurn();
@@ -150,7 +152,7 @@ describe('CostTracker', () => {
   });
 
   it('zero-usage tracking (no calls made)', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     const stats = tracker.getStats();
 
     assert.equal(stats.promptTokens, 0);
@@ -174,23 +176,23 @@ describe('CostTracker cost estimation', () => {
   }
 
   it('gpt-4o pricing follows the published catalog', () => {
-    const cost = costFor('gpt-4o', 1_000_000, 1_000_000);
-    assert.equal(cost, millionTokenCost('gpt-4o'));
+    const cost = costFor(GPT_MAIN, 1_000_000, 1_000_000);
+    assert.equal(cost, millionTokenCost(GPT_MAIN));
   });
 
   it('gpt-4o-mini pricing follows the published catalog', () => {
-    const cost = costFor('gpt-4o-mini', 1_000_000, 1_000_000);
-    assert.equal(cost, millionTokenCost('gpt-4o-mini'));
+    const cost = costFor(GPT_SMALL, 1_000_000, 1_000_000);
+    assert.equal(cost, millionTokenCost(GPT_SMALL));
   });
 
   it('gemini-2.0-flash pricing follows the published catalog', () => {
-    const cost = costFor('gemini-2.0-flash', 1_000_000, 1_000_000);
-    assert.equal(cost, millionTokenCost('gemini-2.0-flash'));
+    const cost = costFor(GEMINI_FAST, 1_000_000, 1_000_000);
+    assert.equal(cost, millionTokenCost(GEMINI_FAST));
   });
 
   it('claude-sonnet-4-6 pricing follows the published catalog', () => {
-    const cost = costFor('claude-sonnet-4-6', 1_000_000, 1_000_000);
-    assert.equal(cost, millionTokenCost('claude-sonnet-4-6'));
+    const cost = costFor(CLAUDE_MID, 1_000_000, 1_000_000);
+    assert.equal(cost, millionTokenCost(CLAUDE_MID));
   });
 
   it('unknown model uses DEFAULT_PRICING', () => {
@@ -199,18 +201,18 @@ describe('CostTracker cost estimation', () => {
   });
 
   it('small token counts produce proportional costs', () => {
-    const cost = costFor('gpt-4o', 1000, 0);
-    const expected = catalogInputPerMillion('gpt-4o') / 1_000_000 * 1000;
+    const cost = costFor(GPT_MAIN, 1000, 0);
+    const expected = catalogInputPerMillion(GPT_MAIN) / 1_000_000 * 1000;
     assert.ok(Math.abs(cost - expected) < 1e-10);
   });
 
   it('cost accumulates across multiple trackUsage calls', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 500_000, completionTokens: 500_000 });
     tracker.trackUsage({ promptTokens: 500_000, completionTokens: 500_000 });
 
     const stats = tracker.getStats();
-    assert.ok(Math.abs(stats.totalCost - millionTokenCost('gpt-4o')) < 1e-10);
+    assert.ok(Math.abs(stats.totalCost - millionTokenCost(GPT_MAIN)) < 1e-10);
   });
 });
 
@@ -220,7 +222,7 @@ describe('CostTracker cost estimation', () => {
 
 describe('CostTracker – prompt caching', () => {
   it('tracks cached prompt tokens and calculates savings', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({
       promptTokens: 1_000_000,
       completionTokens: 100_000,
@@ -234,12 +236,13 @@ describe('CostTracker – prompt caching', () => {
     assert.ok(stats.cachedCostSavings > 0);
 
     assert.ok(Math.abs(stats.cacheHitRate - 0.5) < 1e-10);
-    // gpt-4o publishes input $2.50 and cache read $1.25 per Mtok.
-    assert.ok(Math.abs(stats.cachedCostSavings - 0.625) < 1e-6);
+    // The saving is half a million tokens at (input - cache read) as published.
+    const perToken = (catalogInputPerMillion(GPT_MAIN) - catalogCacheReadPerMillion(GPT_MAIN)) / 1_000_000;
+    assert.ok(Math.abs(stats.cachedCostSavings - 500_000 * perToken) < 1e-6);
   });
 
   it('reports 0 cache hit rate when no prompt tokens', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     const stats = tracker.getStats();
     assert.equal(stats.cacheHitRate, 0);
     assert.equal(stats.cachedPromptTokens, 0);
@@ -259,7 +262,7 @@ describe('CostTracker – prompt caching', () => {
   });
 
   it('handles zero cachedPromptTokens gracefully', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 0, cachedPromptTokens: 0 });
 
     const stats = tracker.getStats();
@@ -270,7 +273,7 @@ describe('CostTracker – prompt caching', () => {
 });
 
 describe('CostTracker – cache-write (cache_creation) pricing', () => {
-  const SONNET = 'claude-sonnet-4-6';
+  const SONNET = CLAUDE_MID;
 
   it('prices cache_creation tokens at 1.25x the input rate, additive to input', () => {
     const tracker = new CostTracker(SONNET);
@@ -320,7 +323,7 @@ describe('CostTracker – live pricing', () => {
     _resetPricingCache();
     await _fetchPricing();
     // After fetch, creating a tracker for a known model should produce non-zero cost
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
     assert.ok(stats.totalCost > 0, 'live pricing should produce a positive cost');
@@ -338,7 +341,7 @@ describe('per-category tool usage breakdown', () => {
     assert.equal(categorizeTool('file_read'), 'builtin');
   });
   it('trackToolCall accumulates getStats().byCategory', () => {
-    const c = new CostTracker('gpt-4o');
+    const c = new CostTracker(GPT_MAIN);
     c.trackToolCall('bash');
     c.trackToolCall('file_read');
     c.trackToolCall('mcp__x__y');

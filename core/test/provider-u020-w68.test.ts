@@ -25,6 +25,7 @@
 // test; the only injected dependencies are the streamText / stream seams and a
 // localhost http server bound to port 0.
 // ===========================================================================
+import { legacyBudgetClaude } from './helpers/catalog-pricing';
 import { describe, it, beforeEach, afterEach, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'node:http';
@@ -49,6 +50,7 @@ import type { ProviderConfig, Message, StreamChunk, ThinkingConfig } from '../sr
 const TRACKED_ENV = [...EXTRA_BODY_ENV_VARS, ...METADATA_USER_ID_ENV_VARS];
 let savedEnv: Record<string, string | undefined> = {};
 beforeEach(() => {
+  legacyBudgetClaude();
   savedEnv = {};
   for (const k of TRACKED_ENV) { savedEnv[k] = process.env[k]; delete process.env[k]; }
 });
@@ -257,7 +259,7 @@ describe('recoverMaxTokensFromContextOverflow', () => {
 // Integration — streamChatCompletionWithRetry context-overflow recovery
 // ===========================================================================
 describe('streamChatCompletionWithRetry — context-overflow 400 auto-recovery', () => {
-  const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: '', model: 'claude-sonnet-4-5' };
+  const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: '', model: 'ami-test-claude-budget' };
   const msgs: Message[] = [{ role: 'user', content: 'hi' }];
 
   it('recomputes a smaller max_tokens and retries the SAME request', async () => {
@@ -336,7 +338,7 @@ describe('streamChatCompletionWithRetry — context-overflow 400 auto-recovery',
 // Integration — transient 5xx retry set (504 / 507 gateway/storage timeouts)
 // ===========================================================================
 describe('streamChatCompletionWithRetry — transient 5xx gateway/storage codes', () => {
-  const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: '', model: 'claude-sonnet-4-5' };
+  const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: '', model: 'ami-test-claude-budget' };
   const msgs: Message[] = [{ role: 'user', content: 'hi' }];
 
   async function attemptsFor(status: number): Promise<number> {
@@ -370,7 +372,7 @@ describe('streamChatCompletionWithRetry — transient 5xx gateway/storage codes'
 // Integration — metadata providerOptions wiring into streamChatCompletion
 // ===========================================================================
 describe('metadata providerOptions wiring into streamChatCompletion', () => {
-  const anthropic: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: '', model: 'claude-sonnet-4-5' };
+  const anthropic: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: '', model: 'ami-test-claude-budget' };
   const openai: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o' };
   const msgs: Message[] = [{ role: 'user', content: 'hi' }];
 

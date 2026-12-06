@@ -24,6 +24,7 @@
 // ESM-coverage-safe: env snapshotted/restored; temp files via mkdtemp; mock HTTP
 // via http.createServer on port 0.
 // ===========================================================================
+import { catalogModelsForDetectedProvider } from '../src/model-facts';
 import { describe, it, afterEach, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
@@ -140,7 +141,8 @@ describe('Azure AI Foundry provider', () => {
   it('is registered as a known provider with its models', () => {
     const foundry = describeProviders().find((p) => p.id === 'azure-foundry');
     assert.ok(foundry, 'azure-foundry should be in describeProviders()');
-    assert.ok(foundry!.models.includes('claude-opus-4-6'));
+    assert.deepEqual(foundry!.models, catalogModelsForDetectedProvider('azure-foundry'));
+    assert.ok(foundry!.models.length > 0);
     assert.ok(foundry!.envVars.includes('AZURE_AI_FOUNDRY_API_KEY'));
   });
 

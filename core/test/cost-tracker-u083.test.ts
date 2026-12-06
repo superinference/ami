@@ -1,4 +1,5 @@
 import { describe, it, before } from 'node:test';
+import { CLAUDE_TOP, GPT_MAIN } from './helpers/catalog-pricing';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -15,7 +16,7 @@ import {
   installBakedCatalogForCoreTests,
 } from './helpers/catalog-pricing';
 
-const OPUS = 'claude-opus-4-6';
+const OPUS = CLAUDE_TOP;
 
 before(() => {
   installBakedCatalogForCoreTests();
@@ -30,25 +31,25 @@ const ZERO = { uncachedPromptTokens: 0, cachedPromptTokens: 0, cacheCreationToke
 // ---------------------------------------------------------------------------
 describe('CostTracker — per-model web-search request count (U083)', () => {
   it('attributes web-search requests to the model that issued them', () => {
-    const t = new CostTracker('gpt-4o');
-    t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 3 }, 'gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
+    t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 3 }, GPT_MAIN);
     t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 5 }, OPUS);
     const s = t.getStats();
-    assert.equal(s.byModel['gpt-4o'].webSearchRequests, 3);
+    assert.equal(s.byModel[GPT_MAIN].webSearchRequests, 3);
     assert.equal(s.byModel[OPUS].webSearchRequests, 5);
     // Session total equals the sum of per-model counts.
     assert.equal(s.webSearchRequests, 8);
     // Each per-model cost includes its own flat web-search charge.
-    assert.ok(Math.abs(s.byModel['gpt-4o'].cost - 3 * WEB_SEARCH_COST_PER_REQUEST) < 1e-9);
+    assert.ok(Math.abs(s.byModel[GPT_MAIN].cost - 3 * WEB_SEARCH_COST_PER_REQUEST) < 1e-9);
     assert.ok(Math.abs(s.byModel[OPUS].cost - 5 * WEB_SEARCH_COST_PER_REQUEST) < 1e-9);
   });
 
   it('defaults the per-model web-search count to 0 and clears it on reset', () => {
-    const t = new CostTracker('gpt-4o');
-    t.trackUsage({ promptTokens: 100, completionTokens: 10 }, 'gpt-4o');
-    assert.equal(t.getStats().byModel['gpt-4o'].webSearchRequests, 0);
-    t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 2 }, 'gpt-4o');
-    assert.equal(t.getStats().byModel['gpt-4o'].webSearchRequests, 2);
+    const t = new CostTracker(GPT_MAIN);
+    t.trackUsage({ promptTokens: 100, completionTokens: 10 }, GPT_MAIN);
+    assert.equal(t.getStats().byModel[GPT_MAIN].webSearchRequests, 0);
+    t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 2 }, GPT_MAIN);
+    assert.equal(t.getStats().byModel[GPT_MAIN].webSearchRequests, 2);
     t.reset();
     assert.deepEqual(t.getStats().byModel, {});
   });
@@ -76,8 +77,8 @@ describe('estimateUsageCost — unknown-model fallback to default model tier (U0
   });
 
   it('prices a known model by its own tier, ignoring the fallback', () => {
-    const cost = estimateUsageCost('gpt-4o', { ...ZERO, uncachedPromptTokens: 1_000_000 }, OPUS);
-    assert.ok(Math.abs(cost - catalogInputPerMillion('gpt-4o')) < 1e-9, `gpt-4o input tier, got $${cost}`);
+    const cost = estimateUsageCost(GPT_MAIN, { ...ZERO, uncachedPromptTokens: 1_000_000 }, OPUS);
+    assert.ok(Math.abs(cost - catalogInputPerMillion(GPT_MAIN)) < 1e-9, `gpt-4o input tier, got $${cost}`);
   });
 });
 
@@ -106,7 +107,7 @@ describe('isExcludedModel (U083)', () => {
     assert.equal(isExcludedModel('claude-3-5-haiku-20241022'), true);
     assert.equal(isExcludedModel('anthropic/claude-haiku-4-5'), true);
     assert.equal(isExcludedModel('claude-opus-4'), false);
-    assert.equal(isExcludedModel('gpt-4o'), false);
+    assert.equal(isExcludedModel(GPT_MAIN), false);
   });
 });
 

@@ -21,10 +21,10 @@ import { getMTLSConfig, getTLSConnectOptions, describeCATrustStore } from './uti
 import { resolveBedrockModelId, getBedrockInferenceProfiles, AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
 import { assertValidStsEnvCredentials } from './utils/aws';
 import { normalizeModelStringForAPI } from './model-capabilities';
-import { openAiCompatUsesResponses } from './catalog-api-surface';
+import { openAiCompatUsesResponses, resolveCatalogApiSurface } from './catalog-api-surface';
 import type { ProviderConfig, ToolDefinition } from './types';
 import {
-  inferProviderFromApiKey, inferProviderFromBaseUrl, inferProviderFromEnv,
+  inferProviderFromEnv, inferProviderFromKeyAndUrl,
   isVertexAIConfigured, PROVIDER_BASE_URLS,
 } from './provider-interactive-auth-status';
 import type { ProviderName } from './provider-interactive-auth-status';
@@ -241,12 +241,10 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     config = { ...config, extraBody: deepMergeRecords(envExtraBody, config.extraBody ?? {}) };
   }
   const { apiKey } = config;
-  const fromKey = inferProviderFromApiKey(apiKey);
-  const fromUrl = config.baseUrl ? inferProviderFromBaseUrl(config.baseUrl) : null;
   // An explicit endpoint is the request. Ambient credentials (Vertex project,
   // Groq key, …) must not replace it, or a gemini / OpenAI-compatible model
-  // is sent to the wrong SDK.
-  const inferred = fromKey || fromUrl || (config.baseUrl ? null : inferProviderFromEnv());
+  // is sent to the wrong SDK. A generic `sk-` key only guesses OpenAI: the endpoint outranks it.
+  const inferred = inferProviderFromKeyAndUrl(apiKey, config.baseUrl) || (config.baseUrl ? null : inferProviderFromEnv());
 
   const rawModel = config.model || inferred?.defaultModel || startingModel('openai');
   // An `openrouter/...` model id self-selects the OpenRouter provider and base
@@ -424,7 +422,9 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     // Prefer an AWS_BEARER_TOKEN_BEDROCK API key when present and derive the
     // region-scoped OpenAI-compatible endpoint when no explicit gateway is set.
     const gateway = resolveBedrockGateway(config);
-    return createOpenAI({ apiKey: gateway.apiKey, baseURL: gateway.baseURL, fetch: bedrockFetch })(bedrockModel);
+    const bedrock = createOpenAI({ apiKey: gateway.apiKey, baseURL: gateway.baseURL, fetch: bedrockFetch });
+    // The model's published API surface decides the endpoint, as it does for every other gateway.
+    return resolveCatalogApiSurface(bedrockModel) === 'responses' ? bedrock.responses(bedrockModel) : bedrock.chat(bedrockModel);
   }
 
   // Native Vercel AI SDK providers — each has its own adapter with correct

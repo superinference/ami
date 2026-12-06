@@ -19,6 +19,7 @@
  *
  * Run: cd core/core && node --import tsx --test test/model-registry-u065-abort-wireids.test.ts
  */
+import { CLAUDE_TOP, GPT_MAIN, GPT_SMALL } from './helpers/catalog-pricing';
 import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
@@ -78,7 +79,7 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
       requestCount++;
       if (req.url === '/fast/models') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({ data: [{ id: 'gpt-4o' }] }));
+        res.end(JSON.stringify({ data: [{ id: GPT_MAIN }] }));
         return;
       }
       // /models (default): HOLD the response open so only an abort/timeout settles it.
@@ -128,7 +129,7 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
       const ac = new AbortController();
       ac.abort();
       const config = cfg({ provider: 'openai', baseUrl: `http://127.0.0.1:${port}`, apiKey: 'k' });
-      const res = await validateModel(config, 'gpt-4o', ac.signal);
+      const res = await validateModel(config, GPT_MAIN, ac.signal);
       assert.equal(res.valid, true);
     });
   });
@@ -165,7 +166,7 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
       // Two cancellable callers must each get their OWN request so one abort cannot
       // tear down the other's socket — two requests, never one coalesced walk.
       assert.equal(requestCount - before, 2, 'cancellable listings must not coalesce');
-      assert.ok(a.models.some(m => m.id === 'gpt-4o'));
+      assert.ok(a.models.some(m => m.id === GPT_MAIN));
       assert.deepEqual(a.models.map(m => m.id), b.models.map(m => m.id));
     });
   });
@@ -233,8 +234,8 @@ describe('U065 — getBuiltinModelStrings (Gap 1)', () => {
 // ---------------------------------------------------------------------------
 describe('U065 — rankClosestMatches (Gap 4)', () => {
   it('orders candidates by smallest length delta, then shortest, then lexicographic', () => {
-    const ranked = rankClosestMatches(['gpt-4o-mini', 'gpt-4o', 'gpt-4o-2024'], 'gpt-4');
-    assert.equal(ranked[0], 'gpt-4o'); // closest in length to 'gpt-4'
+    const ranked = rankClosestMatches([GPT_SMALL, GPT_MAIN, 'gpt-4o-2024'], 'gpt-4');
+    assert.equal(ranked[0], GPT_MAIN); // closest in length to 'gpt-4'
     // Does not mutate the input.
     const input = ['bbbb', 'aa', 'cc'];
     const out = rankClosestMatches(input, 'xx');

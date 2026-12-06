@@ -93,10 +93,14 @@ export function capabilitiesFromCatalogRow(
   return caps;
 }
 
-function perMillion(value: unknown): number | undefined {
+/** USD per million tokens from a per-token catalog price, with binary noise rounded away. */
+export function perMillion(value: unknown): number | undefined {
   const cost = positiveNumber(value);
   // Round away binary noise: 3e-7 per token is 0.3 per Mtok, not 0.29999999999999999.
-  return cost === undefined ? undefined : Math.round(cost * 1e12) / 1e6;
+  if (cost === undefined) return undefined;
+  const price = Math.round(cost * 1e12) / 1e6;
+  // A per-token figure so large that the per-million one overflows is not a price.
+  return Number.isFinite(price) ? price : undefined;
 }
 
 const TIER_FIELD = /^(input_cost_per_token|output_cost_per_token|cache_read_input_token_cost|cache_creation_input_token_cost)_above_(\d+)k_tokens$/;

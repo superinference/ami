@@ -88,14 +88,22 @@ export interface ModelSelector {
 
 let selector: ModelSelector | null = null;
 
+/** Bumps whenever anything a lookup depends on is replaced, so a derived view can tell it is stale. */
+let revision = 0;
+export function catalogRevision(): number {
+  return revision;
+}
+
 export function replaceModelSelector(next: ModelSelector | null): void {
   selector = next;
+  revision++;
 }
 
 let rules: CatalogRules = { hosts: {}, open: [] };
 
 export function replaceCatalogRules(next: Partial<CatalogRules>): void {
   rules = { hosts: next.hosts ?? {}, open: next.open ?? [] };
+  revision++;
 }
 
 /** Keys the session's host publishes for `id`, before any other spelling. */
@@ -161,6 +169,7 @@ export function replaceInstalledModelFacts(facts: Record<string, ModelFact>): vo
 
 /** Test seam — add or overwrite facts without clearing the installed catalog. */
 export function mergeInstalledModelFacts(facts: Record<string, ModelFact>): void {
+  revision++;
   for (const [key, fact] of Object.entries(facts)) {
     if (!fact || typeof fact !== 'object') continue;
     const published = key.trim();
@@ -171,11 +180,21 @@ export function mergeInstalledModelFacts(facts: Record<string, ModelFact>): void
 
 export function lookupInstalledModelFact(modelId: string): ModelFact | undefined {
   if (typeof modelId !== 'string' || !modelId.trim()) return undefined;
+  const own = new Set(catalogLitellmProvidersForDetected(sessionProvider));
+  const plain = modelId.trim().toLowerCase();
   for (const key of modelFactCandidateKeys(modelId)) {
     const fact = installed.get(key);
-    if (fact) return followAlias(key, fact, new Set());
+    if (!fact) continue;
+    // A gateway's row for another maker's model (`openai/gpt-4o-mini` on OpenRouter) is not
+    // that maker's own, unless the session is on that gateway or asked for it by name.
+    if (key !== plain && fact.provider && !own.has(fact.provider) && gatewayProviders().has(fact.provider)) continue;
+    return followAlias(key, fact, new Set());
   }
   return undefined;
+}
+
+function gatewayProviders(): Set<string> {
+  return new Set(rules.open.flatMap((slug) => [...catalogLitellmProvidersForDetected(slug)]));
 }
 
 /** True when the id resolves to a row in the published catalog (including alias targets). */
@@ -205,6 +224,7 @@ let catalogProviderBridge: Record<string, readonly string[]> = {};
 /** Replace AMI detectProvider slug → LiteLLM `litellm_provider` filter list. */
 export function replaceCatalogProviderBridge(map: Record<string, readonly string[]>): void {
   catalogProviderBridge = { ...map };
+  revision++;
 }
 
 export function catalogLitellmProvidersForDetected(slug: string): readonly string[] {
@@ -316,6 +336,7 @@ let defaultModels: Record<string, readonly string[]> = {};
 
 export function replaceCatalogDefaultModels(map: Record<string, readonly string[]>): void {
   defaultModels = { ...map };
+  revision++;
 }
 
 export function catalogDefaultModelPreferences(provider: string): readonly string[] {
@@ -334,7 +355,8 @@ export function defaultCatalogModel(provider: string): string | undefined {
   // A provider with an open catalog takes ids that resolve but are not listed.
   const open = acceptsUnlistedModels(provider);
   const hit = preferred.find((id) => offered.includes(id) || (open && isCatalogListedModel(id)));
-  return hit ?? preferred[0] ?? offered[0];
+  // Never start on a model the provider does not offer while it offers others.
+  return hit ?? offered[0] ?? preferred[0];
 }
 
 /** The model a family alias (`sonnet`, `opus`, `haiku`) names, per the policy. */

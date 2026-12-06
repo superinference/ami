@@ -9,6 +9,7 @@ import {
   catalogModelsForDetectedProvider,
   defaultCatalogModel,
   lookupInstalledModelFact,
+  lookupModelFactForProvider,
   mergeInstalledModelFacts,
   catalogAliasTarget,
   replaceCatalogRules,
@@ -260,5 +261,18 @@ describe('config tool and the catalog', () => {
     const unknown = await check('no-such-model', 'openai');
     assert.equal(unknown.valid, false);
     assert.match(unknown.error!, /Available: /);
+  });
+});
+
+describe('a model sold by its maker and by a gateway', () => {
+  it('resolves to the maker\'s own row for the maker\'s session', () => {
+    replaceCatalogProviderBridge({ openai: ['openai'], openrouter: ['openrouter'] });
+    replaceCatalogRules({ hosts: {}, open: ['openrouter'] });
+    mergeInstalledModelFacts({
+      'openai/zz-maker-model': { provider: 'openrouter', mode: 'chat' },
+      'zz-maker-model': { provider: 'openai', mode: 'chat', inputPerMillion: 1, outputPerMillion: 2 },
+    });
+    assert.equal(lookupModelFactForProvider('openai', 'zz-maker-model')?.provider, 'openai');
+    assert.equal(lookupModelFactForProvider('openai', 'openai/zz-maker-model')?.provider, 'openrouter', 'asked for by name');
   });
 });

@@ -20,6 +20,7 @@
 // ESM-coverage-safe: no source-text assertions, no mocked globals, env saved +
 // restored per block.
 // ===========================================================================
+import { syntheticModel } from './helpers/catalog-pricing';
 import { before, describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
@@ -64,12 +65,15 @@ function restoreEnv(saved: Record<string, string | undefined>): void {
   }
 }
 
-const SONNET = 'claude-sonnet-4-6';
+// A model the test owns, so the beta set does not move with the published rows.
+const SONNET = 'ami-test-claude-sonnet-wide';
+const installSonnet = (): void => { syntheticModel(SONNET, 'anthropic', { reasoning: true, defaultThinkingLevel: 'medium', maxThinkingBudget: 64_000, supportsInterleavedThinking: true }, { contextWindow: 1_000_000 }); };
 
 describe('computeAnthropicBetas memoization (U020/w91)', () => {
   let saved: Record<string, string | undefined>;
   before(() => {
     installBakedCatalogForCoreTests();
+    installSonnet();
   });
   afterEach(() => { restoreEnv(saved); clearBetasCaches(); });
 

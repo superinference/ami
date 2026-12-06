@@ -16,6 +16,8 @@
  *
  * Run: cd core/core && node --import tsx --test test/model-registry-u065-w70.test.ts
  */
+import { CLAUDE_MID, syntheticModel } from './helpers/catalog-pricing';
+import { lookupInstalledModelFact, mergeInstalledModelFacts } from '../src/model-facts';
 import { describe, it, before, after, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
@@ -116,29 +118,41 @@ describe('suggestFamilyVersionFallback — no static previous-generation ladder'
 });
 
 describe('getNewerVersionHint / getModelMetadata.upgrade', () => {
+  // Rows owned by the test: the logic is under test, not which real model is being retired.
+  const pair = () => {
+    const next = syntheticModel('ami-test-claude-next', 'anthropic', {});
+    const old = syntheticModel('ami-test-claude-old', 'anthropic', {});
+    mergeInstalledModelFacts({ [old]: { ...lookupInstalledModelFact(old)!, successor: next } });
+    return { old, next };
+  };
+
   it('surfaces a catalog successor hint when published', () => {
-    const hint = getNewerVersionHint('claude-opus-4-5');
-    assert.ok(hint, 'claude-opus-4-5 should expose a catalog successor hint');
+    const { old, next } = pair();
+    const hint = getNewerVersionHint(old);
+    assert.ok(hint, `${old} should expose a catalog successor hint`);
     assert.match(hint!, /^Newer version available · switch to /);
-    assert.ok(hint!.includes('claude-opus-5-5'));
+    assert.ok(hint!.includes(next));
   });
 
   it('returns undefined when the catalog lists no successor', () => {
-    assert.equal(getNewerVersionHint('claude-opus-4-6'), undefined);
-    assert.equal(getNewerVersionHint('claude-sonnet-4-6'), undefined);
+    const { next } = pair();
+    assert.equal(getNewerVersionHint(next), undefined);
+    assert.equal(getNewerVersionHint(CLAUDE_MID), undefined);
     assert.equal(getNewerVersionHint(''), undefined);
   });
 
-  it('can surface a successor when the catalog publishes one', () => {
-    const hint = getNewerVersionHint('gpt-4o');
-    assert.ok(hint?.includes('gpt-6-luna') || hint?.includes('Newer version available'));
+  it('returns undefined when the named successor is not itself published', () => {
+    const { old } = pair();
+    mergeInstalledModelFacts({ [old]: { ...lookupInstalledModelFact(old)!, successor: 'ami-test-not-published' } });
+    assert.equal(getNewerVersionHint(old), undefined);
   });
 
   it('getModelMetadata carries upgrade from the same catalog successor', () => {
-    const meta = getModelMetadata('claude-opus-4-5');
+    const { old, next } = pair();
+    const meta = getModelMetadata(old);
     assert.ok(meta.displayName.length > 0);
-    assert.ok(meta.upgrade && meta.upgrade.includes('claude-opus-5-5'));
-    assert.equal(getModelMetadata('claude-opus-4-6').upgrade, undefined);
+    assert.ok(meta.upgrade && meta.upgrade.includes(next));
+    assert.equal(getModelMetadata(next).upgrade, undefined);
   });
 });
 

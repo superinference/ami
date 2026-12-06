@@ -1,4 +1,5 @@
 import { describe, it, before, afterEach } from 'node:test';
+import { CLAUDE_TOP, GPT_MAIN } from './helpers/catalog-pricing';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -17,7 +18,7 @@ import {
 import { catalogInputPerMillion, installBakedCatalogForCoreTests } from './helpers/catalog-pricing';
 
 const ZERO = { uncachedPromptTokens: 0, cachedPromptTokens: 0, cacheCreationTokens: 0, completionTokens: 0 };
-const OPUS = 'claude-opus-4-6';
+const OPUS = CLAUDE_TOP;
 
 before(() => {
   installBakedCatalogForCoreTests();
@@ -25,40 +26,40 @@ before(() => {
 
 describe('estimateUsageCost — web-search request component', () => {
   it('adds a flat per-request web-search charge', () => {
-    const cost = estimateUsageCost('gpt-4o', { ...ZERO, webSearchRequests: 3 });
+    const cost = estimateUsageCost(GPT_MAIN, { ...ZERO, webSearchRequests: 3 });
     assert.ok(Math.abs(cost - 3 * WEB_SEARCH_COST_PER_REQUEST) < 1e-9);
     assert.equal(WEB_SEARCH_COST_PER_REQUEST, 0.01);
   });
   it('defaults to no web-search cost and ignores negatives', () => {
-    assert.equal(estimateUsageCost('gpt-4o', ZERO), 0);
-    assert.equal(estimateUsageCost('gpt-4o', { ...ZERO, webSearchRequests: -5 }), 0);
+    assert.equal(estimateUsageCost(GPT_MAIN, ZERO), 0);
+    assert.equal(estimateUsageCost(GPT_MAIN, { ...ZERO, webSearchRequests: -5 }), 0);
   });
 });
 
 describe('CostTracker — per-model usage map (cost survives model switches)', () => {
   it('attributes tokens/cost per model and keeps a single running total', () => {
-    const t = new CostTracker('gpt-4o');
-    t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 }, 'gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
+    t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 }, GPT_MAIN);
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 }, OPUS);
     const s = t.getStats();
     assert.equal(s.requestCount, 2);
-    assert.ok(s.byModel['gpt-4o']);
+    assert.ok(s.byModel[GPT_MAIN]);
     assert.ok(s.byModel[OPUS]);
-    assert.equal(s.byModel['gpt-4o'].requestCount, 1);
+    assert.equal(s.byModel[GPT_MAIN].requestCount, 1);
     assert.equal(s.byModel[OPUS].requestCount, 1);
-    assert.ok(s.byModel[OPUS].cost > s.byModel['gpt-4o'].cost);
-    const sum = s.byModel['gpt-4o'].cost + s.byModel[OPUS].cost;
+    assert.ok(s.byModel[OPUS].cost > s.byModel[GPT_MAIN].cost);
+    const sum = s.byModel[GPT_MAIN].cost + s.byModel[OPUS].cost;
     assert.ok(Math.abs(s.totalCost - sum) < 1e-9);
   });
 
   it('defaults to the constructor model when none is passed', () => {
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 100, completionTokens: 10 });
-    assert.ok(t.getStats().byModel['gpt-4o']);
+    assert.ok(t.getStats().byModel[GPT_MAIN]);
   });
 
   it('accumulates web-search requests into stats + cost', () => {
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 0, completionTokens: 0, webSearchRequests: 4 });
     const s = t.getStats();
     assert.equal(s.webSearchRequests, 4);
@@ -76,7 +77,7 @@ describe('CostTracker — unknown-model accuracy flag', () => {
   });
 
   it('reports exact for a priced model', () => {
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 100, completionTokens: 10 });
     const s = t.getStats();
     assert.equal(s.costAccuracy, 'exact');
@@ -97,7 +98,7 @@ describe('CostTracker — unknown-model accuracy flag', () => {
 
 describe('CostTracker — retry-aware API duration tracking', () => {
   it('accumulates total duration including retries, and a without-retries figure', () => {
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackRequestDuration(100);                      // successful request
     t.trackRequestDuration(40, { wasRetry: true });   // a retry attempt
     t.trackRequestDuration(60, { wasRetry: false });  // another successful request
@@ -109,7 +110,7 @@ describe('CostTracker — retry-aware API duration tracking', () => {
   });
 
   it('ignores non-finite, zero and negative durations', () => {
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackRequestDuration(NaN);
     t.trackRequestDuration(Infinity);
     t.trackRequestDuration(0);
@@ -121,7 +122,7 @@ describe('CostTracker — retry-aware API duration tracking', () => {
   });
 
   it('defaults to zero duration and resets it', () => {
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     assert.equal(t.getStats().apiDurationMs, 0);
     assert.equal(t.getStats().apiDurationMsWithoutRetries, 0);
     t.trackRequestDuration(500);

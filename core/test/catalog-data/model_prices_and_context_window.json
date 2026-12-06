@@ -24614,6 +24614,7 @@
     "supports_audio_input": false,
     "supports_function_calling": false,
     "supports_response_schema": false,
+    "supports_speech_metadata": false,
     "supports_web_search": false
   },
   "gemini-2.5-flash-tts": {
@@ -24623,7 +24624,8 @@
     "mode": "audio_speech",
     "output_cost_per_audio_token": 0.00001,
     "output_cost_per_token": 0.00001,
-    "source": "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing"
+    "source": "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing",
+    "supports_speech_metadata": true
   },
   "gemini-2.5-pro": {
     "cache_read_input_token_cost": 1.25e-7,
@@ -24719,6 +24721,7 @@
     "supports_parallel_function_calling": true,
     "supports_prompt_caching": true,
     "supports_response_schema": true,
+    "supports_speech_metadata": true,
     "supports_system_messages": true,
     "supports_tool_choice": true,
     "supports_vision": true,
@@ -24736,7 +24739,8 @@
     "mode": "audio_speech",
     "output_cost_per_audio_token": 0.00002,
     "output_cost_per_token": 0.00002,
-    "source": "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing"
+    "source": "https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing",
+    "supports_speech_metadata": true
   },
   "gemini-3-flash": {
     "cache_read_input_audio_token_cost": 1e-7,
@@ -25385,6 +25389,7 @@
     "supported_endpoints": [
       "/v1/audio/speech"
     ],
+    "supports_speech_metadata": false,
     "tpm": 4000000,
     "rpm": 10,
     "supports_function_calling": false,
@@ -26276,7 +26281,8 @@
     "supported_endpoints": [
       "/v1/audio/speech"
     ],
-    "supports_prompt_caching": false
+    "supports_prompt_caching": false,
+    "supports_speech_metadata": true
   },
   "gemini-3.8-flash-tts": {
     "input_cost_per_token": 5e-7,
@@ -26296,7 +26302,8 @@
     "supported_endpoints": [
       "/v1/audio/speech"
     ],
-    "supports_prompt_caching": false
+    "supports_prompt_caching": false,
+    "supports_speech_metadata": true
   },
   "gemini-3.8-live": {
     "input_cost_per_audio_token": 0.000003,

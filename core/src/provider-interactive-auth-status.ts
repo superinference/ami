@@ -179,6 +179,30 @@ export function inferProviderFromBaseUrl(baseUrl: string): InferredProvider | nu
   return null;
 }
 
+/** Hosts that never take a session's provider from the URL: local servers take any key, and the gateways front other vendors. */
+const ENDPOINT_NEVER_NAMES_PROVIDER: ReadonlySet<ProviderName> = new Set<ProviderName>([
+  'ollama', 'ai-gateway', 'azure-openai', 'azure-foundry',
+]);
+
+/**
+ * The hosted vendor a base URL points at, when it is not OpenAI. `sk-` is the key shape of every
+ * OpenAI-compatible vendor, so on its own it only guesses OpenAI; the endpoint a session talks to
+ * is what names its provider.
+ */
+export function inferProviderFromEndpoint(baseUrl: string | undefined): InferredProvider | null {
+  if (!baseUrl) return null;
+  const named = inferProviderFromBaseUrl(baseUrl);
+  if (!named || named.provider === 'openai' || ENDPOINT_NEVER_NAMES_PROVIDER.has(named.provider)) return null;
+  return named;
+}
+
+/** Provider from a key and an endpoint: a key with a vendor-specific prefix wins; a generic OpenAI guess yields to the endpoint. */
+export function inferProviderFromKeyAndUrl(apiKey: string | undefined, baseUrl: string | undefined): InferredProvider | null {
+  const fromKey = apiKey ? inferProviderFromApiKey(apiKey) : null;
+  if (fromKey?.provider === 'openai') return inferProviderFromEndpoint(baseUrl) ?? fromKey;
+  return fromKey || (baseUrl ? inferProviderFromBaseUrl(baseUrl) : null);
+}
+
 export function inferProviderFromEnv(): InferredProvider | null {
   for (const { env, provider } of ENV_KEYS) {
     if (process.env[env]) {

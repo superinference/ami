@@ -305,5 +305,16 @@
     "sonnet": "^claude-sonnet-(\\d{1,2}(?:[-.]\\d{1,2})?)$",
     "opus": "^claude-opus-(\\d{1,2}(?:[-.]\\d{1,2})?)$",
     "haiku": "^claude-haiku-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+  },
+  "_reference_families": {
+    "openai": [
+      "^gpt-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+    ],
+    "anthropic": [
+      "^claude-opus-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+    ],
+    "google": [
+      "^gemini-(\\d(?:\\.\\d)?)-pro$"
+    ]
   }
 }

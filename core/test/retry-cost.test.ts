@@ -1,4 +1,5 @@
 import { describe, it, before, after } from 'node:test';
+import { CLAUDE_MID, GEMINI_FAST, GPT_MAIN, GPT_SMALL, catalogMillionBlendedCost, datedSnapshotOf } from './helpers/catalog-pricing';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
@@ -427,29 +428,23 @@ describe('CostTracker - cost estimation for different models', () => {
   });
 
   it('estimates cost for gpt-4o', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
-    // 1M * $2.50/M + 1M * $10/M = $12.50
-    assert.ok(
-      Math.abs(stats.totalCost - 12.5) < 0.001,
-      `Expected ~$12.50, got $${stats.totalCost}`,
-    );
+    const expected = catalogMillionBlendedCost(GPT_MAIN);
+    assert.ok(Math.abs(stats.totalCost - expected) < 0.001, `Expected ~$${expected}, got $${stats.totalCost}`);
   });
 
   it('estimates cost for gpt-4o-mini', () => {
-    const tracker = new CostTracker('gpt-4o-mini');
+    const tracker = new CostTracker(GPT_SMALL);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
-    // 1M * $0.15/M + 1M * $0.60/M = $0.75
-    assert.ok(
-      Math.abs(stats.totalCost - 0.75) < 0.001,
-      `Expected ~$0.75, got $${stats.totalCost}`,
-    );
+    const expected = catalogMillionBlendedCost(GPT_SMALL);
+    assert.ok(Math.abs(stats.totalCost - expected) < 0.001, `Expected ~$${expected}, got $${stats.totalCost}`);
   });
 
   it('estimates cost for claude-sonnet-4-6', () => {
-    const model = 'claude-sonnet-4-6';
+    const model = CLAUDE_MID;
     const tracker = new CostTracker(model);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
@@ -461,7 +456,7 @@ describe('CostTracker - cost estimation for different models', () => {
   });
 
   it('estimates cost for gemini-2.0-flash', () => {
-    const model = 'gemini-2.0-flash';
+    const model = GEMINI_FAST;
     const tracker = new CostTracker(model);
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
@@ -484,20 +479,17 @@ describe('CostTracker - cost estimation for different models', () => {
   });
 
   it('matches model by substring', () => {
-    const tracker = new CostTracker('gpt-4o-2024-08-06');
+    const tracker = new CostTracker(datedSnapshotOf(GPT_MAIN));
     tracker.trackUsage({ promptTokens: 1_000_000, completionTokens: 1_000_000 });
     const stats = tracker.getStats();
-    // Should match 'gpt-4o' pricing: $2.50 + $10 = $12.50
-    assert.ok(
-      Math.abs(stats.totalCost - 12.5) < 0.001,
-      `Expected ~$12.50, got $${stats.totalCost}`,
-    );
+    const expected = catalogMillionBlendedCost(GPT_MAIN);
+    assert.ok(Math.abs(stats.totalCost - expected) < 0.001, `Expected ~$${expected}, got $${stats.totalCost}`);
   });
 });
 
 describe('CostTracker - usage tracking accumulation', () => {
   it('accumulates usage across multiple calls', () => {
-    const tracker = new CostTracker('gpt-4o-mini');
+    const tracker = new CostTracker(GPT_SMALL);
 
     tracker.trackUsage({ promptTokens: 100, completionTokens: 50 });
     tracker.trackUsage({ promptTokens: 200, completionTokens: 100 });
@@ -547,7 +539,7 @@ describe('CostTracker - usage tracking accumulation', () => {
 
 describe('CostTracker - reset', () => {
   it('resets all stats to zero', () => {
-    const tracker = new CostTracker('gpt-4o');
+    const tracker = new CostTracker(GPT_MAIN);
 
     tracker.trackUsage({ promptTokens: 1000, completionTokens: 500 });
     tracker.trackToolCall();

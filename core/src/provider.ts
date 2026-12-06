@@ -28,7 +28,7 @@ import { log, logError, recordDiagnostic } from './logger';
 import './tools/tool-utils';
 import './tools/tool-schema-cache';
 import type { ProviderConfig, Message, ToolDefinition, StreamChunk, ThinkingConfig, RetryErrorKind } from './types';
-import { CANONICAL_MODEL_EQUIVALENTS, ENV_KEYS, KEY_PREFIXES, PROVIDER_BASE_URLS, extractRetryAfterSeconds, fetchWithTimeout, huggingFaceEndpoint, huggingFaceToken, inferProviderFromApiKey, inferProviderFromBaseUrl, inferProviderFromEnv, readHuggingFaceFile, resolveAvailableModel } from './provider-interactive-auth-status';
+import { CANONICAL_MODEL_EQUIVALENTS, ENV_KEYS, KEY_PREFIXES, PROVIDER_BASE_URLS, extractRetryAfterSeconds, fetchWithTimeout, huggingFaceEndpoint, huggingFaceToken, inferProviderFromApiKey, inferProviderFromBaseUrl, inferProviderFromKeyAndUrl, inferProviderFromEnv, readHuggingFaceFile, resolveAvailableModel } from './provider-interactive-auth-status';
 import type { CanonicalModelConfig, ProviderDescriptor, ProviderName } from './provider-interactive-auth-status';
 import { REQUEST_ID_HEADER, appendRequestIdToError, deepMergeRecords, dumpPromptsEnabled, getPromptDumpDir, openAIPromptCacheBody, resolveBedrockGateway, resolveExtraBodyFromEnv, withEagerToolStreaming, withExtraBody, withExtraHeaders, withGzipCompression } from './provider-with-eager-tool-streaming';
 import type { PromptDumpDeps } from './provider-with-eager-tool-streaming';
@@ -85,7 +85,7 @@ export function describeProviders(): ProviderDescriptor[] {
   return rows;
 }
 
-export { resolveAvailableModel, PROVIDER_BASE_URLS, inferProviderFromBaseUrl, inferProviderFromEnv } from './provider-interactive-auth-status';
+export { resolveAvailableModel, PROVIDER_BASE_URLS, inferProviderFromBaseUrl, inferProviderFromEndpoint, inferProviderFromEnv, inferProviderFromKeyAndUrl } from './provider-interactive-auth-status';
 export { NATIVE_SDK_PROVIDERS };
 /**
  * Reverse index: any provider-specific model id → its canonical logical key. Built
@@ -421,8 +421,7 @@ export async function* streamChatCompletion(
   // generator's catch (abort / MissingToolResults / API errors) deterministically.
   const streamTextFn = options?.streamTextImpl ?? streamText;
   const model = resolveModel(config, tools);
-  const inferred = inferProviderFromApiKey(config.apiKey)
-    || (config.baseUrl ? inferProviderFromBaseUrl(config.baseUrl) : null)
+  const inferred = inferProviderFromKeyAndUrl(config.apiKey, config.baseUrl)
     || inferProviderFromEnv();
   const modelId = config.model || inferred?.defaultModel || startingModel('openai');
   const sdkTools = tools.length > 0 ? convertToolsForSDK(tools) : undefined;
@@ -1012,8 +1011,7 @@ export async function* streamChatCompletionWithRetry(
   // a timeout, where the server returns no response id. Gated to first-party-style
   // endpoints; a managed gateway yields no id and the header stays absent.
   const reqProvider = config.provider
-    || inferProviderFromApiKey(config.apiKey)?.provider
-    || (config.baseUrl ? inferProviderFromBaseUrl(config.baseUrl)?.provider : undefined)
+    || inferProviderFromKeyAndUrl(config.apiKey, config.baseUrl)?.provider
     || inferProviderFromEnv()?.provider;
   const clientRequestId = resolveClientRequestId(config, reqProvider);
   if (clientRequestId) {

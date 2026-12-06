@@ -1,4 +1,5 @@
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
+import { GPT_MAIN } from './helpers/catalog-pricing';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -51,10 +52,10 @@ describe('memory file helpers', () => {
 describe('model listing from the published catalog', () => {
   it('lists installed ids and rejects blank validation input', async () => {
     installBakedCatalogForCoreTests();
-    const config = { provider: 'openai', model: 'gpt-4o', apiKey: 'k', baseUrl: 'https://api.openai.com/v1' } as never;
+    const config = { provider: 'openai', model: GPT_MAIN, apiKey: 'k', baseUrl: 'https://api.openai.com/v1' } as never;
     const models = await listModels(config);
     assert.ok(models.length > 0);
-    assert.ok(models.some((m) => m.id === 'gpt-4o'));
+    assert.ok(models.some((m) => m.id === GPT_MAIN));
     assert.equal((await validateModel(config, undefined as never)).valid, false);
     assert.equal((await validateModel(config, 'totally-not-in-catalog')).valid, false);
   });

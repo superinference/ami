@@ -1,4 +1,5 @@
 import { aliasTarget } from '../src/model-registry-model-env-toggles';
+import { CLAUDE_TOP, GPT_MAIN } from './helpers/catalog-pricing';
 import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
@@ -36,8 +37,8 @@ describe('model aliases — canonical table', () => {
     assert.equal(isModelAlias('best'), true);
     assert.equal(isModelAlias('opusplan'), true);
     // Full/unknown ids are NOT aliases.
-    assert.equal(isModelAlias('claude-opus-4-6'), false);
-    assert.equal(isModelAlias('gpt-4o'), false);
+    assert.equal(isModelAlias(CLAUDE_TOP), false);
+    assert.equal(isModelAlias(GPT_MAIN), false);
     assert.equal(isModelAlias(''), false);
   });
 
@@ -45,7 +46,7 @@ describe('model aliases — canonical table', () => {
     for (const f of ['sonnet', 'opus', 'haiku', 'SONNET', ' opus ']) {
       assert.equal(isModelFamilyAlias(f), true, `${f} should be a family alias`);
     }
-    for (const n of ['best', 'opusplan', 'sonnet[1m]', 'opus[1m]', 'claude-opus-4-6', '']) {
+    for (const n of ['best', 'opusplan', 'sonnet[1m]', 'opus[1m]', CLAUDE_TOP, '']) {
       assert.equal(isModelFamilyAlias(n), false, `${n} should NOT be a family alias`);
     }
   });
@@ -60,8 +61,8 @@ describe('model aliases — canonical table', () => {
     assert.equal(resolveModelAlias('sonnet[1m]'), aliasTarget('sonnet'));
     // A full/unknown id is not an alias — resolver returns undefined so the
     // caller passes it through verbatim.
-    assert.equal(resolveModelAlias('claude-opus-4-6'), undefined);
-    assert.equal(resolveModelAlias('gpt-4o'), undefined);
+    assert.equal(resolveModelAlias(CLAUDE_TOP), undefined);
+    assert.equal(resolveModelAlias(GPT_MAIN), undefined);
     assert.equal(resolveModelAlias(''), undefined);
   });
 });
@@ -102,7 +103,7 @@ describe('model aliases — validateModel resolves aliases before matching', () 
   });
 
   it('still validates a full concrete id unchanged (non-alias pass-through)', async () => {
-    const res = await validateModel(cfg({ provider: 'openai', baseUrl: '' }), 'gpt-4o');
+    const res = await validateModel(cfg({ provider: 'openai', baseUrl: '' }), GPT_MAIN);
     assert.equal(res.valid, true);
   });
 });

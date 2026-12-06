@@ -1,4 +1,5 @@
 import { before, describe, it } from 'node:test';
+import { CLAUDE_MID, CLAUDE_TOP, GPT_MAIN, reasoningModel } from './helpers/catalog-pricing';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -18,16 +19,16 @@ before(() => {
 // ---------------------------------------------------------------------------
 describe('getDefaultThinkingLevel (U051)', () => {
   it('returns the Claude family default (medium) for a reasoning model', () => {
-    assert.equal(getDefaultThinkingLevel('claude-opus-4-6'), 'medium');
-    assert.equal(getDefaultThinkingLevel('claude-sonnet-4-5'), 'medium');
+    assert.equal(getDefaultThinkingLevel(CLAUDE_TOP), 'medium');
+    assert.equal(getDefaultThinkingLevel(CLAUDE_MID), 'medium');
   });
 
   it('uses medium for reasoning models without a row-level effort override', () => {
-    assert.equal(getDefaultThinkingLevel('gemini-2.5-flash'), 'medium');
+    assert.equal(getDefaultThinkingLevel(reasoningModel('google')), 'medium');
   });
 
   it('returns off for a non-reasoning model (cannot think)', () => {
-    assert.equal(getDefaultThinkingLevel('gpt-4o'), 'off');
+    assert.equal(getDefaultThinkingLevel(GPT_MAIN), 'off');
     assert.equal(getDefaultThinkingLevel('claude-haiku-4'), 'off');
   });
 

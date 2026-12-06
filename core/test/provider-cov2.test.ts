@@ -15,6 +15,7 @@ import { defaultCatalogModel } from '../src/model-facts';
 // parseRetryAfterHeader, the timeout constants) plus the provider.ts branches
 // that the existing measured suite leaves uncovered.
 // ===========================================================================
+import { GPT_REASONING, legacyBudgetClaude } from './helpers/catalog-pricing';
 import { describe, it, before, after, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
@@ -46,7 +47,7 @@ import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   stripOpenRouterPrefix,
 } from '../src/provider';
-import { catalogModelsForDetectedProvider, replaceCatalogProviderBridge } from '../src/model-facts';
+import { catalogModelsForDetectedProvider, mergeInstalledModelFacts, replaceCatalogProviderBridge } from '../src/model-facts';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig, Message, ToolDefinition, ThinkingConfig } from '../src/types';
 
@@ -272,7 +273,15 @@ describe('resolveModel dispatch branches', () => {
   it('Amazon Bedrock routes through the OpenAI SDK with the gateway baseURL', () => {
     const m: any = resolveModel({ provider: 'amazon-bedrock', apiKey: 'key', model: 'anthropic.claude-sonnet-4-6', baseUrl: 'https://gw.example/v1' } as ProviderConfig);
     assert.ok(m);
-    assert.equal(m.config.baseURL, 'https://gw.example/v1');
+    // A chat model the catalog publishes is reached through the chat completions endpoint.
+    assert.equal(m.config.url({ path: '/chat/completions', modelId: m.modelId }), 'https://gw.example/v1/chat/completions');
+  });
+
+  it('Amazon Bedrock uses the responses endpoint for a model that only offers it', () => {
+    mergeInstalledModelFacts({ 'zz-responses-only': { provider: 'bedrock_converse', mode: 'responses' } });
+    const m: any = resolveModel({ provider: 'amazon-bedrock', apiKey: 'key', model: 'zz-responses-only', baseUrl: 'https://gw.example/v1' } as ProviderConfig);
+    assert.equal(m.config.url({ path: '/responses', modelId: m.modelId }), 'https://gw.example/v1/responses');
+    assert.match(String(m.constructor.name), /Responses/);
   });
 
   it('OpenAI model that requires the Responses API uses openai.responses()', () => {
@@ -504,9 +513,9 @@ describe('buildThinkingOptions', () => {
   // Vertex/Anthropic ("adaptive thinking is not supported on this model", HTTP 400). They
   // must emit the legacy { type: 'enabled', budget_tokens } shape — the mirror image of ui#17.
   // RED on the pre-fix code (which classified claude-sonnet-4-5 as adaptive → type:'adaptive').
-  for (const model of ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-sonnet-4-5-20251022']) {
-    it(`${model} emits legacy budget thinking, NOT adaptive (ui#24 reproducer — adaptive 400s here)`, () => {
-      const opts = buildThinkingOptions(model, { enabled: true, level: 'medium' }) as any;
+  for (const name of ['a', 'b']) {
+    it(`budget Claude ${name} emits legacy budget thinking, NOT adaptive (ui#24 reproducer — adaptive 400s here)`, () => {
+      const opts = buildThinkingOptions(legacyBudgetClaude(`ami-test-claude-budget-${name}`), { enabled: true, level: 'medium' }) as any;
       assert.equal(opts.providerOptions.anthropic.thinking.type, 'enabled');
       assert.notEqual(opts.providerOptions.anthropic.thinking.type, 'adaptive');
       const budget = opts.providerOptions.anthropic.thinking.budgetTokens;
@@ -521,13 +530,13 @@ describe('buildThinkingOptions', () => {
 
   it('ui#24: legacy budget thinking clamps a "max"-level budget below the output ceiling', () => {
     // resolveThinkingBudget('max', …) is ~120k, which would exceed max_tokens and 400.
-    const opts = buildThinkingOptions('claude-sonnet-4-5', { enabled: true, level: 'max' }) as any;
+    const opts = buildThinkingOptions(legacyBudgetClaude(), { enabled: true, level: 'max' }) as any;
     assert.equal(opts.providerOptions.anthropic.thinking.type, 'enabled');
     assert.ok(opts.providerOptions.anthropic.thinking.budgetTokens <= 24000);
   });
 
   it('ui#24: an explicit budgetTokens is honored (clamped) on the legacy shape', () => {
-    const opts = buildThinkingOptions('claude-sonnet-4-5', { enabled: true, level: 'low', budgetTokens: 2048 }) as any;
+    const opts = buildThinkingOptions(legacyBudgetClaude(), { enabled: true, level: 'low', budgetTokens: 2048 }) as any;
     assert.equal(opts.providerOptions.anthropic.thinking.budgetTokens, 2048);
   });
 
@@ -544,12 +553,12 @@ describe('buildThinkingOptions', () => {
   });
 
   it('OpenAI o-series maps level→reasoningEffort, "max"→"high"', () => {
-    const opts = buildThinkingOptions('o3-mini', { enabled: true, level: 'max' }) as any;
+    const opts = buildThinkingOptions(GPT_REASONING, { enabled: true, level: 'max' }) as any;
     assert.equal(opts.providerOptions.openai.reasoningEffort, 'high');
   });
 
   it('OpenAI o-series falls back to "medium" for an unknown level', () => {
-    const opts = buildThinkingOptions('o3-mini', { enabled: true, level: 'bogus' as any }) as any;
+    const opts = buildThinkingOptions(GPT_REASONING, { enabled: true, level: 'bogus' as any }) as any;
     assert.equal(opts.providerOptions.openai.reasoningEffort, 'medium');
   });
 

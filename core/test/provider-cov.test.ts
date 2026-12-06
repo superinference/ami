@@ -16,6 +16,8 @@
 //     source (default behavior unchanged).
 //   - Fixtures/servers created in-process.
 // ===========================================================================
+import { CLAUDE_MID, GPT_MAIN, GPT_SMALL } from './helpers/catalog-pricing';
+import { catalogInputPerMillion } from './helpers/catalog-pricing';
 import { catalogModelsForDetectedProvider } from '../src/model-facts';
 import { defaultCatalogModel } from '../src/model-facts';
 import { describe, it, before, after, afterEach, mock } from 'node:test';
@@ -93,7 +95,7 @@ const OPENAI_CFG: ProviderConfig = {
   provider: 'openai',
   apiKey: 'sk-test1234567890',
   baseUrl: 'http://127.0.0.1:1/v1',
-  model: 'gpt-4o',
+  model: GPT_MAIN,
 };
 
 // ===========================================================================
@@ -362,7 +364,7 @@ describe('streamChatCompletion — generator catch path (real transport)', () =>
     const port = portOf(tmp);
     await new Promise<void>((r) => tmp.close(() => r()));
     try {
-      const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant-xxxxxxxxxx', baseUrl: `http://127.0.0.1:${port}`, model: 'claude-sonnet-4-6' };
+      const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant-xxxxxxxxxx', baseUrl: `http://127.0.0.1:${port}`, model: CLAUDE_MID };
       // last two non-tool messages become cache breakpoints (index 0 also via
       // the system prompt): index 0 = empty-string user, index 1 = image-only
       // user (no text part). Both must hit the `continue` arms of the loop.
@@ -401,7 +403,7 @@ describe('streamChatCompletion — generator catch path (real transport)', () =>
 // provider.ts — stream-part switch + generator catch (streamTextImpl seam)
 // ===========================================================================
 describe('streamChatCompletion — stream parts and catch (streamTextImpl seam)', () => {
-  const CFG: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o' };
+  const CFG: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: 'https://api.openai.com/v1', model: GPT_MAIN };
 
   // Build a fake streamText: yields the given parts, optionally invokes onError
   // callbacks, and optionally throws after the parts are exhausted.
@@ -596,7 +598,7 @@ describe('provider.ts — streamChatCompletion setup branches', () => {
 describe('ProviderCoordinator — health, compaction, credential pool branches', () => {
   function sub(overrides?: Partial<ProviderSubsystem>): ProviderSubsystem {
     return {
-      primary: { baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-test-key', model: 'gpt-4o' },
+      primary: { baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-test-key', model: GPT_MAIN },
       ...overrides,
     };
   }
@@ -612,15 +614,15 @@ describe('ProviderCoordinator — health, compaction, credential pool branches',
   });
 
   it('getCompactionConfig picks a distinct fallback from the chain', () => {
-    const c = new ProviderCoordinator(sub({ compactionModel: 'gpt-4o-mini', fallbackModels: ['gpt-4o-mini', 'o4-mini'] }));
+    const c = new ProviderCoordinator(sub({ compactionModel: GPT_SMALL, fallbackModels: [GPT_SMALL, 'o4-mini'] }));
     const cfg = c.getCompactionConfig();
-    assert.equal(cfg.model, 'gpt-4o-mini');
+    assert.equal(cfg.model, GPT_SMALL);
     // chain.find skips the compaction model itself and picks o4-mini.
     assert.equal(cfg.fallbackModel, 'o4-mini');
   });
 
   it('getCompactionConfig leaves fallbackModel unset when the only chain entry equals the model', () => {
-    const c = new ProviderCoordinator(sub({ compactionModel: 'gpt-4o-mini', fallbackModel: 'gpt-4o-mini' }));
+    const c = new ProviderCoordinator(sub({ compactionModel: GPT_SMALL, fallbackModel: GPT_SMALL }));
     const cfg = c.getCompactionConfig();
     assert.equal(cfg.fallbackModel, undefined);
   });
@@ -628,20 +630,20 @@ describe('ProviderCoordinator — health, compaction, credential pool branches',
   it('getCompactionConfig with no compaction model and no chain is just the primary', () => {
     const c = new ProviderCoordinator(sub());
     const cfg = c.getCompactionConfig();
-    assert.equal(cfg.model, 'gpt-4o');
+    assert.equal(cfg.model, GPT_MAIN);
     assert.equal(cfg.fallbackModel, undefined);
   });
 
   it('getArchitectConfig returns the architect model when set, else primary', () => {
     assert.equal(new ProviderCoordinator(sub({ architectModel: 'o4-mini' })).getArchitectConfig().model, 'o4-mini');
-    assert.equal(new ProviderCoordinator(sub()).getArchitectConfig().model, 'gpt-4o');
+    assert.equal(new ProviderCoordinator(sub()).getArchitectConfig().model, GPT_MAIN);
   });
 
   it('isAnthropicProvider is true via model, baseUrl, or provider, and false otherwise', () => {
-    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: 'claude-sonnet-4-6' } })).isAnthropicProvider(), true);
+    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: CLAUDE_MID } })).isAnthropicProvider(), true);
     assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: 'x', baseUrl: 'https://api.anthropic.com' } })).isAnthropicProvider(), true);
     assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: 'x', provider: 'anthropic' } })).isAnthropicProvider(), true);
-    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: 'gpt-4o', baseUrl: 'https://api.openai.com/v1', provider: 'openai' } })).isAnthropicProvider(), false);
+    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: GPT_MAIN, baseUrl: 'https://api.openai.com/v1', provider: 'openai' } })).isAnthropicProvider(), false);
   });
 
   it('hasFallback reflects the presence of a fallback chain', () => {
@@ -704,7 +706,7 @@ describe('ProviderCoordinator — health, compaction, credential pool branches',
     c.recordSuccess();
     c.recordSuccess();
     c.recordSuccess();
-    assert.equal(c.getConfig().model, 'gpt-4o');
+    assert.equal(c.getConfig().model, GPT_MAIN);
   });
 
   it('recordError returns false when the chain is exhausted', () => {
@@ -792,7 +794,7 @@ describe('cost-tracker — fetchLivePricing branch coverage', () => {
     _resetPricingCache();
     mockFetch(() => okJson({ data: { not: 'an array' } }));
     await _fetchPricing();
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 });
     assert.ok(t.getStats().totalCost > 0);
   });
@@ -801,7 +803,7 @@ describe('cost-tracker — fetchLivePricing branch coverage', () => {
     _resetPricingCache();
     mockFetch(() => okJson({ data: [{ id: 'q', pricing: { input: 'x', output: 'y' } }] }));
     await _fetchPricing();
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 });
     assert.ok(t.getStats().totalCost > 0);
   });
@@ -810,7 +812,7 @@ describe('cost-tracker — fetchLivePricing branch coverage', () => {
     _resetPricingCache();
     mockFetch(() => { throw new Error('network down'); });
     await _fetchPricing();
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 });
     assert.ok(t.getStats().totalCost > 0);
   });
@@ -829,7 +831,7 @@ describe('cost-tracker — fetchLivePricing branch coverage', () => {
     await p; // the abort propagates to fetch, whose rejection is swallowed
     mock.timers.reset();
     // Fallback table still works.
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 });
     assert.ok(t.getStats().totalCost > 0);
   });
@@ -852,11 +854,11 @@ describe('cost-tracker — matchPricing, categorizeTool, cached savings fallback
   it('matchPricing uses exact, longest-substring, and default fallback', () => {
     _resetPricingCache();
     // Exact fallback-table hit.
-    const exact = new CostTracker('gpt-4o');
+    const exact = new CostTracker(GPT_MAIN);
     exact.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 });
-    assert.ok(Math.abs(exact.getStats().totalCost - 2.5) < 1e-6);
+    assert.ok(Math.abs(exact.getStats().totalCost - catalogInputPerMillion(GPT_MAIN)) < 1e-6);
     // Substring hit (model string contains a known key).
-    const sub = new CostTracker('my-gpt-4o-deployment');
+    const sub = new CostTracker(`my-${GPT_MAIN}-deployment`);
     sub.trackUsage({ promptTokens: 1_000_000, completionTokens: 0 });
     assert.ok(sub.getStats().totalCost > 0);
     // Default pricing for a wholly unknown model.
@@ -867,7 +869,7 @@ describe('cost-tracker — matchPricing, categorizeTool, cached savings fallback
 
   it('cached savings use the implicit ratio when no explicit cache price exists', () => {
     _resetPricingCache();
-    const t = new CostTracker('gpt-4o'); // fallback entry has null cached price
+    const t = new CostTracker(GPT_MAIN); // fallback entry has null cached price
     t.trackUsage({ promptTokens: 1_000_000, completionTokens: 0, cachedPromptTokens: 1_000_000 });
     const stats = t.getStats();
     assert.ok(stats.cachedCostSavings > 0);
@@ -877,7 +879,7 @@ describe('cost-tracker — matchPricing, categorizeTool, cached savings fallback
 
   it('getStats cacheHitRate is 0 with no prompt tokens; trackTurn/trackToolCall/reset work', () => {
     _resetPricingCache();
-    const t = new CostTracker('gpt-4o');
+    const t = new CostTracker(GPT_MAIN);
     assert.equal(t.getStats().cacheHitRate, 0);
     t.trackTurn();
     t.trackToolCall('bash');
@@ -895,7 +897,7 @@ describe('cost-tracker — matchPricing, categorizeTool, cached savings fallback
 // ===========================================================================
 describe('cost-tracker — CacheMissDiagnostics', () => {
   const req = (over: Partial<{ toolDefHash: string; systemPromptHash: string; thinkingMode: string; model: string }> = {}) => ({
-    toolDefHash: 'T', systemPromptHash: 'S', thinkingMode: 'off', model: 'gpt-4o', ...over,
+    toolDefHash: 'T', systemPromptHash: 'S', thinkingMode: 'off', model: GPT_MAIN, ...over,
   });
 
   it('first response miss is attributed to first_request; a hit records nothing', () => {
@@ -919,28 +921,28 @@ describe('cost-tracker — CacheMissDiagnostics', () => {
     d.recordRequest(req());
     d.recordResponse(5, 0); // hit, establishes prev
     // model switch
-    d.recordRequest(req({ model: 'gpt-4o-mini' }));
+    d.recordRequest(req({ model: GPT_SMALL }));
     d.recordResponse(0, 0);
     assert.equal(d.getLastMissCause(), 'model_switched');
     // idle past ttl
-    d.recordRequest(req({ model: 'gpt-4o-mini' }));
+    d.recordRequest(req({ model: GPT_SMALL }));
     d._setLastRequestTime(Date.now() - 10_000);
     d.recordResponse(0, 0);
     assert.equal(d.getLastMissCause(), 'idle_past_ttl');
     // tool defs changed
-    d.recordRequest(req({ model: 'gpt-4o-mini', toolDefHash: 'T2' }));
+    d.recordRequest(req({ model: GPT_SMALL, toolDefHash: 'T2' }));
     d.recordResponse(0, 0);
     assert.equal(d.getLastMissCause(), 'tool_definitions_changed');
     // system prompt changed
-    d.recordRequest(req({ model: 'gpt-4o-mini', toolDefHash: 'T2', systemPromptHash: 'S2' }));
+    d.recordRequest(req({ model: GPT_SMALL, toolDefHash: 'T2', systemPromptHash: 'S2' }));
     d.recordResponse(0, 0);
     assert.equal(d.getLastMissCause(), 'system_prompt_changed');
     // thinking mode changed
-    d.recordRequest(req({ model: 'gpt-4o-mini', toolDefHash: 'T2', systemPromptHash: 'S2', thinkingMode: 'high' }));
+    d.recordRequest(req({ model: GPT_SMALL, toolDefHash: 'T2', systemPromptHash: 'S2', thinkingMode: 'high' }));
     d.recordResponse(0, 0);
     assert.equal(d.getLastMissCause(), 'thinking_mode_changed');
     // unknown (everything identical to prev)
-    d.recordRequest(req({ model: 'gpt-4o-mini', toolDefHash: 'T2', systemPromptHash: 'S2', thinkingMode: 'high' }));
+    d.recordRequest(req({ model: GPT_SMALL, toolDefHash: 'T2', systemPromptHash: 'S2', thinkingMode: 'high' }));
     d.recordResponse(0, 0);
     assert.equal(d.getLastMissCause(), 'unknown');
 
@@ -1132,7 +1134,7 @@ describe('model-registry — listProviders / formatModelList / validateModel', (
   });
 
   it('validateModel accepts catalog ids without a live listing', async () => {
-    const res = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' }, 'gpt-4o');
+    const res = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' }, GPT_MAIN);
     assert.equal(res.valid, true);
     const miss = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' }, 'nothing-like-this');
     assert.equal(miss.valid, false);
@@ -1187,15 +1189,15 @@ describe('model-registry — catalog listing + capability refresh', () => {
   it('refreshAdvertisedModelCapabilities reads advertised ids from the endpoint', async () => {
     const server = http.createServer((req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'gpt-4o', owned_by: 'openai' }] }));
+      res.end(JSON.stringify({ data: [{ id: GPT_MAIN, owned_by: 'openai' }] }));
     });
     await listen(server);
     const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
     const refreshed = await refreshAdvertisedModelCapabilities(cfg);
     const catalog = await listModels(cfg);
     await new Promise<void>((r) => server.close(() => r()));
-    assert.deepEqual(refreshed.advertised.map((m) => m.id), ['gpt-4o']);
-    assert.ok(catalog.some((m) => m.id === 'gpt-4o'));
+    assert.deepEqual(refreshed.advertised.map((m) => m.id), [GPT_MAIN]);
+    assert.ok(catalog.some((m) => m.id === GPT_MAIN));
   });
 
   it('listModelsDiagnostic surfaces refresh errors while keeping the catalog list', async () => {
