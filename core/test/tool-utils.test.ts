@@ -681,10 +681,14 @@ describe('isNonUtfEncoding', () => {
     assert.equal(isNonUtfEncoding(Buffer.alloc(0)), false);
   });
 
-  it('returns false for buffer with few isolated non-UTF-8 bytes', () => {
-    // 2 invalid bytes is below the threshold of 3
+  it('returns true even for a few isolated non-UTF-8 bytes (writing back would replace them with U+FFFD)', () => {
     const buf = Buffer.from([0x48, 0x65, 0x6C, 0x80, 0x6C, 0x6F, 0x80]);
-    assert.equal(isNonUtfEncoding(buf), false);
+    assert.equal(isNonUtfEncoding(buf), true);
+  });
+  it('detects an invalid byte far past the first 8 KiB, and accepts valid multibyte text', () => {
+    const tail = Buffer.concat([Buffer.alloc(20000, 0x61), Buffer.from([0xE9]), Buffer.from('\n')]);
+    assert.equal(isNonUtfEncoding(tail), true);
+    assert.equal(isNonUtfEncoding(Buffer.from('café 日本語 😀\n', 'utf-8')), false);
   });
 });
 

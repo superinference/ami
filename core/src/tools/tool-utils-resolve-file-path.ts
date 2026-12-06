@@ -275,24 +275,14 @@ export function decodeBuffer(buf: Buffer): { text: string; encoding: FileEncodin
 export function isNonUtfEncoding(buf: Buffer): boolean {
   const enc = detectEncoding(buf);
   if (enc !== 'utf-8') return false;
-  let invalidUtf8Runs = 0;
-  for (let i = 0; i < Math.min(buf.length, 8192); i++) {
-    const b = buf[i];
-    if (b < 0x80) continue;
-    if ((b & 0xE0) === 0xC0) {
-      if (i + 1 >= buf.length || (buf[i + 1] & 0xC0) !== 0x80) { invalidUtf8Runs++; continue; }
-      i += 1;
-    } else if ((b & 0xF0) === 0xE0) {
-      if (i + 2 >= buf.length || (buf[i + 1] & 0xC0) !== 0x80 || (buf[i + 2] & 0xC0) !== 0x80) { invalidUtf8Runs++; continue; }
-      i += 2;
-    } else if ((b & 0xF8) === 0xF0) {
-      if (i + 3 >= buf.length || (buf[i + 1] & 0xC0) !== 0x80 || (buf[i + 2] & 0xC0) !== 0x80 || (buf[i + 3] & 0xC0) !== 0x80) { invalidUtf8Runs++; continue; }
-      i += 3;
-    } else {
-      invalidUtf8Runs++;
-    }
+  // Writing the file back re-encodes it as UTF-8, so even ONE invalid byte (a lone Latin-1 "é") anywhere in
+  // the file would be replaced by U+FFFD and silently lose data. Validate the whole buffer, strictly.
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    return false;
+  } catch {
+    return true;
   }
-  return invalidUtf8Runs >= 3;
 }
 
 /** Re-encode text to a buffer in the given encoding, re-prepending any BOM. */

@@ -534,9 +534,9 @@ describe('tool-utils: isNonUtfEncoding', () => {
     assert.equal(isNonUtfEncoding(buf), true);
   });
 
-  test('a single invalid high byte is tolerated (under the 3-run threshold)', () => {
+  test('a single invalid high byte is rejected (it would be lost on write-back)', () => {
     const buf = Buffer.from([0x41, 0x42, 0xFF, 0x43, 0x44]);
-    assert.equal(isNonUtfEncoding(buf), false);
+    assert.equal(isNonUtfEncoding(buf), true);
   });
 
   test('truncated 2-byte lead at buffer end counts as invalid', () => {
