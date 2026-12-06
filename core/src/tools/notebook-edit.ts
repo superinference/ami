@@ -519,17 +519,30 @@ export const notebookEditTool: ToolDefinition = {
           newSource,
           `cell ${effectiveIndex}`,
         );
-        target.source = newSource;
-
-        // Reset execution state for code cells
-        if (target.cell_type === 'code') {
-          target.execution_count = null;
-          target.outputs = [];
+        // Attachments only exist on markdown/raw cells; a code cell carrying them is an invalid notebook, and
+        // dropping them would silently lose the embedded images. Refuse before touching the cell.
+        const targetAttachments = (target as unknown as Record<string, unknown>).attachments;
+        if (cellType === 'code' && cellType !== target.cell_type && targetAttachments !== undefined) {
+          return {
+            output: `Error: cell ${effectiveIndex} has embedded attachments (images) and cannot become a code cell without losing them. Insert a new code cell instead, or remove the attachments first.`,
+            isError: true,
+          };
         }
+        target.source = newSource;
 
         // Optionally change the cell type
         if (cellType && cellType !== target.cell_type) {
           target.cell_type = cellType;
+        }
+
+        // Keep the cell valid for its (possibly new) type: code cells carry execution state, other cells do not.
+        const targetRecord = target as unknown as Record<string, unknown>;
+        if (target.cell_type === 'code') {
+          target.execution_count = null;
+          target.outputs = [];
+        } else {
+          delete targetRecord.execution_count;
+          delete targetRecord.outputs;
         }
 
         // Parity (NotebookEditTool L386-388): on replace the existing cell id is
