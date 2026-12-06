@@ -1,25 +1,61 @@
 // Split from permissions-bash-rule-matching.ts (move-only).
 import * as path from 'path';
 import * as os from 'os';
-import { globToRegexSource } from './glob-to-regex';
-import { memoizeWithLRU } from './utils/memoize';
 import { DEFAULT_MAX_PATTERN_LENGTH } from './safe-regex';
 import { patternWithRoot } from './permissions-strip-output-redirections';
 
 /**
- * Compile+cache a glob pattern's regex, bounded via the shared LRU memoizer so a
- * long-lived process matching many distinct rules can never grow this cache
- * without bound (dotAll `s`: `*` also spans embedded newlines, so a rule like
- * `*rm -rf*` still matches a multi-line command and a deny cannot be bypassed by
- * splitting the command across lines — the reference's dotAll wildcard matching).
+ * Split a glob into literal segments around its UNESCAPED `*` wildcards, honouring the same escapes as
+ * {@link globToRegexSource} (`\\*` is a literal asterisk, `\\\\` a literal backslash, a lone backslash stays one).
  */
-const _compilePattern = memoizeWithLRU(
-  // The cache key is prefixed with `i` (case-insensitive) or `s` (case-sensitive)
-  // so the two flavours of the same pattern don't collide in the LRU.
-  (key: string): RegExp => new RegExp(`^${globToRegexSource(key.slice(1))}$`, key[0] === 'i' ? 'si' : 's'),
-  (key: string) => key,
-  1000,
-);
+function globSegments(pattern: string): string[] {
+  const segs: string[] = [''];
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i]!;
+    if (ch === '\\') {
+      const next = pattern[i + 1];
+      if (next === '*') { segs[segs.length - 1] += '*'; i++; continue; }
+      if (next === '\\') { segs[segs.length - 1] += '\\'; i++; continue; }
+      segs[segs.length - 1] += '\\';
+      continue;
+    }
+    if (ch === '*') { segs.push(''); continue; }
+    segs[segs.length - 1] += ch;
+  }
+  return segs;
+}
+
+/**
+ * Match without a regular expression: anchored first/last segments plus a leftmost scan for the middle ones.
+ * `*` spans anything (newlines included). Linear in the value for any number of wildcards, where the equivalent
+ * `^a.*b.*c…$` regex backtracks polynomially and froze the engine on a long command with a many-wildcard rule.
+ */
+function globTest(pattern: string, value: string, caseInsensitive: boolean): boolean {
+  const segs = globSegments(pattern);
+  const v = caseInsensitive ? value.toLowerCase() : value;
+  const segsCmp = caseInsensitive ? segs.map((x) => x.toLowerCase()) : segs;
+  const stars = segs.length - 1;
+  if (stars === 0) return v === segsCmp[0];
+  // A sole trailing ` *` also matches the bare prefix (legacy `git:*` semantics; see globToRegexSource).
+  if (stars === 1 && pattern.endsWith(' *') && segsCmp[1] === '' && segsCmp[0]!.endsWith(' ')) {
+    const prefix = segsCmp[0]!.slice(0, -1);
+    return v === prefix || v.startsWith(prefix + ' ');
+  }
+  const first = segsCmp[0]!;
+  const last = segsCmp[stars]!;
+  if (v.length < first.length + last.length || !v.startsWith(first) || !v.endsWith(last)) return false;
+  const end = v.length - last.length;
+  let pos = first.length;
+  for (let i = 1; i < stars; i++) {
+    const seg = segsCmp[i]!;
+    if (!seg) continue;
+    const at = v.indexOf(seg, pos);
+    if (at < 0 || at + seg.length > end) return false;
+    pos = at + seg.length;
+  }
+  return true;
+}
+
 /**
  * Match a glob-like pattern (only `*` is special, expanding to any run of
  * characters; every other metachar is escaped) against a value. This is the
@@ -51,7 +87,7 @@ export function matchPattern(pattern: string, value: string, caseInsensitive = f
     ? pattern.toLowerCase() === value.toLowerCase()
     : pattern === value) return true;
 
-  return _compilePattern((caseInsensitive ? 'i' : 's') + pattern).test(value);
+  return globTest(pattern, value, caseInsensitive);
 }
 
 /**
