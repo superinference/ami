@@ -13,7 +13,7 @@ import {
   inferProviderFromEnv,
   resolveModel,
 } from '../src/provider';
-import { catalogModelsForDetectedProvider } from '../src/model-facts';
+import { catalogModelsForDetectedProvider, defaultCatalogModel, replaceCatalogProviderBridge } from '../src/model-facts';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ToolDefinition, ProviderConfig, Message, StreamChunk } from '../src/types';
 import { withProviderInferenceEnvCleared } from './provider-inference-test-env';
@@ -524,7 +524,7 @@ describe('catalog default models', () => {
     for (const slug of ['openai', 'anthropic', 'google', 'deepseek', 'xai']) {
       assert.ok(catalogModelsForDetectedProvider(slug).length > 0, slug);
     }
-    assert.equal(catalogModelsForDetectedProvider('groq').length, 0, 'groq bridge exists but catalog has no groq rows yet');
+    assert.ok(catalogModelsForDetectedProvider('groq').length > 0, 'hosted providers publish rows');
   });
 });
 
@@ -773,22 +773,26 @@ import { resolveAvailableModel } from '../src/provider';
 describe('resolveAvailableModel', () => {
   before(() => installBakedCatalogForCoreTests());
 
-  it('returns the first catalog id (api key is not consulted)', async () => {
-    const expected = catalogModelsForDetectedProvider('openai')[0];
+  it('returns the published default (api key is not consulted)', async () => {
+    const expected = defaultCatalogModel('openai');
     assert.ok(expected);
     const result = await resolveAvailableModel('openai', 'invalid-key-for-testing');
     assert.equal(result, expected);
   });
 
   it('returns null when the provider bridge has no catalog rows', async () => {
-    const result = await resolveAvailableModel('groq', 'fake-key');
-    assert.equal(result, null);
+    // A bridge naming a host with no published rows.
+    replaceCatalogProviderBridge({ luma: ['a-host-with-no-rows'] });
+    try {
+      assert.equal(await resolveAvailableModel('luma', 'KEY'), null);
+    } finally {
+      installBakedCatalogForCoreTests();
+    }
   });
 
   it('unknown slug falls back to the first installed catalog id', async () => {
-    const first = catalogModelsForDetectedProvider('nonexistent-provider')[0];
-    assert.ok(first);
-    assert.equal(await resolveAvailableModel('nonexistent-provider', 'fake-key'), first);
+    const chosen = await resolveAvailableModel('nonexistent-provider', 'key');
+    assert.equal(chosen, defaultCatalogModel('nonexistent-provider'));
   });
 });
 

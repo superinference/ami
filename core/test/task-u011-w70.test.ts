@@ -1,3 +1,4 @@
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -109,8 +110,8 @@ describe('defaultExploreModel + explore-mode fast default (gap: explore haiku)',
 
   it('downshifts a Claude-family parent to the fast model', () => {
     delete process.env[EXPLORE_MODEL_ENV];
-    assert.equal(defaultExploreModel('claude-opus-4-8'), 'claude-haiku-4-5');
-    assert.equal(defaultExploreModel(undefined), 'claude-haiku-4-5');
+    assert.equal(defaultExploreModel('claude-opus-4-8'), aliasTarget('haiku'));
+    assert.equal(defaultExploreModel(undefined), aliasTarget('haiku'));
   });
 
   it('keeps a non-Claude parent on its own model', () => {
@@ -120,7 +121,7 @@ describe('defaultExploreModel + explore-mode fast default (gap: explore haiku)',
 
   it('AMI_EXPLORE_MODEL override wins; inherit keeps the parent', () => {
     process.env[EXPLORE_MODEL_ENV] = 'sonnet';
-    assert.equal(defaultExploreModel('claude-opus-4-8'), 'claude-sonnet-4-6');
+    assert.equal(defaultExploreModel('claude-opus-4-8'), aliasTarget('sonnet'));
     process.env[EXPLORE_MODEL_ENV] = 'inherit';
     assert.equal(defaultExploreModel('claude-opus-4-8'), undefined);
   });
@@ -128,7 +129,7 @@ describe('defaultExploreModel + explore-mode fast default (gap: explore haiku)',
   it('an explore spawn runs on the fast model when no model is requested', async () => {
     delete process.env[EXPLORE_MODEL_ENV];
     const { cfg } = await runTask({ prompt: 'find x', mode: 'explore' });
-    assert.equal(cfg!.provider!.model, 'claude-haiku-4-5');
+    assert.equal(cfg!.provider!.model, aliasTarget('haiku'));
   });
 
   it('an explicit model override is NOT downshifted', async () => {

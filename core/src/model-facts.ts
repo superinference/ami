@@ -8,12 +8,37 @@ export {
 export type { CatalogRow } from './catalog-fact-from-row';
 import type { ModelCapabilities } from './model-capabilities-get-context-window';
 
+export interface ModelPriceTier {
+  /** The step applies to a request whose prompt is larger than this. */
+  aboveTokens: number;
+  inputPerMillion?: number;
+  outputPerMillion?: number;
+  cacheReadPerMillion?: number;
+  cacheWritePerMillion?: number;
+}
+
 export interface ModelFact {
   contextWindow?: number;
   maxOutputTokens?: number;
   capabilities?: ModelCapabilities;
   inputPerMillion?: number;
   outputPerMillion?: number;
+  /** Published prompt-cache prices; absent when the catalog has none. */
+  cacheReadPerMillion?: number;
+  cacheWritePerMillion?: number;
+  cacheWrite1hPerMillion?: number;
+  /** Premium (priority) tier. */
+  priorityInputPerMillion?: number;
+  priorityOutputPerMillion?: number;
+  /** Long-context price steps, ascending by `aboveTokens`. */
+  priceTiers?: ModelPriceTier[];
+  outputModalities?: string[];
+  /** False for a row that resolves but is never offered (test and placeholder rows). */
+  listed?: boolean;
+  /** The `reasoning_effort` values the model accepts, lowest first, when published. */
+  reasoningEffortLevels?: string[];
+  /** The id as published, kept when it differs from the lower-cased lookup key. */
+  publishedId?: string;
   deprecationDate?: string;
   successor?: string;
   aliasOf?: string;
@@ -25,10 +50,61 @@ export interface ModelFact {
 }
 
 const installed = new Map<string, ModelFact>();
+let sessionProvider = '';
+
+/** The {@link detectProvider} slug of the live session; scopes id lookups to that host. */
+export function setCatalogSessionProvider(slug: string): void {
+  sessionProvider = slug;
+}
 
 function addKey(out: string[], key: string): void {
   const normalized = key.trim().toLowerCase();
   if (normalized && !out.includes(normalized)) out.push(normalized);
+}
+
+/** How a host that publishes its own rows spells their keys. */
+export interface CatalogHost {
+  /** Key prefix of the host's rows; empty when only `litellm_provider` marks them. */
+  prefix: string;
+  /** Regex the id after the prefix must match to be offered. */
+  match: string;
+  /** `litellm_provider` values the rows must carry, when the prefix cannot say. */
+  providers?: string[];
+  /** Spelling of a maker's bare id on this host (`anthropic.<id>`). */
+  aliasPrefix?: string;
+}
+
+/** The provider rules published next to the catalog rows. */
+export interface CatalogRules {
+  hosts: Record<string, CatalogHost>;
+  open: readonly string[];
+}
+
+/** Which model to prefer is the host application's policy; it plugs in here. */
+export interface ModelSelector {
+  defaultModel(provider: string): string | undefined;
+  aliasTarget(family: string): string | undefined;
+}
+
+let selector: ModelSelector | null = null;
+
+export function replaceModelSelector(next: ModelSelector | null): void {
+  selector = next;
+}
+
+let rules: CatalogRules = { hosts: {}, open: [] };
+
+export function replaceCatalogRules(next: Partial<CatalogRules>): void {
+  rules = { hosts: next.hosts ?? {}, open: next.open ?? [] };
+}
+
+/** Keys the session's host publishes for `id`, before any other spelling. */
+function hostKeys(id: string): string[] {
+  const host = rules.hosts[sessionProvider];
+  if (!host) return [];
+  const out = host.prefix ? [`${host.prefix}${id}`] : [];
+  if (host.aliasPrefix) out.push(`${host.aliasPrefix}${id}`);
+  return out;
 }
 
 /** Ids to try, most specific first. No substring scan of the whole catalog. */
@@ -37,6 +113,10 @@ export function modelFactCandidateKeys(modelId: string): string[] {
   const stripped = modelId.trim()
     .replace(/\[(?:1|2)m\]$/i, '')
     .replace(/[-_](?:1|2)m$/i, '');
+  // Hosted providers publish their own rows: the session's host wins over a
+  // same-named model published by someone else.
+  for (const key of hostKeys(stripped)) addKey(out, key);
+  for (const host of catalogLitellmProvidersForDetected(sessionProvider)) addKey(out, `${host}/${stripped}`);
   addKey(out, stripped);
   const parts = stripped.split('/').filter(Boolean);
   for (let i = 1; i < parts.length; i++) addKey(out, parts.slice(i).join('/'));
@@ -49,6 +129,17 @@ export function modelFactCandidateKeys(modelId: string): string[] {
   const noVersion = deprefixed.replace(/-v\d+:\d+$/i, '');
   addKey(out, noVersion);
   addKey(out, noVersion.replace(/-\d{8}$/, ''));
+  // Vertex pins a release as `<id>@<date>`.
+  const [unpinned, pin] = noVersion.split('@');
+  if (pin !== undefined) {
+    addKey(out, `${unpinned}-${pin}`);
+    addKey(out, unpinned!);
+  }
+  // A fine-tune (`ft:<base>:<org>:…`) takes its base model's facts.
+  const tuned = /^ft:([^:]+):/i.exec(stripped);
+  if (tuned) for (const key of modelFactCandidateKeys(tuned[1]!)) addKey(out, key);
+  // Gateways spell Claude versions with a dot (`claude-sonnet-4.6`).
+  if (/^claude-/i.test(noVersion)) addKey(out, noVersion.replace(/(\d)\.(\d)/g, '$1-$2'));
   return out;
 }
 
@@ -65,17 +156,16 @@ function followAlias(key: string, fact: ModelFact, seen: Set<string>): ModelFact
 /** Replace the installed catalog. Pass an empty object to clear it. */
 export function replaceInstalledModelFacts(facts: Record<string, ModelFact>): void {
   installed.clear();
-  for (const [key, fact] of Object.entries(facts)) {
-    if (!fact || typeof fact !== 'object') continue;
-    installed.set(key.trim().toLowerCase(), fact);
-  }
+  mergeInstalledModelFacts(facts);
 }
 
 /** Test seam — add or overwrite facts without clearing the installed catalog. */
 export function mergeInstalledModelFacts(facts: Record<string, ModelFact>): void {
   for (const [key, fact] of Object.entries(facts)) {
     if (!fact || typeof fact !== 'object') continue;
-    installed.set(key.trim().toLowerCase(), fact);
+    const published = key.trim();
+    const lookup = published.toLowerCase();
+    installed.set(lookup, lookup === published ? fact : { ...fact, publishedId: published });
   }
 }
 
@@ -139,17 +229,123 @@ export function lookupLitellmProviderMeta(slug: string): LitellmProviderMeta | u
   return litellmProviderMeta[slug];
 }
 
+const NON_CHAT_NAME = /(^|[-_/])audio([-_]|$)|(prompt|llama)-guard|content-safety/i;
+
 /**
- * Catalog model ids offered for a {@link detectProvider} slug. Custom/unknown
+ * True when the model can drive a text turn. Image, speech, transcription,
+ * realtime, embedding and video models cannot. A row without a mode is an alias.
+ */
+export function isChatModelFact(id: string, fact: ModelFact): boolean {
+  if (fact.mode && fact.mode !== 'chat' && fact.mode !== 'responses') return false;
+  const out = fact.outputModalities;
+  if (out && (!out.includes('text') || out.includes('audio') || out.includes('video'))) return false;
+  return !NON_CHAT_NAME.test(id);
+}
+
+/** A local server, or a provider with no published rows, serves ids nothing could list. */
+export function acceptsUnlistedModels(provider: string): boolean {
+  return rules.open.includes(provider) || catalogModelsForDetectedProvider(provider).length === 0;
+}
+
+/** Why a listed model cannot be selected for a session, or `null` when it can. */
+export function nonChatModelReason(modelId: string): string | null {
+  const fact = lookupInstalledModelFact(modelId);
+  if (!fact || isChatModelFact(modelId, fact)) return null;
+  const mode = fact.mode && fact.mode !== 'chat' ? fact.mode.replace(/_/g, ' ') : 'audio or video';
+  return `Model "${modelId}" is a ${mode} model and cannot run a chat session.`;
+}
+
+/** The id the provider's API expects: a hosted row drops its `<provider>/` prefix. */
+function wireId(key: string, fact: ModelFact): string {
+  const prefix = `${fact.provider ?? ''}/`;
+  return key.startsWith(prefix) ? (fact.publishedId ?? key).slice(prefix.length) : key;
+}
+
+/** Replaceable clock, so retirement filtering is testable. */
+export const catalogClock = { today: (): string => new Date().toISOString().slice(0, 10) };
+
+function retired(fact: ModelFact, today: string): boolean {
+  return !!fact.deprecationDate && fact.deprecationDate < today;
+}
+
+/**
+ * Chat model ids offered for a {@link detectProvider} slug. Custom/unknown
  * providers return the full catalog so a 3P gateway can still pick any listed model.
  */
 export function catalogModelsForDetectedProvider(detectedProvider: string): string[] {
   const allowed = catalogProviderBridge[detectedProvider];
-  if (!allowed || allowed.length === 0) return installedCatalogModelIds();
-  const out: string[] = [];
+  const host = rules.hosts[detectedProvider];
+  const match = host ? new RegExp(host.match, 'i') : undefined;
+  const out = new Set<string>();
+  const today = catalogClock.today();
   for (const [id, fact] of installed) {
-    const p = fact.provider ?? '';
-    if (allowed.includes(p)) out.push(id);
+    // Hidden and retired rows still resolve; they are just not offered.
+    if (fact.listed === false || retired(fact, today) || !isChatModelFact(id, fact)) continue;
+    if (host) {
+      if (!id.startsWith(host.prefix) || (host.providers && !host.providers.includes(fact.provider ?? ''))) continue;
+      const wire = (fact.publishedId ?? id).slice(host.prefix.length);
+      if (match!.test(wire)) out.add(wire);
+    } else if (!allowed) out.add(id);
+    else if (allowed.includes(fact.provider ?? '')) out.add(wireId(id, fact));
   }
-  return out.sort();
+  return [...out].sort();
+}
+
+/** The id a host publishes for a maker's bare id (`anthropic.<id>`), if it does. */
+export function hostSpelling(provider: string, id: string): string | undefined {
+  const prefix = rules.hosts[provider]?.aliasPrefix;
+  if (!prefix) return undefined;
+  const key = `${prefix}${id}`.toLowerCase();
+  const fact = installed.get(key);
+  return fact ? fact.publishedId ?? key : undefined;
+}
+
+/** The fact a given provider's session would use for `id`, whatever is live now. */
+export function lookupModelFactForProvider(provider: string, id: string): ModelFact | undefined {
+  const previous = sessionProvider;
+  sessionProvider = provider;
+  try {
+    return lookupInstalledModelFact(id);
+  } finally {
+    sessionProvider = previous;
+  }
+}
+
+/** Installed by common/ from the bridge file's `_default_models`. */
+let defaultModels: Record<string, readonly string[]> = {};
+
+export function replaceCatalogDefaultModels(map: Record<string, readonly string[]>): void {
+  defaultModels = { ...map };
+}
+
+export function catalogDefaultModelPreferences(provider: string): readonly string[] {
+  return defaultModels[provider] ?? [];
+}
+
+/**
+ * The model a session starts on when none was asked for. Without a plugged-in
+ * policy: the first published preference the provider offers.
+ */
+export function defaultCatalogModel(provider: string): string | undefined {
+  const chosen = selector?.defaultModel(provider);
+  if (chosen) return chosen;
+  const offered = catalogModelsForDetectedProvider(provider);
+  const preferred = catalogDefaultModelPreferences(provider);
+  // A provider with an open catalog takes ids that resolve but are not listed.
+  const open = acceptsUnlistedModels(provider);
+  const hit = preferred.find((id) => offered.includes(id) || (open && isCatalogListedModel(id)));
+  return hit ?? preferred[0] ?? offered[0];
+}
+
+/** The model a family alias (`sonnet`, `opus`, `haiku`) names, per the policy. */
+export function catalogAliasTarget(family: string): string | undefined {
+  return selector?.aliasTarget(family);
+}
+
+/** Only reached when no catalog is installed at all. */
+const BUILTIN_FALLBACK_MODEL = 'gpt-5.6-luna';
+
+/** The model to start on for `provider`; for one that publishes none, OpenAI's default. */
+export function startingModel(provider: string): string {
+  return defaultCatalogModel(provider) ?? defaultCatalogModel('openai') ?? BUILTIN_FALLBACK_MODEL;
 }

@@ -1,7 +1,8 @@
 // Split from config-tool.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { ToolContext } from '../types';
 import { canOverride, isManagedOnlyKey } from '../settings-guard';
-import { listProviders, getAgentModelOptions, resolveModelAlias, validateModel } from '../model-registry';
+import { listProviders, getAgentModelOptions, resolveModelAlias, validateModel, detectProvider } from '../model-registry';
+import { acceptsUnlistedModels, catalogDefaultModelPreferences, catalogModelsForDetectedProvider, nonChatModelReason } from '../model-facts';
 
 /**
  * Metadata describing a single supported config setting. This registry is the
@@ -55,13 +56,18 @@ export async function validateModelOnWrite(
   const providerConfig = context._providerConfig;
   if (!providerConfig) return { valid: true };
   const modelId = String(v);
+  const nonChat = nonChatModelReason(modelId);
+  if (nonChat) return { valid: false, error: nonChat };
   const result = await validateModel(providerConfig, modelId);
   if (result.valid) return { valid: true };
+  const provider = detectProvider(providerConfig);
+  if (acceptsUnlistedModels(provider)) return { valid: true };
+  const offered = catalogModelsForDetectedProvider(provider);
   const parts = [`"${modelId}" is not a valid model for the configured provider.`];
   if (result.suggestion) {
     parts.push(`Did you mean "${result.suggestion}"?`);
-  } else if (result.available.length > 0) {
-    parts.push(`Available: ${result.available.slice(0, 20).join(', ')}.`);
+  } else {
+    parts.push(`Available: ${offered.slice(0, 20).join(', ')}.`);
   }
   if (result.reason) parts.push(result.reason);
   return { valid: false, error: parts.join(' ') };
@@ -161,6 +167,8 @@ export function coerceValue(type: SettingConfig['type'], value: unknown): { valu
   return { error: 'requires a string.' };
 }
 
+const MODELS_PER_PROVIDER = 4;
+
 /**
  * Builds the `## Model` section appended to the tool description, enumerating the
  * known-good model ids per provider plus the short aliases, so the model has a
@@ -177,9 +185,16 @@ export function generateModelSection(
 ): string {
   try {
     const providers = listFn();
+    // This text is sent with every request, so it must not grow with the catalog:
+    // a long provider shows its usual picks and counts the rest.
     const providerLines = providers
       .filter((p) => p.models.length > 0)
-      .map((p) => `  - ${p.id}: ${p.models.join(', ')}`);
+      .map((p) => {
+        if (p.models.length <= MODELS_PER_PROVIDER) return `  - ${p.id}: ${p.models.join(', ')}`;
+        const preferred = catalogDefaultModelPreferences(p.id).filter((m) => p.models.includes(m));
+        const shown = [...new Set([...preferred, ...p.models])].slice(0, MODELS_PER_PROVIDER);
+        return `  - ${p.id}: ${shown.join(', ')} (+${p.models.length - shown.length} more)`;
+      });
     // Derive the alias listing from the shared agent-model catalog so the tool
     // description offers exactly the aliases (with friendly labels) the model
     // picker does — one source, no hand-maintained copy.
@@ -193,8 +208,8 @@ export function generateModelSection(
     });
     return (
       '\n\n## Model\n' +
-      'Set the "model" key to a provider model id below, or one of these aliases, ' +
-      'or "default" to use the built-in default.\n' +
+      'Set the "model" key to a provider model id, or one of these aliases, ' +
+      'or "default" to use the built-in default. `/model list` shows every id; a few per provider:\n' +
       providerLines.join('\n') +
       `\nAliases: ${aliasLines.join(', ')}`
     );

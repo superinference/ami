@@ -57,10 +57,11 @@ describe('estimateUsageCost — component additivity', () => {
   it('total cost equals the sum of each component priced alone (behavioral property)', () => {
     const models = ['gpt-4o', 'claude-opus-4-6', 'gemini-2.5-pro', 'o1', 'deepseek-r1'];
     for (const model of models) {
+      // The prompt stays under every long-context step, where cost is additive.
       const u = {
-        uncachedPromptTokens: 123_456,
-        cachedPromptTokens: 77_000,
-        cacheCreationTokens: 41_000,
+        uncachedPromptTokens: 100_000,
+        cachedPromptTokens: 57_000,
+        cacheCreationTokens: 31_000,
         completionTokens: 99_999,
       };
       const whole = estimateUsageCost(model, u);
@@ -84,8 +85,8 @@ describe('estimateUsageCost — component additivity', () => {
     assert.ok(Math.abs(cost - expected) < 1e-6, `expected ${expected}, got ${cost}`);
   });
 
-  it('cache-read is 10% of input, cache-create is 125% of input (ratio check, model-agnostic)', () => {
-    const model = 'gpt-4o';
+  it('without published cache prices, read is 10% of input and create 125%', () => {
+    const model = 'a-model-the-catalog-does-not-list';
     const inputOnly = estimateUsageCost(model, { ...ZERO, uncachedPromptTokens: 1_000_000 });
     const cachedOnly = estimateUsageCost(model, { ...ZERO, cachedPromptTokens: 1_000_000 });
     const createOnly = estimateUsageCost(model, { ...ZERO, cacheCreationTokens: 1_000_000 });
@@ -239,7 +240,8 @@ describe('CostTracker — accumulation across calls', () => {
     const some = new CostTracker('gpt-4o');
     some.trackUsage({ promptTokens: 1_000_000, completionTokens: 0, cachedPromptTokens: 1_000_000 });
     const input = catalogInputPerMillion('gpt-4o');
-    const expectedSavings = input - input * CACHED_PRICE_RATIO;
+    // gpt-4o publishes its cache read at half the input price.
+    const expectedSavings = input - 1.25;
     assert.ok(Math.abs(some.getStats().cachedCostSavings - expectedSavings) < 1e-6, `got ${some.getStats().cachedCostSavings}`);
   });
 

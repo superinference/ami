@@ -1,4 +1,5 @@
 // Split from model-registry.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { catalogAliasTarget } from './model-facts';
 import type { ProviderConfig } from './types';
 import { toApiProviderClass } from './model-capabilities';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, getBedrockRegionPrefix } from './bedrock';
@@ -38,7 +39,13 @@ export type ModelAlias = (typeof MODEL_ALIASES)[number];
  */
 export const MODEL_FAMILY_ALIASES = ['sonnet', 'opus', 'haiku'] as const;
 
-/** Each accepted alias → the concrete family-default model id it resolves to. */
+/** The model an alias names now: the newest published one of its family. */
+export function aliasTarget(alias: ModelAlias): string {
+  const family = alias.startsWith('sonnet') ? 'sonnet' : alias === 'haiku' ? 'haiku' : 'opus';
+  return catalogAliasTarget(family) ?? MODEL_ALIAS_TARGETS[alias];
+}
+
+/** What each alias resolves to when no catalog is installed; see {@link aliasTarget}. */
 export const MODEL_ALIAS_TARGETS: Record<ModelAlias, string> = {
   'sonnet': 'claude-sonnet-4-6',
   'opus': 'claude-opus-4-6',
@@ -140,7 +147,7 @@ export function isModelFamilyAlias(input: string): boolean {
  */
 export function resolveModelAlias(input: string): string | undefined {
   const key = normalizeAlias(input);
-  if (isModelAlias(key)) return MODEL_ALIAS_TARGETS[key as ModelAlias];
+  if (isModelAlias(key)) return aliasTarget(key as ModelAlias);
   // Version-specific short keys (opus45/sonnet46/…) pin a concrete generation.
   if (isModelShortKey(key)) return MODEL_SHORT_KEYS[key];
   return undefined;
@@ -177,8 +184,8 @@ export function getRuntimeMainLoopModel(req: RuntimeMainLoopModelRequest): strin
   if (!mainLoopModel) return mainLoopModel;
   if (normalizeAlias(mainLoopModel) === 'opusplan') {
     return permissionMode === 'plan'
-      ? MODEL_ALIAS_TARGETS['opus']
-      : MODEL_ALIAS_TARGETS['sonnet'];
+      ? aliasTarget('opus')
+      : aliasTarget('sonnet');
   }
   return mainLoopModel;
 }

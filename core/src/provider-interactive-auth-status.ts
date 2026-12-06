@@ -1,5 +1,5 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { catalogModelsForDetectedProvider } from './model-facts';
+import { defaultCatalogModel, startingModel } from './model-facts';
 import { readHuggingFaceContextWindow } from './model-capabilities';
 import { createCombinedAbortSignal } from './utils/combined-abort-signal';
 import { parseRateLimitHeaders } from './rate-limit-parser';
@@ -154,8 +154,7 @@ export const PROVIDER_BASE_URLS: Partial<Record<ProviderName, string>> = {
 export function inferProviderFromApiKey(apiKey: string): InferredProvider | null {
   for (const { prefix, provider } of KEY_PREFIXES) {
     if (apiKey.startsWith(prefix)) {
-      const models = catalogModelsForDetectedProvider(provider);
-      const defaultModel = models[0] ?? 'gpt-4o';
+      const defaultModel = startingModel(provider);
       return {
         provider,
         defaultModel,
@@ -169,8 +168,7 @@ export function inferProviderFromApiKey(apiKey: string): InferredProvider | null
 export function inferProviderFromBaseUrl(baseUrl: string): InferredProvider | null {
   for (const { pattern, provider } of URL_PATTERNS) {
     if (baseUrl.includes(pattern)) {
-      const models = catalogModelsForDetectedProvider(provider);
-      const defaultModel = models[0] ?? 'gpt-4o';
+      const defaultModel = startingModel(provider);
       return {
         provider,
         defaultModel,
@@ -184,8 +182,7 @@ export function inferProviderFromBaseUrl(baseUrl: string): InferredProvider | nu
 export function inferProviderFromEnv(): InferredProvider | null {
   for (const { env, provider } of ENV_KEYS) {
     if (process.env[env]) {
-      const models = catalogModelsForDetectedProvider(provider);
-      const defaultModel = models[0] ?? 'gpt-4o';
+      const defaultModel = startingModel(provider);
       return {
         provider,
         defaultModel,
@@ -223,8 +220,7 @@ export async function resolveAvailableModel(
   _apiKey: string,
 ): Promise<string | null> {
   void _apiKey;
-  const catalog = catalogModelsForDetectedProvider(provider);
-  return catalog[0] ?? null;
+  return defaultCatalogModel(provider) ?? null;
 }
 
 export interface ProviderDescriptor {

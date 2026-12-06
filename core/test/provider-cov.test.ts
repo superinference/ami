@@ -16,6 +16,8 @@
 //     source (default behavior unchanged).
 //   - Fixtures/servers created in-process.
 // ===========================================================================
+import { catalogModelsForDetectedProvider } from '../src/model-facts';
+import { defaultCatalogModel } from '../src/model-facts';
 import { describe, it, before, after, afterEach, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
@@ -555,9 +557,8 @@ describe('provider.ts — model resolution fallbacks', () => {
   });
 
   it('resolveAvailableModel falls back to the first installed id when no bridge exists', async () => {
-    const first = installedCatalogModelIds()[0];
-    assert.ok(first);
-    assert.equal(await resolveAvailableModel('weird-unknown-provider', 'k'), first);
+    const chosen = await resolveAvailableModel('weird-unknown-provider', 'key');
+    assert.equal(chosen, defaultCatalogModel('weird-unknown-provider'));
   });
 });
 

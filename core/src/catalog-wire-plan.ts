@@ -34,7 +34,16 @@ export const NATIVE_SDK_AMI_SLUGS = new Set<ProviderName>([
 /** AMI slugs routed through createOpenAI (OpenAI-compatible wire). */
 export const OPENAI_COMPAT_AMI_SLUGS = new Set<ProviderName>([
   'openai', 'perplexity', 'openrouter', 'ollama', 'luma', 'nvidia', 'ai-gateway',
+  'azure-openai', 'azure-foundry', 'amazon-bedrock',
 ]);
+
+/** The wire API a native adapter speaks, where it is not chat completions. */
+const NATIVE_SURFACES: Partial<Record<ProviderName, CatalogApiSurface>> = {
+  anthropic: 'messages',
+  'anthropic-vertex': 'messages',
+  google: 'generate_content',
+  'google-vertex': 'generate_content',
+};
 
 const GATEWAY_AMI_SLUGS = new Set(['openrouter', 'ollama', 'ai-gateway']);
 
@@ -84,19 +93,20 @@ function resolveCatalogSdkKind(
   const cfg = configuredProvider.trim().toLowerCase();
   if (GATEWAY_AMI_SLUGS.has(cfg)) return 'gateway';
   const fromUrl = baseUrl.trim() ? inferProviderFromBaseUrl(baseUrl.trim()) : null;
-  const nativeMatch = cfg === catalogProvider
-    && NATIVE_SDK_AMI_SLUGS.has(cfg as ProviderName);
+  // A row's maker name can differ from the session slug (`vertex_ai` on `google`).
+  const nativeMatch = NATIVE_SDK_AMI_SLUGS.has(cfg as ProviderName)
+    && (cfg === catalogProvider || catalogLitellmProvidersForDetected(cfg).includes(catalogProvider));
   const urlOk = !baseUrl.trim() || fromUrl?.provider === catalogProvider || fromUrl?.provider === cfg;
   if (nativeMatch && urlOk) return 'native';
   if (OPENAI_COMPAT_AMI_SLUGS.has(cfg as ProviderName)) return 'openai_compatible';
   return 'custom';
 }
 
-function formatSdkRoute(kind: CatalogSdkKind, catalogProvider: string, surface: CatalogApiSurface): string {
+function formatSdkRoute(kind: CatalogSdkKind, catalogProvider: string, surface: CatalogApiSurface, session: string): string {
   const path = formatCatalogApiSurface(surface);
   switch (kind) {
     case 'native':
-      return `native @ai-sdk/${catalogProvider} → ${path}`;
+      return `native @ai-sdk/${session} → ${path}`;
     case 'openai_compatible':
       return `OpenAI-compatible SDK → ${path}`;
     case 'gateway':
@@ -115,15 +125,16 @@ export function resolveCatalogWirePlan(
   const catalogProvider = fact.provider ?? 'unknown';
   const configuredProvider = (session.configuredProvider ?? '').trim().toLowerCase();
   const baseUrl = (session.baseUrl ?? '').trim();
-  const apiSurface = resolveCatalogApiSurface(modelId);
   const sdkKind = resolveCatalogSdkKind(configuredProvider, catalogProvider, baseUrl);
+  const apiSurface = (sdkKind === 'native' ? NATIVE_SURFACES[configuredProvider as ProviderName] : undefined)
+    ?? resolveCatalogApiSurface(modelId);
   const fromUrl = baseUrl ? inferProviderFromBaseUrl(baseUrl) : null;
   return {
     catalogProvider,
     apiSurface,
     apiSurfaceLabel: formatCatalogApiSurface(apiSurface),
     sdkKind,
-    sdkRoute: formatSdkRoute(sdkKind, catalogProvider, apiSurface),
+    sdkRoute: formatSdkRoute(sdkKind, catalogProvider, apiSurface, configuredProvider),
     upstreamProvider: fromUrl?.provider,
     supportedEndpoints: fact.supportedEndpoints,
     sessionCompatible: catalogSessionMatchesApiFamily(catalogProvider, configuredProvider, baseUrl),

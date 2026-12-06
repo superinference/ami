@@ -84,6 +84,14 @@ export function adaptiveThinkingDisabledByEnv(env: NodeJS.ProcessEnv = process.e
   return DISABLE_ADAPTIVE_THINKING_ENV_VARS.some(name => isEnvTruthy(env[name]));
 }
 
+/** The accepted `reasoning_effort` nearest the requested level, never above it when possible. */
+function publishedEffort(level: ThinkingConfig['level'], accepted: string[]): string {
+  const order = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+  const want = order.indexOf(level === 'max' ? 'max' : OPENAI_EFFORT_BY_LEVEL[level] ?? 'medium');
+  const ranked = [...accepted].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return [...ranked].reverse().find((e) => order.indexOf(e) <= want) ?? ranked[0]!;
+}
+
 export function buildThinkingOptions(
   modelId: string,
   thinkingConfig: ThinkingConfig | undefined,
@@ -134,7 +142,10 @@ export function buildThinkingOptions(
   // models must use the legacy { type:'enabled', budget_tokens } shape instead — ui#24. The
   // budget is clamped below a conservative output ceiling so budget_tokens stays < max_tokens
   // (Anthropic requires budget_tokens < max_tokens, floor 1024).
-  if (caps?.reasoning && /claude-(?:opus|sonnet)/i.test(modelId)) {
+  const fact = lookupInstalledModelFact(modelId);
+  const factProvider = fact?.provider ?? '';
+  const claude = /claude-(?:opus|sonnet)/i.test(modelId) || factProvider === 'anthropic' || factProvider === 'bedrock';
+  if (caps?.reasoning && claude) {
     const resolved = thinking.budgetTokens ?? resolveThinkingBudget(thinking.level, modelId);
     const budgetTokens = Math.max(1024, Math.min(resolved, 24000));
     return {
@@ -146,16 +157,21 @@ export function buildThinkingOptions(
     };
   }
 
+  // A row that publishes its accepted levels takes `reasoning_effort`, whoever serves it.
+  const gemini = factProvider === 'gemini' || factProvider.startsWith('vertex_ai');
+  if (caps?.reasoning && fact?.reasoningEffortLevels && !gemini) {
+    return { providerOptions: { openai: { reasoningEffort: publishedEffort(thinking.level, fact.reasoningEffortLevels) } } };
+  }
+
   // OpenAI reasoning models publish supports_reasoning on an openai row. A row
   // that rejects sampling also uses this shape. DeepSeek and other providers
   // do not: their reasoning stays inline.
-  const factProvider = lookupInstalledModelFact(modelId)?.provider;
   if (caps?.temperatureMustBeUnset || (caps?.reasoning === true && factProvider === 'openai')) {
     return { providerOptions: { openai: { reasoningEffort: OPENAI_EFFORT_BY_LEVEL[thinking.level] ?? 'medium' } } };
   }
 
-  // Google Gemini 2.5 — thinkingConfig via providerOptions
-  if (modelId.startsWith('gemini-2.5') || modelId.startsWith('gemini-3')) {
+  // Google Gemini — thinkingConfig via providerOptions
+  if ((gemini && caps?.reasoning) || modelId.startsWith('gemini-2.5') || modelId.startsWith('gemini-3')) {
     const budgetTokens = thinking.budgetTokens ?? resolveThinkingBudget(thinking.level, modelId);
     return { providerOptions: { google: { thinkingConfig: { thinkingBudget: budgetTokens, includeThoughts: true } } } };
   }

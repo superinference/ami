@@ -941,3 +941,4 @@ export { SYSTEM_CA_NODE_OPTIONS } from './utils/mtls';
 export { DEFAULT_TIMEOUT_ENV } from './utils/shell';
 export { KNOWN_PACKAGE_MANAGERS, KNOWN_JS_RUNTIMES } from './utils/which';
 export { TASK_KILL_REASONS } from './tools/task-kill';
+export { installCatalogRows, installProviderBridge, installProviderEndpoints } from './catalog-install';

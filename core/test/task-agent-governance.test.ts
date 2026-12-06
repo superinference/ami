@@ -1,3 +1,4 @@
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { taskTool, resetAgentRegistry, ALL_AGENT_DISALLOWED_TOOLS, resolveSubagentModel } from '../src/tools/task';
@@ -68,8 +69,8 @@ describe('resolveSubagentModel anti-downgrade', () => {
   });
 
   it('falls back to the generic alias when the parent is a different family', () => {
-    assert.equal(resolveSubagentModel('opus', 'claude-sonnet-4-6'), 'claude-opus-4-6');
-    assert.equal(resolveSubagentModel('haiku', 'gpt-4o'), 'claude-haiku-4-5');
+    assert.equal(resolveSubagentModel('opus', 'claude-sonnet-4-6'), aliasTarget('opus'));
+    assert.equal(resolveSubagentModel('haiku', 'gpt-4o'), aliasTarget('haiku'));
   });
 
   it('passes a full model name through verbatim and returns undefined for no request', () => {

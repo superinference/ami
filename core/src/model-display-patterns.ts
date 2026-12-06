@@ -42,7 +42,18 @@ export function splitOneMillionSuffix(id: string): { base: string; is1m: boolean
   return { base: is1m ? id.replace(/\[1m\]$/i, '') : id, is1m };
 }
 
+/** `<family>-<major>[-<minor>]`, so a newly published version is named correctly. */
+const CLAUDE_MAJOR = /(opus|sonnet|haiku)[-._]?(\d)(?!\d)/i;
+const CLAUDE_MINOR = /^[-._](\d{1,2})(?!\d)/;
+
 export function matchModelPattern(id: string): { name: string; family: ModelFamily } | undefined {
+  const major = CLAUDE_MAJOR.exec(id);
+  if (major) {
+    const family = major[1]!.toLowerCase() as ModelFamily;
+    const minor = CLAUDE_MINOR.exec(id.slice(major.index + major[0].length))?.[1];
+    const version = minor ? `${major[2]}.${minor}` : major[2]!;
+    return { name: `${family[0]!.toUpperCase()}${family.slice(1)} ${version}`, family };
+  }
   return MODEL_DISPLAY_PATTERNS.find(e => e.pattern.test(id));
 }
 

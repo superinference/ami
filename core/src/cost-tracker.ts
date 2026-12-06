@@ -96,19 +96,29 @@ function ensurePricingFetch(): void {
 // Pricing lookup
 // ---------------------------------------------------------------------------
 
-function installedPricing(model: string): PricingEntry | undefined {
+/** Catalog price of one request; `promptTokens` selects a long-context step. */
+function installedPricing(model: string, promptTokens = 0): PricingEntry | undefined {
   const fact = lookupInstalledModelFact(model);
   if (fact?.inputPerMillion === undefined || fact.outputPerMillion === undefined) return undefined;
-  return [fact.inputPerMillion, fact.outputPerMillion, null];
+  let { inputPerMillion: input, outputPerMillion: output, cacheReadPerMillion: read, cacheWritePerMillion: write } = fact;
+  for (const tier of fact.priceTiers ?? []) {
+    if (promptTokens <= tier.aboveTokens) break;
+    input = tier.inputPerMillion ?? input;
+    output = tier.outputPerMillion ?? output;
+    read = tier.cacheReadPerMillion ?? read;
+    write = tier.cacheWritePerMillion ?? write;
+  }
+  return [input, output, read ?? null, write ?? null,
+    fact.priorityInputPerMillion ?? null, fact.priorityOutputPerMillion ?? null];
 }
 
-function matchPricing(model: string, fallbackModel?: string): PricingEntry {
-  const priced = installedPricing(model);
+function matchPricing(model: string, fallbackModel?: string, promptTokens = 0): PricingEntry {
+  const priced = installedPricing(model, promptTokens);
   if (priced) return priced;
   const table = livePricing;
   if (table?.[model]) return table[model];
   if (fallbackModel && fallbackModel !== model) {
-    const fb = installedPricing(fallbackModel) ?? table?.[fallbackModel];
+    const fb = installedPricing(fallbackModel, promptTokens) ?? table?.[fallbackModel];
     if (fb) return fb;
   }
   return DEFAULT_PRICING;
@@ -228,7 +238,7 @@ export class CostTracker {
     if (activeModel && !isPricedModel(activeModel)) this._unknownModels.add(activeModel);
 
     if (cachedTokens > 0) {
-      const [stdInputPPM, , cachedPPM, , fastInputPPM] = matchPricing(activeModel, this.model);
+      const [stdInputPPM, , cachedPPM, , fastInputPPM] = matchPricing(activeModel, this.model, usage.promptTokens + cacheCreationTokens);
       const inputPPM = usage.speed === 'fast' && fastInputPPM != null ? fastInputPPM : stdInputPPM;
       const fullPriceCost = (cachedTokens / 1_000_000) * inputPPM;
       const actualCachedPPM = cachedPPM ?? inputPPM * CACHED_PRICE_RATIO;
@@ -384,7 +394,7 @@ export function estimateUsageCost(
   speed?: ModelSpeed,
 ): number {
   const [stdInputPPM, stdOutputPPM, cachedPPM, cacheWritePPM, fastInputPPM, fastOutputPPM] =
-    matchPricing(model, fallbackModel);
+    matchPricing(model, fallbackModel, u.uncachedPromptTokens + u.cachedPromptTokens + u.cacheCreationTokens);
   // Elevated-speed (fast/priority) tier: only when the request is fast AND the model
   // actually advertises a fast tier, otherwise fall back to the standard rate.
   const useFast = speed === 'fast' && fastInputPPM != null && fastOutputPPM != null;
@@ -394,7 +404,7 @@ export function estimateUsageCost(
   // Prefer a model-specific cache-write price; fall back to the global 1.25x ratio.
   const actualCacheWritePPM = cacheWritePPM ?? inputPPM * CACHE_WRITE_PRICE_RATIO;
   // Split cache-creation into its 1-hour (2× input) and 5-minute (1.25×) portions.
-  // The 1h price is always input-rate-relative (no per-model 1h column exists); the
+  // The 1h price is the published one, else input-rate-relative; the
   // 5m portion keeps the model-specific/global cache-write rate. Clamp the 1h slice to
   // the total so a malformed record can't price negative 5m tokens.
   const totalCacheCreate = Math.max(0, u.cacheCreationTokens);
@@ -404,7 +414,7 @@ export function estimateUsageCost(
     (Math.max(0, u.uncachedPromptTokens) / 1_000_000) * inputPPM +
     (Math.max(0, u.cachedPromptTokens) / 1_000_000) * actualCachedPPM +
     (create5m / 1_000_000) * actualCacheWritePPM +
-    (create1h / 1_000_000) * inputPPM * CACHE_WRITE_1H_PRICE_RATIO +
+    (create1h / 1_000_000) * (lookupInstalledModelFact(model)?.cacheWrite1hPerMillion ?? inputPPM * CACHE_WRITE_1H_PRICE_RATIO) +
     (Math.max(0, u.completionTokens) / 1_000_000) * outputPPM +
     Math.max(0, u.webSearchRequests ?? 0) * WEB_SEARCH_COST_PER_REQUEST;
   // Batch-tier records are billed at half the standard per-token/-request cost.

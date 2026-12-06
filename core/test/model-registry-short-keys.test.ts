@@ -1,3 +1,4 @@
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
@@ -43,8 +44,8 @@ describe('model short keys — version-specific selectors', () => {
   });
 
   it('resolveModelAlias resolves family aliases to current catalog defaults', () => {
-    assert.equal(resolveModelAlias('opus'), 'claude-opus-4-6');
-    assert.equal(resolveModelAlias('sonnet'), 'claude-sonnet-4-6');
+    assert.equal(resolveModelAlias('opus'), aliasTarget('opus'));
+    assert.equal(resolveModelAlias('sonnet'), aliasTarget('sonnet'));
     assert.equal(resolveModelAlias('claude-opus-4-5'), undefined);
     assert.equal(resolveModelAlias('gpt-4o'), undefined);
     assert.equal(resolveModelAlias(''), undefined);

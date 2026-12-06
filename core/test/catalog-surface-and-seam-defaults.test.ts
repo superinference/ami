@@ -83,7 +83,7 @@ describe('catalog wire plan', () => {
     mergeInstalledModelFacts({ 'a-model': { provider: 'anthropic', mode: 'chat' }, orphan: {} });
     const route = (id: string, configuredProvider?: string, baseUrl?: string) =>
       resolveCatalogWirePlan(id, { configuredProvider, baseUrl })!;
-    assert.equal(route('a-model', 'anthropic').sdkRoute, 'native @ai-sdk/anthropic → /v1/chat/completions');
+    assert.equal(route('a-model', 'anthropic').sdkRoute, 'native @ai-sdk/anthropic → /v1/messages');
     assert.equal(route('a-model', 'anthropic', 'https://api.anthropic.com').sdkKind, 'native');
     assert.equal(route('a-model', 'anthropic', 'https://proxy.example/v1').sdkKind, 'custom');
     assert.match(route('a-model', 'anthropic', 'https://proxy.example/v1').sdkRoute, /^custom session/);

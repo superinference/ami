@@ -4,6 +4,8 @@
  * L124-L131). Pairs with getAgentModelOptions (the selectable catalog) so a picker
  * and the rendered value agree on wording.
  */
+import { getModelDisplayName } from '../src/model-display-patterns';
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { getAgentModelDisplay } from '../src/model-registry';
@@ -22,8 +24,8 @@ describe('getAgentModelDisplay', () => {
   });
 
   it('resolves a family alias to its friendly display name', () => {
-    assert.equal(getAgentModelDisplay('opus'), 'Opus 4.6');
-    assert.equal(getAgentModelDisplay('sonnet'), 'Sonnet 4.6');
+    assert.equal(getAgentModelDisplay('opus'), getModelDisplayName(aliasTarget('opus')));
+    assert.equal(getAgentModelDisplay('sonnet'), getModelDisplayName(aliasTarget('sonnet')));
   });
 
   it('passes an unrecognized custom id through verbatim', () => {

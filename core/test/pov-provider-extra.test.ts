@@ -1,3 +1,4 @@
+import { defaultCatalogModel } from '../src/model-facts';
 import { before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -188,7 +189,7 @@ describe('inferProviderFromApiKey — prefix dispatch', () => {
     const inferred = inferProviderFromApiKey(key);
     assert.ok(inferred, `expected a provider for key ${key}`);
     assert.equal(inferred!.provider, provider);
-    const expectedDefault = catalogModelsForDetectedProvider(provider)[0] ?? 'gpt-4o';
+    const expectedDefault = defaultCatalogModel(provider) ?? 'gpt-4o';
     assert.equal(inferred!.defaultModel, expectedDefault);
     assert.equal(inferred!.defaultBaseUrl, (PROVIDER_BASE_URLS as any)[provider] || '');
   };

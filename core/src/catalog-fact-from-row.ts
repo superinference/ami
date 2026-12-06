@@ -1,7 +1,7 @@
 // LiteLLM catalog row → installed {@link ModelFact}. Single source for capability
 // inference (production publish in common/model-catalog.ts and core test preload).
 import type { ModelCapabilities, ThinkingLevel } from './model-capabilities-get-context-window';
-import type { ModelFact } from './model-facts';
+import type { ModelFact, ModelPriceTier } from './model-facts';
 
 export type CatalogRow = Record<string, unknown>;
 
@@ -93,6 +93,45 @@ export function capabilitiesFromCatalogRow(
   return caps;
 }
 
+function perMillion(value: unknown): number | undefined {
+  const cost = positiveNumber(value);
+  // Round away binary noise: 3e-7 per token is 0.3 per Mtok, not 0.29999999999999999.
+  return cost === undefined ? undefined : Math.round(cost * 1e12) / 1e6;
+}
+
+const TIER_FIELD = /^(input_cost_per_token|output_cost_per_token|cache_read_input_token_cost|cache_creation_input_token_cost)_above_(\d+)k_tokens$/;
+const TIER_KEYS = {
+  input_cost_per_token: 'inputPerMillion',
+  output_cost_per_token: 'outputPerMillion',
+  cache_read_input_token_cost: 'cacheReadPerMillion',
+  cache_creation_input_token_cost: 'cacheWritePerMillion',
+} as const;
+
+function assignPrices(fact: ModelFact, row: CatalogRow): void {
+  const fields = {
+    cacheReadPerMillion: 'cache_read_input_token_cost',
+    cacheWritePerMillion: 'cache_creation_input_token_cost',
+    cacheWrite1hPerMillion: 'cache_creation_input_token_cost_above_1hr',
+    priorityInputPerMillion: 'input_cost_per_token_priority',
+    priorityOutputPerMillion: 'output_cost_per_token_priority',
+  } as const;
+  for (const [key, column] of Object.entries(fields) as Array<[keyof typeof fields, string]>) {
+    const price = perMillion(row[column]);
+    if (price !== undefined) fact[key] = price;
+  }
+  const tiers = new Map<number, ModelPriceTier>();
+  for (const [column, value] of Object.entries(row)) {
+    const match = TIER_FIELD.exec(column);
+    const price = perMillion(value);
+    if (!match || price === undefined) continue;
+    const aboveTokens = Number(match[2]) * 1000;
+    const tier = tiers.get(aboveTokens) ?? { aboveTokens };
+    tier[TIER_KEYS[match[1] as keyof typeof TIER_KEYS]] = price;
+    tiers.set(aboveTokens, tier);
+  }
+  if (tiers.size > 0) fact.priceTiers = [...tiers.values()].sort((a, b) => a.aboveTokens - b.aboveTokens);
+}
+
 /** Build one {@link ModelFact} from a catalog JSON object (pricing, window, provider slug, caps). */
 export function catalogFactFromRow(row: CatalogRow): ModelFact {
   const fact: ModelFact = {};
@@ -100,10 +139,19 @@ export function catalogFactFromRow(row: CatalogRow): ModelFact {
   if (input !== undefined) fact.contextWindow = Math.floor(input);
   const output = positiveNumber(row.max_output_tokens) ?? positiveNumber(row.max_tokens);
   if (output !== undefined) fact.maxOutputTokens = Math.floor(output);
-  const inCost = positiveNumber(row.input_cost_per_token);
-  const outCost = positiveNumber(row.output_cost_per_token);
-  if (inCost !== undefined) fact.inputPerMillion = inCost * 1_000_000;
-  if (outCost !== undefined) fact.outputPerMillion = outCost * 1_000_000;
+  const inCost = perMillion(row.input_cost_per_token);
+  const outCost = perMillion(row.output_cost_per_token);
+  if (inCost !== undefined) fact.inputPerMillion = inCost;
+  if (outCost !== undefined) fact.outputPerMillion = outCost;
+  assignPrices(fact, row);
+  if (row.ami_listed === false) fact.listed = false;
+  if (Array.isArray(row.reasoning_effort_levels)) {
+    const levels = row.reasoning_effort_levels.filter((l): l is string => typeof l === 'string');
+    if (levels.length > 0) fact.reasoningEffortLevels = levels;
+  }
+  if (Array.isArray(row.supported_output_modalities)) {
+    fact.outputModalities = row.supported_output_modalities.filter((m): m is string => typeof m === 'string');
+  }
   if (typeof row.deprecation_date === 'string' && row.deprecation_date.trim()) {
     fact.deprecationDate = row.deprecation_date.trim();
   }

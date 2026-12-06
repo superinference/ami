@@ -234,7 +234,8 @@ describe('CostTracker – prompt caching', () => {
     assert.ok(stats.cachedCostSavings > 0);
 
     assert.ok(Math.abs(stats.cacheHitRate - 0.5) < 1e-10);
-    assert.ok(Math.abs(stats.cachedCostSavings - 1.125) < 1e-6);
+    // gpt-4o publishes input $2.50 and cache read $1.25 per Mtok.
+    assert.ok(Math.abs(stats.cachedCostSavings - 0.625) < 1e-6);
   });
 
   it('reports 0 cache hit rate when no prompt tokens', () => {

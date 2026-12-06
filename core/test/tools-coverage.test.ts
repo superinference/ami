@@ -6,6 +6,7 @@
  * mcp-auth.ts.
  */
 
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it, beforeEach, afterEach, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
@@ -1451,7 +1452,7 @@ describe('taskTool — model aliases', () => {
     );
 
     assert.ok(capturedConfig);
-    assert.equal(capturedConfig.provider.model, 'claude-sonnet-4-6');
+    assert.equal(capturedConfig.provider.model, aliasTarget('sonnet'));
   });
 
   it('resolves "opus" alias', async () => {
@@ -1470,7 +1471,7 @@ describe('taskTool — model aliases', () => {
       }),
     );
 
-    assert.equal(capturedConfig.provider.model, 'claude-opus-4-6');
+    assert.equal(capturedConfig.provider.model, aliasTarget('opus'));
   });
 
   it('resolves "haiku" alias', async () => {
@@ -1489,7 +1490,7 @@ describe('taskTool — model aliases', () => {
       }),
     );
 
-    assert.equal(capturedConfig.provider.model, 'claude-haiku-4-5');
+    assert.equal(capturedConfig.provider.model, aliasTarget('haiku'));
   });
 
   it('passes through unknown model names as-is', async () => {

@@ -1,3 +1,4 @@
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
@@ -50,13 +51,13 @@ describe('model aliases — canonical table', () => {
   });
 
   it('resolveModelAlias maps each alias to its canonical family-default id', () => {
-    assert.equal(resolveModelAlias('sonnet'), 'claude-sonnet-4-6');
-    assert.equal(resolveModelAlias('Opus'), 'claude-opus-4-6');
-    assert.equal(resolveModelAlias('  HAIKU '), 'claude-haiku-4-5');
-    assert.equal(resolveModelAlias('best'), 'claude-opus-4-6');
-    assert.equal(resolveModelAlias('opusplan'), 'claude-opus-4-6');
-    assert.equal(resolveModelAlias('opus[1m]'), 'claude-opus-4-6');
-    assert.equal(resolveModelAlias('sonnet[1m]'), 'claude-sonnet-4-6');
+    assert.equal(resolveModelAlias('sonnet'), aliasTarget('sonnet'));
+    assert.equal(resolveModelAlias('Opus'), aliasTarget('opus'));
+    assert.equal(resolveModelAlias('  HAIKU '), aliasTarget('haiku'));
+    assert.equal(resolveModelAlias('best'), aliasTarget('opus'));
+    assert.equal(resolveModelAlias('opusplan'), aliasTarget('opus'));
+    assert.equal(resolveModelAlias('opus[1m]'), aliasTarget('opus'));
+    assert.equal(resolveModelAlias('sonnet[1m]'), aliasTarget('sonnet'));
     // A full/unknown id is not an alias — resolver returns undefined so the
     // caller passes it through verbatim.
     assert.equal(resolveModelAlias('claude-opus-4-6'), undefined);
@@ -70,16 +71,16 @@ describe('model aliases — consolidated subagent resolution (tools/task)', () =
   // ('best'/'opusplan'/[1m]) resolve there too (previously only sonnet/opus/haiku
   // were understood and anything else passed through verbatim).
   it('resolves the expanded alias set for a subagent model override', () => {
-    assert.equal(resolveSubagentModel('best', undefined), 'claude-opus-4-6');
-    assert.equal(resolveSubagentModel('opusplan', undefined), 'claude-opus-4-6');
-    assert.equal(resolveSubagentModel('opus[1m]', undefined), 'claude-opus-4-6');
+    assert.equal(resolveSubagentModel('best', undefined), aliasTarget('opus'));
+    assert.equal(resolveSubagentModel('opusplan', undefined), aliasTarget('opus'));
+    assert.equal(resolveSubagentModel('opus[1m]', undefined), aliasTarget('opus'));
   });
 
   it('still honors anti-downgrade + verbatim pass-through for full ids', () => {
     // bare family alias inherits the parent's exact same-family model
     assert.equal(resolveSubagentModel('opus', 'claude-opus-4-8'), 'claude-opus-4-8');
     // non-family alias does NOT trigger anti-downgrade
-    assert.equal(resolveSubagentModel('best', 'claude-opus-4-8'), 'claude-opus-4-6');
+    assert.equal(resolveSubagentModel('best', 'claude-opus-4-8'), aliasTarget('opus'));
     // full/unknown id returned verbatim (case preserved)
     assert.equal(resolveSubagentModel('GPT-4o', 'claude-opus-4-8'), 'GPT-4o');
   });

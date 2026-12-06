@@ -1,7 +1,7 @@
 // Per-model HTTP API surface from installed catalog facts (no provider imports).
 import { lookupInstalledModelFact, lookupLitellmProviderMeta } from './model-facts';
 
-export const CATALOG_API_SURFACES = ['chat_completions', 'responses', 'messages', 'unknown'] as const;
+export const CATALOG_API_SURFACES = ['chat_completions', 'responses', 'messages', 'generate_content', 'unknown'] as const;
 export type CatalogApiSurface = (typeof CATALOG_API_SURFACES)[number];
 
 export function formatCatalogApiSurface(surface: CatalogApiSurface): string {
@@ -9,6 +9,7 @@ export function formatCatalogApiSurface(surface: CatalogApiSurface): string {
     case 'chat_completions': return '/v1/chat/completions';
     case 'responses': return '/v1/responses';
     case 'messages': return '/v1/messages';
+    case 'generate_content': return ':generateContent';
     default: return '(unknown)';
   }
 }

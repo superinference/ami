@@ -1,31 +1,309 @@
 {
   "_comment": "Maps AMI detectProvider() slugs to LiteLLM litellm_provider values from the published catalog.",
-  "anthropic": ["anthropic"],
-  "anthropic-vertex": ["anthropic", "vertex_ai-language-models"],
-  "amazon-bedrock": ["anthropic", "bedrock"],
-  "openai": ["openai", "text-completion-openai"],
-  "azure-openai": ["openai"],
-  "azure-foundry": ["anthropic"],
-  "google": ["gemini", "vertex_ai-language-models", "vertex_ai"],
-  "google-vertex": ["gemini", "vertex_ai-language-models", "vertex_ai"],
-  "deepseek": ["deepseek"],
-  "xai": ["xai"],
-  "groq": ["groq"],
-  "mistral": ["mistral"],
-  "moonshot": ["moonshot"],
-  "minimax": ["minimax"],
-  "zai": ["zai"],
-  "openrouter": [],
-  "togetherai": ["together_ai"],
-  "cohere": ["cohere"],
-  "fireworks": ["fireworks_ai"],
-  "perplexity": ["perplexity"],
-  "deepinfra": ["deepinfra"],
-  "cerebras": ["cerebras"],
-  "alibaba": ["dashscope"],
+  "anthropic": [
+    "anthropic"
+  ],
+  "anthropic-vertex": [
+    "anthropic",
+    "vertex_ai-anthropic_models",
+    "vertex_ai-language-models"
+  ],
+  "amazon-bedrock": [
+    "bedrock_converse",
+    "bedrock",
+    "anthropic"
+  ],
+  "openai": [
+    "openai",
+    "text-completion-openai"
+  ],
+  "azure-openai": [
+    "azure",
+    "openai"
+  ],
+  "azure-foundry": [
+    "anthropic",
+    "azure_ai"
+  ],
+  "google": [
+    "gemini",
+    "vertex_ai-language-models",
+    "vertex_ai"
+  ],
+  "google-vertex": [
+    "gemini",
+    "vertex_ai-language-models",
+    "vertex_ai"
+  ],
+  "deepseek": [
+    "deepseek"
+  ],
+  "xai": [
+    "xai"
+  ],
+  "groq": [
+    "groq"
+  ],
+  "mistral": [
+    "mistral"
+  ],
+  "moonshot": [
+    "moonshot"
+  ],
+  "minimax": [
+    "minimax"
+  ],
+  "zai": [
+    "zai"
+  ],
+  "openrouter": [
+    "openrouter"
+  ],
+  "togetherai": [
+    "together_ai"
+  ],
+  "cohere": [
+    "cohere_chat",
+    "cohere"
+  ],
+  "fireworks": [
+    "fireworks_ai"
+  ],
+  "perplexity": [
+    "perplexity"
+  ],
+  "deepinfra": [
+    "deepinfra"
+  ],
+  "cerebras": [
+    "cerebras"
+  ],
+  "alibaba": [
+    "dashscope"
+  ],
   "luma": [],
-  "huggingface": ["huggingface"],
-  "nvidia": ["nvidia_nim"],
-  "ai-gateway": [],
-  "ollama": ["ollama"]
+  "huggingface": [
+    "huggingface"
+  ],
+  "nvidia": [
+    "nvidia_nim"
+  ],
+  "ai-gateway": [
+    "vercel_ai_gateway"
+  ],
+  "ollama": [
+    "ollama"
+  ],
+  "_default_models": {
+    "anthropic": [
+      "claude-haiku-5-5",
+      "claude-haiku-4-5"
+    ],
+    "anthropic-vertex": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "amazon-bedrock": [
+      "claude-haiku-5-5",
+      "claude-haiku-4-5"
+    ],
+    "azure-foundry": [
+      "claude-haiku-5-5",
+      "claude-sonnet-5-5"
+    ],
+    "openai": [
+      "gpt-6-luna",
+      "gpt-5.6-luna"
+    ],
+    "azure-openai": [
+      "gpt-6-luna",
+      "gpt-5.6-luna"
+    ],
+    "google": [
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash"
+    ],
+    "google-vertex": [
+      "gemini-3.5-flash-lite",
+      "gemini-3.8-flash"
+    ],
+    "deepseek": [
+      "deepseek-v4-flash",
+      "deepseek-v4-pro"
+    ],
+    "xai": [
+      "grok-4.7",
+      "grok-4.6"
+    ],
+    "moonshot": [
+      "kimi-k2.7-code",
+      "kimi-k2.6"
+    ],
+    "minimax": [
+      "minimax-m3.1-flash",
+      "minimax-m3"
+    ],
+    "zai": [
+      "glm-5.3-flash",
+      "glm-5.3"
+    ],
+    "openrouter": [
+      "deepseek/deepseek-v4-flash"
+    ],
+    "groq": [
+      "openai/gpt-oss-20b",
+      "openai/gpt-oss-120b"
+    ],
+    "mistral": [
+      "mistral-small-latest",
+      "mistral-large-latest"
+    ],
+    "togetherai": [
+      "zai-org/GLM-5.3-Flash",
+      "zai-org/GLM-5.3"
+    ],
+    "cohere": [
+      "command-r7b-12-2024",
+      "command-a-03-2025"
+    ],
+    "fireworks": [
+      "accounts/fireworks/models/glm-5p3-flash",
+      "accounts/fireworks/models/glm-5p1"
+    ],
+    "perplexity": [
+      "sonar",
+      "sonar-pro"
+    ],
+    "deepinfra": [
+      "deepseek-ai/DeepSeek-V4.1-Flash",
+      "deepseek-ai/DeepSeek-V4-Flash"
+    ],
+    "cerebras": [
+      "gpt-oss-120b",
+      "qwen-3.8-27b"
+    ],
+    "alibaba": [
+      "qwen3.8-flash",
+      "qwen-plus"
+    ],
+    "nvidia": [
+      "nvidia/nemotron-3-super-120b-a12b",
+      "nvidia/nemotron-3-ultra-550b-a55b"
+    ],
+    "huggingface": [
+      "deepseek-ai/DeepSeek-V3-0324"
+    ],
+    "ollama": [
+      "llama3.1"
+    ]
+  },
+  "_hosts": {
+    "amazon-bedrock": {
+      "prefix": "",
+      "providers": [
+        "bedrock_converse",
+        "bedrock"
+      ],
+      "match": "^[^/]+$",
+      "aliasPrefix": "anthropic."
+    },
+    "anthropic-vertex": {
+      "prefix": "vertex_ai/",
+      "match": "^claude-[^/@]+$"
+    },
+    "azure-foundry": {
+      "prefix": "azure_ai/",
+      "match": "^claude-[^/@]+$"
+    },
+    "azure-openai": {
+      "prefix": "azure/",
+      "match": "^[^/]+$"
+    },
+    "ai-gateway": {
+      "prefix": "vercel_ai_gateway/",
+      "match": "."
+    },
+    "openrouter": {
+      "prefix": "openrouter/",
+      "match": "."
+    }
+  },
+  "_open": [
+    "openrouter",
+    "ai-gateway",
+    "luma",
+    "huggingface",
+    "ollama"
+  ],
+  "_default_families": {
+    "anthropic": [
+      "^claude-haiku-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+    ],
+    "anthropic-vertex": [
+      "^claude-haiku-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+    ],
+    "azure-foundry": [
+      "^claude-haiku-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+    ],
+    "amazon-bedrock": [
+      "^anthropic\\.claude-haiku-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+    ],
+    "openai": [
+      "^gpt-(\\d{1,2}(?:[-.]\\d{1,2})?)-luna$",
+      "^gpt-(\\d{1,2}(?:[-.]\\d{1,2})?)-nano$"
+    ],
+    "azure-openai": [
+      "^gpt-(\\d{1,2}(?:[-.]\\d{1,2})?)-luna$",
+      "^gpt-(\\d{1,2}(?:[-.]\\d{1,2})?)-nano$"
+    ],
+    "google": [
+      "^gemini-(\\d(?:\\.\\d)?)-flash-lite$",
+      "^gemini-(\\d(?:\\.\\d)?)-flash$"
+    ],
+    "google-vertex": [
+      "^gemini-(\\d(?:\\.\\d)?)-flash-lite$",
+      "^gemini-(\\d(?:\\.\\d)?)-flash$"
+    ],
+    "deepseek": [
+      "^deepseek-v(\\d{1,2}(?:[-.]\\d{1,2})?)-flash$"
+    ],
+    "xai": [
+      "^grok-(\\d(?:\\.\\d)?)$"
+    ],
+    "moonshot": [
+      "^kimi-k(\\d(?:\\.\\d)?)-code$"
+    ],
+    "minimax": [
+      "^minimax-m(\\d{1,2}(?:[-.]\\d{1,2})?)-flash$"
+    ],
+    "zai": [
+      "^glm-(\\d{1,2}(?:[-.]\\d{1,2})?)-flash$"
+    ],
+    "mistral": [
+      "^mistral-small-(\\d{4})$"
+    ],
+    "alibaba": [
+      "^qwen(\\d\\.\\d)-flash$"
+    ],
+    "togetherai": [
+      "^zai-org/GLM-(\\d\\.\\d)-Flash$"
+    ],
+    "fireworks": [
+      "^accounts/fireworks/models/glm-(\\dp\\d)-flash$"
+    ],
+    "deepinfra": [
+      "^deepseek-ai/DeepSeek-V(\\d(?:\\.\\d)?)-Flash$"
+    ],
+    "openrouter": [
+      "^deepseek/deepseek-v(\\d{1,2}(?:[-.]\\d{1,2})?)-flash$"
+    ],
+    "ai-gateway": [
+      "^anthropic/claude-haiku-(\\d(?:\\.\\d)?)$"
+    ]
+  },
+  "_alias_families": {
+    "sonnet": "^claude-sonnet-(\\d{1,2}(?:[-.]\\d{1,2})?)$",
+    "opus": "^claude-opus-(\\d{1,2}(?:[-.]\\d{1,2})?)$",
+    "haiku": "^claude-haiku-(\\d{1,2}(?:[-.]\\d{1,2})?)$"
+  }
 }

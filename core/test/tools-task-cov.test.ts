@@ -1,3 +1,4 @@
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
@@ -329,7 +330,7 @@ describe('taskTool — env subagent model', () => {
         _engineFactory: (c: any) => { cfg = c; return { submit: gen([{ type: 'text_delta', text: 'ok' }]) }; },
       }),
     );
-    assert.equal(cfg.provider.model, 'claude-haiku-4-5');
+    assert.equal(cfg.provider.model, aliasTarget('haiku'));
   });
 
   it('passes a non-alias env model through verbatim', async () => {

@@ -1,3 +1,4 @@
+import { defaultCatalogModel } from '../src/model-facts';
 // ===========================================================================
 // provider-cov2.test.ts
 //
@@ -45,7 +46,7 @@ import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   stripOpenRouterPrefix,
 } from '../src/provider';
-import { catalogModelsForDetectedProvider } from '../src/model-facts';
+import { catalogModelsForDetectedProvider, replaceCatalogProviderBridge } from '../src/model-facts';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig, Message, ToolDefinition, ThinkingConfig } from '../src/types';
 
@@ -126,26 +127,31 @@ describe('resolveAvailableModel', () => {
     installBakedCatalogForCoreTests();
   });
 
-  it('returns the first sorted catalog id per provider', async () => {
+  it('returns the published default model per provider', async () => {
     const google = catalogModelsForDetectedProvider('google');
     const anthropic = catalogModelsForDetectedProvider('anthropic');
     const openai = catalogModelsForDetectedProvider('openai');
     assert.ok(google.length > 0);
     assert.ok(anthropic.length > 0);
     assert.ok(openai.length > 0);
-    assert.equal(await resolveAvailableModel('google', 'AIzaSyKEY'), google[0]);
-    assert.equal(await resolveAvailableModel('anthropic', 'sk-ant-key'), anthropic[0]);
-    assert.equal(await resolveAvailableModel('openai', 'sk-key'), openai[0]);
+    assert.equal(await resolveAvailableModel('google', 'AIzaSyKEY'), defaultCatalogModel('google'));
+    assert.equal(await resolveAvailableModel('anthropic', 'sk-ant-key'), defaultCatalogModel('anthropic'));
+    assert.equal(await resolveAvailableModel('openai', 'sk-key'), defaultCatalogModel('openai'));
   });
 
   it('returns null when the provider bridge has no matching catalog rows', async () => {
-    assert.equal(await resolveAvailableModel('groq', 'gsk_key'), null);
+    // A bridge naming a host with no published rows.
+    replaceCatalogProviderBridge({ luma: ['a-host-with-no-rows'] });
+    try {
+      assert.equal(await resolveAvailableModel('luma', 'KEY'), null);
+    } finally {
+      installBakedCatalogForCoreTests();
+    }
   });
 
   it('unknown provider slug falls back to the first installed catalog id', async () => {
-    const all = catalogModelsForDetectedProvider('definitely-not-a-provider');
-    assert.ok(all.length > 0);
-    assert.equal(await resolveAvailableModel('definitely-not-a-provider', 'key'), all[0]);
+    const chosen = await resolveAvailableModel('definitely-not-a-provider', 'key');
+    assert.equal(chosen, defaultCatalogModel('definitely-not-a-provider'));
   });
 });
 
@@ -222,11 +228,11 @@ describe('OpenRouter model namespace', () => {
     });
   });
 
-  it('resolveAvailableModel: first openrouter catalog id (no live /models)', async () => {
+  it('resolveAvailableModel: published openrouter default (no live /models)', async () => {
     installBakedCatalogForCoreTests();
-    const ids = catalogModelsForDetectedProvider('openrouter');
-    assert.ok(ids.length > 0);
-    assert.equal(await resolveAvailableModel('openrouter', 'sk-or-key'), ids[0]);
+    const chosen = await resolveAvailableModel('openrouter', 'sk-or-key');
+    assert.equal(chosen, defaultCatalogModel('openrouter'));
+    assert.ok(catalogModelsForDetectedProvider('openrouter').includes(chosen!));
   });
 });
 

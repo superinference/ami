@@ -1,3 +1,4 @@
+import { defaultCatalogModel } from '../src/model-facts';
 import { describe, it, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -18,10 +19,10 @@ const DATA_DIR = resolveCoreTestCatalogDataDir();
 before(() => installBakedCatalogForCoreTests());
 
 describe('catalog snapshot drives runtime provider configuration', () => {
-  it('inferProviderFromApiKey picks the first catalog model for the detected slug', () => {
+  it('inferProviderFromApiKey picks the published default for the detected slug', () => {
     const inferred = inferProviderFromApiKey('sk-ant-test');
     assert.ok(inferred);
-    const expected = catalogModelsForDetectedProvider('anthropic')[0] ?? 'gpt-4o';
+    const expected = defaultCatalogModel('anthropic')!;
     assert.equal(inferred!.defaultModel, expected);
   });
 

@@ -60,9 +60,9 @@ describe('estimateUsageCost — speed/fast-mode (priority) pricing tier (U083)',
   });
 
   it('fast speed falls back to the standard rate for a model with no fast tier', () => {
-    // gpt-4o (fallback table) has no priority slot → fast === standard.
-    const std = estimateUsageCost('gpt-4o', { ...ZERO, uncachedPromptTokens: 1_000_000 });
-    const fast = estimateUsageCost('gpt-4o', { ...ZERO, uncachedPromptTokens: 1_000_000 }, undefined, 'fast');
+    // claude-opus-4-6 publishes no priority price → fast === standard.
+    const std = estimateUsageCost('claude-opus-4-6', { ...ZERO, uncachedPromptTokens: 1_000_000 });
+    const fast = estimateUsageCost('claude-opus-4-6', { ...ZERO, uncachedPromptTokens: 1_000_000 }, undefined, 'fast');
     assert.ok(Math.abs(std - fast) < 1e-9, 'no fast tier → fast must equal standard');
     assert.ok(std > 0);
   });

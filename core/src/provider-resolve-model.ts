@@ -1,4 +1,5 @@
 // Split from provider.ts (hand extraction — move-only resolveModel + proxy transport).
+import { startingModel } from './model-facts';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
@@ -247,7 +248,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // is sent to the wrong SDK.
   const inferred = fromKey || fromUrl || (config.baseUrl ? null : inferProviderFromEnv());
 
-  const rawModel = config.model || inferred?.defaultModel || 'gpt-5.6-luna';
+  const rawModel = config.model || inferred?.defaultModel || startingModel('openai');
   // An `openrouter/...` model id self-selects the OpenRouter provider and base
   // URL (even with no sk-or- key or openrouter.ai URL present), then the prefix
   // is stripped so the bare slug is what reaches OpenRouter's API.

@@ -1,3 +1,4 @@
+import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -19,8 +20,8 @@ describe('F1899 — case-insensitive model/alias normalization in resolveSubagen
 
   it('resolves an upper/mixed-case alias to its default when the parent is a different family', () => {
     // RED before fix: 'OPUS' !== any MODEL_ALIASES key → returned verbatim 'OPUS'.
-    assert.equal(resolveSubagentModel('OPUS', 'claude-sonnet-4-6'), 'claude-opus-4-6');
-    assert.equal(resolveSubagentModel('Haiku', 'gpt-4o'), 'claude-haiku-4-5');
+    assert.equal(resolveSubagentModel('OPUS', 'claude-sonnet-4-6'), aliasTarget('opus'));
+    assert.equal(resolveSubagentModel('Haiku', 'gpt-4o'), aliasTarget('haiku'));
   });
 
   it('recognizes the inherit sentinel in any case and with surrounding whitespace', () => {

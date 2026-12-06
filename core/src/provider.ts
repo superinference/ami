@@ -1,3 +1,4 @@
+import { NATIVE_SDK_AMI_SLUGS } from './catalog-wire-plan';
 import { streamText, generateText, jsonSchema, Output } from 'ai';
 import { stripOpenRouterPrefix } from './openrouter-prefix';
 export { stripOpenRouterPrefix } from './openrouter-prefix';
@@ -5,6 +6,8 @@ import {
   catalogLitellmProvidersForDetected,
   catalogModelsForDetectedProvider,
   lookupLitellmProviderMeta,
+  hostSpelling,
+  startingModel,
 } from './model-facts';
 import type { ToolSet, ToolCallRepairFunction } from 'ai';
 import { resolveTemperature, fitOutputTokens, getModelMaxOutputTokens, getContextWindow, collectModelRecords, pickAdvertisedContextWindow, huggingfaceRepoCandidates, normalizeModelStringForAPI } from './model-capabilities';
@@ -55,11 +58,8 @@ export { PromptCacheTracker } from './provider-prompt-cache-tracker';
 export { isFirstPartyBaseUrl, requestIdHooks, endpointAcceptsClientRequestId, buildRequestIdHeader, resolveClientRequestId, PROVIDER_RESPONSE_REQUEST_ID_HEADERS, extractProviderRequestId, withRequestIdDebugTrace, serializedDumpWrite, withPromptDump, NETWORK_ENV_FLAGS } from './provider-fetch-instrumentation';
 export { resolveProxyForUrl, withProxyDispatcher, withFreshConnection, clearProxyAgentCache, proxyAgentCacheSize, resolveModel } from './provider-resolve-model';
 
-const NATIVE_SDK_PROVIDERS = new Set<ProviderName>([
-  'xai', 'mistral', 'cohere', 'deepseek', 'groq', 'togetherai',
-  'fireworks', 'alibaba', 'deepinfra', 'cerebras', 'huggingface',
-  'google', 'anthropic',
-]);
+/** One list, shared with the wire plan, of the slugs that use a first-party adapter. */
+const NATIVE_SDK_PROVIDERS = NATIVE_SDK_AMI_SLUGS;
 
 export function describeProviders(): ProviderDescriptor[] {
   const seen = new Set<string>();
@@ -115,6 +115,9 @@ export function resolveModelForProvider(
   provider: ProviderName | string | undefined,
 ): string {
   if (!provider) return modelId;
+  // The host's published spelling wins over the built-in equivalence table.
+  const published = hostSpelling(provider, modelId);
+  if (published) return published;
   const key = CANONICAL_ID_TO_KEY[modelId];
   if (!key) return modelId;
   const config = CANONICAL_MODEL_EQUIVALENTS[key];
@@ -421,7 +424,7 @@ export async function* streamChatCompletion(
   const inferred = inferProviderFromApiKey(config.apiKey)
     || (config.baseUrl ? inferProviderFromBaseUrl(config.baseUrl) : null)
     || inferProviderFromEnv();
-  const modelId = config.model || inferred?.defaultModel || 'gpt-5.6-luna';
+  const modelId = config.model || inferred?.defaultModel || startingModel('openai');
   const sdkTools = tools.length > 0 ? convertToolsForSDK(tools) : undefined;
 
   // Extract system message and pass via `system` parameter to avoid AI SDK warning

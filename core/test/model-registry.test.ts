@@ -380,7 +380,7 @@ describe('getAgentModelOptions', () => {
     // Family aliases carry a one-line description resolved from the canonical id.
     const opus = opts.find(o => o.value === 'opus');
     assert.ok(opus);
-    assert.equal(opus!.label, 'Opus 4.6');
+    assert.match(opus!.label, /^Opus \d+\.\d+$/);
     assert.ok(opus!.description && opus!.description.length > 0);
   });
 
