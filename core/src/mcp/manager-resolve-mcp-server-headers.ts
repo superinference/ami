@@ -346,7 +346,10 @@ export function validateMcpToolSchema(schema: unknown): { valid: boolean; error?
     return { valid: false, error: 'Schema must be a non-array object' };
   }
   const s = schema as Record<string, unknown>;
-  if (s.type !== 'object') {
+  // A root that is only a composition (`anyOf`/`oneOf`/`allOf`, no `type`) describes an object too; it is
+  // normalised to `type: 'object'` by sanitizeMcpToolSchema instead of losing every parameter.
+  const composition = s.type === undefined && (['anyOf', 'oneOf', 'allOf'] as const).some((k) => Array.isArray(s[k]));
+  if (s.type !== 'object' && !composition) {
     return { valid: false, error: `Schema root type must be 'object', got '${String(s.type)}'` };
   }
   if (s.properties !== undefined) {

@@ -192,6 +192,7 @@ export function sanitizeMcpToolSchema(schema: unknown): object {
       cleaned[key] = value;
     }
   }
+  if (cleaned.type === undefined) cleaned.type = 'object'; // composition-only root (validated above)
   return cleaned;
 }
 
