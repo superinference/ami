@@ -4,15 +4,23 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ignoreBlankBaseUrlEnv } from '../src/sdk-env-hygiene';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-function loadsWith(env: Record<string, string>, entry: string): { ok: boolean; err: string } {
+/** The provider module's entry: the source under tsx, or the compiled file in the native-ESM coverage build. */
+function entry(): { file: string; loader: string[] } {
+  const ts = join(root, 'src', 'provider-resolve-model.ts');
+  return existsSync(ts) ? { file: ts, loader: ['--import', 'tsx'] } : { file: join(root, 'src', 'provider-resolve-model.mjs'), loader: [] };
+}
+
+function loadsWith(env: Record<string, string>): { ok: boolean; err: string } {
+  const { file, loader } = entry();
   try {
-    execFileSync(process.execPath, ['--import', 'tsx', '-e', `import(${JSON.stringify(join(root, entry))}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3); })`], {
+    execFileSync(process.execPath, [...loader, '-e', `import(${JSON.stringify(pathToFileURL(file).href)}).then(() => process.exit(0), (e) => { console.error(String(e)); process.exit(3); })`], {
       cwd: root, env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 90_000,
     });
     return { ok: true, err: '' };
@@ -32,7 +40,7 @@ describe('blank base-URL environment variables', () => {
 
   it('do not stop the provider module from loading', () => {
     for (const env of [{ OPENAI_BASE_URL: '' }, { ANTHROPIC_BASE_URL: '' }, { OPENAI_BASE_URL: ' ', ANTHROPIC_BASE_URL: '' }]) {
-      const r = loadsWith(env, 'src/provider-resolve-model.ts');
+      const r = loadsWith(env);
       assert.ok(r.ok, `${JSON.stringify(env)}: ${r.err.slice(0, 300)}`);
     }
   });

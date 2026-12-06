@@ -1,5 +1,5 @@
 // Split from provider.ts (hand extraction — move-only resolveModel + proxy transport).
-import './sdk-env-hygiene'; // first: drops blank base-URL variables before the SDKs load
+import { ignoreBlankBaseUrlEnv } from './sdk-env-hygiene'; // first: drops blank base-URL variables before the SDKs load
 import { startingModel } from './model-facts';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
@@ -231,6 +231,8 @@ export function withFreshConnection(
     return base(input, init);
   }) as typeof globalThis.fetch;
 }
+
+export { ignoreBlankBaseUrlEnv };
 
 export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // Env-var extra-body override (AMI_EXTRA_BODY / CLAUDE_CODE_EXTRA_BODY): deep-merge
