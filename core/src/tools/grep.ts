@@ -9,9 +9,9 @@ import { coerceBool } from '../utils/coerce';
 import { resolveRipgrepConfig } from './ripgrep-config';
 import { matchesReadIgnore } from './read-ignore';
 import { escapeRegExp } from '../utils/string';
-import { FALLBACK_MAX_FILES, FALLBACK_MAX_FILE_BYTES, KILL_GRACE_MS, MAX_LINES, SIGKILL_ESCALATION_MS, buildGrepArgs, buildRgArgs, formatResult, grepTimeoutMs, isEagainStderr, isGrepNoMatchExit, optionalBool, optionalNumber, sortFilesWithMatchesByMtime, splitStreamLines, stripGrepFlags, stripTrailingCR } from './grep-sort-files-with-matches-by-mtime';
+import { FALLBACK_MAX_FILES, FALLBACK_MAX_FILE_BYTES, KILL_GRACE_MS, MAX_LINES, SIGKILL_ESCALATION_MS, buildGrepArgs, buildRgArgs, makeIncludeMatcher, formatResult, grepTimeoutMs, isEagainStderr, isGrepNoMatchExit, optionalBool, optionalNumber, sortFilesWithMatchesByMtime, splitStreamLines, stripGrepFlags, stripTrailingCR } from './grep-sort-files-with-matches-by-mtime';
 import type { SearchOutcome } from './grep-sort-files-with-matches-by-mtime';
-export { grepLineFilePath, grepTimeoutMs, isEagainStderr, isGrepNoMatchExit, sortFilesWithMatchesByMtime, splitGlobFilter, splitStreamLines, stripGrepFlags, stripTrailingCR } from './grep-sort-files-with-matches-by-mtime';
+export { grepLineFilePath, grepTimeoutMs, isEagainStderr, isGrepNoMatchExit, sortFilesWithMatchesByMtime, splitGlobFilter, makeIncludeMatcher, expandBraces, splitStreamLines, stripGrepFlags, stripTrailingCR } from './grep-sort-files-with-matches-by-mtime';
 
 /** True when running under WSL (slow /mnt bridge). Re-exported from the canonical
  *  {@link isWSL} in utils/env so the ripgrep timeout and the session-lock cross-OS
@@ -352,9 +352,7 @@ export function searchFilesForPattern(
   } catch (err) {
     throw new Error(err instanceof Error ? err.message : String(err));
   }
-  const includeTail = opts.include
-    ? opts.include.slice(opts.include.lastIndexOf('*') + 1)
-    : '';
+  const includeMatch = makeIncludeMatcher(opts.include);
   const matches: string[] = [];
   const page = opts.headLimit && opts.headLimit > 0 ? opts.headLimit : MAX_LINES;
   const cap = opts.headLimit === 0 ? Number.POSITIVE_INFINITY : (opts.offset ?? 0) + page + 1;
@@ -386,7 +384,7 @@ export function searchFilesForPattern(
         continue;
       }
       if (!entry.isFile()) continue;
-      if (includeTail && !entry.name.endsWith(includeTail) && entry.name !== opts.include) {
+      if (includeMatch && !includeMatch(path.relative(root, path.join(dir, entry.name)))) {
         continue;
       }
       const filePath = path.join(dir, entry.name);

@@ -54,9 +54,31 @@ export function normalizeBaseCommand(raw: string): string {
   return b;
 }
 
+/** Drop leading `VAR=value` words (values may be double- or single-quoted), returning the command proper. */
+export function stripLeadingAssignments(segment: string): string {
+  let rest = segment;
+  for (;;) {
+    const m = /^[A-Za-z_][A-Za-z0-9_]*=/.exec(rest);
+    if (!m) return rest;
+    let i = m[0].length;
+    const q = rest[i];
+    if (q === '"' || q === "'") {
+      const end = rest.indexOf(q, i + 1);
+      i = end < 0 ? rest.length : end + 1;
+    } else {
+      while (i < rest.length && !/\s/.test(rest[i])) i++;
+    }
+    const next = rest.slice(i).replace(/^\s+/, '');
+    if (next === rest.slice(i)) return rest; // no whitespace after the assignment: not a prefix
+    rest = next;
+  }
+}
+
 export function interpretExitCode(command: string, exitCode: number): ExitCodeInfo | null {
   const parts = command.trim().split(/[|;&]\s*/);
-  const lastCmd = parts[parts.length - 1].trim().split(/\s+/)[0];
+  // Leading `VAR=value` assignments (`LC_ALL=C grep …`) are not the command: skip them so the real one is judged.
+  const lastSegment = stripLeadingAssignments(parts[parts.length - 1].trim());
+  const lastCmd = lastSegment.split(/\s+/)[0];
   const base = normalizeBaseCommand(lastCmd || command.trim().split(/\s+/)[0]);
   // robocopy uses a bitfield exit code: bits 0-2 (values 1/2/4) are informational
   // success states, bit 3 (8) = mismatched/failed files, bit 4 (16) = fatal. So an

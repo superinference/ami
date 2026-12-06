@@ -1,3 +1,4 @@
+import * as path from 'path';
 // Split from grep.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as fs from 'fs';
 import { ToolResult } from '../types';
@@ -111,16 +112,63 @@ export function isEagainStderr(stderr: string): boolean {
 export function splitGlobFilter(include: string): string[] {
   const out: string[] = [];
   for (const frag of include.split(/\s+/).filter(Boolean)) {
-    if (frag.includes('{') || frag.includes('}')) {
-      out.push(frag);
-    } else {
-      for (const part of frag.split(',')) {
-        const t = part.trim();
-        if (t) out.push(t);
-      }
+    // Split on commas that sit OUTSIDE brace groups, so "*.{ts,tsx},*.js" is two globs, not shredded.
+    let depth = 0;
+    let cur = '';
+    const flush = (): void => { const t = cur.trim(); if (t) out.push(t); cur = ''; };
+    for (const ch of frag) {
+      if (ch === '{') depth++;
+      else if (ch === '}') depth = Math.max(0, depth - 1);
+      if (ch === ',' && depth === 0) flush();
+      else cur += ch;
     }
+    flush();
   }
   return out;
+}
+
+/** Expand one level of `{a,b}` brace groups ("*.{ts,tsx}" → ["*.ts", "*.tsx"]); nested groups expand recursively. */
+export function expandBraces(glob: string): string[] {
+  const open = glob.indexOf('{');
+  if (open < 0) return [glob];
+  let depth = 0;
+  let close = -1;
+  const commas: number[] = [];
+  for (let i = open; i < glob.length; i++) {
+    if (glob[i] === '{') depth++;
+    else if (glob[i] === '}') { depth--; if (depth === 0) { close = i; break; } }
+    else if (glob[i] === ',' && depth === 1) commas.push(i);
+  }
+  if (close < 0) return [glob];
+  const bounds = [open, ...commas, close];
+  const out: string[] = [];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    const alt = glob.slice(bounds[i] + 1, bounds[i + 1]);
+    for (const rest of expandBraces(glob.slice(0, open) + alt + glob.slice(close + 1))) out.push(rest);
+  }
+  return out;
+}
+
+/**
+ * Predicate for the grep fallbacks (no ripgrep): does a file match the include filter? Globs without a slash
+ * match the file name at any depth; globs with a slash match the path relative to the search root.
+ */
+export function makeIncludeMatcher(include: string | undefined): ((relPath: string) => boolean) | null {
+  if (!include) return null;
+  const regexes: Array<{ re: RegExp; whole: boolean }> = [];
+  for (const g of splitGlobFilter(include)) {
+    for (const alt of expandBraces(g)) {
+      const whole = alt.includes('/');
+      const src = alt.replace(/^\.\//, '').split('**/').map((seg) => seg.split('**').map((s2) => s2.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')).join('.*')).join('(?:.*/)?');
+      regexes.push({ re: new RegExp(`^${src}$`), whole });
+    }
+  }
+  if (!regexes.length) return null;
+  return (relPath: string): boolean => {
+    const norm = relPath.split(path.sep).join('/');
+    const base = norm.slice(norm.lastIndexOf('/') + 1);
+    return regexes.some(({ re, whole }) => re.test(whole ? norm : base));
+  };
 }
 
 export const FALLBACK_MAX_FILES = 4000;
@@ -245,7 +293,8 @@ export function buildGrepArgs(
   }
 
   if (include) {
-    args.push(`--include=${include}`);
+    // GNU grep's --include has no brace or list syntax: pass one flag per expanded glob.
+    for (const g of splitGlobFilter(include)) for (const alt of expandBraces(g)) args.push(`--include=${alt}`);
   }
 
   // Read-deny exclusions (best-effort basename globs — GNU grep's --exclude matches the

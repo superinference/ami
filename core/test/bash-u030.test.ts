@@ -130,3 +130,14 @@ describe('bashTool.execute — silent-command affordance (end-to-end)', () => {
     assert.ok(res.output.includes('no output expected'), res.output);
   });
 });
+
+describe('interpretExitCode – leading environment assignments', () => {
+  it('judges the real command, not the VAR=value prefix (upstream changelog triage 2026-12-06)', () => {
+    for (const cmd of ['LC_ALL=C grep zzz f', 'A=1 B="x y" grep zzz f', "X='a b' rg zzz", 'LC_ALL=C git diff --quiet'.replace('git diff --quiet', 'diff a b')]) {
+      const r = interpretExitCode(cmd, 1);
+      assert.equal(r?.isNonError, true, cmd);
+    }
+    assert.equal(interpretExitCode('LC_ALL=C grep zzz f', 2)?.isNonError, undefined);
+    assert.equal(interpretExitCode('FOO=1 false', 1)?.isNonError, undefined);
+  });
+});

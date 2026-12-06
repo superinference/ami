@@ -274,6 +274,9 @@ export function decodeBuffer(buf: Buffer): { text: string; encoding: FileEncodin
  */
 export function isNonUtfEncoding(buf: Buffer): boolean {
   const enc = detectEncoding(buf);
+  // A UTF-16 body with an odd byte count ends in half a code unit; decoding drops that byte and a write-back
+  // would silently lose it.
+  if ((enc === 'utf-16le' || enc === 'utf-16be') && (buf.length - 2) % 2 !== 0) return true;
   if (enc !== 'utf-8') return false;
   // Writing the file back re-encodes it as UTF-8, so even ONE invalid byte (a lone Latin-1 "é") anywhere in
   // the file would be replaced by U+FFFD and silently lose data. Validate the whole buffer, strictly.

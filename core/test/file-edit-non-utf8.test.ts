@@ -40,3 +40,21 @@ describe('fileEditTool – non-UTF-8 files', () => {
     assert.equal(fs.readFileSync(file, 'utf8'), 'café 日本語\nline 2\n');
   });
 });
+
+describe('fileEditTool – UTF-16 with a dangling byte', () => {
+  it('refuses a UTF-16LE file whose body has an odd byte count instead of dropping the last byte', async () => {
+    const file = path.join(tmpDir, 'u16.txt');
+    const original = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('ab', 'utf16le'), Buffer.from([0x63])]);
+    fs.writeFileSync(file, original);
+    const r = await fileEditTool.execute({ file_path: file, old_string: 'a', new_string: 'z' }, ctx());
+    assert.equal(r.isError, true);
+    assert.deepEqual(fs.readFileSync(file), original);
+  });
+  it('still edits a well-formed UTF-16LE file', async () => {
+    const file = path.join(tmpDir, 'ok16.txt');
+    fs.writeFileSync(file, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('ab\n', 'utf16le')]));
+    const r = await fileEditTool.execute({ file_path: file, old_string: 'a', new_string: 'z' }, ctx());
+    assert.notEqual(r.isError, true, r.output);
+    assert.deepEqual(fs.readFileSync(file), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('zb\n', 'utf16le')]));
+  });
+});
