@@ -37,6 +37,23 @@ export const OPENAI_COMPAT_AMI_SLUGS = new Set<ProviderName>([
   'azure-openai', 'azure-foundry', 'amazon-bedrock',
 ]);
 
+/** Hosted vendors whose keys and endpoints are OpenAI-shaped, so a model they alone publish can name the session's provider. */
+const CATALOG_VENDOR_SLUGS: readonly ProviderName[] = [
+  'deepseek', 'xai', 'mistral', 'groq', 'togetherai', 'fireworks', 'alibaba', 'deepinfra', 'cerebras', 'perplexity', 'nvidia',
+];
+
+/**
+ * The hosted vendor that publishes `modelId` and OpenAI does not, from the catalog. It names the
+ * session's provider when nothing else (endpoint, key prefix, explicit setting) does: sent to
+ * OpenAI, that model could not be served.
+ */
+export function catalogVendorForModel(modelId: string): ProviderName | undefined {
+  const maker = modelId ? lookupInstalledModelFact(modelId)?.provider : undefined;
+  if (!maker || maker === 'openai' || catalogLitellmProvidersForDetected('openai').includes(maker)) return undefined;
+  const hits = CATALOG_VENDOR_SLUGS.filter((slug) => slug === maker || catalogLitellmProvidersForDetected(slug).includes(maker));
+  return hits.length === 1 ? hits[0] : hits.find((slug) => slug === maker);
+}
+
 /** The wire API a native adapter speaks, where it is not chat completions. */
 const NATIVE_SURFACES: Partial<Record<ProviderName, CatalogApiSurface>> = {
   anthropic: 'messages',

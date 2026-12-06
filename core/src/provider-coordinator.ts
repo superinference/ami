@@ -1,5 +1,5 @@
 import type { ProviderConfig, ProviderSubsystem } from './types';
-import { inferProviderFromApiKey, inferProviderFromBaseUrl, inferProviderFromEnv, isFirstPartyBaseUrl } from './provider';
+import { inferProviderFromEnv, inferProviderFromKeyAndUrl, isFirstPartyBaseUrl } from './provider';
 import { RateLimitTracker } from './rate-limiter';
 import type { RateLimitStatus, RawUtilization } from './rate-limiter';
 import { CredentialPool } from './credential-pool';
@@ -325,11 +325,7 @@ export class ProviderCoordinator {
   }
 
   private inferProvider(config: ProviderConfig) {
-    const fromKey = inferProviderFromApiKey(config.apiKey);
-    if (fromKey) return fromKey;
-    if (config.baseUrl) {
-      return inferProviderFromBaseUrl(config.baseUrl);
-    }
-    return inferProviderFromEnv();
+    return inferProviderFromKeyAndUrl(config.apiKey, config.baseUrl)
+      ?? (config.baseUrl ? null : inferProviderFromEnv());
   }
 }

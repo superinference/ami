@@ -1,4 +1,5 @@
 // Split from provider.ts (hand extraction — move-only resolveModel + proxy transport).
+import './sdk-env-hygiene'; // first: drops blank base-URL variables before the SDKs load
 import { startingModel } from './model-facts';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
