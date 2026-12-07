@@ -1076,11 +1076,20 @@ export class HookManager extends EventEmitter {
       }
       try {
         const config: HookConfigFile = JSON.parse(stripBom(raw));
-        // Accept both AMI's array form and the reference's map-keyed form
-        // ({ "PreToolUse": [{ matcher, hooks: [...] }] }).
+        // Accept THREE shapes: AMI's own array form ({ "hooks": [...] }), a
+        // settings-file shape with a nested map-keyed "hooks" field alongside
+        // other settings ({ "env": {...}, "hooks": { "PreToolUse": [...] } },
+        // e.g. .claude/settings.json), and a STANDALONE hooks.json file whose
+        // top level IS the map-keyed object itself, with no "hooks" wrapper key
+        // ({ "PreToolUse": [...] }) — the shape every hooks.json in this
+        // repo's own skills/plugin templates and a plugin bundle's hooks.json
+        // actually ship as. Only the first two were previously recognized, so
+        // every such file silently registered zero hooks.
         const entries = Array.isArray(config.hooks)
           ? config.hooks
-          : normalizeMapKeyedHooks(config.hooks);
+          : config.hooks && typeof config.hooks === 'object'
+            ? normalizeMapKeyedHooks(config.hooks)
+            : normalizeMapKeyedHooks(config);
         if (!entries.length) continue;
         for (const entry of entries) {
           entry._source = source;
