@@ -44,8 +44,12 @@ export function openAiCompatUsesResponses(
   modelId: string,
   baseUrl: string,
   effectiveBaseUrl: string,
+  hasTools = false,
 ): boolean {
-  if (resolveCatalogApiSurface(modelId) !== 'responses') return false;
   const isOpenAI = !baseUrl || effectiveBaseUrl.includes('api.openai.com');
-  return isOpenAI;
+  if (!isOpenAI) return false;
+  // This family is listed as chat, but chat completions rejects function tools
+  // while reasoning is on (HTTP 400), so tool turns go to the responses endpoint.
+  if (hasTools && /^gpt-5\.6(-|$)/.test(modelId)) return true;
+  return resolveCatalogApiSurface(modelId) === 'responses';
 }

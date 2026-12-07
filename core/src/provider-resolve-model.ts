@@ -473,7 +473,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // Remaining OpenAI-compatible providers (openai, openrouter, nvidia, perplexity, ollama, luma, ai-gateway)
   const effectiveBaseUrl = baseUrl || PROVIDER_BASE_URLS[provider as ProviderName] || 'https://api.openai.com/v1';
   const openai = createOpenAI({ baseURL: effectiveBaseUrl, apiKey, fetch });
-  if (openAiCompatUsesResponses(model, baseUrl, effectiveBaseUrl)) {
+  if (openAiCompatUsesResponses(model, baseUrl, effectiveBaseUrl, !!tools?.length)) {
     return openai.responses(model);
   }
   return openai.chat(model);
