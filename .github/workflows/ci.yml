@@ -13,7 +13,7 @@ jobs:
   # Fast, order-independent checks run ONCE (not per coverage shard).
   checks:
     name: Audit, lint, type-check
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
   # is why coverage is measured via native ESM rather than `node --test` under tsx.
   coverage:
     name: Tests + coverage (core ${{ matrix.shard }}/12)
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINUX_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
