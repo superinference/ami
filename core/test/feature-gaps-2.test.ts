@@ -205,7 +205,8 @@ describe('web_fetch – domain filtering', () => {
   it('allows URL when domain matches allowed_domains', async () => {
     const result = await webFetchTool.execute(
       { url: 'https://api.trusted.com/data', allowed_domains: ['trusted.com'] },
-      ctx({ _allowLocalhostForTesting: true } as any),
+      // Only the domain decision is under test: bound the real request so an unreachable host cannot hang the suite.
+      ctx({ _allowLocalhostForTesting: true, abortSignal: AbortSignal.timeout(5000) } as any),
     );
     // Should not be domain-blocked (may fail for other reasons like network)
     if (result.isError) {
