@@ -1,10 +1,15 @@
 name: Core CI
 
 on:
-  # Dispatch-only, like every superinference workflow: run on demand with
-  # `gh workflow run ci.yml`, or via superinference/ui's `trigger-ami` job. Devs get the
-  # equivalent gate for free via the ui repo's local .githooks/pre-push hook.
+  # On demand with `gh workflow run ci.yml`, or via superinference/ui's `trigger-ami`
+  # job. Devs get the equivalent gate for free via the ui repo's local
+  # .githooks/pre-push hook. Also runs daily since this repo is public (free,
+  # unlimited GitHub-hosted Actions minutes) and no longer uses a self-hosted
+  # runner (vars.LINUX_RUNNER is unset here on purpose — see ui/AGENTS.md's
+  # Git Submodule Rules).
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * *'
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
