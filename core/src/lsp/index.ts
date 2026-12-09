@@ -28,6 +28,15 @@ export {
   resolvePluginLspEnvironment,
 } from './config';
 export type { LspServerConfig, LspPluginEnvironment } from './config';
+export {
+  MANAGED_LSP_CATALOG,
+  findManagedSpec,
+  installManagedLsp,
+  managedInstallDir,
+  managedLaunch,
+  managedLspRoot,
+} from './managed-install';
+export type { ManagedLspSpec, ManagedInstallResult } from './managed-install';
 export { getSymbolAtPosition, getSymbolAtPosition1Based, MAX_READ_BYTES, MAX_SYMBOL_LENGTH } from './symbol-context';
 export {
   getMatchingLspPlugins,

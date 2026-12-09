@@ -23,6 +23,7 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { sanitizeEnvForSubprocess } from '../tools/bash';
 import { isBinaryInstalled, firstAvailableBinary } from '../utils/which';
+import { findManagedSpec, managedLaunch } from './managed-install';
 import { pythonBootstrapHint } from '../utils/package-manager';
 import { retryWithBackoff } from '../mcp/oauth';
 import { classifySubprocessError } from '../error-classifier';
@@ -159,6 +160,15 @@ export class LSPClient implements DiagnosticSource {
    * fixed boolean so the spawn path can be driven without a real server on PATH.
    */
   _isBinaryInstalled: (command: string) => boolean = isBinaryInstalled;
+  /**
+   * Fallback launcher for an AMI-managed (consented, pinned) install of this language's
+   * server, used only when none of the configured commands is on PATH. `undefined` = not
+   * installed. A seam so tests can drive it without touching the filesystem.
+   */
+  _managedLaunch: (language: string) => { command: string; args: string[] } | undefined = (language) => {
+    const spec = findManagedSpec(language);
+    return spec ? managedLaunch(spec) : undefined;
+  };
   /** Overridable sleep for backoff (tests make retries instant). */
   _sleep: (ms: number) => Promise<void> = (ms) =>
     new Promise((r) => {
@@ -331,7 +341,14 @@ export class LSPClient implements DiagnosticSource {
       // fallback). The shared `firstAvailableBinary` resolver runs through this
       // client's `_isBinaryInstalled` seam so tests drive it deterministically.
       const candidates = [config.command, ...(config.commandAlternatives ?? [])];
-      const resolvedCommand = firstAvailableBinary(candidates, this._isBinaryInstalled);
+      let resolvedCommand = firstAvailableBinary(candidates, this._isBinaryInstalled);
+      let spawnArgs = config.args ?? [];
+      if (!resolvedCommand) {
+        // Not on PATH: fall back to an AMI-managed install (installed with the user's
+        // consent from the pinned catalog), run with this process's own Node.
+        const managed = this._managedLaunch(language);
+        if (managed) { resolvedCommand = managed.command; spawnArgs = managed.args; }
+      }
       if (!resolvedCommand) {
         // Bootstrap affordance: for a Python-installable server (config declares a
         // `pythonPackage`) append the exact install command for the best available
@@ -351,9 +368,9 @@ export class LSPClient implements DiagnosticSource {
       // AMI analogue of the reference's per-server load logging. Pairs with the
       // `initialized` line below and the `command not found` error above so a
       // started / missing / failed server is distinguishable in the debug log.
-      log('lsp', `[LSP ${language}] starting server (command=${resolvedCommand} ${(config.args ?? []).join(' ')})`.trimEnd(), undefined, 'debug');
+      log('lsp', `[LSP ${language}] starting server (command=${resolvedCommand} ${spawnArgs.join(' ')})`.trimEnd(), undefined, 'debug');
 
-      const proc = this._spawn(resolvedCommand, config.args ?? [], {
+      const proc = this._spawn(resolvedCommand, spawnArgs, {
         cwd: config.workspaceFolder ?? cwd,
         stdio: ['pipe', 'pipe', 'pipe'],
         // No console window for the child on Windows (headless subprocess).
