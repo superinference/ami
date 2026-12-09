@@ -54,6 +54,27 @@ describe('LSP server not installed', () => {
     assert.match(seen[0]!.command, /definitely-not-a-real-lsp-bin/);
   });
 
+  it('clearNotInstalled forgets the verdict so the next use re-resolves and re-reports', async () => {
+    registerLspServers({ nolang: { command: 'definitely-not-a-real-lsp-bin', extensionToLanguage: { '.nol': 'nolang' } } });
+    const c = client(false);
+    const seen: unknown[] = [];
+    c.onNotInstalled((e) => seen.push(e));
+    await c.ensureServer('nolang', process.cwd());
+    assert.equal(c.getServerStatus('nolang')?.errorKind, 'not-installed');
+    c.clearNotInstalled('nolang');
+    assert.equal(c.getServerStatus('nolang'), undefined, 'the stale not-installed status is gone');
+    await c.ensureServer('nolang', process.cwd());
+    assert.equal(seen.length, 2, 'a still-missing server is reported again after the clear');
+  });
+
+  it('clearNotInstalled leaves a real failure alone', async () => {
+    registerLspServers({ nolang: { command: 'definitely-not-a-real-lsp-bin', extensionToLanguage: { '.nol': 'nolang' } } });
+    const c = client(false);
+    (c as unknown as { setStatus(l: string, p: object): void }).setStatus('nolang', { state: 'error', lastError: 'crashed', errorKind: 'failed' });
+    c.clearNotInstalled('nolang');
+    assert.equal(c.getServerStatus('nolang')?.errorKind, 'failed');
+  });
+
   it('AMI_LSP=off starts nothing and records nothing', async () => {
     process.env.AMI_LSP = 'off';
     registerLspServers({ nolang: { command: 'definitely-not-a-real-lsp-bin', extensionToLanguage: { '.nol': 'nolang' } } });

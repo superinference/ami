@@ -149,6 +149,10 @@ export function mergeConfigs(
     // array-accumulate for the MCP always-load list (a higher layer augments it).
     // Before this, every one of these was READ by the engine factory off the merged
     // config yet never COPIED here, so a `.ami/config.json` value was silently dropped.
+    // Unanswered-prompt behaviour: key-wise (a higher layer may change just `seconds`), and the
+    // managed language-server install policy is last-layer-wins.
+    if (layer.permissionAutoAnswer !== undefined) merged.permissionAutoAnswer = deepMergeConfigObjects(merged.permissionAutoAnswer as Record<string, unknown> | undefined, layer.permissionAutoAnswer as Record<string, unknown>) as typeof merged.permissionAutoAnswer;
+    if (layer.lspAutoInstall !== undefined) merged.lspAutoInstall = layer.lspAutoInstall;
     if (layer.architectEnabled !== undefined) merged.architectEnabled = layer.architectEnabled;
     if (layer.architectModel !== undefined) merged.architectModel = layer.architectModel;
     if (layer.embeddedSearchTools !== undefined) merged.embeddedSearchTools = layer.embeddedSearchTools;

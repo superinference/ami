@@ -81,6 +81,17 @@ import { listConfigBackups } from './config-resolve-tool-output-max-chars';
  *   CLI args  >  env vars  >  project config  >  global config
  */
 export interface ProjectConfig {
+  /**
+   * What happens to a permission prompt nobody answers. `answer` is `allow` (default), `deny`, or `off`
+   * (wait forever); `seconds` is the countdown (1-3600, default 120). Env `AMI_PERMISSION_AUTO_ANSWER` /
+   * `AMI_PERMISSION_TIMEOUT_SECONDS` override it. A prompt the user starts interacting with is never auto-answered.
+   */
+  permissionAutoAnswer?: { answer?: 'allow' | 'deny' | 'off'; seconds?: number };
+  /**
+   * Managed install of a missing language server: `ask` (default — countdown, then the
+   * `permissionAutoAnswer` answer), `always` (install immediately) or `never`.
+   */
+  lspAutoInstall?: 'ask' | 'always' | 'never';
   model?: string;
   provider?: string;
   baseUrl?: string;

@@ -90,6 +90,7 @@ export const PROJECT_CONFIG_FIELD_TYPES: ReadonlyArray<readonly [keyof ProjectCo
   ['fallbackModels', 'string[]'], ['alwaysLoadTools', 'string[]'],
   ['sandboxExcludedCommands', 'string[]'], ['memoryExcludes', 'string[]'],
   ['externalMemoryImportsApproved', 'boolean'], ['externalMemoryImportRoots', 'string[]'],
+  ['permissionAutoAnswer', 'object'], ['lspAutoInstall', 'string'],
   ['superinference', 'object'], ['managedMcpServers', 'object'],
   ['enabledPlugins', 'object'], ['env', 'object'],
   ['tipsOverride', 'object'], ['composerHintsOverride', 'object'],

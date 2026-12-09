@@ -627,6 +627,16 @@ export class LSPClient implements DiagnosticSource {
   }
 
   /**
+   * A managed install of `language` just completed: forget the not-installed verdict so the next
+   * use re-resolves the command (which now finds the managed copy) and a later removal is
+   * reported again. No-op for a language that is not currently recorded as not-installed.
+   */
+  clearNotInstalled(language: string): void {
+    if (this.serverStatus.get(language)?.errorKind === 'not-installed') this.serverStatus.delete(language);
+    this.notInstalledSeen.delete(language);
+  }
+
+  /**
    * Record that a language server's binary is absent. The status keeps `state: 'error'`
    * (so `/doctor` still explains it) but is tagged `not-installed`, logged at debug (not as
    * an error), and NOT sent to health-error listeners; a one-time not-installed event fires.
