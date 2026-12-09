@@ -154,7 +154,7 @@ describe('LSPClient U027: health monitor auto-start / stop (E2E)', () => {
     fs.writeFileSync(script, INIT_ONLY_SERVER);
     registerLspServers({
       hmlang: { command: process.execPath, args: [script], extensionToLanguage: { '.hm': 'hmlang' } },
-      hmbad: { command: 'HMBADCMD', extensionToLanguage: { '.hmb': 'hmbad' } },
+      hmbad: { command: 'HMBADCMD', transport: 'socket', extensionToLanguage: { '.hmb': 'hmbad' } },
     });
   });
 
@@ -207,7 +207,7 @@ describe('LSPClient U027: health monitor auto-start / stop (E2E)', () => {
 
     assert.equal(errs.length, 1);
     assert.equal(errs[0].source, 'hmbad');
-    assert.match(errs[0].message, /command not found/);
+    assert.match(errs[0].message, /not supported/); // a REAL failure (unsupported transport), not a missing binary
     monitor.stop();
   });
 });

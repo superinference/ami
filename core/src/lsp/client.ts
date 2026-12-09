@@ -52,8 +52,8 @@ import {
   type HealthScheduler,
   type LspHealthError,
 } from './health-monitor';
-import { DEFAULT_DIAGNOSTICS_TIMEOUT_MS, DEFAULT_MAX_RESTARTS, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_SHUTDOWN_TIMEOUT_MS, DIAGNOSTIC_FAILURE_WARN_THRESHOLD, EXIT_GRACE_MS, LSP_CONTENT_MODIFIED, LSP_STDERR_TAIL_BYTES, lspLocale } from './client-handler-registration-result';
-import type { HandlerRegistrationResult, LspInitializationStatus, LspServerStatus, NotificationHandler, RequestHandler, ServerConn } from './client-handler-registration-result';
+import { DEFAULT_DIAGNOSTICS_TIMEOUT_MS, DEFAULT_MAX_RESTARTS, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_SHUTDOWN_TIMEOUT_MS, DIAGNOSTIC_FAILURE_WARN_THRESHOLD, EXIT_GRACE_MS, LSP_CONTENT_MODIFIED, LSP_STDERR_TAIL_BYTES, isLspDisabledByEnv, lspLocale } from './client-handler-registration-result';
+import type { HandlerRegistrationResult, LspInitializationStatus, LspNotInstalledEvent, LspServerStatus, NotificationHandler, RequestHandler, ServerConn } from './client-handler-registration-result';
 export { LSP_SERVER_STATES, lspLocale } from './client-handler-registration-result';
 export type { HandlerRegistrationResult, LspInitializationStatus, LspServerState, LspServerStatus, NotificationHandler, RequestHandler } from './client-handler-registration-result';
 
@@ -263,6 +263,10 @@ export class LSPClient implements DiagnosticSource {
     const config = this.configFor(language);
     if (!config) return false;
 
+    // AMI_LSP=off (also 0/false/no): language servers are disabled outright — start nothing,
+    // record nothing. For headless / scripted / CI runs that must be deterministic.
+    if (isLspDisabledByEnv()) return false;
+
     // Capture the init generation so every `await` below can detect a `shutdown()`
     // that raced this handshake and abandon the now-stale start (see `generation`).
     const generation = this.generation;
@@ -338,7 +342,7 @@ export class LSPClient implements DiagnosticSource {
         const hint = config.pythonPackage
           ? ` ${pythonBootstrapHint(config.pythonPackage, this._isBinaryInstalled)}`
           : '';
-        this.recordError(language, `LSP server "${language}" command not found: ${candidates.join(', ')}${hint}`);
+        this.recordNotInstalled(language, candidates, hint);
         return false;
       }
 
@@ -543,6 +547,7 @@ export class LSPClient implements DiagnosticSource {
       lastError: 'lastError' in patch ? patch.lastError : prev?.lastError,
       restartCount: patch.restartCount ?? prev?.restartCount ?? 0,
       exitCode: 'exitCode' in patch ? patch.exitCode : prev?.exitCode,
+      errorKind: 'errorKind' in patch ? patch.errorKind : (patch.state ?? prev?.state) === 'error' ? prev?.errorKind : undefined,
       isHealthy: false,
       consecutiveDiagnosticFailures: this.diagnosticFailures.get(language)?.count ?? 0,
     };
@@ -586,9 +591,39 @@ export class LSPClient implements DiagnosticSource {
    * toast instead of a silent log line (deduped — see {@link emitHealthError}).
    */
   private recordError(language: string, message: string, exitCode?: number | null): void {
-    this.setStatus(language, { state: 'error', lastError: message, exitCode });
+    this.setStatus(language, { state: 'error', lastError: message, exitCode, errorKind: 'failed' });
     logError('lsp', message);
     this.emitHealthError({ source: language, message });
+  }
+
+  /** Listeners told (once per language) that a language server is not installed. */
+  private readonly notInstalledListeners: Array<(e: LspNotInstalledEvent) => void> = [];
+  private readonly notInstalledSeen = new Set<string>();
+
+  /**
+   * Subscribe to "server not installed" notices. Unlike {@link onHealthError} this is NOT a
+   * failure: a missing language server is an optional-enhancement gap, so a frontend shows
+   * at most a one-time, dismissible install tip (never a red error). Deduped per language.
+   */
+  onNotInstalled(listener: (e: LspNotInstalledEvent) => void): void {
+    this.notInstalledListeners.push(listener);
+  }
+
+  /**
+   * Record that a language server's binary is absent. The status keeps `state: 'error'`
+   * (so `/doctor` still explains it) but is tagged `not-installed`, logged at debug (not as
+   * an error), and NOT sent to health-error listeners; a one-time not-installed event fires.
+   */
+  private recordNotInstalled(language: string, candidates: string[], hint: string): void {
+    const command = candidates.join(', ');
+    const message = `LSP server "${language}" command not found: ${command}${hint}`;
+    this.setStatus(language, { state: 'error', lastError: message, errorKind: 'not-installed' });
+    log('lsp', message, undefined, 'debug');
+    if (this.notInstalledSeen.has(language)) return;
+    this.notInstalledSeen.add(language);
+    for (const listener of this.notInstalledListeners) {
+      try { listener({ language, command, hint: hint.trim() }); } catch { /* isolate a bad sink */ }
+    }
   }
 
   private initializeParams(workspaceFolder: string, config: LspServerConfig): unknown {

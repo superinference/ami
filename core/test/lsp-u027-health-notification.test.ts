@@ -67,8 +67,8 @@ describe('LSPClient U027: onHealthError surfacing (E2E)', () => {
   before(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lsp-u027-notif-'));
     registerLspServers({
-      nbad: { command: 'U027BADCMD', extensionToLanguage: { '.nb': 'nbad' } },
-      obad: { command: 'U027OTHERBAD', extensionToLanguage: { '.ob': 'obad' } },
+      nbad: { command: 'U027BADCMD', transport: 'socket', extensionToLanguage: { '.nb': 'nbad' } },
+      obad: { command: 'U027OTHERBAD', transport: 'socket', extensionToLanguage: { '.ob': 'obad' } },
     });
   });
 
@@ -86,10 +86,10 @@ describe('LSPClient U027: onHealthError surfacing (E2E)', () => {
     client.onHealthError((e) => got.push(e));
 
     const ok = await client.ensureServer('nbad', dir);
-    assert.equal(ok, false, 'spawn failed (command not found)');
+    assert.equal(ok, false, 'start failed (unsupported transport — a real failure, not a missing binary)');
     assert.equal(got.length, 1, 'the silent failure was surfaced to the listener');
     assert.equal(got[0].source, 'nbad');
-    assert.match(got[0].message, /command not found/);
+    assert.match(got[0].message, /not supported/);
 
     // The listener payload formats into the user-facing toast.
     const toast = formatLspHealthError(got[0]);

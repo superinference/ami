@@ -82,7 +82,7 @@ export function collectLspHealthErrors(
   }
   const errors: LspHealthError[] = [];
   for (const server of servers) {
-    if (server.state === 'error' && server.lastError) {
+    if (server.state === 'error' && server.lastError && server.errorKind !== 'not-installed') {
       errors.push({ source: server.language, message: server.lastError });
     }
   }

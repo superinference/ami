@@ -70,12 +70,38 @@ export type LspServerState = (typeof LSP_SERVER_STATES)[number];
  * `restartCount`) plus the `isHealthy` predicate and the last `exitCode`. Surfaced
  * by `getServerStatus`/`getAllServerStatus` and rendered in `/doctor`.
  */
+export type LspServerErrorKind = 'not-installed' | 'failed';
+
+/** A language server whose binary is absent (see `LSPClient.onNotInstalled`). */
+export interface LspNotInstalledEvent {
+  language: string;
+  /** The candidate command name(s) that were looked up on PATH. */
+  command: string;
+  /** Actionable install hint when one is known (may be empty). */
+  hint: string;
+}
+
+/**
+ * True when `AMI_LSP` turns language servers off (`off` / `0` / `false` / `no`,
+ * case-insensitive). Read at call time so headless/CI runs can opt out per process.
+ */
+export function isLspDisabledByEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+  const v = (env.AMI_LSP ?? '').trim().toLowerCase();
+  return v === 'off' || v === '0' || v === 'false' || v === 'no';
+}
+
 export interface LspServerStatus {
   language: string;
   state: LspServerState;
   startTime?: number;
   /** Message of the last error this server hit (crash, spawn failure, …). */
   lastError?: string;
+  /**
+   * What kind of error `lastError` is. `not-installed` = the server binary is simply
+   * absent (an optional enhancement gap — never surfaced as a failure); `failed` = a
+   * real problem (crash, handshake/spawn failure, misconfiguration).
+   */
+  errorKind?: LspServerErrorKind;
   /** Number of times this language's server has been (re)spawned after a crash. */
   restartCount: number;
   /** Process exit code of the last exit, when it exited (null = killed by signal). */
