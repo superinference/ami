@@ -128,8 +128,8 @@ export async function buildLayerTree(layerName, opts = {}) {
     }
   }
 
-  const catalogData = join(layer.base, 'test/catalog-data');
-  const catalogLink = join(outRoot, 'test/catalog-data');
+  const catalogData = join(layer.base, 'test/fixture-catalog');
+  const catalogLink = join(outRoot, 'test/fixture-catalog');
   if (existsSync(catalogData) && !existsSync(catalogLink)) {
     mkdirSync(dirname(catalogLink), { recursive: true });
     symlinkSync(catalogData, catalogLink, 'dir');
