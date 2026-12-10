@@ -39,7 +39,8 @@
     "zod": "^4.6.7"
   },
   "overrides": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.12",
+    "cross-spawn": "^7.1.2"
   },
   "devDependencies": {
     "@types/node": "^26.6.5",
