@@ -1,4 +1,4 @@
-// Turning a catalog row into a fact must hold for any row the catalog may carry, today's or a
+// Turning a catalog row into a fact must hold for any row a catalog may carry, a real one or a
 // reshaped one: never throw, never emit a non-finite number, and keep price = cost-per-token * 1e6.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { catalogFactFromRow, perMillion } from '../src/catalog-fact-from-row';
 
-const dir = join(dirname(fileURLToPath(import.meta.url)), 'catalog-data');
+const dir = join(dirname(fileURLToPath(import.meta.url)), 'fixture-catalog');
 const rows = JSON.parse(readFileSync(join(dir, 'model_prices_and_context_window.json'), 'utf8')) as Record<string, Record<string, unknown>>;
 const entries = Object.entries(rows).filter(([id, r]) => id !== 'sample_spec' && id !== 'fallback_generalizations' && r && typeof r === 'object');
 
@@ -23,8 +23,8 @@ function assertSound(fact: Record<string, unknown>, label: string): void {
   }
 }
 
-describe('every published row becomes a sound fact', () => {
-  it('has rows to check', () => assert.ok(entries.length > 500));
+describe('every fixture row becomes a sound fact', () => {
+  it('has rows to check', () => assert.ok(entries.length > 100));
 
   it('finite, non-negative, and price follows the row', () => {
     for (const [id, row] of entries) {

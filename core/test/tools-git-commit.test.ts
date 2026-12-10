@@ -105,15 +105,27 @@ describe('buildFinalMessage — trailer injection', () => {
 // Validation
 // ---------------------------------------------------------------------------
 
+// Input-validation cases run in a throwaway repository, NEVER process.cwd(): the commit
+// tool is real, so with anything staged in a developer's checkout `files: []` would
+// commit that work.
+let scratchRepo = '';
+before(() => {
+  scratchRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-git-commit-scratch-'));
+  git('init', scratchRepo);
+  git('config user.name "Test"', scratchRepo);
+  git('config user.email "t@t.com"', scratchRepo);
+});
+after(() => fs.rmSync(scratchRepo, { recursive: true, force: true }));
+
 describe('gitCommitTool — validation', () => {
   it('rejects empty message', async () => {
-    const result = await gitCommitTool.execute({ message: '' }, ctx(process.cwd()));
+    const result = await gitCommitTool.execute({ message: '' }, ctx(scratchRepo));
     assert.equal(result.isError, true);
     assert.ok(result.output.includes('empty'));
   });
 
   it('rejects whitespace-only message', async () => {
-    const result = await gitCommitTool.execute({ message: '   ' }, ctx(process.cwd()));
+    const result = await gitCommitTool.execute({ message: '   ' }, ctx(scratchRepo));
     assert.equal(result.isError, true);
     assert.ok(result.output.includes('empty'));
   });
@@ -121,7 +133,7 @@ describe('gitCommitTool — validation', () => {
   it('rejects flag injection in files array (--amend)', async () => {
     const result = await gitCommitTool.execute(
       { message: 'test', files: ['--amend'] },
-      ctx(process.cwd()),
+      ctx(scratchRepo),
     );
     assert.equal(result.isError, true);
     assert.ok(result.output.includes('not flags'));
@@ -130,7 +142,7 @@ describe('gitCommitTool — validation', () => {
   it('rejects single-dash flag injection in files array (-a)', async () => {
     const result = await gitCommitTool.execute(
       { message: 'test', files: ['-a'] },
-      ctx(process.cwd()),
+      ctx(scratchRepo),
     );
     assert.equal(result.isError, true);
     assert.ok(result.output.includes('not flags'));
@@ -139,7 +151,7 @@ describe('gitCommitTool — validation', () => {
   it('rejects --no-verify flag injection', async () => {
     const result = await gitCommitTool.execute(
       { message: 'test', files: ['--no-verify'] },
-      ctx(process.cwd()),
+      ctx(scratchRepo),
     );
     assert.equal(result.isError, true);
     assert.ok(result.output.includes('not flags'));
@@ -148,7 +160,7 @@ describe('gitCommitTool — validation', () => {
   it('accepts files parameter with empty array (skips staging)', async () => {
     const result = await gitCommitTool.execute(
       { message: 'test', files: [] },
-      ctx(process.cwd()),
+      ctx(scratchRepo),
     );
     // Should reach the staging check, not the flag check
     assert.equal(result.isError, true);

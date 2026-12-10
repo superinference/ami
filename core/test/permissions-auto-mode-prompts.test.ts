@@ -203,3 +203,20 @@ describe('bashWritesSensitiveConfigPath (executor safe-fast-path guard)', () => 
     }
   });
 });
+
+describe('sensitive-path lexer: edge shapes', () => {
+  it('ordinary redirect targets and harmless substitutions are not flagged', () => {
+    for (const c of [
+      'echo x >out.txt', 'echo x 2>err.log', 'cat <in.txt', 'grep -e pat -r src', 'grep --regexp pat src',
+      'git commit -m "msg" "$(ls src) and more"', 'echo "$(date) done"', 'cat "a b.txt"', '', '   ', 'echo trailing\\',
+      'echo "esc\\"aped" ok',
+    ]) {
+      assert.equal(bashCommandTouchesSensitivePath(c), false, JSON.stringify(c));
+    }
+  });
+  it('the same shapes are flagged when they do name a config path', () => {
+    for (const c of ['grep -e pat .git/config', 'cat <.git/config', 'cat "$(ls .ami/) and more"', '/usr/bin/cat .git/HEAD']) {
+      assert.equal(bashCommandTouchesSensitivePath(c), true, c);
+    }
+  });
+});

@@ -81,7 +81,9 @@ describe('host rows', () => {
   it('offers nothing for a provider that publishes nothing, and everything for an unknown one', () => {
     installBakedCatalogForCoreTests();
     assert.deepEqual(catalogModelsForDetectedProvider('luma'), []);
-    assert.ok(catalogModelsForDetectedProvider('my-own-gateway').length > 500);
+    const everything = catalogModelsForDetectedProvider('my-own-gateway');
+    assert.ok(everything.length > catalogModelsForDetectedProvider('openai').length);
+    assert.ok(everything.length > 100, String(everything.length));
     assert.equal(acceptsUnlistedModels('luma'), true);
   });
 });

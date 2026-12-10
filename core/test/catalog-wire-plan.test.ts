@@ -1,8 +1,9 @@
-import { before, describe, it } from 'node:test';
+import { afterEach, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveModel } from '../src/provider-resolve-model';
 import {
   catalogSessionMatchesApiFamily,
+  catalogVendorForModel,
   litellmFamiliesForSession,
   openAiCompatUsesResponses,
   resolveCatalogApiSurface,
@@ -11,7 +12,7 @@ import {
 import type { ProviderConfig } from '../src/types';
 import { catalogFactFromRow } from '../src/catalog-fact-from-row';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
-import { mergeInstalledModelFacts } from '../src/model-facts';
+import { catalogRevision, mergeInstalledModelFacts, replaceCatalogProviderBridge, replaceInstalledModelFacts } from '../src/model-facts';
 
 before(() => {
   installBakedCatalogForCoreTests();
@@ -84,5 +85,35 @@ describe('catalog wire plan — responses API', () => {
       openAiCompatUsesResponses('deepseek-flash', 'https://api.deepseek.com/v1', 'https://api.deepseek.com/v1'),
       false,
     );
+  });
+});
+describe('catalogVendorForModel (rows owned by the test)', () => {
+  const install = () => {
+    replaceCatalogProviderBridge({
+      openai: ['openai'], deepseek: ['deepseek'], groq: ['groq', 'shared_host'], togetherai: ['together_ai', 'shared_host'],
+    });
+    replaceInstalledModelFacts({
+      'zz-own': { provider: 'deepseek' },
+      'zz-first-party': { provider: 'openai' },
+      'zz-two-hosts': { provider: 'shared_host' },
+      'zz-nobody': { provider: 'unheard_of' },
+    });
+  };
+  afterEach(() => installBakedCatalogForCoreTests());
+
+  it('names the one vendor that publishes the model, and nothing when it is ambiguous or unknown', () => {
+    install();
+    assert.equal(catalogVendorForModel('zz-own'), 'deepseek');
+    assert.equal(catalogVendorForModel('zz-first-party'), undefined);
+    assert.equal(catalogVendorForModel('zz-two-hosts'), undefined);
+    assert.equal(catalogVendorForModel('zz-nobody'), undefined);
+    assert.equal(catalogVendorForModel('zz-not-listed'), undefined);
+    assert.equal(catalogVendorForModel(''), undefined);
+  });
+
+  it('the revision moves whenever what a lookup depends on is replaced', () => {
+    const before = catalogRevision();
+    install();
+    assert.ok(catalogRevision() > before);
   });
 });
