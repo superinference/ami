@@ -138,6 +138,26 @@ export function outOfWorkspacePathDisposition(mode: PermissionMode | undefined):
   return 'classify';
 }
 
+/** Tools that MUTATE a file: an out-of-workspace target is never silently granted for these. */
+const WORKSPACE_MUTATING_TOOLS: ReadonlySet<string> = new Set(['file_edit', 'file_write', 'notebook_edit', 'multi_edit']);
+
+/**
+ * Tool-aware refinement of {@link outOfWorkspacePathDisposition}. Screened-autonomy
+ * `auto` mode exists so a run is not interrupted: a READ-only access outside the
+ * workspace (`file_read`, `grep`, `ls /tmp`, `cat ../sibling/x`) is granted once the
+ * path has passed the forbidden (credential/system) and expansion-hazard guards that
+ * run before this point, while a MUTATING tool still goes through consent. Every other
+ * mode keeps the plain mode-level disposition.
+ */
+export function outOfWorkspaceAccessDisposition(
+  mode: PermissionMode | undefined,
+  toolName: string,
+): OutOfWorkspacePathDisposition {
+  const base = outOfWorkspacePathDisposition(mode);
+  if (mode === 'auto' && base === 'classify' && !WORKSPACE_MUTATING_TOOLS.has(toolName)) return 'grant';
+  return base;
+}
+
 /**
  * The reduced permission-mode vocabulary exposed to EXTERNAL / SDK consumers. A
  * superset consumer should not have to understand AMI's richer internal set

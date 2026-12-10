@@ -236,6 +236,143 @@ export const SENSITIVE_SAFETY_PATHS = [
   '.vscode/', '.ssh/', '.gnupg/', '.aws/', '.config/',
 ];
 
+/** Directory-style entries of {@link SENSITIVE_SAFETY_PATHS} (matched as a WHOLE path component). */
+const SENSITIVE_DIR_NAMES = SENSITIVE_SAFETY_PATHS.filter(e => e.endsWith('/')).map(e => e.slice(0, -1));
+/** File-style entries (matched as a whole component, or `<name>.<suffix>` such as `.bashrc.bak`). */
+const SENSITIVE_FILE_NAMES = SENSITIVE_SAFETY_PATHS.filter(e => !e.endsWith('/'));
+
+/**
+ * Does a single path name a sensitive config/credential location? Matches on whole
+ * path COMPONENTS, never raw substrings, so `src/app.config/x.ts` (component
+ * `app.config`) and `my.git/x` are NOT flagged while `.config/x`, `~/.ssh/id_rsa`,
+ * `/repo/.git/hooks/pre-commit` and `.bashrc` are. Backslashes are treated as
+ * separators (Windows paths). Case-folded on case-insensitive filesystems.
+ */
+export function pathTouchesSensitiveSafetyPath(p: string): boolean {
+  const folded = normalizeCaseForComparison(p).replace(/\\/g, '/');
+  for (const comp of folded.split('/')) {
+    if (comp === '') continue;
+    if (SENSITIVE_DIR_NAMES.includes(comp)) return true;
+    for (const f of SENSITIVE_FILE_NAMES) {
+      if (comp === f || comp.startsWith(f + '.')) return true;
+    }
+  }
+  return false;
+}
+
+interface ShellWord { text: string; quoted: boolean }
+
+/**
+ * Minimal quote-aware shell lexer for the sensitive-path guard: splits a command
+ * into segments (on unquoted `;` `|` `&` newline) of words, joining adjacent
+ * quoted/unquoted fragments (`.g''it` → `.git`) and dropping the backslash of an
+ * escape. It exists only to tell PATH arguments from PROSE/PATTERN arguments; it
+ * is deliberately conservative (anything it cannot classify is treated as a path).
+ */
+function lexShellSegments(command: string): ShellWord[][] {
+  const segments: ShellWord[][] = [];
+  let words: ShellWord[] = [];
+  let cur = '';
+  let has = false;
+  let quoted = false;
+  let q: '"' | "'" | null = null;
+  const endWord = (): void => {
+    if (has) words.push({ text: cur, quoted });
+    cur = ''; has = false; quoted = false;
+  };
+  const endSegment = (): void => {
+    endWord();
+    if (words.length) segments.push(words);
+    words = [];
+  };
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (q) {
+      if (c === q) { q = null; continue; }
+      if (q === '"' && c === '\\' && i + 1 < command.length) { cur += command[++i]; continue; }
+      cur += c;
+      continue;
+    }
+    if (c === '"' || c === "'") { q = c; has = true; quoted = true; continue; }
+    if (c === '\\' && i + 1 < command.length) { cur += command[++i]; has = true; continue; }
+    if (c === ';' || c === '|' || c === '&' || c === '\n') { endSegment(); continue; }
+    if (c === ' ' || c === '\t') { endWord(); continue; }
+    cur += c;
+    has = true;
+  }
+  endSegment();
+  return segments;
+}
+
+/** Commands whose first non-flag positional is a search PATTERN, not a path. */
+const PATTERN_FIRST_COMMANDS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'sed', 'awk']);
+/** Commands that only PRINT their arguments: only redirect targets can be paths. */
+const PRINT_ONLY_COMMANDS = new Set(['echo', 'printf']);
+/** Flags whose value is free-form prose (commit/tag messages), never a path. */
+const PROSE_VALUE_FLAGS = new Set(['-m', '--message', '--description', '--title', '--body']);
+/** Only these commands take prose flag values (`-m` means something else elsewhere). */
+const PROSE_FLAG_COMMANDS = new Set(['git', 'gh']);
+
+/** A whitespace-bearing quoted word is a path only when it looks like one (or hides a substitution). */
+function quotedWordLooksLikePath(text: string): boolean {
+  return /^(?:\/|\.{0,2}\/|~|\$|\.|[A-Za-z]:[\\/])/.test(text) || text.includes('$(') || text.includes('`');
+}
+
+/**
+ * Does a bash command have a PATH argument naming a sensitive config/credential
+ * location ({@link SENSITIVE_SAFETY_PATHS})? Replaces a raw substring scan of the
+ * whole command line, which flagged prose and patterns that merely MENTION such a
+ * name (`git commit -m "document the .git/ layout"`, `grep -rn ".ami/" src`,
+ * `echo ".config/ is ignored" > notes.txt`, `ls src/app.config/`) and so prompted
+ * even in autonomous modes. Real path arguments, redirect targets, `--opt=path`
+ * values, and paths inside `$(...)`/backticks are still caught.
+ */
+export function bashCommandTouchesSensitivePath(command: string): boolean {
+  const check = (raw: string): boolean => {
+    const t = raw.replace(/^[<>()`$]+(?=[^$])/, '').replace(/[)`;"']+$/, '');
+    if (!t) return false;
+    const eq = t.indexOf('=');
+    if (t.startsWith('-') && eq > 0) return pathTouchesSensitiveSafetyPath(t.slice(eq + 1));
+    return pathTouchesSensitiveSafetyPath(t);
+  };
+  const hasSubstitution = command.includes('$(') || command.includes('`');
+  for (const seg of lexShellSegments(command)) {
+    const cmd = seg[0].text.replace(/^.*\//, '');
+    const printOnly = PRINT_ONLY_COMMANDS.has(cmd);
+    let patternPending = PATTERN_FIRST_COMMANDS.has(cmd);
+    let afterRedirect = false;
+    for (let i = 0; i < seg.length; i++) {
+      const w = seg[i];
+      const isRedirect = !w.quoted && /^\d*[<>]/.test(w.text);
+      if (isRedirect) {
+        const fused = w.text.replace(/^\d*>*<*&?/, '');
+        if (fused) { if (check(fused)) return true; afterRedirect = false; } else afterRedirect = true;
+        continue;
+      }
+      if (afterRedirect) { afterRedirect = false; if (check(w.text)) return true; continue; }
+      if (i === 0) { if (check(w.text)) return true; continue; }
+      // A print-only command can still EXECUTE a substitution (`echo $(cat .git/config)`).
+      if (printOnly && !hasSubstitution) continue;
+      if (!w.quoted && w.text.startsWith('-')) {
+        if (PROSE_FLAG_COMMANDS.has(cmd) && PROSE_VALUE_FLAGS.has(w.text)) { i++; continue; }
+        if ((w.text === '-e' || w.text === '--regexp') && patternPending) { patternPending = false; i++; continue; }
+        if (check(w.text)) return true;
+        continue;
+      }
+      if (patternPending) { patternPending = false; continue; }
+      if (w.quoted && /\s/.test(w.text)) {
+        if (!quotedWordLooksLikePath(w.text)) continue;
+        if (w.text.includes('$(') || w.text.includes('`')) {
+          for (const piece of w.text.split(/\s+/)) if (check(piece)) return true;
+          continue;
+        }
+      }
+      if (check(w.text)) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Case-fold a path for a security boundary comparison, but ONLY on case-insensitive
  * filesystems (macOS/Windows), where `/Users/x/.SSH/id_rsa` and `/Users/x/.ssh/id_rsa`

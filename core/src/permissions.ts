@@ -8,7 +8,7 @@ import { expandPath, realpathNFC } from './utils/path';
 
 import { atomicWriteFileSync, OWNER_ONLY_FILE_MODE } from './utils/fs-atomic';
 import { addFileGlobRuleToGitignore } from './utils/git';
-import { commandTargetsCredentialPath, commandTargetsSystemDir, isCredentialPath } from './tools/bash-security';
+import { collectWriteTargets, commandTargetsCredentialPath, commandTargetsSystemDir, isCredentialPath } from './tools/bash-security';
 import { isAcceptEditsPowerShellWrite } from './tools/powershell-security';
 
 import { isDangerousCodeExecPrefix } from './dangerous-code-exec';
@@ -32,7 +32,7 @@ import { EXTERNAL_PERMISSION_MODES, PERMISSION_MODES, PERMISSION_MODE_ALIASES, c
 import type { AutoModeSafetyVerdict, BashClassification, DetectUnreachableRulesOptions, ExternalPermissionMode, PermissionMode, PermissionModeChange, PermissionModeChangeListener, PermissionRule, PermissionRuleSource, PermissionUpdateDestination, ShadowType, UnreachableRule } from './permissions-permission-mode-aliases';
 import { createPermissionRequestMessage } from './permissions-permission-prompt-result';
 import type { AutoModeSafetyClassifier, AutoModeScreen, DenyCheckResult, PermissionDecisionReason, PermissionExplanation, PermissionPromptToolType, RecentDenial } from './permissions-permission-prompt-result';
-import { SENSITIVE_SAFETY_PATHS, detectPathExpansionHazard, isUnvalidatableReadGlob, normalizeCaseForComparison, pathExpansionHazardReason, stripPathObscuring } from './permissions-permission-verdict';
+import { bashCommandTouchesSensitivePath, detectPathExpansionHazard, isUnvalidatableReadGlob, normalizeCaseForComparison, pathExpansionHazardReason, pathTouchesSensitiveSafetyPath, stripPathObscuring } from './permissions-permission-verdict';
 import type { SafeCommandFlagDef } from './permissions-permission-verdict';
 import { containsShellSubstitution, hasUnbalancedQuotes } from './permissions-contains-shell-substitution';
 import type { DefaultPermissionPatterns } from './permissions-contains-shell-substitution';
@@ -92,7 +92,7 @@ import {
   validateCommandFlags,
 } from './permissions-safe-command-catalog';
 export { getDestructiveCommandWarning, validateCommandFlags } from './permissions-safe-command-catalog';
-export { BASH_CLASSIFICATIONS, EXTERNAL_PERMISSION_MODES, OUT_OF_WORKSPACE_PATH_DISPOSITIONS, PERMISSION_MODES, PERMISSION_MODE_ALIASES, PERMISSION_MODE_CYCLE, PERMISSION_RULE_SOURCES, PERMISSION_UPDATE_DESTINATIONS, SHADOW_TYPES, coercePermissionRuleSource, cyclePermissionMode, isDefaultMode, isManagedPermissionSource, isPermissivePermissionMode, isSharedSettingSource, managedPermissionsPath, outOfWorkspacePathDisposition, permissionDestinationPath, permissionRuleSourceDisplayString } from './permissions-permission-mode-aliases';
+export { BASH_CLASSIFICATIONS, EXTERNAL_PERMISSION_MODES, OUT_OF_WORKSPACE_PATH_DISPOSITIONS, PERMISSION_MODES, PERMISSION_MODE_ALIASES, PERMISSION_MODE_CYCLE, PERMISSION_RULE_SOURCES, PERMISSION_UPDATE_DESTINATIONS, SHADOW_TYPES, coercePermissionRuleSource, cyclePermissionMode, isDefaultMode, isManagedPermissionSource, isPermissivePermissionMode, isSharedSettingSource, managedPermissionsPath, outOfWorkspaceAccessDisposition, outOfWorkspacePathDisposition, permissionDestinationPath, permissionRuleSourceDisplayString } from './permissions-permission-mode-aliases';
 export type { AutoModeSafetyContext, AutoModeSafetyVerdict, BashClassification, DetectUnreachableRulesOptions, ExternalPermissionMode, OutOfWorkspacePathDisposition, PermissionMode, PermissionModeChange, PermissionModeChangeListener, PermissionRule, PermissionRuleSource, PermissionUpdateDestination, ShadowType, UnreachableRule } from './permissions-permission-mode-aliases';
 export { PERMISSION_GRANT_TIERS, PERMISSION_PROMPT_TOOL_TYPES, RISK_LEVELS, SAFETY_CHECK_KINDS, SESSION_GRANT_SCOPES, createPermissionRequestMessage, getRuleBehaviorDescription, isSessionOnlyGrant, permissionGrantTier, riskLevelRank } from './permissions-permission-prompt-result';
 export type { AutoModeSafetyClassifier, AutoModeScreen, DenyCheckResult, PermissionDecisionReason, PermissionExplanation, PermissionGrantTier, PermissionPromptHandler, PermissionPromptResult, PermissionPromptToolType, RecentDenial, RiskLevel, SafetyCheckKind, SessionGrantScope } from './permissions-permission-prompt-result';
@@ -866,6 +866,15 @@ export class PermissionManager {
     toolName: string,
     input: Record<string, unknown>,
   ): boolean {
+    return this.credentialOrSystemPathRequiresPrompt(toolName, input)
+      || this.sensitiveConfigPathTouched(toolName, input);
+  }
+
+  /** HARD tier: credential read/exfil, system-dir write, catastrophic removal. Never overridable by a rule. */
+  private credentialOrSystemPathRequiresPrompt(
+    toolName: string,
+    input: Record<string, unknown>,
+  ): boolean {
     if (toolName === 'bash' && typeof input.command === 'string') {
       if (commandTargetsCredentialPath(input.command)) return true;
       if (commandTargetsSystemDir(input.command)) return true;
@@ -873,19 +882,65 @@ export class PermissionManager {
       // drive root, a `/*` wildcard) must confirm even under a blanket auto-allow.
       if (commandHasDangerousRemoval(input.command)) return true;
     }
-    if (toolName === 'bash' || toolName === 'file_edit' || toolName === 'file_write') {
-      const pathArg = (input.file_path || input.command || '');
-      if (typeof pathArg === 'string') {
-        // Case-fold on case-insensitive filesystems so a `.SSH/`, `.Ami/`, or
-        // `.AWS/` reference still matches the lowercase safety literals and cannot
-        // fail-open past this blanket-allow guard (gap U003).
-        const foldedArg = normalizeCaseForComparison(pathArg);
-        for (const sp of SENSITIVE_SAFETY_PATHS) {
-          if (foldedArg.includes(normalizeCaseForComparison(sp))) return true;
-        }
-      }
+    return false;
+  }
+
+  /**
+   * CONFIG tier: the call has a PATH argument naming a sensitive config location
+   * ({@link SENSITIVE_SAFETY_PATHS}). Matched on whole path components and real path
+   * arguments only — prose, search patterns and commit messages that merely mention
+   * a name (`git commit -m "the .git/ layout"`, `grep ".ami/" src`) do not count.
+   * Case-folded on case-insensitive filesystems (gap U003).
+   */
+  private sensitiveConfigPathTouched(
+    toolName: string,
+    input: Record<string, unknown>,
+  ): boolean {
+    if (toolName === 'bash' && typeof input.command === 'string') {
+      return bashCommandTouchesSensitivePath(input.command);
+    }
+    if (toolName === 'file_edit' || toolName === 'file_write') {
+      const pathArg = input.file_path || '';
+      return typeof pathArg === 'string' && pathArg !== '' && pathTouchesSensitiveSafetyPath(pathArg);
     }
     return false;
+  }
+
+  /**
+   * Does this bash command WRITE (redirect / tee / cp / mv / …) into a sensitive config
+   * location ({@link SENSITIVE_SAFETY_PATHS}: `.git/hooks`, `~/.bashrc`, `.vscode/`, …)?
+   * The executor's "safe command" fast-path must not skip {@link check} for such a
+   * command — `echo x >> ~/.bashrc` classifies as safe (output redirection) yet
+   * is a self-reconfig / hook-execution vector that every mode's sensitive-path tier
+   * is meant to confirm.
+   */
+  bashWritesSensitiveConfigPath(command: string): boolean {
+    if (typeof command !== 'string') return false;
+    return collectWriteTargets(command).some(t => pathTouchesSensitiveSafetyPath(t));
+  }
+
+  /**
+   * In screened-autonomy `auto` mode: does an explicit user ALLOW rule clear the
+   * CONFIG-tier prompt for this call? Only for a bash command that merely READS such a
+   * path — a write/redirect into a sensitive config path (self-reconfig vector) and
+   * every file_edit/file_write still prompt, as does the credential/system tier.
+   * Deny and ask rules are checked by the caller first and always win.
+   */
+  private allowRuleClearsConfigPathPrompt(toolName: string, input: Record<string, unknown>): boolean {
+    if (toolName !== 'bash' || typeof input.command !== 'string') return false;
+    if (this.matchedAllowRule(toolName, input) === undefined) return false;
+    return !this.bashWritesSensitiveConfigPath(input.command);
+  }
+
+  /**
+   * Does an explicit user allow rule cover this exact call (and no deny/ask rule
+   * does)? Used by the executor's workspace-boundary guard so a standing grant such
+   * as `bash(*)` / `file_read(*)` is honored for out-of-workspace reads instead of
+   * prompting a second time for a call the user already approved wholesale.
+   */
+  hasExplicitAllowRuleFor(toolName: string, input: Record<string, unknown>): boolean {
+    if (this.anyDenyMatches(toolName, input) || this.anyAskMatches(toolName, input)) return false;
+    return this.matchedAllowRule(toolName, input) !== undefined;
   }
 
   /**
@@ -1027,7 +1082,9 @@ export class PermissionManager {
     if (this.mode === 'auto') {
       if (this.anyDenyMatches(toolName, input, /* skipParamPattern */ true)) return 'deny';
       if (this.anyAskMatches(toolName, input)) return 'ask';
-      if (this.sensitivePathRequiresPrompt(toolName, input)) return 'ask';
+      if (this.credentialOrSystemPathRequiresPrompt(toolName, input)) return 'ask';
+      if (this.sensitiveConfigPathTouched(toolName, input) &&
+          !this.allowRuleClearsConfigPathPrompt(toolName, input)) return 'ask';
       // Static screen first; only when IT allows does the injected classifier get a
       // chance to tighten the verdict (a screen-blocked call is already `deny`/`ask`).
       const screened = screenAutoModeToolCall(toolName, input).decision;
