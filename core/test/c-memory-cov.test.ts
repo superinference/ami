@@ -225,8 +225,10 @@ describe('memory getMemoryContext sparse entries', () => {
     // from loadMemoriesWithMeta, so stub that method.
     mm.loadMemoriesWithMeta = () => ({ entries: [sparse], totalFound: 1 });
     const ctx = mm.getMemoryContext();
-    assert.ok(ctx.includes('Untitled'));
-    assert.ok(ctx.includes('remember this detail'));
+    // A topic file missing from MEMORY.md is listed by file stem (no name), and
+    // its body is not inlined: bodies reach the model through per-turn recall.
+    assert.ok(ctx.includes('- [mem](../../../virtual/mem.md)') || ctx.includes('[mem]('), ctx);
+    assert.ok(!ctx.includes('remember this detail'));
     // No drift warning because the (undefined ?? 0) age is not > 1.
     assert.ok(!ctx.includes('Memory Drift Warning'));
   });

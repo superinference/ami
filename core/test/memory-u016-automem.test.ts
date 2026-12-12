@@ -84,19 +84,19 @@ describe('isAutoMemoryEnabled — priority chain', () => {
 // ---------------------------------------------------------------------------
 
 describe('getMemoryContext — auto-memory gate', () => {
-  it('includes stored memories + guidance when enabled (default)', () => {
+  it('includes the memory section and its index when enabled (default)', () => {
     writeMemoryFile('alpha', 'alpha body content');
     const ctx = new MemoryManager(cwdDir).getMemoryContext();
-    assert.match(ctx, /## Stored Memories/);
-    assert.match(ctx, /## Memory Guidelines/);
+    assert.match(ctx, /## Auto Memory/);
+    assert.match(ctx, /- \[alpha\]/);
   });
 
   it('suppresses all memory sections when AMI_DISABLE_AUTO_MEMORY is truthy', () => {
     writeMemoryFile('alpha', 'alpha body content');
     process.env.AMI_DISABLE_AUTO_MEMORY = '1';
     const ctx = new MemoryManager(cwdDir).getMemoryContext();
-    assert.doesNotMatch(ctx, /## Stored Memories/);
-    assert.doesNotMatch(ctx, /## Memory Guidelines/);
+    assert.doesNotMatch(ctx, /## Auto Memory/);
+    assert.doesNotMatch(ctx, /MEMORY\.md/);
     assert.doesNotMatch(ctx, /alpha body content/);
   });
 
@@ -108,13 +108,13 @@ describe('getMemoryContext — auto-memory gate', () => {
     assert.match(ctx, /## Project Instructions/);
     assert.match(ctx, /Always run tests\./);
     // but the memory system is gone
-    assert.doesNotMatch(ctx, /## Stored Memories/);
+    assert.doesNotMatch(ctx, /## Auto Memory/);
   });
 
   it('the opts.autoMemoryEnabled setting gates even when the env var is unset', () => {
     writeMemoryFile('alpha', 'alpha body content');
     const ctx = new MemoryManager(cwdDir).getMemoryContext({ autoMemoryEnabled: false });
-    assert.doesNotMatch(ctx, /## Stored Memories/);
+    assert.doesNotMatch(ctx, /## Auto Memory/);
   });
 });
 

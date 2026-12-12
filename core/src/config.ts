@@ -1837,6 +1837,20 @@ export function resolveConfiguredMemoryExcludes(cwd: string): string[] {
  * {@link resolveConfiguredMemoryExcludes}. Parity: the reference gating team memory behind
  * an enable flag before reading the shared store.
  */
+/**
+ * The nearest persisted `autoMemoryEnabled` setting for `cwd` (project, then local,
+ * then global — the order `/auto-memory` reports), or `undefined` when none is set.
+ * The memory prompt section uses it so `/auto-memory off` removes memory from the
+ * system prompt, not only the background extraction.
+ */
+export function resolveAutoMemorySetting(cwd: string): boolean | undefined {
+  for (const cfg of [loadProjectConfig(cwd), loadLocalConfig(cwd), loadGlobalConfig()]) {
+    const v = (cfg as { autoMemoryEnabled?: unknown } | null | undefined)?.autoMemoryEnabled;
+    if (typeof v === 'boolean') return v;
+  }
+  return undefined;
+}
+
 export function resolveTeamMemoryLoadingEnabled(cwd: string): boolean {
   // A broken/untrusted managed policy fails closed ({@link ManagedConfigError}); a
   // team-memory gate lookup must never abort memory loading over it — treat it as absent.

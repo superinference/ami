@@ -514,7 +514,9 @@ describe('MemoryManager — getMemoryContext formatting', () => {
 
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    assert.ok(context.includes('> My description'));
+    // Unindexed topic file: listed with its description, body left to recall.
+    assert.ok(context.includes('- [with_desc](with_desc.md) — My description'));
+    assert.ok(!context.includes('Content here.'));
   });
 
   it('handles memory without description', () => {
@@ -527,8 +529,8 @@ describe('MemoryManager — getMemoryContext formatting', () => {
 
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    assert.ok(context.includes('no_desc'));
-    assert.ok(context.includes('Just content.'));
+    assert.ok(context.includes('- [no_desc](no_desc.md)\n') || context.endsWith('- [no_desc](no_desc.md)'));
+    assert.ok(!context.includes('Just content.'));
   });
 
   it('handles memory without name (uses filename)', () => {
@@ -683,37 +685,21 @@ describe('MemoryManager — readMemory + Stored Memories index mode', () => {
     assert.equal(mgr.readMemory('nonexistent'), null);
   });
 
-  it('getMemoryContext inlines small memory sets in full (default and under budget)', () => {
+  it('getMemoryContext shows MEMORY.md, never the memory bodies', () => {
     const mgr = new MemoryManager(tmpDir);
-    mgr.saveMemory('m1', 'short body one', 'd1', 'project');
-    // No opts → full dump.
-    assert.ok(mgr.getMemoryContext().includes('## Stored Memories\n'));
-    assert.ok(mgr.getMemoryContext().includes('short body one'));
-    // Under budget → still full.
-    const ctx = mgr.getMemoryContext({ storedInlineBudget: 10_000 });
-    assert.ok(ctx.includes('## Stored Memories\n'));
-    assert.ok(ctx.includes('short body one'));
-    assert.ok(!ctx.includes('(index —'));
+    mgr.saveMemory('m1', 'short body one', 'd1', 'project', 'private', { addToIndex: true });
+    const ctx = mgr.getMemoryContext();
+    assert.ok(ctx.includes('### MEMORY.md\n\n- [m1](m1.md) — d1'), ctx.slice(ctx.indexOf('### MEMORY.md')));
+    assert.ok(!ctx.includes('short body one'));
+    assert.ok(!ctx.includes('Topic files not yet listed'));
   });
 
-  it('getMemoryContext switches to an index when bodies exceed the inline budget', () => {
+  it('getMemoryContext lists topic files that MEMORY.md does not point to', () => {
     const mgr = new MemoryManager(tmpDir);
     mgr.saveMemory('big-one', 'X'.repeat(400), 'first big memory', 'project');
-    mgr.saveMemory('big-two', 'Y'.repeat(400), 'second big memory', 'project');
-    const ctx = mgr.getMemoryContext({ storedInlineBudget: 200 });
-    assert.ok(ctx.includes('## Stored Memories (index — call read_memory'));
-    // Index carries names + descriptions + sizes, NOT the full bodies.
-    assert.ok(ctx.includes('big-one'));
-    assert.ok(ctx.includes('first big memory'));
-    assert.ok(ctx.includes('(400 chars'));
+    const ctx = mgr.getMemoryContext();
+    assert.ok(!ctx.includes('is currently empty'));
+    assert.ok(ctx.includes('### MEMORY.md\n\nTopic files not yet listed in MEMORY.md (add a line for each):\n- [big-one](big-one.md) — first big memory'));
     assert.ok(!ctx.includes('X'.repeat(400)));
-    assert.ok(!ctx.includes('Y'.repeat(400)));
-  });
-
-  it('a zero budget forces index mode even for tiny memories', () => {
-    const mgr = new MemoryManager(tmpDir);
-    mgr.saveMemory('tiny', 'hi', 'tiny note', 'project');
-    const ctx = mgr.getMemoryContext({ storedInlineBudget: 0 });
-    assert.ok(ctx.includes('## Stored Memories (index'));
   });
 });

@@ -112,18 +112,22 @@ describe('getMemoryContext — empty-memory affordance', () => {
     assert.doesNotMatch(ctx, /## Stored Memories/);
   });
 
-  it('preserves the empty-string contract when there is no content at all', () => {
+  it('describes the empty memory system even with no other content', () => {
     // No instruction files, no memories, HOME isolated so no user-global file.
     const ctx = new MemoryManager(cwdDir).getMemoryContext();
-    assert.equal(ctx, '');
+    assert.match(ctx, /^## Auto Memory/);
+    assert.match(ctx, /Your MEMORY\.md is currently empty/);
   });
 
   it('does NOT show the empty affordance once memories exist', () => {
     fs.writeFileSync(path.join(cwdDir, 'AGENTS.md'), '# Rules', 'utf-8');
     writeMemoryFile('alpha', 'alpha body content');
+    fs.writeFileSync(path.join(memDir, 'MEMORY.md'), '- [Alpha](alpha.md) — alpha desc\n', 'utf-8');
     const ctx = new MemoryManager(cwdDir).getMemoryContext();
     assert.doesNotMatch(ctx, /is currently empty/);
-    assert.match(ctx, /## Stored Memories/);
+    assert.match(ctx, /### MEMORY\.md\n\n- \[Alpha\]\(alpha\.md\) — alpha desc/);
+    assert.doesNotMatch(ctx, /Topic files not yet listed/);
+    assert.doesNotMatch(ctx, /alpha body content/);
   });
 });
 

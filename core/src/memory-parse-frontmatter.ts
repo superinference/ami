@@ -164,7 +164,7 @@ export function buildFrontmatter(
   memoryType: MemoryType,
 ): string {
   const modified = new Date().toISOString();
-  return `---\nname: ${sanitizeFrontmatterValue(name)}\ndescription: ${sanitizeFrontmatterValue(description)}\ntype: ${memoryType}\nmodified: ${modified}\n---\n`;
+  return `---\nname: ${sanitizeFrontmatterValue(name)}\ndescription: ${sanitizeFrontmatterValue(description)}\nmetadata:\n  type: ${memoryType}\n  modified: ${modified}\n---\n`;
 }
 
 /**

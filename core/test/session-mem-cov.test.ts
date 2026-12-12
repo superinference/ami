@@ -670,8 +670,8 @@ describe('MemoryManager — memory loading + context', () => {
     const ctx = new MemoryManager(cwd).getMemoryContext();
     assert.ok(ctx.includes('## Project Instructions'));
     assert.ok(ctx.includes('project-rule-xyz'));
-    assert.ok(ctx.includes('## Stored Memories'));
-    assert.ok(ctx.includes('[Note: This memory is'));
+    assert.ok(ctx.includes('## Auto Memory'));
+    assert.ok(!ctx.includes('three day old fact'));
     assert.ok(ctx.includes('Memory Drift Warning'));
   });
 
@@ -679,7 +679,7 @@ describe('MemoryManager — memory loading + context', () => {
     const cwd = mkTmp();
     writeMemory(cwd, 'freshonly', 'brand new fact', 0);
     const ctx = new MemoryManager(cwd).getMemoryContext();
-    assert.ok(ctx.includes('brand new fact'));
+    assert.ok(ctx.includes('## Auto Memory'));
     assert.ok(!ctx.includes('Memory Drift Warning'));
   });
 
@@ -689,8 +689,8 @@ describe('MemoryManager — memory loading + context', () => {
     fs.mkdirSync(teamDir, { recursive: true });
     fs.writeFileSync(path.join(teamDir, 't.md'), '---\nname: t\n---\n\nshared-team-fact');
     const ctx = new MemoryManager(cwd).getMemoryContext();
-    assert.ok(ctx.includes('## Team Memories'));
-    assert.ok(ctx.includes('shared-team-fact'));
+    assert.ok(ctx.includes(`### Team MEMORY.md (\`${teamDir}\`)`));
+    assert.ok(!ctx.includes('shared-team-fact'));
   });
 
   it('loadTeamMemories returns [] when a team entry is unreadable', () => {

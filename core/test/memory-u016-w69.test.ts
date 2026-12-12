@@ -96,16 +96,17 @@ describe('U016-w69 — team-memory aggregate count cap', () => {
   });
 });
 
-// ── ISO mtime in the stored-memory index manifest ────────────────────────────
-describe('U016-w69 — ISO mtime in index manifest', () => {
-  it('renders an exact ISO-8601 timestamp alongside the freshness bucket', () => {
+// ── Unindexed topic files stay visible in the prompt ─────────────────────────
+describe('U016-w69 — topic files missing from MEMORY.md', () => {
+  it('lists every unindexed topic file by name, without its body', () => {
     fs.writeFileSync(path.join(cwdDir, 'AGENTS.md'), '# Rules\nBe precise.', 'utf-8');
     writePrivateMemory('alpha', 'x'.repeat(50));
     writePrivateMemory('beta', 'y'.repeat(50));
-    // storedInlineBudget 0 forces the compact INDEX rendering path.
-    const ctx = new MemoryManager(cwdDir).getMemoryContext({ storedInlineBudget: 0 });
-    assert.match(ctx, /Stored Memories \(index/, 'index path must be selected');
-    assert.match(ctx, /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/, 'an ISO-8601 timestamp must appear in the manifest');
+    const ctx = new MemoryManager(cwdDir).getMemoryContext();
+    assert.match(ctx, /Topic files not yet listed in MEMORY\.md/);
+    assert.match(ctx, /- \[alpha\]/);
+    assert.match(ctx, /- \[beta\]/);
+    assert.doesNotMatch(ctx, /x{50}|y{50}/);
   });
 });
 

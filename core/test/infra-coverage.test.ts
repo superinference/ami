@@ -955,8 +955,9 @@ describe('MemoryManager — getMemoryContext with team memories (lines 504-528)'
 
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    assert.ok(context.includes('Team Memories'));
-    assert.ok(context.includes('Always run tests before merging'));
+    // The team store is shown as its index (empty here), never as dumped bodies.
+    assert.ok(context.includes(`### Team MEMORY.md (\`${teamDir}\`)`));
+    assert.ok(!context.includes('Always run tests before merging'));
   });
 
   it('includes memory guidelines when memories exist (lines 509-525)', () => {
@@ -966,26 +967,30 @@ describe('MemoryManager — getMemoryContext with team memories (lines 504-528)'
 
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    assert.ok(context.includes('Memory Guidelines'));
+    assert.ok(context.includes('## Auto Memory'));
     assert.ok(context.includes('When to save memories'));
     assert.ok(context.includes('Memory freshness'));
     assert.ok(context.includes('Memory types'));
   });
 
-  it('includes memory guidelines when only team memories exist', () => {
+  it('includes the memory guidance when only team memories exist', () => {
     const teamDir = path.join(projectStateDir(tmpDir, 'memory'), 'team');
     fs.mkdirSync(teamDir, { recursive: true });
     fs.writeFileSync(path.join(teamDir, 'convention.md'), 'Use snake_case for Python.');
 
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    assert.ok(context.includes('Memory Guidelines'));
+    assert.ok(context.includes('## Auto Memory'));
   });
 
-  it('returns empty string when no instructions or memories', () => {
+  it('describes the memory system even with no instructions and no memories', () => {
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    assert.equal(context, '');
+    assert.ok(context.startsWith('## Auto Memory'), context.slice(0, 80));
+    assert.ok(context.includes(`persistent, file-based memory system at \`${mgr.getMemoryDir()}\``));
+    assert.ok(context.includes('Your MEMORY.md is currently empty.'));
+    // "already exists" must be true: the prompt builder creates the directory.
+    assert.ok(fs.statSync(mgr.getMemoryDir()).isDirectory());
   });
 });
 
@@ -1005,7 +1010,7 @@ describe('MemoryManager — getMemoryContext age tags (lines 488-494)', () => {
 
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    assert.ok(context.includes('Verify against current state'), 'Should add age verification note');
+    assert.ok(context.includes('### Memory Drift Warning'), 'Should add the drift warning for an aged memory');
   });
 
   it('does not add age note for fresh memories', () => {
@@ -1015,10 +1020,10 @@ describe('MemoryManager — getMemoryContext age tags (lines 488-494)', () => {
 
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
-    // Fresh memory (today) should not have the verification note in the body
-    const lines = context.split('\n');
-    const memBodyLine = lines.find(l => l.includes('Fresh data'));
-    assert.ok(memBodyLine, 'Should include the memory content');
+    // A fresh memory gets no drift warning, and its body is not inlined.
+    assert.ok(!context.includes('Memory Drift Warning'));
+    assert.ok(!context.includes('Fresh data'));
+    assert.ok(context.includes('- [fresh](fresh.md)'));
   });
 });
 

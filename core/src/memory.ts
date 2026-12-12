@@ -15,7 +15,7 @@ import {
   type RelativeTimeOptions,
 } from './utils/format';
 import { scanForSecrets } from './tools/tool-utils';
-import { resolveConfiguredMemoryExcludes, resolveTeamMemoryLoadingEnabled } from './config';
+import { resolveAutoMemorySetting, resolveConfiguredMemoryExcludes, resolveTeamMemoryLoadingEnabled } from './config';
 import { sequential } from './utils/sequential';
 import { groupBy } from './utils/group-by';
 import {
@@ -27,12 +27,12 @@ import {
   type MemoryDirs,
   type MemoryAccessEntry,
 } from './memory-file-detection';
-import { FRONTMATTER_MAX_LINES, INSTRUCTION_FILES, LOCAL_VARIANTS, MAX_ENTRYPOINT_LINES, MAX_INSTRUCTION_FILE_SIZE, MAX_MEMORY_CHARACTER_COUNT, MAX_MEMORY_FILES, MAX_PARENT_SCAN_DEPTH, MEMORY_INDEX_FILENAME, MEMORY_SOURCE_LEVELS, MEMORY_TYPES, PROVENANCE_LOCAL, PROVENANCE_PROJECT, PROVENANCE_USER_GLOBAL, redactLogPath, resolveExternalMemoryImportConsent, resolveMemoryDirOverride, resolveMemoryExcludes, resolveMemoryExtraGuidelines, sanitizeMemoryContent } from './memory-memory-diagnostic';
+import { FRONTMATTER_MAX_LINES, INSTRUCTION_FILES, LOCAL_VARIANTS, MAX_ENTRYPOINT_BYTES, MAX_ENTRYPOINT_LINES, MAX_INSTRUCTION_FILE_SIZE, MAX_MEMORY_CHARACTER_COUNT, MAX_MEMORY_FILES, MAX_PARENT_SCAN_DEPTH, MEMORY_DIR_OVERRIDE_ENV, MEMORY_INDEX_FILENAME, MEMORY_SOURCE_LEVELS, MEMORY_TYPES, PROVENANCE_LOCAL, PROVENANCE_PROJECT, PROVENANCE_USER_GLOBAL, redactLogPath, resolveExternalMemoryImportConsent, resolveMemoryDirOverride, resolveMemoryExcludes, resolveMemoryExtraGuidelines, sanitizeMemoryContent } from './memory-memory-diagnostic';
 import type { InstructionSource, LargeMemoryFile, MemoryDiagnostic, MemoryEntry, MemoryHeader, MemoryLoadSummary, MemoryPathScope, MemoryRelevanceConfig, MemoryScope, MemorySourceLevel, MemoryType } from './memory-memory-diagnostic';
-import { MEMORY_DIR_MODE, MEMORY_FILE_MODE, additionalInstructionDirsEnabled, bestEffortChmod, bestEffortChmodAsync, createFileIfAbsent, detectNestedWorktree, ensureMemoryDirMode, isAutoMemoryEnabled, isExpectedMissing, isGitRoot, isMemorySourceEnabled, isTeamMemoryEnabled, logUnexpectedReadError, realpathDeepest, realpathWithin, resolveMemoryRelevanceConfig, truncateEntrypointContent } from './memory-truncate-entrypoint-content';
+import { DISABLE_AUTO_MEMORY_ENV, MEMORY_DIR_MODE, MEMORY_FILE_MODE, additionalInstructionDirsEnabled, bestEffortChmod, bestEffortChmodAsync, createFileIfAbsent, detectNestedWorktree, ensureMemoryDirMode, isAutoMemoryEnabled, isExpectedMissing, isGitRoot, isMemorySourceEnabled, isTeamMemoryEnabled, logUnexpectedReadError, realpathDeepest, realpathWithin, resolveMemoryRelevanceConfig, truncateEntrypointContent } from './memory-truncate-entrypoint-content';
 import { AT_IMPORT_PATTERN, STALE_MEMORY_DAYS, formatImportTree, isInstructionExcluded, matchesPaths, memoryAgeDays, memoryFreshness, normalizeFrontmatterPaths, parseFrontmatterList, prosePlainLines, sanitizeContent } from './memory-strip-surrounding-quotes';
 import type { MemoryImportNode } from './memory-strip-surrounding-quotes';
-import { MAX_TEAM_MEMORY_FILES, buildFrontmatter, buildMemoryHeader, computeIndexAppend, isMemoryHeaderFile, memoryFileSlug, parseFrontmatter, parseMemoryType, resolveNonClobberingPath } from './memory-parse-frontmatter';
+import { MAX_TEAM_MEMORY_FILES, buildFrontmatter, buildMemoryHeader, computeIndexAppend, indexEntryTarget, isMemoryHeaderFile, memoryFileSlug, parseFrontmatter, parseMemoryType, resolveNonClobberingPath } from './memory-parse-frontmatter';
 import { isTextImportPath } from './memory-is-text-import-path';
 import { readFileHeadBounded, readFileHeadBoundedAsync, MAX_MEMORY_FILE_BYTES } from './memory-read-file-head-bounded';
 import { BEFORE_RECOMMENDING_GUIDANCE, MEMORY_FRONTMATTER_EXAMPLE, MEMORY_SCOPE_GUIDANCE, MEMORY_TYPES_GUIDANCE, PERSISTENCE_GUIDANCE, TWO_STEP_SAVE_GUIDANCE, WHAT_NOT_TO_SAVE_GUIDANCE, WHEN_TO_ACCESS_GUIDANCE } from './memory-taxonomy-guidance';
@@ -59,6 +59,47 @@ export { isTextImportPath } from './memory-is-text-import-path';
 // superinference memory-gate dates its last-consolidation line the same way.
 export { formatRelativeTime, formatRelativeTimeAgo };
 export type { RelativeTimeStyle, RelativeTimeOptions };
+
+/**
+ * A static description of the auto-memory system, for `--introspect` and the docs
+ * generated from it: where memory lives, what the prompt loads, the caps, and the
+ * switches. Paths are templates so the manifest is the same on every machine.
+ */
+export function describeAutoMemorySystem(): {
+  dir: string;
+  teamDir: string;
+  dirOverrideEnv: string;
+  indexFile: string;
+  indexMaxLines: number;
+  indexMaxBytes: number;
+  maxTopicFiles: number;
+  promptLoads: string;
+  frontmatter: string[];
+  types: string[];
+  scopes: string[];
+  tools: string[];
+  disableEnv: string;
+  setting: string;
+  toggleCommand: string;
+} {
+  return {
+    dir: '<configDir>/projects/<project-slug>/memory',
+    teamDir: '<configDir>/projects/<project-slug>/memory/team',
+    dirOverrideEnv: MEMORY_DIR_OVERRIDE_ENV,
+    indexFile: MEMORY_INDEX_FILENAME,
+    indexMaxLines: MAX_ENTRYPOINT_LINES,
+    indexMaxBytes: MAX_ENTRYPOINT_BYTES,
+    maxTopicFiles: MAX_MEMORY_FILES,
+    promptLoads: 'the memory directory, the save guidance and the MEMORY.md index (bodies are recalled per turn)',
+    frontmatter: ['name', 'description', 'metadata.type'],
+    types: [...MEMORY_TYPES],
+    scopes: ['private', 'team'],
+    tools: ['write_memory', 'read_memory', 'forget_memory'],
+    disableEnv: DISABLE_AUTO_MEMORY_ENV,
+    setting: 'autoMemoryEnabled',
+    toggleCommand: '/auto-memory',
+  };
+}
 
 export class MemoryManager {
   private cwd: string;
@@ -997,7 +1038,7 @@ export class MemoryManager {
     ].join('\n');
   }
 
-  getMemoryContext(opts?: { storedInlineBudget?: number; autoMemoryEnabled?: boolean }): string {
+  getMemoryContext(opts?: { autoMemoryEnabled?: boolean }): string {
     const sections: string[] = [];
 
     const userGlobal = this.loadUserGlobalInstructions();
@@ -1015,119 +1056,64 @@ export class MemoryManager {
     // the prompt entirely — no stored/team memories, no health warning, no memory
     // guidance. Project/user INSTRUCTION files above are NOT auto-memory and still
     // load. Mirrors the reference's isAutoMemoryEnabled dropping the memory section.
-    if (!isAutoMemoryEnabled(process.env, opts?.autoMemoryEnabled)) {
+    if (!this.autoMemoryOn(opts?.autoMemoryEnabled)) {
       return sections.join('\n\n');
     }
 
-    // Whether any instruction content precedes the memory system. Used to decide
-    // whether to surface the empty-memory affordance (below): a project that has
-    // instructions but no memories yet should still learn that a persistent
-    // memory system exists, while a completely blank context stays empty so
-    // getMemoryContext's "no content ⇒ empty string" contract is preserved.
-    const hasInstructionContent = sections.length > 0;
+    // The memory system is ALWAYS described when auto-memory is on — even with an
+    // empty store — so the model knows where memory lives and how to save the first
+    // entry (an empty store that gave no signal could never be bootstrapped). Like the
+    // reference's buildMemoryPrompt: the directory, the guidance, then the MEMORY.md
+    // INDEX. Memory BODIES are not dumped into the prompt; the engine recalls the
+    // relevant ones each turn (`[Relevant memories]`), and read_memory opens any entry.
+    sections.push(this.buildAutoMemorySection());
+    return sections.join('\n\n');
+  }
 
+  /**
+   * The auto-memory section of the system prompt: where memory lives (the directory
+   * is created here so "already exists" is true), how and when to save, the always-
+   * loaded MEMORY.md index (capped by {@link truncateEntrypointContent}), topic files
+   * the index does not mention yet, the team index, and health warnings.
+   */
+  /**
+   * Whether auto-memory is on: the `AMI_DISABLE_AUTO_MEMORY` env var, then an
+   * explicit caller value, then the persisted `autoMemoryEnabled` setting, else on.
+   */
+  autoMemoryOn(explicit?: boolean): boolean {
+    return isAutoMemoryEnabled(process.env, explicit ?? resolveAutoMemorySetting(this.cwd));
+  }
+
+  /** The auto-memory prompt section, or '' when auto-memory is off. */
+  getAutoMemoryPromptSection(): string {
+    return this.autoMemoryOn() ? this.buildAutoMemorySection() : '';
+  }
+
+  buildAutoMemorySection(): string {
+    const memDir = this.getMemoryDir();
+    try {
+      fs.mkdirSync(memDir, { recursive: true });
+    } catch (err) {
+      logUnexpectedReadError(err, memDir);
+    }
     const { entries: memories, totalFound: totalMemoryFiles } = this.loadMemoriesWithMeta();
-    if (memories.length > 0) {
-      // When the combined stored-memory bodies exceed the caller's inline budget,
-      // emit a compact INDEX (name + description + size) instead of every body;
-      // the read_memory tool expands any entry on demand. Small memory sets stay
-      // fully inline (no tool round-trip needed). No budget → always full.
-      const totalBody = memories.reduce((n, m) => n + m.content.length, 0);
-      const useIndex = typeof opts?.storedInlineBudget === 'number'
-        && opts.storedInlineBudget >= 0
-        && totalBody > opts.storedInlineBudget;
+    const parts: string[] = [];
 
-      if (useIndex) {
-        const indexLines = memories.map(m => {
-          const typeTag = m.memoryType ? `[${m.memoryType}] ` : '';
-          const ageTag = m.freshness ? `, ${m.freshness}` : '';
-          const desc = m.description ? ` — ${m.description}` : '';
-          // Exact ISO-8601 mtime alongside the coarse freshness bucket (parity:
-          // the reference's formatMemoryManifest, memdir/memoryScan.ts) — gives the
-          // recall selector a precise, sortable time anchor so two memories in the
-          // same freshness bucket ("3 days ago") are still distinguishable by recency.
-          const isoTag = typeof m.mtimeMs === 'number' ? `, ${new Date(m.mtimeMs).toISOString()}` : '';
-          return `- ${typeTag}${m.name || 'Untitled'}${desc} (${m.content.length} chars${ageTag}${isoTag})`;
-        });
-        sections.push(`## Stored Memories (index — call read_memory with a name for the full body)\n\n${indexLines.join('\n')}`);
-      } else {
-        const memoryLines = memories.map(m => {
-          const typeTag = m.memoryType ? `[${m.memoryType}] ` : '';
-          const ageTag = m.freshness ? ` (${m.freshness})` : '';
-          const header = `### ${typeTag}${m.name || 'Untitled'}${ageTag}`;
-          const desc = m.description ? `> ${m.description}` : '';
-          let body = sanitizeMemoryContent(m.content);
-          if ((m.ageDays ?? 0) > 1) {
-            body = `[Note: This memory is ${m.freshness} old. Verify against current state before acting.]\n${body}`;
-          }
-          const parts = [header];
-          if (desc) parts.push(desc);
-          parts.push('', body);
-          return parts.join('\n');
-        });
+    const extra = resolveMemoryExtraGuidelines();
+    const extraGuidelinesBlock = extra ? `\n\n### Additional memory guidelines\n${extra}` : '';
+    const hasOldMemories = memories.some(m => (m.ageDays ?? 0) > 1);
+    const driftCaveat = hasOldMemories
+      ? `\n\n### Memory Drift Warning\nMemories may be stale. Always verify against current file contents, git log, and observed behavior before acting on recalled information.`
+      : '';
 
-        sections.push(`## Stored Memories\n\n${memoryLines.join('\n\n')}`);
-      }
-    }
+    parts.push(`## Auto Memory
 
-    const teamMemories = this.loadTeamMemories().map(sanitizeMemoryContent);
-    if (teamMemories.length > 0) {
-      sections.push(`## Team Memories\n\n${teamMemories.join('\n\n')}`);
-    }
+You have a persistent, file-based memory system at \`${memDir}\`. This directory already exists — save memories with the write_memory tool (or write files there directly; do not create the directory or check for its existence).
 
-    // Empty-memory affordance (parity with the reference's buildMemoryPrompt
-    // `## MEMORY.md … currently empty` branch): when the project already has
-    // instruction context but no stored/team memories yet, tell the model the
-    // persistent memory system exists and is simply empty, so it knows it can
-    // write to it — rather than giving zero signal on a fresh memory store. A
-    // fully-blank context (no instructions either) stays empty to preserve the
-    // "no content ⇒ empty string" contract.
-    if (hasInstructionContent && memories.length === 0 && teamMemories.length === 0) {
-      sections.push(
-        `## ${MEMORY_INDEX_FILENAME}\n\n` +
-        `Your ${MEMORY_INDEX_FILENAME} is currently empty. When you save new memories, they will appear here.`,
-      );
-    }
+You should build up this memory system over time so that future conversations can have a complete picture of who the user is, how they'd like to collaborate with you, what behaviors to avoid or repeat, and the context behind the work the user gives you.
 
-    // Index-clipped diagnostic: when more memory topic files exist than the
-    // per-turn cap, only the newest MAX_MEMORY_FILES are loaded and the rest are
-    // dropped from context. Surface this (never silently) so the model knows its
-    // index outgrew the budget and can consolidate — mirrors the reference's
-    // visible entrypoint truncation warning (truncateEntrypointContent).
-    if (totalMemoryFiles > memories.length) {
-      sections.push(
-        `## Memory Health Warning\n` +
-        `Only the ${MAX_MEMORY_FILES} most recent memories are loaded (${totalMemoryFiles} topic files exist); ` +
-        `the oldest ${totalMemoryFiles - memories.length} are NOT in context. ` +
-        `Consolidate or remove stale topic files (use /memory to edit) to keep the index within the limit.`,
-      );
-    }
+If the user explicitly asks you to remember something, save it immediately as whichever type fits best. If they ask you to forget something, find and remove the relevant entry with forget_memory.
 
-    // Oversized-memory-file diagnostic: flag (never silently clip) any stored
-    // memory file over the recommended cap so the user can split/trim it.
-    const large = this.getLargeMemoryFiles();
-    if (large.length > 0) {
-      const lines = large.map(f => `- ${path.basename(f.path)} — ${f.chars} chars`);
-      sections.push(
-        `## Memory Health Warning\n` +
-        `The following memory file(s) exceed the recommended ${MAX_MEMORY_CHARACTER_COUNT}-character limit ` +
-        `and may degrade performance or crowd out context. Consider splitting or trimming them (use /memory to edit):\n` +
-        `${lines.join('\n')}`,
-      );
-    }
-
-    if (memories.length > 0 || teamMemories.length > 0) {
-      // Host/SDK-injected extra memory guidelines (AMI_MEMORY_EXTRA_GUIDELINES),
-      // appended to the guidance block so an organization can add memory rules
-      // without patching the prompt builder.
-      const extra = resolveMemoryExtraGuidelines();
-      const extraGuidelinesBlock = extra ? `\n\n### Additional memory guidelines\n${extra}` : '';
-      const hasOldMemories = memories.some(m => (m.ageDays ?? 0) > 1);
-      const driftCaveat = hasOldMemories
-        ? `\n\n## Memory Drift Warning\nMemories may be stale. Always verify against current file contents, git log, and observed behavior before acting on recalled information.`
-        : '';
-
-      const memoryGuidance = `## Memory Guidelines
 ### When to save memories
 - User preferences, corrections, project conventions
 - NOT: code patterns derivable from files, git history, debugging recipes, ephemeral task state
@@ -1146,6 +1132,9 @@ ${MEMORY_SCOPE_GUIDANCE}
 
 ${WHEN_TO_ACCESS_GUIDANCE}
 
+### How memories reach you
+\`MEMORY.md\` (below) is loaded into every conversation. Memory bodies are not: the ones relevant to the current message arrive as a \`[Relevant memories]\` reminder, and read_memory opens any entry by name.
+
 ${this.buildSearchingPastContextSection()}
 
 ${BEFORE_RECOMMENDING_GUIDANCE}
@@ -1156,11 +1145,74 @@ ${PERSISTENCE_GUIDANCE}
 Lead feedback/project memories with the rule/fact, then a **Why:** line and a **How to apply:** line. Use this frontmatter:
 ${MEMORY_FRONTMATTER_EXAMPLE}
 
-${TWO_STEP_SAVE_GUIDANCE}${driftCaveat}${extraGuidelinesBlock}`;
-      sections.push(memoryGuidance);
+${TWO_STEP_SAVE_GUIDANCE}${driftCaveat}${extraGuidelinesBlock}`);
+
+    parts.push(this.renderIndexSection(memDir, `### ${MEMORY_INDEX_FILENAME}`, memories));
+
+    const teamDir = path.join(memDir, 'team');
+    if (this.teamMemoryLoadingEnabled() && fs.existsSync(teamDir)) {
+      const teamFiles = this.loadTeamMemories();
+      if (teamFiles.length > 0 || fs.existsSync(path.join(teamDir, MEMORY_INDEX_FILENAME))) {
+        parts.push(this.renderIndexSection(teamDir, `### Team ${MEMORY_INDEX_FILENAME} (\`${teamDir}\`)`, null));
+      }
     }
 
-    return sections.join('\n\n');
+    // Index-clipped diagnostic: when more topic files exist than the per-turn cap,
+    // only the newest MAX_MEMORY_FILES are recallable. Surface it (never silently).
+    if (totalMemoryFiles > memories.length) {
+      parts.push(
+        `### Memory Health Warning\n` +
+        `Only the ${MAX_MEMORY_FILES} most recent memories are loaded (${totalMemoryFiles} topic files exist); ` +
+        `the oldest ${totalMemoryFiles - memories.length} are NOT in context. ` +
+        `Consolidate or remove stale topic files (use /memory to edit) to keep the index within the limit.`,
+      );
+    }
+
+    // Oversized-memory-file diagnostic: flag (never silently clip) any stored
+    // memory file over the recommended cap so the user can split/trim it.
+    const large = this.getLargeMemoryFiles();
+    if (large.length > 0) {
+      const lines = large.map(f => `- ${path.basename(f.path)} — ${f.chars} chars`);
+      parts.push(
+        `### Memory Health Warning\n` +
+        `The following memory file(s) exceed the recommended ${MAX_MEMORY_CHARACTER_COUNT}-character limit ` +
+        `and may degrade performance or crowd out context. Consider splitting or trimming them (use /memory to edit):\n` +
+        `${lines.join('\n')}`,
+      );
+    }
+
+    return parts.join('\n\n');
+  }
+
+  /**
+   * Render one MEMORY.md index for the prompt: its content (capped), or the empty
+   * notice, plus any topic file the index does not point to yet, so a memory written
+   * without its index line is still visible. `memories` lists the private topic
+   * files; pass null for the team store (its files are listed by name only).
+   */
+  private renderIndexSection(dir: string, heading: string, memories: MemoryEntry[] | null): string {
+    let raw = '';
+    try {
+      raw = fs.readFileSync(path.join(dir, MEMORY_INDEX_FILENAME), 'utf-8');
+    } catch (err) {
+      logUnexpectedReadError(err, dir);
+    }
+    const body = sanitizeMemoryContent(raw.trim());
+    const out: string[] = [heading, ''];
+    const listed = new Set(
+      body.split('\n').map(l => indexEntryTarget(l)).filter((t): t is string => !!t).map(t => path.normalize(t)),
+    );
+    const unlisted = (memories ?? [])
+      .filter(m => !listed.has(path.normalize(path.relative(dir, m.path))))
+      .map(m => `- [${m.name || path.basename(m.path, '.md')}](${path.relative(dir, m.path)})${m.description ? ` — ${m.description}` : ''}`);
+    if (body) out.push(truncateEntrypointContent(body));
+    else if (unlisted.length === 0) {
+      out.push(`Your ${MEMORY_INDEX_FILENAME} is currently empty. When you save new memories, they will appear here.`);
+    }
+    if (unlisted.length > 0) {
+      out.push(...(body ? [''] : []), `Topic files not yet listed in ${MEMORY_INDEX_FILENAME} (add a line for each):`, ...unlisted);
+    }
+    return out.join('\n');
   }
 
   /**

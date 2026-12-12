@@ -60,9 +60,10 @@ describe('memory headers and listings', () => {
     const dir = mm.getMemoryDir();
     write(path.join(dir, 'typed.md'), '---\nname: Typed\ndescription: has a summary\ntype: feedback\n---\n' + 'a'.repeat(200));
     write(path.join(dir, 'bare.md'), 'b'.repeat(200));
-    const context = mm.getMemoryContext({ storedInlineBudget: 0 });
-    assert.match(context, /\[feedback\] Typed — has a summary \(\d+ chars/);
-    assert.doesNotMatch(context, /b{200}/);
+    const context = mm.getMemoryContext();
+    assert.match(context, /- \[Typed\]\(typed\.md\) — has a summary/);
+    assert.match(context, /- \[bare\]\(bare\.md\)\n|- \[bare\]\(bare\.md\)$/m);
+    assert.doesNotMatch(context, /a{200}|b{200}/);
     assert.equal(mm.readMemory('  tYpEd '), 'a'.repeat(200));
     assert.equal(mm.readMemory('missing'), null);
   });
