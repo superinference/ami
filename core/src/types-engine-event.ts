@@ -268,7 +268,9 @@ export type EngineEvent =
    *  message (vs a prompt a person must answer in place). `outputTail` is the redacted,
    *  length-capped tail of the child's last output. Append-only EngineEvent member. */
   | { type: 'agent_turn_stop'; nodeId: string; depth?: number; reason: AgentTurnStopReason; reportId: string; subject: string; body: string; recommendedNextStep: string; failureCount: number; settled?: 'failed' | 'circuit_broken'; awaitsReply?: boolean; outputTail?: string }
-  | { type: 'done'; totalTurns: number; exitReason: ExitReason };
+  /** `stopReason` is the stop policy's reason (`confidence`, `diminishing_returns`,
+   *  `budget`) when `exitReason` is `superinference_stop`; see isSuccessfulExit. */
+  | { type: 'done'; totalTurns: number; exitReason: ExitReason; stopReason?: string };
 
 /** How a supervised child (sub)agent's turn stopped without a proper completion
  *  (parity: Orca's `WorkerTurnStopReason`): `finished` = ended at rest without sending a

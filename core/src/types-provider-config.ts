@@ -250,6 +250,17 @@ export const EXIT_REASONS = [
 
 export type ExitReason = (typeof EXIT_REASONS)[number];
 
+/**
+ * Whether a run that ended this way succeeded: it completed, or the stop policy
+ * ended it because it is confident the task is done (`superinference_stop` with
+ * stop reason `confidence`). A policy stop for budget or diminishing returns is
+ * not a success. The one rule every consumer of a `done` event uses.
+ */
+export function isSuccessfulExit(done: { exitReason?: string; stopReason?: string }): boolean {
+  if (done.exitReason === 'completed') return true;
+  return done.exitReason === 'superinference_stop' && done.stopReason === 'confidence';
+}
+
 export const ENGINE_EVENT_TYPES = [
   'text_delta', 'thinking_delta', 'tool_call_generating', 'tool_use_start',
   'tool_use_progress', 'tool_use_result', 'turn_complete', 'usage_update',
