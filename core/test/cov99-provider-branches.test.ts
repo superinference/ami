@@ -105,8 +105,9 @@ describe('retry loop', () => {
   it('drains an injected rate limit before calling the real stream', async () => {
     process.env[MOCK_RATE_LIMIT_ENV] = '1:1';
     let realCalls = 0;
+    // The injected Retry-After rounds up to 1s; a cap below it would hand the 429 back.
     const chunks = await collect(streamChatCompletionWithRetry(config(), user, [], new AbortController().signal, {
-      baseDelayMs: 1, maxDelayMs: 2,
+      baseDelayMs: 1, maxDelayMs: 1000,
       streamImpl: async function* () { realCalls++; yield { type: 'text_delta', text: 'ok' } as never; yield { type: 'done' } as never; },
     }));
     assert.equal(realCalls, 1);

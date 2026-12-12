@@ -1215,6 +1215,14 @@ export async function* streamChatCompletionWithRetry(
           let delayMs: number;
           const retryAfterSeconds = chunk.retryAfter;
           const expBackoff = Math.min(baseDelay * Math.pow(2, attempt), maxDelay);
+          if (retryAfterSeconds != null && retryAfterSeconds * 1000 > maxDelay) {
+            // Longer than this loop ever backs off (e.g. a usage limit that resets
+            // tomorrow): hand the error and its Retry-After back to the caller
+            // rather than sleeping through it, so its long-limit policy can act.
+            log('api', `Retry-After ${retryAfterSeconds}s exceeds the ${maxDelay}ms retry cap; not retrying.`);
+            yield withRequestId(chunk);
+            return;
+          }
           if (retryAfterSeconds != null) {
             // Honor Retry-After for ANY retryable status (429/500/503/529/…), not
             // just 429 — an overloaded endpoint that sends Retry-After with a 529
