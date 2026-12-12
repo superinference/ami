@@ -1531,11 +1531,12 @@ describe('PermissionManager — bypassPermissions mode (lines 520-532)', () => {
     assert.equal(await pm.check('web_fetch', { url: 'http://example.com' }), 'allow');
   });
 
-  it('asks for bash commands touching safety paths', async () => {
+  it('asks for bash credential reads and config writes; config reads pass', async () => {
     const pm = new PermissionManager('bypassPermissions');
-    assert.equal(await pm.check('bash', { command: 'cat .git/config' }), 'ask');
-    assert.equal(await pm.check('bash', { command: 'cat .ami/config' }), 'ask');
-    assert.equal(await pm.check('bash', { command: 'cat .bashrc' }), 'ask');
+    assert.equal(await pm.check('bash', { command: 'cat .git/config' }), 'allow');
+    assert.equal(await pm.check('bash', { command: 'cat .ami/config' }), 'allow');
+    assert.equal(await pm.check('bash', { command: 'echo x >> .bashrc' }), 'ask');
+    assert.equal(await pm.check('bash', { command: 'echo x > .git/hooks/pre-commit' }), 'ask');
     assert.equal(await pm.check('bash', { command: 'cat .ssh/id_rsa' }), 'ask');
     assert.equal(await pm.check('bash', { command: 'cat .aws/credentials' }), 'ask');
   });

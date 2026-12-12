@@ -338,6 +338,11 @@ export class PermissionManager {
    *  `...settingsData` preservation spread (permissionsLoader.ts L193-L216/L277-L295). */
   private _extraPersistedKeys: Record<string, unknown> = {};
 
+  /** Sensitive config locations the user allowed to be written for the rest of the
+   *  session ("Allow always" on a config-path prompt). Keys from
+   *  {@link configWriteGrantKey}. In memory only: never persisted. */
+  private sessionConfigWriteGrants = new Set<string>();
+
   // Denial circuit breaker — abort after too many consecutive or total denials
   private consecutiveDenials = 0;
   private totalDenials = 0;
@@ -856,11 +861,11 @@ export class PermissionManager {
   // -------------------------------------------------------------------------
 
   /**
-   * Sensitive-path safety check shared by the blanket-allow modes
-   * (`auto-allow`/yolo and `bypassPermissions`). Returns true when the invocation
-   * touches a credential path, a system directory, or a sensitive config path and
-   * must therefore still prompt rather than be silently auto-allowed. Mirrors
-   * the reference's safetyCheck, which fires in every mode.
+   * Sensitive-path safety check of the host-sandboxed bash auto-allow
+   * (`autoAllowBashIfSandboxed` in ask / acceptEdits). Returns true when the
+   * invocation touches a credential path, a system directory, or a sensitive config
+   * path (read or write), because the host filesystem stays reachable under that
+   * sandbox. The autonomous modes use {@link autonomousSafetyRequiresPrompt}.
    */
   private sensitivePathRequiresPrompt(
     toolName: string,
@@ -920,16 +925,65 @@ export class PermissionManager {
   }
 
   /**
-   * In screened-autonomy `auto` mode: does an explicit user ALLOW rule clear the
-   * CONFIG-tier prompt for this call? Only for a bash command that merely READS such a
-   * path — a write/redirect into a sensitive config path (self-reconfig vector) and
-   * every file_edit/file_write still prompt, as does the credential/system tier.
-   * Deny and ask rules are checked by the caller first and always win.
+   * The sensitive config locations ({@link SENSITIVE_SAFETY_PATHS}) this call WRITES:
+   * a bash redirect / tee / cp / mv / `sed -i` / … target, or the `file_path` of a
+   * file_edit / file_write. Empty when the call only reads such a location.
    */
-  private allowRuleClearsConfigPathPrompt(toolName: string, input: Record<string, unknown>): boolean {
-    if (toolName !== 'bash' || typeof input.command !== 'string') return false;
-    if (this.matchedAllowRule(toolName, input) === undefined) return false;
-    return !this.bashWritesSensitiveConfigPath(input.command);
+  sensitiveConfigWriteTargets(toolName: string, input: Record<string, unknown>): string[] {
+    if (toolName === 'bash' && typeof input.command === 'string') {
+      return [...new Set(collectWriteTargets(input.command).filter(t => pathTouchesSensitiveSafetyPath(t)))];
+    }
+    if ((toolName === 'file_edit' || toolName === 'file_write') &&
+        typeof input.file_path === 'string' && input.file_path !== '' &&
+        pathTouchesSensitiveSafetyPath(input.file_path)) {
+      return [input.file_path];
+    }
+    return [];
+  }
+
+  /** Comparison key of a granted write target: home-expanded, absolute, normalized, and
+   *  case-folded on case-insensitive filesystems. */
+  private configWriteGrantKey(target: string): string {
+    let resolved = target;
+    try { resolved = expandPath(target); } catch { /* an unexpandable target keeps its raw form */ }
+    return normalizeCaseForComparison(path.normalize(resolved));
+  }
+
+  /**
+   * CONFIG tier as the autonomous modes apply it: the call WRITES a sensitive config
+   * location the user has not allowed for this session. Reading one does not prompt:
+   * secrets are the credential tier's job, and that tier still covers reads.
+   */
+  private sensitiveConfigWriteRequiresPrompt(toolName: string, input: Record<string, unknown>): boolean {
+    return this.sensitiveConfigWriteTargets(toolName, input)
+      .some(t => !this.sessionConfigWriteGrants.has(this.configWriteGrantKey(t)));
+  }
+
+  /**
+   * Safety tiers of the autonomous modes (`auto-allow`, `auto`, `bypassPermissions`,
+   * plan with bypass, auto during plan): credential / system-dir / catastrophic-removal
+   * calls always prompt; a write into a sensitive config location prompts until the
+   * user allows it for the session.
+   */
+  private autonomousSafetyRequiresPrompt(toolName: string, input: Record<string, unknown>): boolean {
+    return this.credentialOrSystemPathRequiresPrompt(toolName, input)
+      || this.sensitiveConfigWriteRequiresPrompt(toolName, input);
+  }
+
+  /**
+   * Remember for this session that the user allowed this call's writes into sensitive
+   * config locations ("Allow always" on that prompt), so writing the same location
+   * again does not prompt. Only the config tier is grantable: credential, system-dir
+   * and catastrophic-removal calls keep prompting. Returns the targets granted.
+   */
+  grantSensitiveConfigWrites(toolName: string, input: Record<string, unknown>): string[] {
+    const targets = this.sensitiveConfigWriteTargets(toolName, input);
+    if (targets.length === 0) return targets;
+    for (const t of targets) this.sessionConfigWriteGrants.add(this.configWriteGrantKey(t));
+    this._memo?.clear();
+    this.traceMutation(`Allowed writes for this session: ${targets.join(', ')}`);
+    this.notifyPermissionStateChanged();
+    return targets;
   }
 
   /**
@@ -1067,8 +1121,9 @@ export class PermissionManager {
       // config path, must still prompt — mirroring the reference's safetyCheck (which
       // is applied in every mode) and the bypassPermissions handling below. This
       // closes the asymmetry where `cat ~/.ssh/id_rsa` was auto-allowed in yolo
-      // even though file_read of the same path is forbidden.
-      if (this.sensitivePathRequiresPrompt(toolName, input)) return 'ask';
+      // even though file_read of the same path is forbidden. A sensitive config
+      // location prompts only when written, and only until allowed for the session.
+      if (this.autonomousSafetyRequiresPrompt(toolName, input)) return 'ask';
       return this.applyAutoModeSafetyClassifier(toolName, input);
     }
     // Screened autonomy: `auto` runs tool calls without a prompt (like auto-allow)
@@ -1082,9 +1137,7 @@ export class PermissionManager {
     if (this.mode === 'auto') {
       if (this.anyDenyMatches(toolName, input, /* skipParamPattern */ true)) return 'deny';
       if (this.anyAskMatches(toolName, input)) return 'ask';
-      if (this.credentialOrSystemPathRequiresPrompt(toolName, input)) return 'ask';
-      if (this.sensitiveConfigPathTouched(toolName, input) &&
-          !this.allowRuleClearsConfigPathPrompt(toolName, input)) return 'ask';
+      if (this.autonomousSafetyRequiresPrompt(toolName, input)) return 'ask';
       // Static screen first; only when IT allows does the injected classifier get a
       // chance to tighten the verdict (a screen-blocked call is already `deny`/`ask`).
       const screened = screenAutoModeToolCall(toolName, input).decision;
@@ -1103,7 +1156,7 @@ export class PermissionManager {
       // `{tool, action:'ask'}` rule still prompts, before the blanket allow, so an
       // explicit "always confirm this" is never silently overridden by bypass mode.
       if (this.anyAskMatches(toolName, input)) return 'ask';
-      if (this.sensitivePathRequiresPrompt(toolName, input)) return 'ask';
+      if (this.autonomousSafetyRequiresPrompt(toolName, input)) return 'ask';
       return this.applyAutoModeSafetyClassifier(toolName, input);
     }
 
@@ -1117,7 +1170,7 @@ export class PermissionManager {
       if (this._bypassModeAvailable) {
         if (this.anyDenyMatches(toolName, input)) return 'deny';
         if (this.anyAskMatches(toolName, input)) return 'ask';
-        if (this.sensitivePathRequiresPrompt(toolName, input)) return 'ask';
+        if (this.autonomousSafetyRequiresPrompt(toolName, input)) return 'ask';
         return this.applyAutoModeSafetyClassifier(toolName, input);
       }
       const readOnlyTools = new Set(['file_read', 'grep', 'glob', 'list_dir', 'web_fetch', 'web_search', 'search_symbols', 'tool_search', 'task_tracker', 'task_list', 'task_output', 'todo_read']);
@@ -1133,7 +1186,7 @@ export class PermissionManager {
       if (this._autoModeActiveDuringPlan) {
         if (this.anyDenyMatches(toolName, input, /* skipParamPattern */ true)) return 'deny';
         if (this.anyAskMatches(toolName, input)) return 'ask';
-        if (this.sensitivePathRequiresPrompt(toolName, input)) return 'ask';
+        if (this.autonomousSafetyRequiresPrompt(toolName, input)) return 'ask';
         const screened = screenAutoModeToolCall(toolName, input).decision;
         if (screened !== 'allow') return screened;
         return this.applyAutoModeSafetyClassifier(toolName, input);
@@ -1144,17 +1197,16 @@ export class PermissionManager {
     // acceptEdits: auto-allow file-mutating tools and safe bash
     if (this.mode === 'acceptEdits') {
       if (ACCEPT_EDITS_EDIT_TOOLS.has(toolName)) {
-        // Build-config files can be weaponized for supply-chain attacks —
-        // require explicit approval even in acceptEdits mode.
         const filePath = (input.file_path || input.path || '') as string;
-        if (filePath && isBuildConfigFile(filePath)) return 'ask';
-        // The agent's OWN config/settings/IDE/git dirs are a self-reconfig /
-        // prompt-injection vector — never silently auto-edit them.
-        if (filePath && isAgentConfigPath(filePath)) return 'ask';
-        // A path-canonicalization bypass (ADS, 8.3 short name, trailing dot,
-        // UNC, triple-dot, DOS device) could sneak past the basename guards above.
-        if (filePath && hasSuspiciousPathPattern(filePath)) return 'ask';
-        return 'allow';
+        // Not auto-accepted: build-config files (a supply-chain vector), the agent's
+        // OWN config/settings/IDE/git dirs (a self-reconfig / prompt-injection
+        // vector), and path-canonicalization tricks (ADS, 8.3 short name, trailing
+        // dot, UNC, triple-dot, DOS device) that could sneak past those basename
+        // guards. They go through the rules below exactly as in ask mode, so they
+        // prompt unless the user allowed that file ("Allow always").
+        const needsReview = filePath !== '' &&
+          (isBuildConfigFile(filePath) || isAgentConfigPath(filePath) || hasSuspiciousPathPattern(filePath));
+        if (!needsReview) return 'allow';
       }
       // A compound TOCTOU shape (archive-before-git, symlink, or cwd-desync) must
       // never be silently auto-allowed even when its segments individually classify
@@ -1162,8 +1214,12 @@ export class PermissionManager {
       // resolves the relative operand against the just-entered secret dir. Skip the
       // acceptEdits early-allow for those and fall through to the shared toctou guard
       // below, which forces an explicit ask.
+      // A bash write into a sensitive config location (`echo x >> ~/.bashrc`,
+      // `sed -i … .vscode/settings.json`) asks, exactly like file_edit of the same
+      // path does above, unless the user allowed that location for the session.
       if (toolName === 'bash' && typeof input.command === 'string' &&
-          bashToctouEscalation(input.command) === null) {
+          bashToctouEscalation(input.command) === null &&
+          !this.sensitiveConfigWriteRequiresPrompt(toolName, input)) {
         const classification = classifyBashCommandFn(input.command);
         if (classification === 'safe') return 'allow';
         // acceptEdits also auto-allows benign edit-adjacent filesystem mutations

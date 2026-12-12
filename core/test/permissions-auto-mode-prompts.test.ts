@@ -99,10 +99,13 @@ describe('auto mode: previously over-prompting commands now run', () => {
       assert.equal(await pm().check('bash', bash(cmd)), 'allow');
     });
   }
-  it('real config/credential access still asks without a rule', async () => {
+  it('credential access and config WRITES still ask without a rule; config reads do not', async () => {
     const p = pm();
-    for (const cmd of ['cat .git/config', 'cat ~/.ssh/id_rsa', 'cat ~/.bashrc', 'ls .ami/worktrees']) {
+    for (const cmd of ['cat ~/.ssh/id_rsa', 'echo x >> ~/.bashrc', 'sed -i s/a/b/ .git/config']) {
       assert.equal(await p.check('bash', bash(cmd)), 'ask', cmd);
+    }
+    for (const cmd of ['cat .git/config', 'cat ~/.bashrc', 'ls .ami/worktrees', 'git add .ami/config.json']) {
+      assert.equal(await p.check('bash', bash(cmd)), 'allow', cmd);
     }
     assert.equal(await p.check('file_edit', { file_path: '.ami/config.json' }), 'ask');
     assert.equal(await p.check('file_edit', { file_path: '.vscode/settings.json' }), 'ask');
@@ -150,7 +153,7 @@ describe('auto mode honors explicit allow rules (the `*` complaint)', () => {
   });
   it('a narrow allow rule does not clear unrelated commands', async () => {
     const p = new PermissionManager('auto', [{ tool: 'bash', pattern: 'npm *', action: 'allow' }] as never);
-    assert.equal(await p.check('bash', bash('cat .git/config')), 'ask');
+    assert.equal(await p.check('bash', bash('echo x > .git/hooks/pre-commit')), 'ask');
   });
   it('switching into auto keeps the user rule (it is not stripped)', async () => {
     const p = new PermissionManager('ask', [{ tool: 'bash', pattern: '*', action: 'allow' }] as never);
@@ -218,5 +221,37 @@ describe('sensitive-path lexer: edge shapes', () => {
     for (const c of ['grep -e pat .git/config', 'cat <.git/config', 'cat "$(ls .ami/) and more"', '/usr/bin/cat .git/HEAD']) {
       assert.equal(bashCommandTouchesSensitivePath(c), true, c);
     }
+  });
+});
+
+describe('session grant for sensitive config writes ("Allow always")', () => {
+  for (const mode of ['auto-allow', 'auto', 'bypassPermissions', 'acceptEdits'] as const) {
+    it(`${mode}: a granted write stops asking; another path and credentials still ask`, async () => {
+      const p = new PermissionManager(mode, [], ['/repo']);
+      const write = bash('sed -i s/a/b/ .vscode/settings.json');
+      assert.equal(await p.check('bash', write), 'ask');
+      assert.deepEqual(p.grantSensitiveConfigWrites('bash', write), ['.vscode/settings.json']);
+      assert.equal(await p.check('bash', bash('sed -i s/c/d/ .vscode/settings.json')), 'allow');
+      assert.equal(await p.check('bash', bash('echo x >> ~/.bashrc')), 'ask', 'another path');
+      assert.equal(p.grantSensitiveConfigWrites('bash', bash('cat ~/.ssh/id_rsa')).length, 0, 'not grantable');
+      assert.equal(await p.check('bash', bash('cat ~/.ssh/id_rsa')), 'ask');
+    });
+  }
+  it('auto-allow: a granted file_edit target stops asking', async () => {
+    const p = new PermissionManager('auto-allow', [], ['/repo']);
+    const edit = { file_path: '/repo/.ami/notes.md' };
+    assert.equal(await p.check('file_write', edit), 'ask');
+    p.grantSensitiveConfigWrites('file_write', edit);
+    assert.equal(await p.check('file_write', edit), 'allow');
+  });
+  it('acceptEdits: a bash write into a config path asks like file_edit does', async () => {
+    const p = new PermissionManager('acceptEdits', [], ['/repo']);
+    assert.equal(await p.check('bash', bash('echo x >> ~/.bashrc')), 'ask');
+    assert.equal(await p.check('file_edit', { file_path: '/repo/.vscode/settings.json' }), 'ask');
+  });
+  it('acceptEdits: an allow rule for an agent-config file is honored as in ask mode', async () => {
+    const p = new PermissionManager('acceptEdits', [{ tool: 'file_edit', pattern: '/repo/.vscode/settings.json', action: 'allow' }] as never, ['/repo']);
+    assert.equal(await p.check('file_edit', { file_path: '/repo/.vscode/settings.json' }), 'allow');
+    assert.equal(await p.check('file_edit', { file_path: '/repo/.vscode/other.json' }), 'ask');
   });
 });
