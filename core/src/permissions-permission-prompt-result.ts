@@ -199,6 +199,23 @@ export type PermissionDecisionReason =
   | { type: 'sandboxOverride' }
   | { type: 'other'; message?: string };
 
+/**
+ * Opening words of the note line a permission prompt carries when the call asks every
+ * time ({@link PermissionManager.promptsEveryTime}): a prompt UI that finds this line
+ * offers only "Allow once" and "Deny", because nothing can be remembered for it.
+ */
+export const ASKS_EVERY_TIME_NOTE = 'Asked every time:';
+
+/** True when a prompt summary carries the {@link ASKS_EVERY_TIME_NOTE} line. */
+export function summaryAsksEveryTime(summary: string): boolean {
+  return (summary ?? '').split('\n').some((line) => line.startsWith(ASKS_EVERY_TIME_NOTE));
+}
+
+/** The summary without its {@link ASKS_EVERY_TIME_NOTE} line. */
+export function withoutAsksEveryTimeNote(summary: string): string {
+  return (summary ?? '').split('\n').filter((line) => !line.startsWith(ASKS_EVERY_TIME_NOTE)).join('\n');
+}
+
 export const SAFETY_CHECK_KINDS = [
   'credential', 'systemDir', 'suspiciousPath', 'agentConfig', 'buildConfig', 'destructive', 'codeExec', 'toctou', 'argLeak',
 ] as const;

@@ -255,3 +255,28 @@ describe('session grant for sensitive config writes ("Allow always")', () => {
     assert.equal(await p.check('file_edit', { file_path: '/repo/.vscode/other.json' }), 'ask');
   });
 });
+
+describe('promptsEveryTime: calls nothing can remember', () => {
+  const p = new PermissionManager('ask', [], ['/repo']);
+  it('credential reads, system-dir writes and dangerous removals ask every time', () => {
+    for (const cmd of ['cat ~/.ssh/id_rsa', 'echo x > /etc/hosts', 'rm -rf /usr']) {
+      assert.equal(p.promptsEveryTime('bash', bash(cmd)), true, cmd);
+    }
+  });
+  it('ordinary, destructive and config-writing calls do not', () => {
+    for (const cmd of ['npm install left-pad', 'rm -rf build', 'echo x >> ~/.bashrc']) {
+      assert.equal(p.promptsEveryTime('bash', bash(cmd)), false, cmd);
+    }
+    assert.equal(p.promptsEveryTime('file_edit', { file_path: '/repo/.vscode/settings.json' }), false);
+  });
+});
+
+describe('bashWritesSensitiveConfigPath honors the session grant', () => {
+  it('a granted location no longer counts as a sensitive write', () => {
+    const p = new PermissionManager('ask', [], ['/repo']);
+    assert.equal(p.bashWritesSensitiveConfigPath('echo x >> ~/.bashrc'), true);
+    p.grantSensitiveConfigWrites('bash', bash('echo x >> ~/.bashrc'));
+    assert.equal(p.bashWritesSensitiveConfigPath('echo y >> ~/.bashrc'), false);
+    assert.equal(p.bashWritesSensitiveConfigPath('echo y >> ~/.zshrc'), true);
+  });
+});

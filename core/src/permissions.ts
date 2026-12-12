@@ -94,7 +94,7 @@ import {
 export { getDestructiveCommandWarning, validateCommandFlags } from './permissions-safe-command-catalog';
 export { BASH_CLASSIFICATIONS, EXTERNAL_PERMISSION_MODES, OUT_OF_WORKSPACE_PATH_DISPOSITIONS, PERMISSION_MODES, PERMISSION_MODE_ALIASES, PERMISSION_MODE_CYCLE, PERMISSION_RULE_SOURCES, PERMISSION_UPDATE_DESTINATIONS, SHADOW_TYPES, coercePermissionRuleSource, cyclePermissionMode, isDefaultMode, isManagedPermissionSource, isPermissivePermissionMode, isSharedSettingSource, managedPermissionsPath, outOfWorkspaceAccessDisposition, outOfWorkspacePathDisposition, permissionDestinationPath, permissionRuleSourceDisplayString } from './permissions-permission-mode-aliases';
 export type { AutoModeSafetyContext, AutoModeSafetyVerdict, BashClassification, DetectUnreachableRulesOptions, ExternalPermissionMode, OutOfWorkspacePathDisposition, PermissionMode, PermissionModeChange, PermissionModeChangeListener, PermissionRule, PermissionRuleSource, PermissionUpdateDestination, ShadowType, UnreachableRule } from './permissions-permission-mode-aliases';
-export { PERMISSION_GRANT_TIERS, PERMISSION_PROMPT_TOOL_TYPES, RISK_LEVELS, SAFETY_CHECK_KINDS, SESSION_GRANT_SCOPES, createPermissionRequestMessage, getRuleBehaviorDescription, isSessionOnlyGrant, permissionGrantTier, riskLevelRank } from './permissions-permission-prompt-result';
+export { ASKS_EVERY_TIME_NOTE, summaryAsksEveryTime, withoutAsksEveryTimeNote, PERMISSION_GRANT_TIERS, PERMISSION_PROMPT_TOOL_TYPES, RISK_LEVELS, SAFETY_CHECK_KINDS, SESSION_GRANT_SCOPES, createPermissionRequestMessage, getRuleBehaviorDescription, isSessionOnlyGrant, permissionGrantTier, riskLevelRank } from './permissions-permission-prompt-result';
 export type { AutoModeSafetyClassifier, AutoModeScreen, DenyCheckResult, PermissionDecisionReason, PermissionExplanation, PermissionGrantTier, PermissionPromptHandler, PermissionPromptResult, PermissionPromptToolType, RecentDenial, RiskLevel, SafetyCheckKind, SessionGrantScope } from './permissions-permission-prompt-result';
 export { GLOB_PATTERN_REGEX, PATH_EXPANSION_HAZARDS, containsGlobPattern, containsPathTraversal, detectPathExpansionHazard, holdsOver, isUnvalidatableReadGlob, mostRestrictiveVerdict, normalizeCaseForComparison, pathExpansionHazardReason, stripPathObscuring, validateFlagArgument, verdictRank } from './permissions-permission-verdict';
 export type { FlagArgType, PathExpansionHazard, PermissionVerdict } from './permissions-permission-verdict';
@@ -917,11 +917,12 @@ export class PermissionManager {
    * The executor's "safe command" fast-path must not skip {@link check} for such a
    * command — `echo x >> ~/.bashrc` classifies as safe (output redirection) yet
    * is a self-reconfig / hook-execution vector that every mode's sensitive-path tier
-   * is meant to confirm.
+   * is meant to confirm. A location the user allowed for the session
+   * ({@link grantSensitiveConfigWrites}) no longer counts.
    */
   bashWritesSensitiveConfigPath(command: string): boolean {
     if (typeof command !== 'string') return false;
-    return collectWriteTargets(command).some(t => pathTouchesSensitiveSafetyPath(t));
+    return this.sensitiveConfigWriteRequiresPrompt('bash', { command });
   }
 
   /**
@@ -968,6 +969,16 @@ export class PermissionManager {
   private autonomousSafetyRequiresPrompt(toolName: string, input: Record<string, unknown>): boolean {
     return this.credentialOrSystemPathRequiresPrompt(toolName, input)
       || this.sensitiveConfigWriteRequiresPrompt(toolName, input);
+  }
+
+  /**
+   * Does this call ask on every invocation, whatever the user answered before?
+   * True for credential reads, system-directory writes, catastrophic removals and the
+   * synthetic permission-test tool: no "Allow always" answer, session approval or
+   * rule can make them run without asking.
+   */
+  promptsEveryTime(toolName: string, input: Record<string, unknown>): boolean {
+    return toolName === TESTING_PERMISSION_TOOL_NAME || this.credentialOrSystemPathRequiresPrompt(toolName, input);
   }
 
   /**
