@@ -150,7 +150,8 @@ export const PROJECT_CONFIG_FIELD_TYPES: ReadonlyArray<readonly [keyof ProjectCo
   // `policyRestrictions` is base-type `object`; its nested `{ allowed: boolean }` shape
   // is validated bespoke in {@link validateProjectConfigValues}.
   ['policyRestrictions', 'object'], ['policyRefresh', 'object'],
-  ['pluginTrustMessage', 'string'], ['memoryCriticalRssBytes', 'number'],
+  ['pluginTrustMessage', 'string'], ['memoryCriticalRssBytes', 'number'], ['memoryWarningRssBytes', 'number'],
+  ['autoMode', 'object'],
   ['preferTmuxOverIterm2', 'boolean'],
   ['blockedMarketplaces', 'string[]'], ['strictKnownMarketplaces', 'string[]'],
   // UI/UX knobs (round 4) consumed by common/cli footer + plan-accept + release-notes

@@ -407,6 +407,9 @@ export interface CompletedTaskEvent {
    * its shell-notification events. Undefined only on a legacy direct emit.
    */
   summary?: string;
+  /** What kind of task ended (bash, monitor, agent, workflow), attached by emitComplete
+   *  from the tracked entry so a consumer can treat an agent's end differently. */
+  kind?: TaskKind;
   /**
    * Wall-clock active duration (ms) the task ran before reaching this terminal
    * state — frozen pause-discounted value from {@link computeElapsedMs}, set by

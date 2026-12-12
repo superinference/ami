@@ -482,6 +482,7 @@ export class ProcessManager extends EventEmitter {
     if (payload.summary === undefined) {
       payload.summary = buildCompletionSummary(payload.status, payload.exitCode, entry?.kind);
     }
+    if (payload.kind === undefined && entry?.kind) payload.kind = entry.kind;
     // Attach the active run duration from the tracked entry so the completion
     // note's usage clause can report how long the task ran — parity with the reference
     // Code's completion notification `duration_ms`. Frozen, pause-discounted value

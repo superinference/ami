@@ -937,6 +937,20 @@ export interface ProjectConfig {
    */
   memoryCriticalRssBytes?: number;
   /**
+   * RSS (bytes) at which the engine starts warning about memory pressure; the soft
+   * tier below {@link memoryCriticalRssBytes}. A non-positive value is ignored.
+   * Unset keeps the engine default.
+   */
+  memoryWarningRssBytes?: number;
+  /**
+   * Rules for the autonomous-mode safety classifier (`allow`, `soft_deny`,
+   * `environment`, optional `model`, `twoStageClassifier`, `jsonlTranscript`). When
+   * set, every tool call an autonomous mode would auto-approve is first checked by
+   * the classifier, which can only turn an approval into a prompt. Read through
+   * `parseAutoModeConfig`, so malformed fields are dropped.
+   */
+  autoMode?: import('./types').AutoModeConfig;
+  /**
    * Prefer a tmux teammate backend over iTerm2 panes when both are available
    * (parity: the reference's terminal-multiplexer preference). Read by
    * `common/src/engine-factory.ts` off the merged project config to resolve the

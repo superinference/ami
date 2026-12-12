@@ -251,6 +251,9 @@ export function mergeConfigs(
     if (layer.policyRefresh !== undefined) merged.policyRefresh = deepMergeConfigObjects(merged.policyRefresh as Record<string, unknown> | undefined, layer.policyRefresh as Record<string, unknown>) as ProjectConfig['policyRefresh'];
     if (layer.pluginTrustMessage !== undefined) merged.pluginTrustMessage = layer.pluginTrustMessage;
     if (layer.memoryCriticalRssBytes !== undefined) merged.memoryCriticalRssBytes = layer.memoryCriticalRssBytes;
+    if (layer.memoryWarningRssBytes !== undefined) merged.memoryWarningRssBytes = layer.memoryWarningRssBytes;
+    // The classifier rules belong to the layer that defines them (replace, not merge).
+    if (layer.autoMode !== undefined) merged.autoMode = layer.autoMode;
     if (layer.preferTmuxOverIterm2 !== undefined) merged.preferTmuxOverIterm2 = layer.preferTmuxOverIterm2;
     if (layer.blockedMarketplaces !== undefined) merged.blockedMarketplaces = mergeConfigArray(merged.blockedMarketplaces, layer.blockedMarketplaces);
     if (layer.strictKnownMarketplaces !== undefined) merged.strictKnownMarketplaces = mergeConfigArray(merged.strictKnownMarketplaces, layer.strictKnownMarketplaces);

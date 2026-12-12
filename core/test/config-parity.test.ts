@@ -112,7 +112,8 @@ describe('config parity — Gap 1: unknown top-level keys are surfaced', () => {
       // but previously dropped by mergeConfigs or flagged as an unknown key — now
       // declared/validated/merged so a config-file value takes effect.
       policyRestrictions: { computer_use: { allowed: false } },
-      pluginTrustMessage: 'See go/plugins', memoryCriticalRssBytes: 1_500_000_000,
+      pluginTrustMessage: 'See go/plugins', memoryCriticalRssBytes: 1_500_000_000, memoryWarningRssBytes: 1_000_000_000,
+      autoMode: { allow: ['read files'] },
       preferTmuxOverIterm2: true, policyRefresh: { pollIntervalMs: 90_000 },
       blockedMarketplaces: ['evil.example'], strictKnownMarketplaces: ['github.com'],
       // UI/UX knobs (U010 w92, round 4): plan-accept clear-context affordance, PR status

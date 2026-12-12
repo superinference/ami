@@ -63,6 +63,7 @@ export function formatMcpConnectionChange(change: McpConnectionChange): string {
 export interface McpConnectionEventSource {
   on(event: 'server-state-changed', listener: (server: string, state: string) => void): unknown;
   on(event: 'reconnect-failed', listener: (server: string, attempts: number) => void): unknown;
+  on(event: 'server-ready', listener: (server: string) => void): unknown;
 }
 
 /** A drainable buffer of pending connection-change notices. */
@@ -90,7 +91,7 @@ export function createMcpConnectionNoticeBuffer(source: McpConnectionEventSource
    *  not re-buffered while already down). */
   const lost = new Set<string>();
 
-  source.on('server-state-changed', (server: string, state: string) => {
+  const onState = (server: string, state: string): void => {
     const prev = lastState.get(server);
     lastState.set(server, state);
     if (state === CONNECTED_STATE) {
@@ -108,7 +109,11 @@ export function createMcpConnectionNoticeBuffer(source: McpConnectionEventSource
       lost.add(server);
       pending.push({ server, state: 'lost', detail: state });
     }
-  });
+  };
+  source.on('server-state-changed', onState);
+  // A server connected at startup only announces `server-ready` (its tools are
+  // listed later), so count that as ready too, or its later drop would go unseen.
+  source.on('server-ready', (server: string) => onState(server, CONNECTED_STATE));
 
   source.on('reconnect-failed', (server: string, attempts: number) => {
     lost.add(server);

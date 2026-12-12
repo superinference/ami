@@ -51,6 +51,11 @@ export function wireMcpClientEvents(deps: WireMcpClientEventsDeps): void {
   client.on('close', (code, uptimeMs) => {
     deps.toolPollerUnregister(name);
     deps.emit('server-close', name, code, uptimeMs);
+    // A close nobody asked for is a connection change: report it so the drop is not
+    // silent (a later successful reconnect reports `ready` again → recovered).
+    if (!deps.isIntentionalDisconnect() && deps.clientsMap.get(name) === client) {
+      deps.emit('server-state-changed', name, code === 0 ? 'stopped' : 'error');
+    }
     const cfg = deps.getConfig();
     const t = deps.effectiveTransport(cfg);
     if (isRemoteMcpTransport(t)

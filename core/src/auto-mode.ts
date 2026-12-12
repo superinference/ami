@@ -261,3 +261,32 @@ export function makeAutoModeClassifierFailure(
 ): AutoModeClassifierOutcome {
   return { failure: classifySafetyCheckFailure(error, opts) };
 }
+
+/**
+ * Read an `autoMode` block from a config file into an {@link AutoModeConfig}, keeping
+ * only well-typed fields: rule lists must be arrays of non-empty strings, `model` a
+ * non-empty string, `twoStageClassifier` a boolean or `'fast'`/`'thinking'`, and
+ * `jsonlTranscript` a boolean. Returns `undefined` when the value is not an object or
+ * carries no valid field, so a malformed block never installs a classifier.
+ */
+export function parseAutoModeConfig(raw: unknown): AutoModeConfig | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+  const src = raw as Record<string, unknown>;
+  const out: AutoModeConfig = {};
+  const list = (v: unknown): string[] | undefined => {
+    if (!Array.isArray(v)) return undefined;
+    const items = v.filter((x): x is string => typeof x === 'string' && x.trim() !== '');
+    return items.length > 0 ? items : undefined;
+  };
+  const allow = list(src.allow);
+  if (allow) out.allow = allow;
+  const softDeny = list(src.soft_deny);
+  if (softDeny) out.soft_deny = softDeny;
+  const environment = list(src.environment);
+  if (environment) out.environment = environment;
+  if (typeof src.model === 'string' && src.model.trim() !== '') out.model = src.model;
+  const two = src.twoStageClassifier;
+  if (typeof two === 'boolean' || two === 'fast' || two === 'thinking') out.twoStageClassifier = two;
+  if (typeof src.jsonlTranscript === 'boolean') out.jsonlTranscript = src.jsonlTranscript;
+  return Object.keys(out).length > 0 ? out : undefined;
+}
