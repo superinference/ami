@@ -1857,7 +1857,9 @@ export const taskTool: ToolDefinition = {
       // team-essential tools onto a restricted agent, inProcessRunner.ts:L979-995).
       // Unrestricted teammates already have these, so this only fires for a
       // deliberately-narrowed def.
-      if (agentHadExplicitTools) {
+      // A background teammate is narrowed to the async allowlist, which has none of
+      // these either: without them it is told to message its team but cannot.
+      if (agentHadExplicitTools || runInBackground) {
         subConfig.tools = ensureTeammateCoordinationTools(
           subConfig.tools as ToolDefinition[],
           allTools.getAll(),
