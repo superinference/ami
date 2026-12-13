@@ -12,6 +12,7 @@ import { hasUnescapedWildcard, matchesExcludedRule } from '../src/tools/bash-san
 import { resolveOfficialMarketplaces, looksLikeHungPrompt } from '../src/tools/bash-strip-redundant-cd-prefix';
 import { ipv6ToBigInt, hostMatchesNoProxy, connectOptionsCacheTag } from '../src/provider-record-network-trust-diagnostics';
 import { readDumpSseChunks, withEagerToolStreaming, resolveExtraBodyFromEnv, EXTRA_BODY_ENV_VARS } from '../src/provider-with-eager-tool-streaming';
+import { legacyBudgetClaude } from './helpers/catalog-pricing';
 import { parseMaxTokensContextOverflowError, recoverMaxTokensFromContextOverflow, generateTextToStreamAdapter } from '../src/provider-generate-text-to-stream-adapter';
 import { isMemoryFileAccess } from '../src/memory-file-detection';
 import { isSubsequence, surrogateSafeEnd } from '../src/session-search-match-snippet';
@@ -127,8 +128,11 @@ describe('overflow recovery and non-streaming replay', () => {
     assert.equal(parseMaxTokensContextOverflowError(undefined), null);
     assert.equal(parseMaxTokensContextOverflowError('input length and `max_tokens` exceed context limit'), null);
     const roomy = { inputTokens: 1000, contextLimit: 100_000 };
-    assert.ok(recoverMaxTokensFromContextOverflow(roomy, { enabled: true, budgetTokens: 5000 } as never)! > 5000);
-    assert.ok(recoverMaxTokensFromContextOverflow(roomy, { enabled: true, level: 'low' } as never, 'claude-sonnet-4-5')! > 0);
+    const legacy = legacyBudgetClaude();
+    const kept = recoverMaxTokensFromContextOverflow(roomy, { enabled: true, level: 'low', budgetTokens: 5000 }, legacy)!;
+    assert.equal(kept.thinking?.budgetTokens, 5000);
+    assert.equal(kept.maxTokens + 5000, kept.wireMaxTokens);
+    assert.ok(recoverMaxTokensFromContextOverflow(roomy, { enabled: true, level: 'low' }, 'claude-sonnet-4-5')!.maxTokens > 0);
   });
 
   it('replays a bare result without tool calls or usage', async () => {

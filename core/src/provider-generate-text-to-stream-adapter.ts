@@ -1,6 +1,7 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { streamText, generateText } from 'ai';
-import { resolveThinkingBudget } from './model-capabilities';
+import { MIN_THINKING_BUDGET } from './model-capabilities';
+import { requestThinkingBudget } from './provider-build-thinking-options';
 import { findErrorCode, SSL_ERROR_CODES, MOCK_RATE_LIMIT_ENV, type MockRateLimitConfig } from './error-classifier';
 import { MTLS_ENV } from './utils/mtls';
 import { isEnvTruthy } from './analytics';
@@ -141,24 +142,42 @@ export function parseMaxTokensContextOverflowError(
   return { inputTokens, maxTokens, contextLimit };
 }
 
+/** The retry after a context-overflow 400: what to request so it fits. */
+export interface ContextOverflowRetry {
+  /** Output tokens to request (`config.maxTokens`); the SDK adds the thinking budget on top. */
+  maxTokens: number;
+  /** Thinking for the retry: unchanged, its budget shrunk to fit, or switched off. */
+  thinking: ThinkingConfig | undefined;
+  /** max_tokens as the server sees it (maxTokens + the budget sent); always the room left. */
+  wireMaxTokens: number;
+}
+
 /**
- * Recompute a reduced max_tokens after a context-overflow 400, or `null` when even
- * the FLOOR won't fit (unrecoverable ⇒ surface the error). availableContext =
- * contextLimit − inputTokens − safetyBuffer, clamped up to {@link FLOOR_OUTPUT_TOKENS}
- * and the thinking-budget floor (+1 output token). Mirrors the reference's maxTokensOverride.
+ * Plan the retry after a context-overflow 400, or `null` when even
+ * {@link FLOOR_OUTPUT_TOKENS} won't fit (unrecoverable ⇒ surface the error). The room
+ * left is contextLimit − inputTokens − safetyBuffer, and the retry's max_tokens on the
+ * wire is exactly that room, as in the reference's maxTokensOverride.
+ *
+ * Only a thinking budget the request ACTUALLY sends is accounted for
+ * ({@link requestThinkingBudget}): adaptive / effort thinking sends none, so its whole
+ * room goes to output. A legacy budget is sent on top of max_tokens by the SDK, so it is
+ * fitted INTO the room, keeping {@link FLOOR_OUTPUT_TOKENS} for visible output; below
+ * {@link MIN_THINKING_BUDGET} thinking is switched off for the retry.
  */
 export function recoverMaxTokensFromContextOverflow(
   overflow: { inputTokens: number; contextLimit: number },
-  thinking?: ThinkingConfig,
-  modelId?: string,
-): number | null {
-  const availableContext = Math.max(0, overflow.contextLimit - overflow.inputTokens - CONTEXT_OVERFLOW_SAFETY_BUFFER);
-  if (availableContext < FLOOR_OUTPUT_TOKENS) return null;
-  const thinkingBudget = thinking?.enabled
-    ? (thinking.budgetTokens ?? resolveThinkingBudget(thinking.level, modelId))
-    : 0;
-  const minRequired = thinkingBudget + 1;
-  return Math.max(FLOOR_OUTPUT_TOKENS, availableContext, minRequired);
+  thinking: ThinkingConfig | undefined,
+  modelId: string,
+): ContextOverflowRetry | null {
+  const room = Math.max(0, overflow.contextLimit - overflow.inputTokens - CONTEXT_OVERFLOW_SAFETY_BUFFER);
+  if (room < FLOOR_OUTPUT_TOKENS) return null;
+  const budget = requestThinkingBudget(modelId, thinking) ?? 0;
+  if (budget <= 0) return { maxTokens: room, thinking, wireMaxTokens: room };
+  const fitted = Math.min(budget, room - FLOOR_OUTPUT_TOKENS);
+  if (fitted < MIN_THINKING_BUDGET) {
+    return { maxTokens: room, thinking: { ...thinking!, enabled: false, budgetTokens: 0 }, wireMaxTokens: room };
+  }
+  return { maxTokens: room - fitted, thinking: { ...thinking!, budgetTokens: fitted }, wireMaxTokens: room };
 }
 
 // ---------------------------------------------------------------------------

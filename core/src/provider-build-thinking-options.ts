@@ -189,6 +189,25 @@ export function buildThinkingOptions(
   return {};
 }
 
+/**
+ * The thinking token budget the request for `modelId` carries, or undefined when it
+ * carries none. Read from {@link buildThinkingOptions} itself, so it never disagrees
+ * with the wire: legacy Anthropic `budget_tokens` (which the SDK adds ON TOP of
+ * max_tokens) and Gemini `thinkingBudget` have one; adaptive / effort thinking does not.
+ */
+export function requestThinkingBudget(modelId: string, thinking: ThinkingConfig | undefined): number | undefined {
+  const options = buildThinkingOptions(modelId, thinking) as {
+    providerOptions?: {
+      anthropic?: { thinking?: { type?: string; budgetTokens?: number } };
+      google?: { thinkingConfig?: { thinkingBudget?: number } };
+    };
+  };
+  const anthropic = options.providerOptions?.anthropic?.thinking;
+  if (anthropic?.type === 'enabled' && typeof anthropic.budgetTokens === 'number') return anthropic.budgetTokens;
+  const google = options.providerOptions?.google?.thinkingConfig?.thinkingBudget;
+  return typeof google === 'number' ? google : undefined;
+}
+
 // ---------------------------------------------------------------------------
 // Prompt cache optimization for Anthropic
 // ---------------------------------------------------------------------------

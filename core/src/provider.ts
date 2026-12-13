@@ -50,9 +50,9 @@ export type { AnthropicBetaDescriptor } from './provider-inject-anthropic-cache-
 export { API_CONTEXT_EDIT_ENV, API_CONTEXT_EDIT_MAX_INPUT_TOKENS_ENV, API_CONTEXT_EDIT_TARGET_INPUT_TOKENS_ENV, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS, DEFAULT_CONTEXT_EDIT_TARGET_INPUT_TOKENS, NETWORK_TRUST_DIAGNOSTIC_EVENT, TOKEN_COUNT_MAX_TOKENS, TOKEN_COUNT_THINKING_BUDGET, buildAnthropicContextManagement, buildProxyConnectOptions, describeAnthropicBetas, getAddressFamily, proxyResolvesHosts, proxyTransportHooks, recordNetworkTrustDiagnostics, withAnthropicBetaHeader } from './provider-record-network-trust-diagnostics';
 export type { CountTokensRequest } from './provider-record-network-trust-diagnostics';
 export { ALWAYS_ENABLE_EFFORT_ENV_VARS, REDACTED_THINKING_PLACEHOLDER, alwaysEnableEffort, convertMessages, convertToolsForSDK, extractCacheCreationSplit, extractCacheCreationTokens, extractCachedPromptTokens, extractReasoningTokens, extractRedactedThinkingData, getVertexRegionForModel, hoistSystemPrompt, markLastToolCacheControl, withDynamicBoundaryStrip } from './provider-convert-messages';
-export { DISABLE_ADAPTIVE_THINKING_ENV_VARS, DISABLE_THINKING_ENV_VARS, EMPTY_STREAM_ERROR, PROMPT_CACHE_SCOPES, PROMPT_CACHE_SCOPE_ENV, PROMPT_CACHE_STRATEGYS, PROMPT_CACHE_STRATEGY_ENV, PROMPT_CACHE_TTL_ENV, RETRY_HEARTBEAT_INTERVAL_MS, adaptiveThinkingDisabledByEnv, buildAnthropicCacheControl, buildRepairToolCall, buildThinkingOptions, isEmptyStreamError, resolveCacheTtl, resolvePromptCacheScope, resolvePromptCacheStrategy, sleepWithRetryHeartbeat, thinkingDisabledByEnv, withCacheSafeToolDeny, withVertexAnthropicCache } from './provider-build-thinking-options';
+export { DISABLE_ADAPTIVE_THINKING_ENV_VARS, DISABLE_THINKING_ENV_VARS, EMPTY_STREAM_ERROR, PROMPT_CACHE_SCOPES, PROMPT_CACHE_SCOPE_ENV, PROMPT_CACHE_STRATEGYS, PROMPT_CACHE_STRATEGY_ENV, PROMPT_CACHE_TTL_ENV, RETRY_HEARTBEAT_INTERVAL_MS, adaptiveThinkingDisabledByEnv, buildAnthropicCacheControl, buildRepairToolCall, buildThinkingOptions, isEmptyStreamError, requestThinkingBudget, resolveCacheTtl, resolvePromptCacheScope, resolvePromptCacheStrategy, sleepWithRetryHeartbeat, thinkingDisabledByEnv, withCacheSafeToolDeny, withVertexAnthropicCache } from './provider-build-thinking-options';
 export type { PromptCacheScope, PromptCacheStrategy } from './provider-build-thinking-options';
-export { CACHE_MISS_WARN_THRESHOLD, CONTEXT_OVERFLOW_SAFETY_BUFFER, CREDENTIAL_PATTERNS, DEFAULT_REQUEST_TIMEOUT_MS, FLOOR_OUTPUT_TOKENS, MAX_NON_STREAMING_TOKENS, MAX_RETRY_AFTER_MS, STREAM_STALL_THRESHOLD_MS, adjustParamsForNonStreaming, envApiTimeoutMs, formatSslError, formatTimeoutError, generateTextToStreamAdapter, identifyGateway, isSslError, isStaleConnectionError, nonStreamingFallbackEnabled, parseMaxTokensContextOverflowError, parseRetryAfterHeader, recoverMaxTokensFromContextOverflow, sanitizeErrorMessage } from './provider-generate-text-to-stream-adapter';
+export { CACHE_MISS_WARN_THRESHOLD, CONTEXT_OVERFLOW_SAFETY_BUFFER, CREDENTIAL_PATTERNS, DEFAULT_REQUEST_TIMEOUT_MS, FLOOR_OUTPUT_TOKENS, MAX_NON_STREAMING_TOKENS, MAX_RETRY_AFTER_MS, STREAM_STALL_THRESHOLD_MS, adjustParamsForNonStreaming, envApiTimeoutMs, formatSslError, formatTimeoutError, generateTextToStreamAdapter, identifyGateway, isSslError, isStaleConnectionError, nonStreamingFallbackEnabled, parseMaxTokensContextOverflowError, parseRetryAfterHeader, recoverMaxTokensFromContextOverflow, sanitizeErrorMessage, type ContextOverflowRetry } from './provider-generate-text-to-stream-adapter';
 export type { QuerySource } from './provider-generate-text-to-stream-adapter';
 export { PromptCacheTracker } from './provider-prompt-cache-tracker';
 export { isFirstPartyBaseUrl, requestIdHooks, endpointAcceptsClientRequestId, buildRequestIdHeader, resolveClientRequestId, PROVIDER_RESPONSE_REQUEST_ID_HEADERS, extractProviderRequestId, withRequestIdDebugTrace, serializedDumpWrite, withPromptDump, NETWORK_ENV_FLAGS } from './provider-fetch-instrumentation';
@@ -1049,6 +1049,8 @@ export async function* streamChatCompletionWithRetry(
       heartbeatInterval,
     );
 
+  // Per-attempt options: a context-overflow retry may shrink (or switch off) the thinking budget.
+  let attemptOptions = options;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     if (abortSignal.aborted) {
       yield { type: 'error', error: 'Request aborted' };
@@ -1109,7 +1111,7 @@ export async function* streamChatCompletionWithRetry(
 
     try {
     resetIdle();
-    for await (const chunk of streamImpl(config, messages, tools, requestAbort.signal, options)) {
+    for await (const chunk of streamImpl(config, messages, tools, requestAbort.signal, attemptOptions)) {
       trackStall();
       resetIdle();
       if (chunk.type === 'error' && !contentStarted) {
@@ -1139,11 +1141,12 @@ export async function* streamChatCompletionWithRetry(
         if (statusCode === 400 && attempt < maxRetries) {
           const overflow = parseMaxTokensContextOverflowError(chunk.error);
           if (overflow) {
-            const adjusted = recoverMaxTokensFromContextOverflow(overflow, options?.thinking, config.model);
-            // Only retry when the recomputed budget makes real progress (is strictly
-            // smaller than what overflowed); otherwise the retry would overflow again.
-            if (adjusted !== null && adjusted < overflow.maxTokens) {
-              config = { ...config, maxTokens: adjusted };
+            // The retry's max_tokens on the wire is the room the server reported, which is
+            // always below what overflowed, so every planned retry makes progress.
+            const retry = recoverMaxTokensFromContextOverflow(overflow, attemptOptions?.thinking, config.model);
+            if (retry !== null) {
+              config = { ...config, maxTokens: retry.maxTokens };
+              attemptOptions = { ...attemptOptions, thinking: retry.thinking };
               if (options?.onRetry) options.onRetry(attempt + 1, maxRetries, 0, 400, 'http');
               break; // retry with the reduced max_tokens
             }
@@ -1278,7 +1281,7 @@ export async function* streamChatCompletionWithRetry(
         ) {
           let recovered = false;
           for await (const fb of runNonStreamingFallback(config, messages, tools, abortSignal, {
-            thinking: options?.thinking,
+            thinking: attemptOptions?.thinking,
             repairToolCall: options?.repairToolCall,
             querySource: options?.querySource,
             generateTextImpl: options?.generateTextImpl,

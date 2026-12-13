@@ -25,7 +25,7 @@
 // test; the only injected dependencies are the streamText / stream seams and a
 // localhost http server bound to port 0.
 // ===========================================================================
-import { legacyBudgetClaude } from './helpers/catalog-pricing';
+import { legacyBudgetClaude, syntheticModel } from './helpers/catalog-pricing';
 import { describe, it, beforeEach, afterEach, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'node:http';
@@ -49,8 +49,11 @@ import type { ProviderConfig, Message, StreamChunk, ThinkingConfig } from '../sr
 // ---------------------------------------------------------------------------
 const TRACKED_ENV = [...EXTRA_BODY_ENV_VARS, ...METADATA_USER_ID_ENV_VARS];
 let savedEnv: Record<string, string | undefined> = {};
+const LEGACY = 'ami-test-claude-budget';
+const ADAPTIVE = 'ami-test-claude-adaptive';
 beforeEach(() => {
-  legacyBudgetClaude();
+  legacyBudgetClaude(LEGACY);
+  syntheticModel(ADAPTIVE, 'anthropic', { reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: true, maxThinkingBudget: 64_000 });
   savedEnv = {};
   for (const k of TRACKED_ENV) { savedEnv[k] = process.env[k]; delete process.env[k]; }
 });
@@ -232,26 +235,50 @@ describe('parseMaxTokensContextOverflowError', () => {
 // recoverMaxTokensFromContextOverflow
 // ===========================================================================
 describe('recoverMaxTokensFromContextOverflow', () => {
-  it('returns availableContext when it dominates the floor', () => {
+  const HIGH: ThinkingConfig = { enabled: true, level: 'high' };
+
+  it('no thinking: the whole room goes to output', () => {
     // 200000 - 188059 - 1000 = 10941
-    assert.equal(recoverMaxTokensFromContextOverflow({ inputTokens: 188059, contextLimit: 200000 }), 10941);
+    assert.deepEqual(recoverMaxTokensFromContextOverflow({ inputTokens: 188059, contextLimit: 200000 }, undefined, LEGACY),
+      { maxTokens: 10941, thinking: undefined, wireMaxTokens: 10941 });
     assert.equal(CONTEXT_OVERFLOW_SAFETY_BUFFER, 1000);
   });
 
-  it('returns FLOOR_OUTPUT_TOKENS at the floor boundary (availableContext === floor)', () => {
+  it('returns FLOOR_OUTPUT_TOKENS at the floor boundary (room === floor)', () => {
     // 200000 - 196000 - 1000 = 3000 === FLOOR_OUTPUT_TOKENS
-    assert.equal(recoverMaxTokensFromContextOverflow({ inputTokens: 196000, contextLimit: 200000 }), FLOOR_OUTPUT_TOKENS);
+    assert.equal(recoverMaxTokensFromContextOverflow({ inputTokens: 196000, contextLimit: 200000 }, undefined, LEGACY)!.maxTokens, FLOOR_OUTPUT_TOKENS);
   });
 
   it('returns null when even the floor will not fit (unrecoverable)', () => {
     // 200000 - 199000 - 1000 = 0 < 3000
-    assert.equal(recoverMaxTokensFromContextOverflow({ inputTokens: 199000, contextLimit: 200000 }), null);
+    assert.equal(recoverMaxTokensFromContextOverflow({ inputTokens: 199000, contextLimit: 200000 }, HIGH, LEGACY), null);
   });
 
-  it('respects the thinking-budget floor (minRequired = budget + 1)', () => {
-    const thinking: ThinkingConfig = { enabled: true, level: 'high', budgetTokens: 15000 };
-    // availableContext = 200000 - 190000 - 1000 = 9000; minRequired = 15001 dominates
-    assert.equal(recoverMaxTokensFromContextOverflow({ inputTokens: 190000, contextLimit: 200000 }, thinking), 15001);
+  // Regression: adaptive thinking sends no budget, yet a "budget + 1" floor (32769 at
+  // high) was reserved, so the retry overflowed again. The reference reserves 1 token.
+  it('adaptive thinking reserves no budget: the whole room goes to output', () => {
+    const r = recoverMaxTokensFromContextOverflow({ inputTokens: 190000, contextLimit: 200000 }, HIGH, ADAPTIVE);
+    assert.deepEqual(r, { maxTokens: 9000, thinking: HIGH, wireMaxTokens: 9000 });
+  });
+
+  // Regression: the SDK sends a legacy budget ON TOP of max_tokens, so the retry must
+  // fit budget + output into the room, keeping the floor for visible output.
+  it('a legacy budget is shrunk into the room, keeping the output floor', () => {
+    const r = recoverMaxTokensFromContextOverflow({ inputTokens: 190000, contextLimit: 200000 }, HIGH, LEGACY)!;
+    assert.equal(r.wireMaxTokens, 9000);
+    assert.equal(r.thinking?.budgetTokens, 6000);
+    assert.equal(r.maxTokens, FLOOR_OUTPUT_TOKENS);
+    assert.equal(r.maxTokens + r.thinking!.budgetTokens!, r.wireMaxTokens);
+  });
+
+  it('a legacy budget that already fits is kept', () => {
+    const r = recoverMaxTokensFromContextOverflow({ inputTokens: 100000, contextLimit: 200000 }, HIGH, LEGACY)!;
+    assert.deepEqual(r, { maxTokens: 99000 - 24000, thinking: { ...HIGH, budgetTokens: 24000 }, wireMaxTokens: 99000 });
+  });
+
+  it('no room for the minimum budget: thinking is switched off for the retry', () => {
+    const r = recoverMaxTokensFromContextOverflow({ inputTokens: 195500, contextLimit: 200000 }, HIGH, LEGACY)!;
+    assert.deepEqual(r, { maxTokens: 3500, thinking: { ...HIGH, enabled: false, budgetTokens: 0 }, wireMaxTokens: 3500 });
   });
 });
 
@@ -285,22 +312,50 @@ describe('streamChatCompletionWithRetry — context-overflow 400 auto-recovery',
     assert.equal(chunks.at(-1)!.type, 'done');
   });
 
-  it('does NOT retry when the recomputed budget makes no progress', async () => {
+  // Regression: with adaptive thinking the retry reserved a phantom 32769-token
+  // budget (> the overflowing 32000), so it never retried and the turn failed.
+  it('adaptive thinking: retries with the room as max_tokens', async () => {
     const seen: Array<number | undefined> = [];
+    let attempt = 0;
     const streamImpl = (async function* (cfg: ProviderConfig): AsyncGenerator<StreamChunk> {
       seen.push(cfg.maxTokens);
-      // thinking budget (15000) forces minRequired 15001 >= overflow max_tokens 12000
-      yield { type: 'error', error: 'HTTP 400: input length and `max_tokens` exceed context limit: 190000 + 12000 > 200000' };
+      if (attempt++ === 0) {
+        yield { type: 'error', error: 'HTTP 400: input length and `max_tokens` exceed context limit: 190000 + 32000 > 200000' };
+        return;
+      }
+      yield { type: 'done', finishReason: 'stop' };
+    }) as unknown as typeof streamChatCompletion;
+
+    const chunks = await drain(streamChatCompletionWithRetry(
+      { ...config, model: ADAPTIVE }, msgs, [], new AbortController().signal,
+      { streamImpl, maxRetries: 3, baseDelayMs: 1, maxDelayMs: 2, thinking: { enabled: true, level: 'high' } },
+    ));
+    assert.deepEqual(seen, [undefined, 9000]);
+    assert.equal(chunks.at(-1)!.type, 'done');
+  });
+
+  // Regression: the retry kept the 24000 budget the SDK adds on top of max_tokens, so
+  // max_tokens 24001 + budget 24000 overflowed the 9000-token room again.
+  it('legacy budget: the retry fits output + budget into the room', async () => {
+    const seen: Array<{ maxTokens?: number; budget?: number; enabled?: boolean }> = [];
+    let attempt = 0;
+    const streamImpl = (async function* (cfg: ProviderConfig, _m: unknown, _t: unknown, _s: unknown, o?: { thinking?: ThinkingConfig }): AsyncGenerator<StreamChunk> {
+      seen.push({ maxTokens: cfg.maxTokens, budget: o?.thinking?.budgetTokens, enabled: o?.thinking?.enabled });
+      if (attempt++ === 0) {
+        yield { type: 'error', error: 'HTTP 400: input length and `max_tokens` exceed context limit: 190000 + 56000 > 200000' };
+        return;
+      }
+      yield { type: 'done', finishReason: 'stop' };
     }) as unknown as typeof streamChatCompletion;
 
     const chunks = await drain(streamChatCompletionWithRetry(
       config, msgs, [], new AbortController().signal,
-      { streamImpl, maxRetries: 3, baseDelayMs: 1, maxDelayMs: 2, thinking: { enabled: true, level: 'high', budgetTokens: 15000 } },
+      { streamImpl, maxRetries: 3, baseDelayMs: 1, maxDelayMs: 2, thinking: { enabled: true, level: 'high' } },
     ));
-
-    assert.equal(seen.length, 1, 'no-progress overflow is terminal (no retry)');
-    assert.equal(chunks.at(-1)!.type, 'error');
-    assert.match(chunks.at(-1)!.error ?? '', /exceed context limit/);
+    assert.equal(seen.length, 2);
+    assert.deepEqual(seen[1], { maxTokens: FLOOR_OUTPUT_TOKENS, budget: 6000, enabled: true });
+    assert.ok(seen[1]!.maxTokens! + seen[1]!.budget! <= 9000, 'output + budget fit the room');
+    assert.equal(chunks.at(-1)!.type, 'done');
   });
 
   it('surfaces the error when even the floor will not fit (unrecoverable)', async () => {
