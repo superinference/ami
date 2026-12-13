@@ -1,3 +1,4 @@
+import { withoutThinking } from './thinking-blocks';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
@@ -392,7 +393,9 @@ export class SessionManager {
     // offloading, so the saved transcript carries only loggable messages.
     const storedMessages = session.messages
       .filter(m => isLoggableMessage(m))
-      .map(m => this.offloadMessage(m, blobDir));
+      // Thinking signatures are bound to the key and model that produced them; a
+      // resumed session may run under others, where they would be rejected.
+      .map(m => this.offloadMessage(withoutThinking(m), blobDir));
     const filePath = path.join(this.sessionDir, `${safeId}.json`);
     assertPathWithin(filePath, this.sessionDir);
     // A user rename (customTitle) must never be clobbered by an auto-title save:

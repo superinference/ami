@@ -513,7 +513,11 @@ export async function* streamChatCompletion(
     yield { type: 'error', error: err instanceof Error ? err.message : String(err) };
     return;
   }
-  let coreMessages = convertMessages(capped);
+  // Thinking blocks go back only when this request carries Anthropic thinking, and
+  // only to the model that wrote them (thinking-blocks.ts).
+  const requestThinking = buildThinkingOptions(modelId, options?.thinking) as { providerOptions?: { anthropic?: { thinking?: unknown } } };
+  const thinkingModel = isAnthropic && requestThinking.providerOptions?.anthropic?.thinking ? modelId : undefined;
+  let coreMessages = convertMessages(capped, { thinkingModel });
 
   if (isAnthropic) {
     coreMessages = stripEmptyTextBlocks(
@@ -769,16 +773,29 @@ export async function* streamChatCompletion(
           // user would see a silent gap where the model actually reasoned. Surface a
           // placeholder once per redacted block (parity: the reference's redacted-thinking
           // message), reusing the already-wired thinking_delta render path.
-          if (extractRedactedThinkingData(part) !== undefined) {
-            producedOutput = true;
-            yield { type: 'thinking_delta', text: `${REDACTED_THINKING_PLACEHOLDER}\n` };
+          {
+            const redactedData = extractRedactedThinkingData(part);
+            if (redactedData !== undefined) {
+              producedOutput = true;
+              yield { type: 'thinking_delta', text: `${REDACTED_THINKING_PLACEHOLDER}\n`, thinkingBlockId: String((part as { id?: unknown }).id ?? ''), redactedData };
+            }
           }
           break;
 
-        case 'reasoning-delta':
+        case 'reasoning-delta': {
           producedOutput = true;
-          yield { type: 'thinking_delta', text: (part as { text?: string }).text ?? '' };
+          // The block id ties deltas to their block; the signature arrives as a final
+          // empty delta and makes the block complete (thinking-blocks.ts).
+          const delta = part as { id?: unknown; text?: string; providerMetadata?: { anthropic?: { signature?: unknown } } };
+          const signature = delta.providerMetadata?.anthropic?.signature;
+          yield {
+            type: 'thinking_delta',
+            text: delta.text ?? '',
+            ...(delta.id !== undefined ? { thinkingBlockId: String(delta.id) } : {}),
+            ...(typeof signature === 'string' && signature ? { signature } : {}),
+          };
           break;
+        }
 
         default:
           // Ignore other part types (source, file, etc.)

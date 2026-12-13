@@ -141,6 +141,12 @@ export type StreamChunkType = (typeof STREAM_CHUNK_TYPES)[number];
 export interface StreamChunk {
   type: StreamChunkType;
   text?: string;
+  /** thinking_delta: which thinking block of the response this delta belongs to. */
+  thinkingBlockId?: string;
+  /** thinking_delta: the block's signature (arrives once, when the block completes). */
+  signature?: string;
+  /** thinking_delta: an encrypted (redacted) thinking block's opaque payload. */
+  redactedData?: string;
   toolCall?: {
     index: number;
     id?: string;

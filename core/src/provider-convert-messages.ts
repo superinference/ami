@@ -1,4 +1,5 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { thinkingPartsFor } from './thinking-blocks';
 import { jsonSchema } from 'ai';
 import type { ModelMessage, ToolSet } from 'ai';
 import { isEnvTruthy } from './analytics';
@@ -122,7 +123,12 @@ export function markLastToolCacheControl(sdkTools: ToolSet, cacheControl: unknow
 // Convert our Message[] to AI SDK ModelMessage[]
 // ---------------------------------------------------------------------------
 
-export function convertMessages(messages: Message[]): ModelMessage[] {
+/**
+ * @param opts.thinkingModel set when the request carries Anthropic thinking for that
+ *   model: its own complete thinking blocks are sent back ahead of the text/tool calls
+ *   they led to ({@link thinkingPartsFor}); otherwise no thinking is sent.
+ */
+export function convertMessages(messages: Message[], opts: { thinkingModel?: string } = {}): ModelMessage[] {
   const toolNameById = new Map<string, string>();
   for (const msg of messages) {
     if (msg.role === 'assistant' && msg.tool_calls) {
@@ -155,6 +161,7 @@ export function convertMessages(messages: Message[]): ModelMessage[] {
       return {
         role: 'assistant',
         content: [
+          ...thinkingPartsFor(msg, opts.thinkingModel),
           ...(msg.content?.trim() ? [{ type: 'text' as const, text: msg.content }] : []),
           ...msg.tool_calls.map((tc) => ({
             type: 'tool-call' as const,
@@ -167,6 +174,10 @@ export function convertMessages(messages: Message[]): ModelMessage[] {
     }
 
     if (msg.role === 'assistant') {
+      const thinking = thinkingPartsFor(msg, opts.thinkingModel);
+      if (thinking.length > 0) {
+        return { role: 'assistant', content: [...thinking, { type: 'text' as const, text: msg.content ?? '' }] };
+      }
       return { role: 'assistant', content: msg.content ?? '' };
     }
 

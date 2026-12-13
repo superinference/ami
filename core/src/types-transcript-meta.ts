@@ -284,10 +284,22 @@ export interface UserMessage extends TranscriptMeta {
   hookAdditionalContext?: boolean;
 }
 
+/** One complete thinking block of an assistant response: signed thinking text, or an
+ *  encrypted (redacted) block. Kept unmodified so it can be sent back within the
+ *  assistant trajectory, which Anthropic requires for thinking + tool use. */
+export interface ThinkingBlock {
+  text: string;
+  signature?: string;
+  redactedData?: string;
+}
+
 export interface AssistantMessage extends TranscriptMeta {
   role: 'assistant';
   content: string | null;
   tool_calls?: ToolCallContent[];
+  /** The response's complete thinking blocks, in order. Valid only for {@link model}
+   *  (signatures are model-bound); never persisted to disk (session.ts). */
+  thinking?: ThinkingBlock[];
   /** Model that produced this assistant message (stamped per turn, incl. architect/
    *  fallback/provider switches), for the transcript model-attribution label.
    *  Parity: the reference's MessageModel. */
