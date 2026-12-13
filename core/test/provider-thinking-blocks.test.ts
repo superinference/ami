@@ -170,3 +170,46 @@ describe('thinking blocks go back within the trajectory', () => {
     assert.ok(!blocks.some((b) => b.type === 'thinking'));
   });
 });
+
+// Stream parts as the SDKs could emit them, from a fake streamText: the edge shapes a
+// real server rarely produces still map cleanly.
+describe('thinking parts from the stream, edge shapes', () => {
+  const fake = (parts: Array<Record<string, unknown>>) => () => ({ stream: (async function* () { for (const p of parts) yield p; })() });
+  async function chunksOf(parts: Array<Record<string, unknown>>): Promise<StreamChunk[]> {
+    const out: StreamChunk[] = [];
+    const cfg: ProviderConfig = { baseUrl: 'http://127.0.0.1:1', apiKey: 'k', model: 'test-model' };
+    for await (const c of streamChatCompletion(cfg, [{ role: 'user', content: 'hi' }], [], new AbortController().signal, { streamTextImpl: fake(parts) as never })) out.push(c);
+    return out;
+  }
+
+  it('a reasoning delta without a block id carries none; a non-string signature is ignored', async () => {
+    const chunks = await chunksOf([
+      { type: 'reasoning-delta', text: 'loose' },
+      { type: 'reasoning-delta', id: '0', text: '', providerMetadata: { anthropic: { signature: 7 } } },
+      { type: 'reasoning-delta', id: '1', text: '', providerMetadata: { anthropic: { signature: '' } } },
+    ]);
+    const thinking = chunks.filter((c) => c.type === 'thinking_delta');
+    assert.equal(thinking[0]!.thinkingBlockId, undefined);
+    assert.equal(thinking[0]!.text, 'loose');
+    assert.equal(thinking[1]!.thinkingBlockId, '0');
+    assert.equal(thinking[1]!.signature, undefined);
+    assert.equal(thinking[2]!.signature, undefined);
+  });
+
+  it('a reasoning delta with no text yields empty text', async () => {
+    const chunks = await chunksOf([{ type: 'reasoning-delta', id: '0' }]);
+    assert.equal(chunks.find((c) => c.type === 'thinking_delta')!.text, '');
+  });
+
+  it('a redacted block without an id is still kept, under an empty id', async () => {
+    const chunks = await chunksOf([{ type: 'reasoning-start', providerMetadata: { anthropic: { redactedData: 'ENC' } } }]);
+    const t = chunks.find((c) => c.type === 'thinking_delta')!;
+    assert.equal(t.thinkingBlockId, '');
+    assert.equal(t.redactedData, 'ENC');
+  });
+
+  it('a tool call without a signature carries none', async () => {
+    const chunks = await chunksOf([{ type: 'tool-call', toolCallId: 'c', toolName: 'bash', input: {} }]);
+    assert.ok(!('thoughtSignature' in chunks.find((c) => c.type === 'tool_call_delta')!.toolCall!));
+  });
+});

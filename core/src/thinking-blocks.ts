@@ -4,7 +4,7 @@
 // block or a redacted one. A block cut off before its signature (an interrupted or
 // failed stream) would be rejected as modified, so it is dropped.
 import { createHash } from 'node:crypto';
-import type { AssistantMessage, Message, ProviderConfig, StreamChunk, ThinkingBlock } from './types';
+import type { AssistantMessage, Message, ProviderConfig, StreamChunk, ThinkingBlock, ToolCallContent } from './types';
 
 /**
  * Who a thinking signature is valid for: the provider, endpoint, credential and model
@@ -75,9 +75,34 @@ export function thinkingPartsFor(
   });
 }
 
-/** The message without its thinking blocks (what is persisted to disk). */
+/** The message without its thinking blocks, Gemini call signatures and scope (after a
+ *  credential switch they would be rejected). */
 export function withoutThinking(msg: Message): Message {
-  if (msg.role !== 'assistant' || (msg.thinking === undefined && msg.thinkingScope === undefined)) return msg;
+  if (msg.role !== 'assistant') return msg;
+  const signedCall = msg.tool_calls?.some((tc) => tc.thoughtSignature !== undefined) ?? false;
+  if (msg.thinking === undefined && msg.thinkingScope === undefined && !signedCall) return msg;
   const { thinking: _dropped, thinkingScope: _scope, ...rest } = msg;
+  if (signedCall) {
+    rest.tool_calls = msg.tool_calls!.map(({ thoughtSignature: _sig, ...tc }) => tc);
+  }
   return rest;
+}
+
+/** Gemini's thought signature on a streamed tool-call part (the SDK reports it under
+ *  its provider-options name: google, or vertex for Vertex AI). */
+export function toolCallThoughtSignature(part: unknown): string | undefined {
+  const meta = (part as { providerMetadata?: Record<string, { thoughtSignature?: unknown } | undefined> }).providerMetadata;
+  const sig = meta?.google?.thoughtSignature ?? meta?.vertex?.thoughtSignature ?? meta?.googleVertex?.thoughtSignature;
+  return typeof sig === 'string' && sig ? sig : undefined;
+}
+
+/** The provider options that send a tool call's Gemini thought signature back, or {}
+ *  unless the message was produced under the request's own scope. */
+export function thoughtSignatureOptions(
+  msg: AssistantMessage,
+  tc: ToolCallContent,
+  requestScope: string | undefined,
+): { providerOptions?: { google: { thoughtSignature: string } } } {
+  if (!tc.thoughtSignature || !requestScope || msg.thinkingScope !== requestScope) return {};
+  return { providerOptions: { google: { thoughtSignature: tc.thoughtSignature } } };
 }

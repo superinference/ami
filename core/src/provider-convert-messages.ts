@@ -1,5 +1,5 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { thinkingPartsFor } from './thinking-blocks';
+import { thinkingPartsFor, thoughtSignatureOptions } from './thinking-blocks';
 import { jsonSchema } from 'ai';
 import type { ModelMessage, ToolSet } from 'ai';
 import { isEnvTruthy } from './analytics';
@@ -128,8 +128,10 @@ export function markLastToolCacheControl(sdkTools: ToolSet, cacheControl: unknow
  *   request's {@link thinkingScope}. Messages whose blocks were produced under the same
  *   scope send them back ahead of the text/tool calls they led to
  *   ({@link thinkingPartsFor}); otherwise no thinking is sent.
+ * @param opts.signatureScope the request's {@link thinkingScope}: a tool call's Gemini
+ *   thought signature goes back only when its message was produced under it.
  */
-export function convertMessages(messages: Message[], opts: { thinkingScope?: string } = {}): ModelMessage[] {
+export function convertMessages(messages: Message[], opts: { thinkingScope?: string; signatureScope?: string } = {}): ModelMessage[] {
   const toolNameById = new Map<string, string>();
   for (const msg of messages) {
     if (msg.role === 'assistant' && msg.tool_calls) {
@@ -169,6 +171,7 @@ export function convertMessages(messages: Message[], opts: { thinkingScope?: str
             toolCallId: tc.id,
             toolName: tc.function.name,
             input: (() => { try { return JSON.parse(tc.function.arguments); } catch { return {}; } })(),
+            ...thoughtSignatureOptions(msg, tc, opts.signatureScope),
           })),
         ],
       };

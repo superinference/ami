@@ -150,6 +150,8 @@ export interface StreamChunk {
   toolCall?: {
     index: number;
     id?: string;
+    /** Gemini's thought signature on this call (thinking-blocks.ts). */
+    thoughtSignature?: string;
     function?: {
       name?: string;
       arguments?: string;

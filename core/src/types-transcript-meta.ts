@@ -211,6 +211,9 @@ export interface ToolCallContent {
   id: string;
   type: 'function';
   function: ToolCallFunction;
+  /** Gemini's signature over the reasoning that led to this call, sent back with the
+   *  call under the message's {@link AssistantMessage.thinkingScope} only. */
+  thoughtSignature?: string;
 }
 
 /**
@@ -298,7 +301,8 @@ export interface AssistantMessage extends TranscriptMeta {
   content: string | null;
   tool_calls?: ToolCallContent[];
   /** The response's complete thinking blocks, in order. Valid only under
-   *  {@link thinkingScope}; never persisted to disk (session.ts). */
+   *  {@link thinkingScope}; saved with the session, so a resume under the same scope
+   *  sends them again. */
   thinking?: ThinkingBlock[];
   /** Opaque id of the provider, endpoint, credential and model that produced
    *  {@link thinking} (thinking-blocks.ts `thinkingScope`): a signature is valid only

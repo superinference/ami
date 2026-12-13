@@ -1,4 +1,4 @@
-import { thinkingScope } from './thinking-blocks';
+import { thinkingScope, toolCallThoughtSignature } from './thinking-blocks';
 import { NATIVE_SDK_AMI_SLUGS } from './catalog-wire-plan';
 import { streamText, generateText, jsonSchema, Output } from 'ai';
 import { stripOpenRouterPrefix } from './openrouter-prefix';
@@ -517,8 +517,11 @@ export async function* streamChatCompletion(
   // Thinking blocks go back only when this request carries Anthropic thinking, and
   // only under the endpoint, credential and model that produced them (thinking-blocks.ts).
   const requestThinking = buildThinkingOptions(modelId, options?.thinking) as { providerOptions?: { anthropic?: { thinking?: unknown } } };
-  const requestScope = isAnthropic && requestThinking.providerOptions?.anthropic?.thinking ? thinkingScope(config) : undefined;
-  let coreMessages = convertMessages(capped, { thinkingScope: requestScope });
+  const requestScope = thinkingScope(config);
+  let coreMessages = convertMessages(capped, {
+    thinkingScope: isAnthropic && requestThinking.providerOptions?.anthropic?.thinking ? requestScope : undefined,
+    signatureScope: requestScope,
+  });
 
   if (isAnthropic) {
     coreMessages = stripEmptyTextBlocks(
@@ -699,16 +702,18 @@ export async function* streamChatCompletion(
           yield { type: 'content_delta', text: part.text };
           break;
 
-        case 'tool-call':
+        case 'tool-call': {
           // The AI SDK delivers a complete tool-call (not deltas).
           // We emit a single tool_call_delta with the full payload so
           // engine.ts's accumulator can build the final ToolCallContent.
           producedOutput = true;
+          const thoughtSignature = toolCallThoughtSignature(part);
           yield {
             type: 'tool_call_delta',
             toolCall: {
               index: toolCallIndex++,
               id: part.toolCallId,
+              ...(thoughtSignature ? { thoughtSignature } : {}),
               function: {
                 name: part.toolName,
                 arguments: JSON.stringify(part.input),
@@ -716,6 +721,7 @@ export async function* streamChatCompletion(
             },
           };
           break;
+        }
 
         case 'finish-step': {
           const cacheSplit = extractCacheCreationSplit(part);
