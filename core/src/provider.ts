@@ -639,11 +639,16 @@ export async function* streamChatCompletion(
     // Combine the prompt-cache, metadata, and thinking fragments into ONE
     // providerOptions object so later spreads cannot clobber an earlier one (all
     // three can target providerOptions.{anthropic|openai}).
+    const thinkingOpts = buildThinkingOptions(modelId, options?.thinking);
     const providerOptionsOpt = mergeProviderOptionFragments(
       openAICacheOpts,
       buildMetadataProviderOptions(resolveMetadataUserIdValue(config), isAnthropic),
-      buildThinkingOptions(modelId, options?.thinking),
+      thinkingOpts,
     );
+    // A level the SDK maps per model itself (Gemini): its top-level `reasoning` setting.
+    const reasoningOpt = typeof thinkingOpts.reasoning === 'string'
+      ? { reasoning: thinkingOpts.reasoning as 'low' | 'medium' | 'high' | 'max' }
+      : {};
 
     const result = streamTextFn({
       model,
@@ -663,6 +668,7 @@ export async function* streamChatCompletion(
         modelId,
       ),
       ...(effectiveTemperature !== undefined ? { temperature: effectiveTemperature } : {}),
+      ...reasoningOpt,
       ...(options?.repairToolCall ? { repairToolCall: options.repairToolCall } : {}),
       abortSignal,
       maxRetries: 0,

@@ -1116,8 +1116,8 @@ describe('buildThinkingOptions format matches SDK expectations', () => {
     assert.ok(po, 'must return providerOptions');
     assert.ok(po.google, 'must have google namespace');
     assert.ok(po.google.thinkingConfig, 'must have thinkingConfig');
-    assert.equal(typeof po.google.thinkingConfig.thinkingBudget, 'number', 'thinkingBudget must be a number');
     assert.equal(po.google.thinkingConfig.includeThoughts, true, 'includeThoughts must be true');
+    assert.equal(result.reasoning, 'high', 'the level rides as the SDK reasoning setting');
   });
 
   it('no provider uses deprecated top-level SDK parameters', () => {

@@ -565,7 +565,7 @@ describe('buildThinkingOptions', () => {
   it('Gemini 2.5 emits thinkingConfig providerOptions', () => {
     const opts = buildThinkingOptions('gemini-2.5-pro', { enabled: true, level: 'high' }) as any;
     assert.equal(opts.providerOptions.google.thinkingConfig.includeThoughts, true);
-    assert.equal(typeof opts.providerOptions.google.thinkingConfig.thinkingBudget, 'number');
+    assert.equal(opts.reasoning, 'high', 'the SDK maps the level to a capped budget');
   });
 
   it('Gemini 3 also emits thinkingConfig providerOptions', () => {

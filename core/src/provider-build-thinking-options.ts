@@ -170,10 +170,15 @@ export function buildThinkingOptions(
     return { providerOptions: { openai: { reasoningEffort: OPENAI_EFFORT_BY_LEVEL[thinking.level] ?? 'medium' } } };
   }
 
-  // Google Gemini — thinkingConfig via providerOptions
+  // Google Gemini. The level goes to the SDK's own `reasoning` setting, which maps it
+  // per model: a budget capped at 2.5's limits (24576 Flash / 32768 Pro), or
+  // thinkingLevel for Gemini 3. Only an explicit user budget is sent as is (the SDK
+  // forwards an explicit thinkingBudget unchecked).
   if ((gemini && caps?.reasoning) || modelId.startsWith('gemini-2.5') || modelId.startsWith('gemini-3')) {
-    const budgetTokens = thinking.budgetTokens ?? resolveThinkingBudget(thinking.level, modelId);
-    return { providerOptions: { google: { thinkingConfig: { thinkingBudget: budgetTokens, includeThoughts: true } } } };
+    if (thinking.budgetTokens !== undefined) {
+      return { providerOptions: { google: { thinkingConfig: { thinkingBudget: thinking.budgetTokens, includeThoughts: true } } } };
+    }
+    return { reasoning: thinking.level, providerOptions: { google: { thinkingConfig: { includeThoughts: true } } } };
   }
 
   // Force-enable-effort override (parity: CLAUDE_CODE_ALWAYS_ENABLE_EFFORT). A model

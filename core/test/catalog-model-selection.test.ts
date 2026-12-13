@@ -182,10 +182,12 @@ describe('reasoning parameters', () => {
     assert.equal(effort('only', 'low').openai.reasoningEffort, 'high');
   });
 
-  it('sends a thinking budget to Gemini models by provider, not by name', () => {
+  it('sends Gemini thinking to Gemini models by provider, not by name', () => {
     replaceInstalledModelFacts({ 'gemini-9': reasoning('vertex_ai'), 'gem-latest': reasoning('gemini') });
-    assert.ok(effort('gemini-9', 'low').google.thinkingConfig.thinkingBudget > 0);
-    assert.ok(effort('gem-latest', 'low').google.thinkingConfig.thinkingBudget > 0);
+    for (const id of ['gemini-9', 'gem-latest']) {
+      assert.equal(effort(id, 'low').google.thinkingConfig.includeThoughts, true);
+      assert.equal((buildThinkingOptions(id, { enabled: true, level: 'low' }) as any).reasoning, 'low');
+    }
   });
 });
 

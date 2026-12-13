@@ -39,49 +39,30 @@ const cfg = (over: Partial<ProviderConfig>): ProviderConfig => ({
   ...over,
 });
 
-describe('buildThinkingOptions — Gemini (thinkingConfig/thinkingBudget) branch', () => {
-  it('gemini-2.5-pro high uses the model max budget (32768) + includeThoughts', () => {
-    const opts = buildThinkingOptions(GEMINI_PRO, think('high'));
-    assert.deepEqual(opts, {
-      providerOptions: {
-        google: { thinkingConfig: { thinkingBudget: 32768, includeThoughts: true } },
-      },
+describe('buildThinkingOptions — Gemini (SDK-mapped reasoning) branch', () => {
+  // The level goes to the SDK's `reasoning` setting, which caps 2.5 budgets and
+  // drives Gemini 3 by thinkingLevel (provider-gemini-thinking-wire.test.ts checks
+  // the wire); only an explicit budget is sent as is.
+  for (const level of ['low', 'medium', 'high', 'max'] as const) {
+    it(`${level} → reasoning '${level}' + includeThoughts, no AMI budget`, () => {
+      assert.deepEqual(buildThinkingOptions(GEMINI_PRO, think(level)), {
+        reasoning: level,
+        providerOptions: { google: { thinkingConfig: { includeThoughts: true } } },
+      });
+    });
+  }
+
+  it('explicit budgetTokens is sent as the thinkingBudget', () => {
+    assert.deepEqual(buildThinkingOptions(GEMINI_PRO, think('high', { budgetTokens: 777 })), {
+      providerOptions: { google: { thinkingConfig: { thinkingBudget: 777, includeThoughts: true } } },
     });
   });
 
-  it('gemini-2.5-flash low maps to the low budget (4096)', () => {
-    const opts = buildThinkingOptions('gemini-2.5-flash', think('low')) as any;
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 4096);
-    assert.equal(opts.providerOptions.google.thinkingConfig.includeThoughts, true);
-  });
-
-  it('gemini-2.5-pro medium maps to the medium budget (10240)', () => {
-    const opts = buildThinkingOptions(GEMINI_PRO, think('medium')) as any;
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 10240);
-  });
-
-  it('gemini-2.5-pro max derives from the published maxThinkingBudget cap', () => {
-    const opts = buildThinkingOptions(GEMINI_PRO, think('max')) as any;
-    const maxBudget = getModelCapabilities(GEMINI_PRO)?.maxThinkingBudget ?? 128_000;
-    assert.ok(maxBudget > 8192);
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, maxBudget - 8192);
-  });
-
-  it('explicit budgetTokens overrides the level-derived budget', () => {
-    const opts = buildThinkingOptions(GEMINI_PRO, think('high', { budgetTokens: 777 })) as any;
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 777);
-  });
-
-  it('gemini-3-pro-preview routes to google using catalog-derived budgets', () => {
+  it('a Gemini 3 id takes the same SDK-mapped shape', () => {
     const opts = buildThinkingOptions('gemini-3-pro-preview', think('high')) as any;
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, 32768);
+    assert.equal(opts.reasoning, 'high');
     assert.equal(opts.providerOptions.google.thinkingConfig.includeThoughts, true);
-  });
-
-  it('gemini-3 max uses the published maxThinkingBudget minus headroom', () => {
-    const opts = buildThinkingOptions('gemini-3-pro-preview', think('max')) as any;
-    const maxBudget = getModelCapabilities('gemini-3-pro-preview')?.maxThinkingBudget ?? 128_000;
-    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, maxBudget - 8192);
+    assert.equal(opts.providerOptions.google.thinkingConfig.thinkingBudget, undefined);
   });
 });
 
