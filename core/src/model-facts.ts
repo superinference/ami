@@ -218,7 +218,7 @@ export function catalogProvidersGrouped(): Record<string, string[]> {
   return out;
 }
 
-/** Installed by common/ from common/data/ami-litellm-provider-bridge.json. */
+/** Installed by common/ from the provider_bridge section of common's static sync config. */
 let catalogProviderBridge: Record<string, readonly string[]> = {};
 
 /** Replace AMI detectProvider slug → LiteLLM `litellm_provider` filter list. */

@@ -586,7 +586,7 @@ export async function* streamChatCompletion(
     //  - SDK (`providerOptions.openai` below): `promptCacheKey` + `promptCacheOptions`
     //    (mode/ttl) — not duplicated onto the wire body; the Vercel AI SDK applies these.
     // Listing UX uses AMI detectProvider slugs; each catalog row's `litellm_provider`
-    // is joined via ami-litellm-provider-bridge.json. Wire routing uses resolveModel's
+    // is joined via the provider bridge (common's static sync config). Wire routing uses resolveModel's
     // @ai-sdk/* adapters (native vs createOpenAI), not LiteLLM provider strings.
     const providerName = config.provider || inferred?.provider;
     const oaiHost = config.baseUrl ?? '';
