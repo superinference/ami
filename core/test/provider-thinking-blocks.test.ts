@@ -21,7 +21,7 @@ import * as assert from 'node:assert/strict';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { streamChatCompletion } from '../src/provider';
-import { ThinkingBlockAccumulator } from '../src/thinking-blocks';
+import { ThinkingBlockAccumulator, thinkingScope } from '../src/thinking-blocks';
 import type { Message, ProviderConfig, StreamChunk, ThinkingBlock, ThinkingConfig } from '../src/types';
 
 const MODEL = 'claude-opus-4-6';
@@ -84,18 +84,22 @@ after(() => {
   for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
 });
 
-async function call(model: string, messages: Message[], thinking: ThinkingConfig | undefined, sse = TEXT): Promise<StreamChunk[]> {
+const KEY = 'sk-ant-test';
+const configFor = (model: string, apiKey = KEY): ProviderConfig => ({ provider: 'anthropic', apiKey, baseUrl, model, maxTokens: 2000, contextWindow: 200_000 });
+
+async function call(model: string, messages: Message[], thinking: ThinkingConfig | undefined, sse = TEXT, apiKey = KEY): Promise<StreamChunk[]> {
   reply = sse;
-  const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant-test', baseUrl, model, maxTokens: 2000, contextWindow: 200_000 };
+  const config = configFor(model, apiKey);
   const out: StreamChunk[] = [];
   for await (const c of streamChatCompletion(config, messages, [], new AbortController().signal, { thinking })) out.push(c);
   assert.ok(!out.some((c) => c.type === 'error'), JSON.stringify(out.find((c) => c.type === 'error')));
   return out;
 }
 
+// The turn was produced under MODEL with KEY at this endpoint.
 const toolTurn = (model: string, thinking: ThinkingBlock[]): Message[] => [
   { role: 'user', content: 'list files' },
-  { role: 'assistant', content: null, model, thinking, tool_calls: [{ id: 'toolu_1', type: 'function', function: { name: 'bash', arguments: '{"command":"ls"}' } }] },
+  { role: 'assistant', content: null, model, thinking, thinkingScope: thinkingScope(configFor(model)), tool_calls: [{ id: 'toolu_1', type: 'function', function: { name: 'bash', arguments: '{"command":"ls"}' } }] },
   { role: 'tool', tool_call_id: 'toolu_1', content: 'a.txt' },
 ];
 
@@ -138,6 +142,18 @@ describe('thinking blocks go back within the trajectory', () => {
     assert.ok(!sentAssistant().some((b) => b.type === 'thinking'));
   });
 
+  it('not sent under a different credential, same model (signatures are key-bound)', async () => {
+    await call(MODEL, toolTurn(MODEL, [{ text: 'plan', signature: 'SIG-1' }]), ON, TEXT, 'sk-ant-other-account');
+    assert.ok(!sentAssistant().some((b) => b.type === 'thinking'));
+  });
+
+  it('not sent when the message carries no scope (unknown origin)', async () => {
+    const turn = toolTurn(MODEL, [{ text: 'plan', signature: 'SIG-1' }]);
+    delete (turn[1] as { thinkingScope?: string }).thinkingScope;
+    await call(MODEL, turn, ON);
+    assert.ok(!sentAssistant().some((b) => b.type === 'thinking'));
+  });
+
   it('an unsigned block is never sent', async () => {
     await call(MODEL, toolTurn(MODEL, [{ text: 'half' }]), ON);
     assert.ok(!sentAssistant().some((b) => b.type === 'thinking'));
@@ -146,7 +162,7 @@ describe('thinking blocks go back within the trajectory', () => {
   it('a thinking-only assistant message is not sent with its thinking', async () => {
     await call(MODEL, [
       { role: 'user', content: 'hi' },
-      { role: 'assistant', content: '', model: MODEL, thinking: [{ text: 'plan', signature: 'SIG-1' }] },
+      { role: 'assistant', content: '', model: MODEL, thinking: [{ text: 'plan', signature: 'SIG-1' }], thinkingScope: thinkingScope(configFor(MODEL)) },
       { role: 'user', content: 'again' },
     ], ON);
     const assistant = bodies.at(-1)!.messages.find((m) => m.role === 'assistant');

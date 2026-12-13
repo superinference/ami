@@ -297,9 +297,13 @@ export interface AssistantMessage extends TranscriptMeta {
   role: 'assistant';
   content: string | null;
   tool_calls?: ToolCallContent[];
-  /** The response's complete thinking blocks, in order. Valid only for {@link model}
-   *  (signatures are model-bound); never persisted to disk (session.ts). */
+  /** The response's complete thinking blocks, in order. Valid only under
+   *  {@link thinkingScope}; never persisted to disk (session.ts). */
   thinking?: ThinkingBlock[];
+  /** Opaque id of the provider, endpoint, credential and model that produced
+   *  {@link thinking} (thinking-blocks.ts `thinkingScope`): a signature is valid only
+   *  for the key and model that produced it. */
+  thinkingScope?: string;
   /** Model that produced this assistant message (stamped per turn, incl. architect/
    *  fallback/provider switches), for the transcript model-attribution label.
    *  Parity: the reference's MessageModel. */

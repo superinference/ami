@@ -1,3 +1,4 @@
+import { thinkingScope } from './thinking-blocks';
 import { NATIVE_SDK_AMI_SLUGS } from './catalog-wire-plan';
 import { streamText, generateText, jsonSchema, Output } from 'ai';
 import { stripOpenRouterPrefix } from './openrouter-prefix';
@@ -514,10 +515,10 @@ export async function* streamChatCompletion(
     return;
   }
   // Thinking blocks go back only when this request carries Anthropic thinking, and
-  // only to the model that wrote them (thinking-blocks.ts).
+  // only under the endpoint, credential and model that produced them (thinking-blocks.ts).
   const requestThinking = buildThinkingOptions(modelId, options?.thinking) as { providerOptions?: { anthropic?: { thinking?: unknown } } };
-  const thinkingModel = isAnthropic && requestThinking.providerOptions?.anthropic?.thinking ? modelId : undefined;
-  let coreMessages = convertMessages(capped, { thinkingModel });
+  const requestScope = isAnthropic && requestThinking.providerOptions?.anthropic?.thinking ? thinkingScope(config) : undefined;
+  let coreMessages = convertMessages(capped, { thinkingScope: requestScope });
 
   if (isAnthropic) {
     coreMessages = stripEmptyTextBlocks(

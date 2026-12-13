@@ -124,11 +124,12 @@ export function markLastToolCacheControl(sdkTools: ToolSet, cacheControl: unknow
 // ---------------------------------------------------------------------------
 
 /**
- * @param opts.thinkingModel set when the request carries Anthropic thinking for that
- *   model: its own complete thinking blocks are sent back ahead of the text/tool calls
- *   they led to ({@link thinkingPartsFor}); otherwise no thinking is sent.
+ * @param opts.thinkingScope set when the request carries Anthropic thinking: the
+ *   request's {@link thinkingScope}. Messages whose blocks were produced under the same
+ *   scope send them back ahead of the text/tool calls they led to
+ *   ({@link thinkingPartsFor}); otherwise no thinking is sent.
  */
-export function convertMessages(messages: Message[], opts: { thinkingModel?: string } = {}): ModelMessage[] {
+export function convertMessages(messages: Message[], opts: { thinkingScope?: string } = {}): ModelMessage[] {
   const toolNameById = new Map<string, string>();
   for (const msg of messages) {
     if (msg.role === 'assistant' && msg.tool_calls) {
@@ -161,7 +162,7 @@ export function convertMessages(messages: Message[], opts: { thinkingModel?: str
       return {
         role: 'assistant',
         content: [
-          ...thinkingPartsFor(msg, opts.thinkingModel),
+          ...thinkingPartsFor(msg, opts.thinkingScope),
           ...(msg.content?.trim() ? [{ type: 'text' as const, text: msg.content }] : []),
           ...msg.tool_calls.map((tc) => ({
             type: 'tool-call' as const,
@@ -174,7 +175,7 @@ export function convertMessages(messages: Message[], opts: { thinkingModel?: str
     }
 
     if (msg.role === 'assistant') {
-      const thinking = thinkingPartsFor(msg, opts.thinkingModel);
+      const thinking = thinkingPartsFor(msg, opts.thinkingScope);
       if (thinking.length > 0) {
         return { role: 'assistant', content: [...thinking, { type: 'text' as const, text: msg.content ?? '' }] };
       }

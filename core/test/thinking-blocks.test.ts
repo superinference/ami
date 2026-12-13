@@ -7,14 +7,14 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { ThinkingBlockAccumulator, thinkingPartsFor, withoutThinking } from '../src/thinking-blocks';
+import { ThinkingBlockAccumulator, thinkingPartsFor, thinkingScope, withoutThinking } from '../src/thinking-blocks';
 import { SessionManager } from '../src/session';
 import type { AssistantMessage, Message } from '../src/types';
 import type { Session } from '../src/session';
 
 const SIGNED = { text: 'plan', signature: 'SIG' };
 const REDACTED = { text: '', redactedData: 'ENC' };
-const msg = (over: Partial<AssistantMessage> = {}): AssistantMessage => ({ role: 'assistant', content: 'ok', model: 'm', thinking: [SIGNED], ...over });
+const msg = (over: Partial<AssistantMessage> = {}): AssistantMessage => ({ role: 'assistant', content: 'ok', model: 'm', thinking: [SIGNED], thinkingScope: 'S', ...over });
 
 describe('ThinkingBlockAccumulator', () => {
   it('ignores chunks that are not thinking or carry no block id', () => {
@@ -36,22 +36,41 @@ describe('ThinkingBlockAccumulator', () => {
 
 describe('thinkingPartsFor', () => {
   it('sends signed and redacted blocks, in order, to the same model', () => {
-    assert.deepEqual(thinkingPartsFor(msg({ thinking: [SIGNED, REDACTED, { text: 'unsigned' }] }), 'm'), [
+    assert.deepEqual(thinkingPartsFor(msg({ thinking: [SIGNED, REDACTED, { text: 'unsigned' }] }), 'S'), [
       { type: 'reasoning', text: 'plan', providerOptions: { anthropic: { signature: 'SIG' } } },
       { type: 'reasoning', text: '', providerOptions: { anthropic: { redactedData: 'ENC' } } },
     ]);
   });
-  it('sends nothing without request thinking, to another model, or with no thinking', () => {
+  it('sends nothing without request thinking, under another scope, or with no thinking', () => {
     assert.deepEqual(thinkingPartsFor(msg(), undefined), []);
     assert.deepEqual(thinkingPartsFor(msg(), 'other'), []);
-    assert.deepEqual(thinkingPartsFor(msg({ thinking: undefined }), 'm'), []);
-    assert.deepEqual(thinkingPartsFor(msg({ thinking: [] }), 'm'), []);
+    assert.deepEqual(thinkingPartsFor(msg({ thinkingScope: undefined }), 'S'), []);
+    assert.deepEqual(thinkingPartsFor(msg({ thinking: undefined }), 'S'), []);
+    assert.deepEqual(thinkingPartsFor(msg({ thinking: [] }), 'S'), []);
   });
   it('a thinking-only message (no text, no tool call) is not sent with its thinking', () => {
-    assert.deepEqual(thinkingPartsFor(msg({ content: '  ' }), 'm'), []);
-    assert.deepEqual(thinkingPartsFor(msg({ content: null }), 'm'), []);
+    assert.deepEqual(thinkingPartsFor(msg({ content: '  ' }), 'S'), []);
+    assert.deepEqual(thinkingPartsFor(msg({ content: null }), 'S'), []);
     const withTool = msg({ content: null, tool_calls: [{ id: 't', type: 'function', function: { name: 'x', arguments: '{}' } }] });
-    assert.equal(thinkingPartsFor(withTool, 'm').length, 1);
+    assert.equal(thinkingPartsFor(withTool, 'S').length, 1);
+  });
+});
+
+describe('thinkingScope', () => {
+  const base = { provider: 'anthropic', baseUrl: 'https://a.example', apiKey: 'sk-ant-secret-1', model: 'm' };
+  it('is stable for the same endpoint, credential and model', () => {
+    assert.equal(thinkingScope(base), thinkingScope({ ...base }));
+  });
+  it('changes with the credential, the endpoint, the provider or the model', () => {
+    const s = thinkingScope(base);
+    assert.notEqual(thinkingScope({ ...base, apiKey: 'sk-ant-secret-2' }), s);
+    assert.notEqual(thinkingScope({ ...base, baseUrl: 'https://b.example' }), s);
+    assert.notEqual(thinkingScope({ ...base, provider: 'bedrock' }), s);
+    assert.notEqual(thinkingScope({ ...base, model: 'n' }), s);
+  });
+  it('does not reveal the key', () => {
+    assert.ok(!thinkingScope(base).includes('secret'));
+    assert.match(thinkingScope(base), /^[0-9a-f]{16}$/);
   });
 });
 
@@ -59,9 +78,10 @@ describe('thinking never reaches disk', () => {
   it('withoutThinking strips only an assistant message\'s thinking', () => {
     const user: Message = { role: 'user', content: 'hi' };
     assert.equal(withoutThinking(user), user);
-    const plain = msg({ thinking: undefined });
-    assert.equal(withoutThinking(plain), plain);
+    const plain: AssistantMessage = { role: 'assistant', content: 'ok', model: 'm' };
+    assert.equal(withoutThinking(plain), plain, 'nothing to drop: same object');
     assert.deepEqual(withoutThinking(msg()), { role: 'assistant', content: 'ok', model: 'm' });
+    assert.deepEqual(withoutThinking(msg({ thinking: undefined })), { role: 'assistant', content: 'ok', model: 'm' }, 'a stray scope is dropped too');
   });
 
   it('a saved and reloaded session has no thinking blocks; the live message keeps them', () => {
@@ -77,6 +97,7 @@ describe('thinking never reaches disk', () => {
       assert.ok(files.length > 0, 'the session was written');
       const raw = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
       assert.ok(!raw.includes('SIG'), 'no signature on disk');
+      assert.ok(!raw.includes('thinkingScope'), 'no scope on disk');
       const loaded = sm.load('s-think')!;
       assert.equal((loaded.messages[1] as AssistantMessage).thinking, undefined);
       assert.deepEqual(live.thinking, [SIGNED], 'the in-memory message is untouched');
