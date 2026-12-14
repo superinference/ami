@@ -310,6 +310,6 @@ export const NETWORK_ENV_FLAGS: ReadonlyArray<{ flag: string; affects: string; d
   {
     flag: SYSTEM_CA_NODE_OPTIONS.join(' / '),
     affects: 'tls-trust',
-    description: 'Node runtime options (execArgv or NODE_OPTIONS) that opt the proxy/mTLS dispatcher into the OS/system trust store (tls.getCACertificates(\'system\')) in addition to the bundled roots',
+    description: 'Node.js options (on the command line or in NODE_OPTIONS) that make proxied and mTLS connections also trust the operating system\'s certificate store, besides the bundled certificates',
   },
 ];

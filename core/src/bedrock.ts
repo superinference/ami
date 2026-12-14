@@ -206,13 +206,13 @@ export const BEDROCK_AUTH_AFFORDANCES: readonly BedrockAuthAffordance[] = [
     env: AWS_BEARER_TOKEN_BEDROCK_ENV,
     affects: 'auth',
     description:
-      'Bedrock API-key (bearer-token) auth; when set it takes precedence over AWS access keys and skips SigV4 credential resolution (parity: the reference AWS_BEARER_TOKEN_BEDROCK).',
+      'Bedrock API-key (bearer-token) auth; when set it takes precedence over AWS access keys and no SigV4 signing is done.',
   },
   {
     env: ANTHROPIC_BEDROCK_BASE_URL_ENV,
     affects: 'endpoint',
     description:
-      'Override the Bedrock gateway endpoint (custom / proxy gateway); otherwise the region-derived bedrock-runtime endpoint is used (parity: the reference ANTHROPIC_BEDROCK_BASE_URL).',
+      'Override the Bedrock gateway endpoint (custom / proxy gateway); otherwise the bedrock-runtime endpoint of the region is used.',
   },
   {
     env: 'AWS_REGION',

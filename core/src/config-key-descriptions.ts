@@ -143,7 +143,7 @@ export const CONFIG_KEY_DESCRIPTIONS: Record<keyof ProjectConfig, string> = {
   verbose: 'Show full detail instead of truncated output.',
   voiceEnabled: 'Turn on voice input.',
   webFetch: 'Domains web_fetch may or may not reach. Blocked domains always win.',
-  worktree: 'Worktree options, such as directories to symlink into a new worktree instead of copying (symlinkDirectories).',
+  worktree: 'Worktree options, such as `symlinkDirectories`: directories to symlink into a new worktree instead of copying them.',
   worktreeToolsEnabled: 'Offer the enter_worktree and exit_worktree tools to the model.',
 };
 

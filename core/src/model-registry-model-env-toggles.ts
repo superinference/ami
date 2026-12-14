@@ -92,7 +92,7 @@ export const MODEL_ENV_TOGGLES = [
   {
     env: 'CLAUDE_CODE_USE_BEDROCK',
     affects: 'provider-routing',
-    description: 'Route to the amazon-bedrock provider from the explicit toggle, independent of credential sniffing (parity with the reference getAPIProvider).',
+    description: 'Use the amazon-bedrock provider because this variable says so, whatever credentials are found in the environment.',
   },
   {
     env: 'SUPERINFERENCE_USE_BEDROCK',
@@ -102,7 +102,7 @@ export const MODEL_ENV_TOGGLES = [
   {
     env: 'CLAUDE_CODE_USE_FOUNDRY',
     affects: 'provider-routing',
-    description: 'Route to the Azure/Microsoft Foundry endpoint (AMI azure-openai provider) from the explicit toggle, independent of credential sniffing (parity with the reference getAPIProvider).',
+    description: 'Use the Azure / Microsoft Foundry endpoint (the azure-openai provider) because this variable says so, whatever credentials are found in the environment.',
   },
   {
     env: 'SUPERINFERENCE_USE_FOUNDRY',
@@ -112,7 +112,7 @@ export const MODEL_ENV_TOGGLES = [
   {
     env: 'CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP',
     affects: 'model-remap',
-    description: 'Opt out of the deprecated→successor model remap — suppresses both the startup settings migration and the /model "did you mean" suggestion (parity with the reference useModelMigrationNotifications).',
+    description: 'Keep a retired model as configured instead of replacing it with its successor: no settings change at startup and no "did you mean" suggestion from /model.',
   },
 ] as const;
 

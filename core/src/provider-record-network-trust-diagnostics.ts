@@ -24,7 +24,7 @@ export function describeAnthropicBetas(): {
   return {
     catalog: [
       { token: EXTENDED_CACHE_TTL_BETA, condition: '1h prompt-cache TTL (config.cacheTtl === "1h"), native Anthropic path only' },
-      { token: ONE_MILLION_CONTEXT_BETA, condition: 'the active model serves a 1M-token context window (supportsOneMillionContextBeta) and 1M context is not disabled' },
+      { token: ONE_MILLION_CONTEXT_BETA, condition: 'the active model serves a 1M-token context window and 1M context is not disabled' },
       { token: PROMPT_CACHING_SCOPE_BETA, condition: 'cross-session prompt-cache scope opt-in (AMI_PROMPT_CACHE_SCOPE)' },
       { token: INTERLEAVED_THINKING_BETA, condition: 'the active model supports interleaved thinking and it is not opted out; stripped by the experimental-betas kill switch' },
       { token: TOKEN_EFFICIENT_TOOLS_BETA, condition: 'token-efficient tools opt-in; stripped by the experimental-betas kill switch' },
