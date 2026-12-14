@@ -8,7 +8,7 @@
  * re-reading package.json from library code, so a release bump only touches the
  * manifests + this constant and nothing silently falls out of sync.
  */
-export const AMI_VERSION = '0.7.4';
+export const AMI_VERSION = '0.8.0';
 
 /** The client name AMI advertises to MCP servers and HTTP peers. */
 export const AMI_CLIENT_NAME = 'ami';
