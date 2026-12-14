@@ -217,6 +217,28 @@ export function commandTargetsCredentialPath(command: string): boolean {
  * path. Unconditional — runs regardless of permission mode. Covers cp/mv/tee/
  * install/ln/dd/truncate/chmod/chown, `sed -i`, and `>`/`>>` redirects.
  */
+/**
+ * Write targets plus the operands of commands that create a file or directory
+ * (`touch`, `mkdir`). Creating `.git/hooks/pre-commit` or `.vscode/tasks.json` is the
+ * first step of a hook or task that runs later, so the config-path prompt counts it
+ * as a write. The unconditional credential and transcript blocks keep using
+ * {@link collectWriteTargets}, so `mkdir -p ~/.ssh` is not refused outright.
+ */
+export function collectCreateOrWriteTargets(command: string): string[] {
+  const targets = collectWriteTargets(command);
+  for (const segment of command.split(/&&|\|\||[;|&\n]/)) {
+    const words = segment.trim().split(/\s+/).filter(Boolean);
+    while (words.length && (/^\w+=/.test(words[0]!) || words[0] === 'sudo' || words[0] === 'env')) words.shift();
+    const verb = words[0]?.slice(words[0].lastIndexOf('/') + 1);
+    if (verb !== 'touch' && verb !== 'mkdir') continue;
+    for (const w of words.slice(1)) {
+      const t = w.replace(/^["']|["']$/g, '');
+      if (t && !t.startsWith('-')) targets.push(t);
+    }
+  }
+  return targets.filter(Boolean);
+}
+
 /** Collect candidate write-target paths from a write-intent bash command. */
 export function collectWriteTargets(command: string): string[] {
   const writeIntent = /\b(rm|cp|mv|tee|install|ln|dd|truncate|chmod|chown)\b|\bsed\b[^|]*\s-i\b|>>?\s*\S/;

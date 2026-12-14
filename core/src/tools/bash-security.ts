@@ -19,7 +19,7 @@ export { SAFE_WRAPPERS, WRAPPER_VALUE_FLAGS, SRUN_VALUE_FLAGS, detectUnsafeWrapp
 export { isReadOnlySedCommand, validateUnicodeWhitespace, validateZshDangerousCommands, validateSedDangerous, validateASTCommands, segmentBaseCommand } from './bash-security-sed-ast-validation';
 export { detectNuclearCommand } from './bash-security-detect-nuclear-command';
 export { detectGhExfiltration, detectGitTransportExfiltration, detectDataExfiltration } from './bash-security-detect-data-exfiltration';
-export { extractOptionValuePaths, commandTargetsCredentialPath, detectCredentialPathWrite, detectSessionTranscriptWrite, collectWriteTargets, commandTargetsSystemDir, extractCommandPaths } from './bash-security-extract-command-paths';
+export { extractOptionValuePaths, commandTargetsCredentialPath, detectCredentialPathWrite, detectSessionTranscriptWrite, collectWriteTargets, collectCreateOrWriteTargets, commandTargetsSystemDir, extractCommandPaths } from './bash-security-extract-command-paths';
 export { CODE_LOADING_VARIABLES, detectCodeLoadingEnvSet, detectDangerousDeclare } from './bash-security-code-loading-guards';
 export { detectGitConfigRce, detectDangerousDd, detectBase64ShellPipe, detectEscapeObfuscation, detectAliasRedefinition } from './bash-security-detect-shell-guards';
 export { detectShellStartupWrite, detectSelfProcessKill, detectGitInternalWrite, commandInvokesGit, detectArchiveExtractionWithGit, detectSymlinkCreateCompound, detectCdSensitiveDesync, detectPowerShellExecution } from './bash-security-detect-compound-guards';

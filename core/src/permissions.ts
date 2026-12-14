@@ -8,7 +8,7 @@ import { expandPath, realpathNFC } from './utils/path';
 
 import { atomicWriteFileSync, OWNER_ONLY_FILE_MODE } from './utils/fs-atomic';
 import { addFileGlobRuleToGitignore } from './utils/git';
-import { collectWriteTargets, commandTargetsCredentialPath, commandTargetsSystemDir, isCredentialPath } from './tools/bash-security';
+import { collectCreateOrWriteTargets, commandTargetsCredentialPath, commandTargetsSystemDir, isCredentialPath } from './tools/bash-security';
 import { isAcceptEditsPowerShellWrite } from './tools/powershell-security';
 
 import { isDangerousCodeExecPrefix } from './dangerous-code-exec';
@@ -912,7 +912,7 @@ export class PermissionManager {
   }
 
   /**
-   * Does this bash command WRITE (redirect / tee / cp / mv / …) into a sensitive config
+   * Does this bash command WRITE (redirect / tee / cp / mv / touch / mkdir / …) into a sensitive config
    * location ({@link SENSITIVE_SAFETY_PATHS}: `.git/hooks`, `~/.bashrc`, `.vscode/`, …)?
    * The executor's "safe command" fast-path must not skip {@link check} for such a
    * command — `echo x >> ~/.bashrc` classifies as safe (output redirection) yet
@@ -932,7 +932,7 @@ export class PermissionManager {
    */
   sensitiveConfigWriteTargets(toolName: string, input: Record<string, unknown>): string[] {
     if (toolName === 'bash' && typeof input.command === 'string') {
-      return [...new Set(collectWriteTargets(input.command).filter(t => pathTouchesSensitiveSafetyPath(t)))];
+      return [...new Set(collectCreateOrWriteTargets(input.command).filter(t => pathTouchesSensitiveSafetyPath(t)))];
     }
     if ((toolName === 'file_edit' || toolName === 'file_write') &&
         typeof input.file_path === 'string' && input.file_path !== '' &&

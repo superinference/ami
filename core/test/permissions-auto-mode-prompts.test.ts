@@ -200,6 +200,20 @@ describe('bashWritesSensitiveConfigPath (executor safe-fast-path guard)', () => 
       assert.equal(pm.bashWritesSensitiveConfigPath(c), true, c);
     }
   });
+  it('flags creating a file or directory in a config location (touch, mkdir)', () => {
+    for (const c of ['touch .git/hooks/pre-commit', 'touch "/repo/.git/hooks/post-merge"', 'mkdir -p .git/hooks/d', 'touch ~/.bashrc', 'mkdir .vscode/x']) {
+      assert.equal(pm.bashWritesSensitiveConfigPath(c), true, c);
+    }
+  });
+  it('auto and auto-allow ask before touch/mkdir into .git/hooks; ordinary ones run', async () => {
+    for (const mode of ['auto', 'auto-allow'] as const) {
+      const p = new PermissionManager(mode, []);
+      assert.equal(await p.check('bash', bash('touch .git/hooks/pre-commit')), 'ask', mode);
+      assert.equal(await p.check('bash', bash('mkdir -p .git/hooks/sub')), 'ask', mode);
+      assert.equal(await p.check('bash', bash('touch notes.txt')), 'allow', mode);
+      assert.equal(await p.check('bash', bash('mkdir -p build/out')), 'allow', mode);
+    }
+  });
   it('does not flag reads, prose or ordinary writes', () => {
     for (const c of ['cat .git/config', 'git commit -m "the .git/ layout"', 'echo x > notes.txt', 'ls .ami/worktrees']) {
       assert.equal(pm.bashWritesSensitiveConfigPath(c), false, c);
