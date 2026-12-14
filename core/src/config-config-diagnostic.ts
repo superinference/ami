@@ -3,6 +3,8 @@ import { treeify, type TreeNode, type TreeifyOptions } from './utils/treeify';
 import { isMcpAllowedServerEntry } from './config-strip-jsonc-comments';
 import type { ConfigSource, ConfigValueIssue } from './config-strip-jsonc-comments';
 import type { ProjectConfig } from './config';
+import { PERMISSION_MODES } from './permission-modes';
+import { DOCS_URL, SITE_LINKS, configKeyDocUrl } from './site-links';
 
 /** A problem found while loading a config file (distinct from "file absent"). */
 export interface ConfigDiagnostic {
@@ -45,7 +47,7 @@ export interface ConfigDiagnostic {
 
 /** The ProjectConfig enum fields and their allowed values. */
 export const PROJECT_CONFIG_ENUMS: ReadonlyArray<readonly [keyof ProjectConfig, readonly string[]]> = [
-  ['permissionMode', ['ask', 'auto-allow', 'deny-all']],
+  ['permissionMode', PERMISSION_MODES],
   ['cacheTtl', ['5m', '1h']],
   ['autoUpdatesChannel', ['latest', 'stable']],
   // Diff renderer + input-box shell selectors (see ProjectConfig) resolved off the merged
@@ -291,12 +293,10 @@ export function getConfigValidationTip(field: string, ctx: ConfigTipKind): strin
 }
 
 /**
- * Base URL of the AMI configuration reference. One source for every per-field doc
- * anchor so the documentation host can be changed in a single place. Mirrors the
- * existing doc links AMI already surfaces (e.g. the permissions / keybindings
- * references).
+ * The page of the generated reference that documents every config key (see
+ * site-links.ts, the one source for the site's URLs).
  */
-export const CONFIG_DOC_BASE = 'https://docs.superinference.org/configuration';
+export const CONFIG_DOC_BASE = DOCS_URL;
 
 /**
  * Resolve the documentation URL for a config `field` so a validation diagnostic can
@@ -307,9 +307,7 @@ export const CONFIG_DOC_BASE = 'https://docs.superinference.org/configuration';
  * returns a URL — every recognized field documents under the same reference page.
  */
 export function getConfigValidationDocLink(field: string): string {
-  const dot = field.indexOf('.');
-  const top = dot > 0 ? field.slice(0, dot) : field;
-  return `${CONFIG_DOC_BASE}#${top.toLowerCase()}`;
+  return configKeyDocUrl(field);
 }
 
 /**
@@ -398,7 +396,7 @@ export function formatConfigDiagnosticsTree(
  * `"$schema": "<this URL>"` so an editor offers autocomplete + live validation of the
  * known knobs. Also emitted as the generated schema's `$id`.
  */
-export const CONFIG_SCHEMA_URL = 'https://docs.superinference.org/schema/ami-config.json';
+export const CONFIG_SCHEMA_URL = SITE_LINKS.configSchema;
 
 /** A single property node of the generated project-config JSON Schema. */
 export interface ConfigSchemaProperty {

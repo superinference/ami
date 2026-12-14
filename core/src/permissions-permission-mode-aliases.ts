@@ -2,18 +2,9 @@
 import * as path from 'path';
 import * as os from 'os';
 import { getManagedConfigPath } from './config';
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-// Each mode is a DISTINCT permission semantic (names mix AMI-native kebab and
-// the reference wire-names — that is intentional, we match CC semantics, not a naming
-// convention). `dontAsk` was removed: it was a semantic DUPLICATE of `deny-all` (both
-// deny every tool call); normalizePermissionMode maps the legacy spelling to deny-all.
-export const PERMISSION_MODES = ['ask', 'auto', 'auto-allow', 'deny-all', 'acceptEdits', 'bypassPermissions', 'plan'] as const;
-
-export type PermissionMode = (typeof PERMISSION_MODES)[number];
+// The modes themselves live in a dependency-free module (see permission-modes.ts).
+import { PERMISSION_MODES, type PermissionMode } from './permission-modes';
+export { PERMISSION_MODES, type PermissionMode };
 
 /**
  * Non-canonical permission-mode spellings → the canonical {@link PermissionMode}

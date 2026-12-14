@@ -39,14 +39,14 @@ after(() => {
 // ---------------------------------------------------------------------------
 describe('config validation docLink (ValidationErrorsList parity)', () => {
   it('resolves a top-level field to its own anchor', () => {
-    assert.equal(getConfigValidationDocLink('maxTurns'), `${CONFIG_DOC_BASE}#maxturns`);
-    assert.equal(getConfigValidationDocLink('permissionMode'), `${CONFIG_DOC_BASE}#permissionmode`);
+    assert.equal(getConfigValidationDocLink('maxTurns'), `${CONFIG_DOC_BASE}#cfg-maxturns`);
+    assert.equal(getConfigValidationDocLink('permissionMode'), `${CONFIG_DOC_BASE}#cfg-permissionmode`);
   });
 
   it('collapses a nested field to its TOP-LEVEL anchor (so sibling sub-field errors share one link)', () => {
-    assert.equal(getConfigValidationDocLink('superinference.enforcing'), `${CONFIG_DOC_BASE}#superinference`);
-    assert.equal(getConfigValidationDocLink('worktree.sparsePaths'), `${CONFIG_DOC_BASE}#worktree`);
-    assert.equal(getConfigValidationDocLink('env.DEBUG'), `${CONFIG_DOC_BASE}#env`);
+    assert.equal(getConfigValidationDocLink('superinference.enforcing'), `${CONFIG_DOC_BASE}#cfg-superinference`);
+    assert.equal(getConfigValidationDocLink('worktree.sparsePaths'), `${CONFIG_DOC_BASE}#cfg-worktree`);
+    assert.equal(getConfigValidationDocLink('env.DEBUG'), `${CONFIG_DOC_BASE}#cfg-env`);
   });
 
   it('attaches a docLink to EVERY issue returned by validateProjectConfigValues', () => {
@@ -73,7 +73,7 @@ describe('config validation docLink (ValidationErrorsList parity)', () => {
     // "Learn more:" appears exactly once and the shared anchor is not duplicated.
     const learnMore = out.match(/Learn more:/g) ?? [];
     assert.equal(learnMore.length, 1);
-    const anchor = `${CONFIG_DOC_BASE}#superinference`;
+    const anchor = `${CONFIG_DOC_BASE}#cfg-superinference`;
     const occurrences = out.split(anchor).length - 1;
     assert.equal(occurrences, 1, 'the shared docLink must be deduplicated');
   });

@@ -68,7 +68,7 @@ describe('getConfigJSONSchema — full project-config JSON Schema emission', () 
   it('emits enum fields with their allowed value list', () => {
     const props = getConfigJSONSchema().properties;
     assert.equal(props['permissionMode']!.type, 'string');
-    assert.deepEqual(props['permissionMode']!.enum, ['ask', 'auto-allow', 'deny-all']);
+    assert.deepEqual(props['permissionMode']!.enum, ['ask', 'auto', 'auto-allow', 'deny-all', 'acceptEdits', 'bypassPermissions', 'plan']);
     assert.deepEqual(props['cacheTtl']!.enum, ['5m', '1h']);
   });
 

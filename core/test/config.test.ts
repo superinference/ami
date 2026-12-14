@@ -897,11 +897,19 @@ describe('validateProjectConfigValues', () => {
     assert.deepEqual(validateProjectConfigValues({}), []);
   });
 
-  it('flags an invalid permissionMode enum', () => {
+  it('flags an invalid permissionMode enum, listing every permission mode', () => {
     const issues = validateProjectConfigValues({ permissionMode: 'nope' as ProjectConfig['permissionMode'] });
     assert.equal(issues.length, 1);
     assert.equal(issues[0]!.field, 'permissionMode');
-    assert.match(issues[0]!.message, /ask, auto-allow, deny-all/);
+    assert.match(issues[0]!.message, /must be one of ask, auto, auto-allow, deny-all, acceptEdits, bypassPermissions, plan/);
+  });
+
+  it('accepts every permission mode the CLI and /config accept', () => {
+    // The validator listed only ask/auto-allow/deny-all, so a "plan" or "acceptEdits"
+    // written by /config came back as an invalid-value diagnostic on the next load.
+    for (const mode of ['ask', 'auto', 'auto-allow', 'deny-all', 'acceptEdits', 'bypassPermissions', 'plan'] as const) {
+      assert.deepEqual(validateProjectConfigValues({ permissionMode: mode }), [], mode);
+    }
   });
 
   it('flags an invalid cacheTtl enum', () => {
