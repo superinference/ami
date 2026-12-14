@@ -200,6 +200,7 @@ export function filterToolsForSkill(
 
 export const skillTool: ToolDefinition = {
   name: 'skill',
+  summary: 'Runs a skill by name.',
   description:
     'Invoke a skill by name. The skill\'s instructions are loaded and executed (inline or in a subagent). ' +
     'Use this when a skill matches the user\'s request. Available skills are listed in the system prompt. ' +

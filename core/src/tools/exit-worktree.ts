@@ -66,6 +66,7 @@ function cap(text: string): string {
 
 export const exitWorktreeTool: ToolDefinition = {
   name: 'exit_worktree',
+  summary: 'Leaves the worktree entered with enter_worktree.',
   description:
     'Exit a worktree session created by enter_worktree.\n' +
     'Scope: only acts on worktrees under .ami/worktrees/; elsewhere it is an informational no-op (no filesystem change). ' +

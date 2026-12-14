@@ -114,6 +114,7 @@ export function _resetIndexer(): void {
 
 export const searchSymbolsTool: ToolDefinition = {
   name: 'search_symbols',
+  summary: 'Finds where functions, classes, variables and types are defined in the workspace.',
   description:
     'Search for function, class, variable, or type definitions across the workspace. ' +
     'Returns symbol name, type, file path, and line number. ' +

@@ -111,6 +111,7 @@ export const _lspDiagHooks = {
 
 export const lspDiagnosticsTool: ToolDefinition = {
   name: 'diagnostics',
+  summary: 'Returns language-server errors and warnings for a file or the workspace.',
   // PARITY (additive): per-tool gate = env subsystem toggle + live health check
   // (dropped only when every started language server has errored).
   isEnabled: () => lspDiagToolsEnabled(),
@@ -342,6 +343,7 @@ export const lspDiagnosticsTool: ToolDefinition = {
 
 export const lspReferencesTool: ToolDefinition = {
   name: 'find_references',
+  summary: 'Finds references to a symbol using the workspace index.',
   // PARITY (additive): per-tool gate = env subsystem toggle + live health check.
   isEnabled: () => lspDiagToolsEnabled(),
   // PARITY (additive): code-intelligence synonyms for tool_search discovery.

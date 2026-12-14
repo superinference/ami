@@ -439,6 +439,7 @@ function resumeExistingWorktree(
 
 export const enterWorktreeTool: ToolDefinition = {
   name: 'enter_worktree',
+  summary: 'Creates or enters a git worktree on a new branch, to keep changes isolated.',
   description:
     'Create or enter a git worktree for isolated file modifications, on a new branch under .ami/worktrees/. ' +
     'WHEN TO USE: isolating risky or parallel changes from the main working tree (a large refactor you may want to throw away, work you want on its own branch). ' +

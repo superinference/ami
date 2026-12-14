@@ -609,6 +609,7 @@ async function applySequentialEdits(
 
 export const fileEditTool: ToolDefinition = {
   name: 'file_edit',
+  summary: 'Creates a file or edits an existing one.',
   // Discovery hint for tool_search: synonyms a model might phrase the intent with
   // that are not in the formal name/description (parity: the reference's Tool.searchHint
   // 'modify file contents in place'). Consumed by tool-search.ts scoring.

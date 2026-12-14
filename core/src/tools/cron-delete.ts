@@ -8,6 +8,7 @@ const ALLOWED_KEYS = new Set(['id', 'ids', 'name', 'all', 'ignoreMissing']);
 
 export const cronDeleteTool: ToolDefinition = {
   name: 'cron_delete',
+  summary: 'Cancels scheduled jobs.',
   // PARITY (additive): declarative per-tool gate for the cron subsystem.
   isEnabled: () => isCronEnabled(),
   description:

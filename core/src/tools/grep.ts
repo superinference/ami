@@ -54,6 +54,7 @@ export const grepHooks: {
 
 export const grepTool: ToolDefinition = {
   name: 'grep',
+  summary: 'Searches file contents with regular expressions (ripgrep).',
   description:
     `A powerful search tool built on ripgrep (with graceful grep and in-process fallbacks).
 

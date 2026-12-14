@@ -88,6 +88,7 @@ function maybeCleanup(pm: ProcessManager, taskId: string, cleanup: boolean): str
 
 export const taskKillTool: ToolDefinition = {
   name: 'task_kill',
+  summary: 'Stops a background task and its child processes.',
   // PARITY (additive): dedicated tool-search hint + back-compat alias so a model or
   // an old transcript/SDK caller using the reference's deprecated `KillShell` name still
   // resolves to this tool.

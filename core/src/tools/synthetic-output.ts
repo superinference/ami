@@ -331,6 +331,7 @@ export function parseVerificationToolInput(input: unknown): { ok: boolean; reaso
 
 export const syntheticOutputTool: ToolDefinition = {
   name: 'structured_output',
+  summary: 'Returns a JSON result, validated against a schema when one is given.',
   description:
     'Return structured JSON output. Use this to produce machine-parseable results. ' +
     'Pass the result in `data`, and optionally a JSON `schema` the data must satisfy — ' +

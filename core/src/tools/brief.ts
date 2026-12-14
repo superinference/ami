@@ -70,6 +70,7 @@ function resolveBriefConfig(): BriefConfig {
 
 export const briefTool: ToolDefinition = {
   name: 'brief',
+  summary: 'Gives a one-sentence summary of the conversation or a topic.',
   description:
     'Provide a one-sentence summary of the current conversation or a specific topic. Use for quick status checks. ' +
     "Set status to 'proactive' when surfacing something the user has not asked for (a blocker, a completion while they are away), " +

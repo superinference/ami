@@ -111,6 +111,7 @@ export function resolveSurfacedAttachments(
 
 export const surfaceAttachmentTool: ToolDefinition = {
   name: 'surface_attachment',
+  summary: 'Shows local files to the user alongside the reply.',
   description:
     'Surface one or more local files to the user alongside your message — your channel to show ' +
     'the user a file directly, not just describe it. Use for photos, screenshots, diffs, logs, or any ' +

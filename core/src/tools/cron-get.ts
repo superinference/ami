@@ -19,6 +19,7 @@ const ALLOWED_KEYS = new Set(['id', 'name']);
  */
 export const cronGetTool: ToolDefinition = {
   name: 'cron_get',
+  summary: 'Shows the full details of one scheduled job.',
   // PARITY (additive): declarative per-tool gate for the cron subsystem.
   isEnabled: () => isCronEnabled(),
   description:

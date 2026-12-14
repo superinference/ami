@@ -217,6 +217,7 @@ export const globHooks: {
 
 export const globTool: ToolDefinition = {
   name: 'glob',
+  summary: 'Finds files whose paths match a glob pattern.',
   description:
     'Find files matching a glob pattern. Works with any codebase size. ' +
     'Supports glob patterns like "**/*.ts" or "src/**/*.json". ' +

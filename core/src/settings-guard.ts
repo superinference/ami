@@ -3,6 +3,7 @@ import './plugin-only-policy';
 import { DANGEROUS_SHELL_SETTINGS, SETTINGS_TIERS } from './settings-guard-validate-managed-policy-values';
 import type { SettingsSource, SettingsTier } from './settings-guard-validate-managed-policy-values';
 import { dottedAncestors } from './settings-guard-settings-schema-property';
+import { describeSettingsKey } from './config-key-descriptions';
 import type { SettingsSchemaProperty } from './settings-guard-settings-schema-property';
 export { DANGEROUS_SHELL_SETTINGS, SANDBOX_POLICY_LOCK_MESSAGE, SETTINGS_TIERS, areSandboxSettingsLockedByPolicy, extractDangerousSettings, formatDangerousSettingsList, getManagedSettingsSources, getSettingsTierDisplayName, getSettingsTierDisplayNameLowercase, getSettingsTierLabels, getSettingsTierShortName, hasDangerousSettings, hasDangerousSettingsChanged, isAllHooksDisabled, isBypassPermissionsModeDisabled, isManagedHooksOnly, managedStatusSuffix, shouldAllowManagedSandboxDomainsOnly, validateManagedPolicyValues } from './settings-guard-validate-managed-policy-values';
 export type { DangerousSettings, DangerousSettingsInput, DangerousShellSetting, ManagedPolicyWarning, ManagedSettingsSource, SandboxPolicyLockInput, SettingsSource, SettingsTier } from './settings-guard-validate-managed-policy-values';
@@ -179,30 +180,33 @@ const PERMISSION_MODE_VALUES = ['ask', 'auto-allow', 'deny-all', 'plan', 'bypass
 /** Build the schema node for a single managed-only key from its classification. */
 function managedKeyProperty(key: string): SettingsSchemaProperty {
   if (BOOLEAN_MANAGED_KEYS.has(key)) {
-    return { type: 'boolean', description: `Managed-only policy flag "${key}" (set only in enterprise managed settings).`, managed: true };
+    return { type: 'boolean', description: describeSettingsKey(key), managed: true };
   }
   if (STRING_ARRAY_MANAGED_KEYS.has(key)) {
-    return { type: 'array', items: { type: 'string' }, description: `Managed-only policy list "${key}" (set only in enterprise managed settings).`, managed: true };
+    return { type: 'array', items: { type: 'string' }, description: describeSettingsKey(key), managed: true };
   }
   if (OBJECT_ARRAY_MANAGED_KEYS.has(key)) {
-    return { type: 'array', items: { type: 'object' }, description: `Managed-only policy list "${key}" of structured entries (set only in enterprise managed settings).`, managed: true };
+    return { type: 'array', items: { type: 'object' }, description: describeSettingsKey(key), managed: true };
   }
   if (OBJECT_MANAGED_KEYS.has(key)) {
-    return { type: 'object', description: `Managed-only policy map "${key}" (set only in enterprise managed settings).`, managed: true };
+    return { type: 'object', description: describeSettingsKey(key), managed: true };
   }
   // Union-typed or future keys (e.g. strictPluginOnlyCustomization: boolean | string[])
   // are left permissive (no `type`) so a valid value of either shape validates and a
   // newly-added managed key never breaks the schema. Parity with the reference's
   // `unrepresentable: 'any'` fallback.
-  return { description: `Managed-only policy key "${key}" (set only in enterprise managed settings).`, managed: true };
+  return { description: describeSettingsKey(key), managed: true };
 }
 
 /** Build the schema node for a tier-locked key. */
+const TIER_LOCKED_NOTE = 'A lower settings layer cannot override the value a higher one sets.';
+const SHELL_SETTING_NOTE = 'It runs a shell command, so a value from managed or remote settings executes code on this machine.';
+
 function tierLockedKeyProperty(key: string): SettingsSchemaProperty {
   if (key === 'permissionMode') {
-    return { type: 'string', enum: [...PERMISSION_MODE_VALUES], description: 'Permission mode. Tier-locked: a lower-priority tier cannot override a higher one.', tierLocked: true };
+    return { type: 'string', enum: [...PERMISSION_MODE_VALUES], description: `${describeSettingsKey(key)} ${TIER_LOCKED_NOTE}`, tierLocked: true };
   }
-  return { type: 'number', description: `Resource budget "${key}". Tier-locked: a lower-priority tier cannot override a higher one.`, tierLocked: true };
+  return { type: 'number', description: `${describeSettingsKey(key)} ${TIER_LOCKED_NOTE}`, tierLocked: true };
 }
 
 /**
@@ -228,7 +232,7 @@ export function getSettingsJSONSchema(): SettingsJSONSchema {
   for (const key of [...DANGEROUS_SHELL_SETTINGS].sort()) {
     properties[key] = {
       type: 'string',
-      description: `Shell command executed by the harness for "${key}" — dangerous when sourced from managed/remote settings (arbitrary code execution).`,
+      description: `${describeSettingsKey(key)} ${SHELL_SETTING_NOTE}`,
     };
   }
 

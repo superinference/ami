@@ -78,6 +78,7 @@ export function formatJobFlags(job: CronJob): string {
 
 export const cronListTool: ToolDefinition = {
   name: 'cron_list',
+  summary: 'Lists scheduled jobs.',
   // PARITY (additive): declarative per-tool gate for the cron subsystem.
   isEnabled: () => isCronEnabled(),
   description:

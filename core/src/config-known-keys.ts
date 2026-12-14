@@ -1,10 +1,11 @@
 // Split from config.ts by hand extraction (wave).
 import { escapeRegExp } from './utils/string';
 import { levenshteinDistance } from './tools/path-suggest';
-import { CONFIG_SCHEMA_URL, PROJECT_CONFIG_ENUMS, PROJECT_CONFIG_FIELD_TYPES, configFieldTypeLabel } from './config-config-diagnostic';
+import { CONFIG_SCHEMA_URL, PROJECT_CONFIG_ENUMS, PROJECT_CONFIG_FIELD_TYPES } from './config-config-diagnostic';
 import type { ConfigJSONSchema, ConfigSchemaProperty } from './config-config-diagnostic';
 import { configFieldTypeToSchemaNode } from './config-validate-project-config-values';
 import { parseJsonc } from './config-parse-jsonc';
+import { describeSettingsKey } from './config-key-descriptions';
 import type { ProjectConfig } from './config';
 
 /**
@@ -127,14 +128,14 @@ export function getConfigJSONSchema(): ConfigJSONSchema {
   // Deterministic order: sort each source set so the emitted schema is stable across runs.
   for (const [key, type] of [...PROJECT_CONFIG_FIELD_TYPES].sort((a, b) => (a[0] as string).localeCompare(b[0] as string))) {
     const node = configFieldTypeToSchemaNode(type);
-    node.description = `Config key "${key as string}" (${configFieldTypeLabel(type)}).`;
+    node.description = describeSettingsKey(key as string);
     properties[key as string] = node;
   }
   for (const [key, allowed] of [...PROJECT_CONFIG_ENUMS].sort((a, b) => (a[0] as string).localeCompare(b[0] as string))) {
     properties[key as string] = {
       type: 'string',
       enum: [...allowed],
-      description: `Config key "${key as string}" — one of ${allowed.map(v => `"${v}"`).join(', ')}.`,
+      description: describeSettingsKey(key as string),
     };
   }
   // Union/custom-shape recognized keys that have no single-type table entry are left
@@ -142,7 +143,7 @@ export function getConfigJSONSchema(): ConfigJSONSchema {
   // reference key is editor-only meta, not a knob, and is intentionally omitted.
   for (const key of [...KNOWN_CONFIG_KEYS].sort()) {
     if (key === '$schema' || properties[key]) continue;
-    properties[key] = { description: `Config key "${key}" (union/custom shape — value validated at load).` };
+    properties[key] = { description: describeSettingsKey(key) };
   }
 
   return {

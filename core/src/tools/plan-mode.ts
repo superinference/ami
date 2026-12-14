@@ -262,6 +262,7 @@ export class PlanRejectionTracker {
 
 export const planModeTool: ToolDefinition = {
   name: 'plan_mode',
+  summary: 'Enters or leaves plan mode, in which tools that change things are blocked until the plan is approved.',
   description:
     'Use this tool proactively when you are about to start a non-trivial implementation task. Getting user ' +
     'sign-off on your approach before writing code prevents wasted rework and ensures alignment. ' +

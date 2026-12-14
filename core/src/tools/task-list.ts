@@ -148,6 +148,7 @@ function isTerminal(status: TaskStatus): boolean {
 
 export const taskListTool: ToolDefinition = {
   name: 'task_list',
+  summary: 'Lists background tasks and subagents with their status.',
   // PARITY (the reference TaskListTool/prompt.ts:28-48): a tool description that
   // teaches WHEN to call it plus closes the list→inspect/act loop by naming the
   // follow-up tools the returned taskId feeds into. AMI's listing unlocks

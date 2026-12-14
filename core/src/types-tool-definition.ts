@@ -289,6 +289,9 @@ export interface ToolAccessClassification {
 
 export interface ToolDefinition {
   name: string;
+  /** One line saying what the tool does, for people reading the reference (`ami
+   *  --introspect`, superinference.org/docs). `description` is the prompt the model reads. */
+  summary?: string;
   description: string;
   inputSchema: ToolInputSchema;
   isReadOnly: boolean;

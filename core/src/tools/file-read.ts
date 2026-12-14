@@ -371,6 +371,7 @@ export async function encodeImageFile(
 
 export const fileReadTool: ToolDefinition = {
   name: 'file_read',
+  summary: 'Reads a file with line numbers; images, and PDFs rendered as page images, come back as content the model can see.',
   description: buildFileReadDescription(resolveFileReadDescriptionOptions()),
   inputSchema: buildFileReadInputSchema(resolveFileReadDescriptionOptions()),
   isReadOnly: true,

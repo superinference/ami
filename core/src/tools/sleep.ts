@@ -30,6 +30,7 @@ export function parseSleepDuration(value: string): number | null {
 
 export const sleepTool: ToolDefinition = {
   name: 'sleep',
+  summary: 'Waits for a given time without running a shell command.',
   description:
     'Wait for a specified duration before continuing. Use this when the user tells you to rest, ' +
     'when you have nothing to do right now, or to give background processes / external state time ' +

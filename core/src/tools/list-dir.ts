@@ -9,6 +9,7 @@ const MAX_ENTRIES = 1000;
 
 export const listDirTool: ToolDefinition = {
   name: 'list_dir',
+  summary: 'Lists the entries of a directory.',
   description:
     'List the contents of a known directory, returning each entry with a type ' +
     'indicator ([dir]/[file]). Use it to discover what exists in a specific ' +

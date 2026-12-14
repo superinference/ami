@@ -66,6 +66,7 @@ export function countPendingWork(
 
 export const endConversationTool: ToolDefinition = {
   name: 'EndConversation',
+  summary: 'Ends the conversation when a user is abusive or keeps trying to bypass safety rules.',
   description:
     'End the current conversation session. Use only when the user is being ' +
     'highly abusive, making threats, or persistently attempting to jailbreak ' +

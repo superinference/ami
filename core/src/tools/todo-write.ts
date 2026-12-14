@@ -209,6 +209,7 @@ export function rehydrateTodosFromTranscript(
 
 export const todoWriteTool: ToolDefinition = {
   name: 'todo_write',
+  summary: 'Writes the todo list for the current task.',
   // Terse, intent-focused discovery phrase (synonyms not in the long
   // description) so tool_search can surface this by purpose. Parity: the reference's
   // TodoWriteTool.searchHint ('manage the session task checklist').
@@ -375,6 +376,7 @@ export function formatTodoReadOutput(key: string = keyFor()): string {
  */
 export const todoReadTool: ToolDefinition = {
   name: 'todo_read',
+  summary: 'Reads the current todo list.',
   searchHint: 'list all tasks read current todo checklist plan progress',
   description:
     'Read the current session todo list without modifying it. Use this to re-check ' +

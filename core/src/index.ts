@@ -942,3 +942,6 @@ export { DEFAULT_TIMEOUT_ENV } from './utils/shell';
 export { KNOWN_PACKAGE_MANAGERS, KNOWN_JS_RUNTIMES } from './utils/which';
 export { TASK_KILL_REASONS } from './tools/task-kill';
 export { installCatalogRows, installProviderBridge, installProviderEndpoints } from './catalog-install';
+
+// Descriptions of the values people choose from (permission modes, exit reasons, …), for the reference docs.
+export { ENGINE_EVENT_DESCRIPTIONS, EXIT_REASON_DESCRIPTIONS, HOOK_CONFIG_TYPE_DESCRIPTIONS, INPUT_FORMAT_DESCRIPTIONS, MCP_TRANSPORT_DESCRIPTIONS, NOTIFICATION_CHANNEL_DESCRIPTIONS, OUTPUT_FORMAT_DESCRIPTIONS, PERMISSION_MODE_DESCRIPTIONS, SETTINGS_TIER_DESCRIPTIONS } from './value-descriptions';

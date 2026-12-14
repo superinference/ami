@@ -156,6 +156,7 @@ function truncationIndicator(
 
 export const taskOutputTool: ToolDefinition = {
   name: 'task_output',
+  summary: 'Shows the status and output of a background task, waiting for it to finish by default.',
   // PARITY (additive): dedicated tool-search hint + back-compat aliases so a model
   // or an old transcript/SDK caller using the reference's renamed `AgentOutputTool` /
   // `BashOutputTool` names still resolves to this tool.

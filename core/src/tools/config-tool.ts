@@ -181,6 +181,7 @@ function buildDescription(): string {
 
 export const configTool: ToolDefinition = {
   name: 'config',
+  summary: 'Reads, changes or validates AMI settings.',
   description: buildDescription(),
   inputSchema: {
     type: 'object',

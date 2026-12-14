@@ -310,6 +310,7 @@ function formatMultiResults(outcomes: SingleSearchOutcome[], durationMs: number)
 
 export const webSearchTool: ToolDefinition = {
   name: 'web_search',
+  summary: 'Searches the web and returns results with page content.',
   description:
     'Search the web and return results with article content. ' +
     'Provides up-to-date information for current events and recent data. ' +

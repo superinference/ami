@@ -14,6 +14,7 @@ import { MemoryManager } from '../memory';
  */
 export const forgetMemoryTool: ToolDefinition = {
   name: 'forget_memory',
+  summary: 'Deletes a stored memory.',
   description:
     'Delete a durable memory by name — the inverse of write_memory. Use when the user asks you to forget something, or when a saved memory turns out to be wrong or outdated and should be removed rather than updated.\n' +
     'Provide the `name` of the memory to remove (the kebab-case identifier or title it was saved under). The matching topic file is deleted from both private and team scope and its pointer is pruned from the MEMORY.md index. ' +

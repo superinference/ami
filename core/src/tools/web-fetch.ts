@@ -72,6 +72,7 @@ export function clearWebFetchCache(): void {
 
 export const webFetchTool: ToolDefinition = {
   name: 'web_fetch',
+  summary: 'Fetches a public web page and returns its content.',
   description:
     'IMPORTANT: web_fetch WILL FAIL for authenticated or private URLs. Before using it, check whether the URL points to an authenticated service (e.g. Google Docs, Confluence, Jira, GitHub); if so, prefer a specialized MCP tool that provides authenticated access.\n' +
     'Fetch content from a URL as text (HTML is auto-stripped) and, when a prompt is given, answer it using a small, fast model.\n' +

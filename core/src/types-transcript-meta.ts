@@ -118,20 +118,20 @@ export function describeTheme(theme: string): string {
 }
 
 /**
- * Terminal notification channels for turn-completion alerts, selectable per
- * terminal family (parity: the reference's NOTIFICATION_CHANNELS). `auto` picks the best
- * mechanism for the detected terminal; `notifications_disabled` turns alerts off.
- * The runtime array is the single source of truth — {@link NotificationChannel}
- * is derived from it so the enum and the type can never drift.
+ * Channels for turn-completion notifications, as `/notify` and `AMI_NOTIFY_CHANNEL`
+ * accept them. `auto` uses D-Bus where available, then the detected terminal;
+ * `dbus` forces Linux desktop notifications; `off` turns them off. The array is the
+ * single source: {@link NotificationChannel} is derived from it.
  */
 export const NOTIFICATION_CHANNELS = [
   'auto',
+  'dbus',
   'iterm2',
   'iterm2_with_bell',
-  'terminal_bell',
   'kitty',
   'ghostty',
-  'notifications_disabled',
+  'terminal_bell',
+  'off',
 ] as const;
 
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];

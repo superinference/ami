@@ -136,6 +136,7 @@ function readTaskId(input: Record<string, unknown>): string | undefined {
 
 export const taskCompleteTool: ToolDefinition = {
   name: 'task_complete',
+  summary: 'Reports that the task is finished, with an honest outcome.',
   description:
     'Signal that the task is complete. Call this ONLY when the work is actually done and verified — ' +
     'do not self-certify: never call it to claim success on failing tests, an unproven fix, or incomplete work. ' +

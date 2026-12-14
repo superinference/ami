@@ -455,6 +455,7 @@ async function runToolSearch(
 
 export const toolSearchTool: ToolDefinition = {
   name: 'tool_search',
+  summary: 'Finds tools and skills, and loads a deferred tool\'s full definition.',
   description:
     'Search for available tools and skills, or load a deferred tool. Query forms:\n' +
     '  - "select:name" — load the full schema for a specific tool (or skill details). ' +

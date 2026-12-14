@@ -506,6 +506,7 @@ const ALLOWED_INPUT_KEYS = new Set([
 
 export const taskTrackerTool: ToolDefinition = {
   name: 'task_tracker',
+  summary: 'Creates and updates the tasks that track progress on larger work.',
   // Gated by the task-tracker enablement knob (default ON) so an SDK/headless caller
   // can opt the richer task tool out and rely on `todo_write` alone, mirroring the reference
   // Code's `CLAUDE_CODE_ENABLE_TASKS` task-mode toggle. See {@link isTaskTrackerEnabled}.

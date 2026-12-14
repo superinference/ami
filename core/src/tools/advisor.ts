@@ -158,6 +158,7 @@ Give the advice serious weight, but adapt if a step fails empirically or you hav
 
 export const advisorTool: ToolDefinition = {
   name: 'advisor',
+  summary: 'Asks a stronger model to review the current approach and advise.',
   description:
     'Get a second opinion from a stronger reviewer model on your current approach. Your entire conversation (task, every tool call, every result) is auto-forwarded; the reviewer returns advice and you stay in control. Call it before committing to an approach, when stuck, when changing direction, or before declaring done.',
   prompt: ADVISOR_TOOL_INSTRUCTIONS,

@@ -529,6 +529,7 @@ export function teamScratchpadRules(cwd: string, team: TeamFile | null = current
 
 export const teamCreateTool: ToolDefinition = {
   name: 'team_create',
+  summary: 'Creates a team of agents that share a task list and a memory directory.',
   // PARITY (additive): declarative per-tool gate for the teammate subsystem.
   isEnabled: () => isTeammatesEnabled(),
   // Concept synonyms for tool_search: neither "swarm" nor "multi-agent" appears in
@@ -801,6 +802,7 @@ export const teamCreateTool: ToolDefinition = {
 
 export const teamDeleteTool: ToolDefinition = {
   name: 'team_delete',
+  summary: 'Disbands the current team and removes its worktrees, task list and directory.',
   // PARITY (additive): declarative per-tool gate for the teammate subsystem.
   isEnabled: () => isTeammatesEnabled(),
   description:

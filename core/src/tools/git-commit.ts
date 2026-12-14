@@ -162,6 +162,7 @@ function buildFinalMessage(message: string, trailer: string | null = CO_AUTHOR_T
 
 export const gitCommitTool: ToolDefinition = {
   name: 'git_commit',
+  summary: 'Creates a git commit, optionally staging files first.',
   description:
     'Create a git commit with automatic Co-Authored-By attribution for AMI. ' +
     'Use this instead of running git commit via bash. ' +

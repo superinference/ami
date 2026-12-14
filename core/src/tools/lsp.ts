@@ -353,6 +353,7 @@ async function filterIgnoredResult(op: LspOperation, result: unknown, cwd: strin
 
 export const lspTool: ToolDefinition = {
   name: 'lsp',
+  summary: 'Asks a language server for definitions, references, hover information, symbols and call hierarchies.',
   // PARITY (additive): declarative per-tool gate for the LSP subsystem.
   isEnabled: () => isLspEnabled(),
   description:

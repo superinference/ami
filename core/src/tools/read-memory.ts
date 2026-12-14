@@ -119,6 +119,7 @@ export function suggestMemoryNames(name: string, names: string[]): string {
  */
 export const readMemoryTool: ToolDefinition = {
   name: 'read_memory',
+  summary: 'Reads a stored memory.',
   description:
     "Read the body of a stored memory by name. Use this to expand an entry listed in the '## Stored Memories (index ...)' section. Pass offset/limit to page through a large entry.",
   inputSchema: {

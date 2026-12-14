@@ -2,6 +2,7 @@ import { ToolDefinition } from '../types';
 
 export const askUserQuestionTool: ToolDefinition = {
   name: 'AskUserQuestion',
+  summary: 'Asks the user a question, optionally with choices.',
   // Concise capability phrase for tool_search discovery, distinct from the long
   // DESCRIPTION (parity with the reference's `searchHint`). tool_search weights a curated
   // searchHint above the prose description when ranking a deferred tool, so a

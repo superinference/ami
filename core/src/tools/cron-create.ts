@@ -72,6 +72,7 @@ export const CRON_ANNOTATED_EXAMPLES: ReadonlyArray<readonly [string, string]> =
 
 export const cronCreateTool: ToolDefinition = {
   name: 'cron_create',
+  summary: 'Schedules a prompt to run later, once or on a cron schedule.',
   // PARITY (additive): declarative per-tool gate for the cron subsystem.
   isEnabled: () => isCronEnabled(),
   description:

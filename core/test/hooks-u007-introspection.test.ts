@@ -33,6 +33,7 @@ import {
   HOOK_SOURCE_PRIORITY,
   SESSION_START_SOURCES,
   SETUP_TRIGGERS,
+  HOOK_EVENTS,
   type HookDescriptor,
   type HookEventDescription,
 } from '../src/hooks';
@@ -209,5 +210,21 @@ describe('U007 G39 — HookManager.describeEvents introspection view', () => {
     const events = hm.describeEvents({ toolNames: ['bash', 'grep'] });
     const pre = events.find(e => e.event === 'preToolUse')!;
     assert.deepEqual(pre.matcherValues, ['bash', 'grep']);
+  });
+});
+
+describe('getHookEventMetadata covers exactly the hook events', () => {
+  it('documents every hook event with a summary and a description', () => {
+    for (const event of HOOK_EVENTS) {
+      const meta = getHookEventMetadata(event);
+      assert.ok(meta?.summary, `${event} has a summary`);
+      assert.ok(meta?.description, `${event} has a description`);
+    }
+  });
+
+  it('treats an inherited property name as an unknown event', () => {
+    for (const name of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      assert.equal(getHookEventMetadata(name), undefined, name);
+    }
   });
 });

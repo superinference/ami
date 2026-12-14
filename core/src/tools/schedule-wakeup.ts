@@ -44,6 +44,7 @@ export function clampWakeupDelay(raw: unknown): number {
 
 export const scheduleWakeupTool: ToolDefinition = {
   name: 'schedule_wakeup',
+  summary: 'Schedules a single wake-up after a delay; used by /loop to pace itself.',
   // PARITY (additive): declarative per-tool gate for the cron subsystem.
   isEnabled: () => isCronEnabled(),
   description:

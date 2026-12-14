@@ -89,6 +89,7 @@ interface NotebookContent {
 
 export const notebookEditTool: ToolDefinition = {
   name: 'notebook_edit',
+  summary: 'Replaces, inserts or deletes a cell in a Jupyter notebook.',
   description:
     'Replace, insert, or delete a specific cell in a Jupyter notebook (.ipynb file). ' +
     'Jupyter notebooks are interactive documents that combine code, text, and visualizations, ' +

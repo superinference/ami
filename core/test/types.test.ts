@@ -167,9 +167,9 @@ describe('type-branded AgentId', () => {
 });
 
 describe('NOTIFICATION_CHANNELS', () => {
-  it('enumerates the 7 terminal notification channels (parity with the reference)', () => {
-    assert.equal(NOTIFICATION_CHANNELS.length, 7);
-    for (const ch of ['auto', 'iterm2', 'iterm2_with_bell', 'terminal_bell', 'kitty', 'ghostty', 'notifications_disabled'] as const) {
+  it('lists the 8 channels /notify accepts', () => {
+    assert.equal(NOTIFICATION_CHANNELS.length, 8);
+    for (const ch of ['auto', 'dbus', 'iterm2', 'iterm2_with_bell', 'kitty', 'ghostty', 'terminal_bell', 'off'] as const) {
       assert.ok(NOTIFICATION_CHANNELS.includes(ch), `missing channel: ${ch}`);
     }
   });

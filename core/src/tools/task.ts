@@ -671,6 +671,7 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
 
 export const taskTool: ToolDefinition = {
   name: 'task',
+  summary: 'Starts a subagent that works on a task in its own context.',
   // PARITY (additive): declarative per-tool gate for the teammate subsystem.
   isEnabled: () => isTeammatesEnabled(),
   description:

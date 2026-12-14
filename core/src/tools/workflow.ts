@@ -31,6 +31,7 @@ export const MAX_WORKFLOW_SCRIPT_BYTES = 512 * 1024;
 
 export const workflowTool: ToolDefinition = {
   name: 'workflow',
+  summary: 'Runs a workflow script that coordinates several subagents.',
   // PARITY (additive): declarative per-tool gate for the workflow-scripts subsystem.
   isEnabled: () => isWorkflowScriptsEnabled(),
   // Dynamic description (getter): the base contract + the current "Dynamic workflow

@@ -199,6 +199,7 @@ export function detectCloneRemoteUrl(localPath: string): string | null {
 
 export const scoutTool: ToolDefinition = {
   name: 'scout',
+  summary: 'Clones an external repository into a cache and returns an overview of it.',
   description: 'Research an upstream dependency or external repository. Clones the repo to a managed cache dir and returns an overview without polluting your workspace.',
   inputSchema: {
     type: 'object',

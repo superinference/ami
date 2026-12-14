@@ -72,6 +72,7 @@ function describeFsError(err: unknown): string {
  */
 export const writeMemoryTool: ToolDefinition = {
   name: 'write_memory',
+  summary: 'Stores a memory that lasts across sessions.',
   description:
     "Persist a durable memory so it survives across sessions. Use when the user asks you to remember something, or when you learn a durable fact worth keeping (a preference, a project constraint, a reference).\n" +
     'Provide a short kebab-case `name`, the `content` to store, an optional one-line `description` (shown in the memory index, keep it under ~150 chars — one line, no newlines), and an optional `type` (user | feedback | project | reference). ' +

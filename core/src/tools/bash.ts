@@ -43,6 +43,7 @@ import { executeBashTool } from './bash-execute';
 
 export const bashTool: ToolDefinition = {
   name: 'bash',
+  summary: 'Runs a shell command, in the sandbox when one is active.',
   get description(): string {
     return defaultBashToolDescription();
   },

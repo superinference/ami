@@ -17,6 +17,7 @@ import {
   SESSION_START_SOURCES,
   SETUP_TRIGGERS,
 } from './hooks-session-context';
+import type { HookEvent } from './hooks-session-context';
 import { HOOK_MATCHER_FIELD, hookEventMetadataCacheKey } from './hooks-async-rewake-delivery-message';
 import type { HookEventMetadata, HookEventMetadataOpts } from './hooks-async-rewake-delivery-message';
 import { HOOK_MATCHER_EXTRA_ALIASES } from './hooks-with-frontmatter-hook-plugin-root';
@@ -249,7 +250,8 @@ const EXIT_CODE_OBSERVE =
   '\nExit code 0 — success (stdout not shown).' +
   '\nOther non-zero — stderr is surfaced to the user only.';
 
-const HOOK_EVENT_SUMMARY_DESC: Record<string, { summary: string; description: string }> = {
+/** When each hook event fires and what its hook receives. Keyed by every {@link HookEvent}, so an event added without one does not compile. */
+const HOOK_EVENT_SUMMARY_DESC: Record<HookEvent, { summary: string; description: string }> = {
   preToolUse: { summary: 'Before tool execution', description: 'Input: JSON of the tool call (tool_name, tool_input).' + EXIT_CODE_BLOCKING },
   postToolUse: { summary: 'After tool execution', description: 'Input: JSON with tool_name, tool_input, tool_response, duration_ms.' + EXIT_CODE_BLOCKING },
   postToolUseFailure: { summary: 'After a tool execution fails', description: 'Input: JSON with tool_name, is_error, duration_ms, error, is_interrupt, tool_use_id.' + EXIT_CODE_OBSERVE },
@@ -286,7 +288,7 @@ const HOOK_EVENT_SUMMARY_DESC: Record<string, { summary: string; description: st
  *  caller (`getHookEventMetadata`) has already rejected unknown events, so
  *  `HOOK_EVENT_SUMMARY_DESC[event]` is guaranteed present here. */
 function computeHookEventMetadata(event: string, opts: HookEventMetadataOpts): HookEventMetadata {
-  const base = HOOK_EVENT_SUMMARY_DESC[event]!;
+  const base = HOOK_EVENT_SUMMARY_DESC[event as HookEvent];
   const matcherField = TOOL_MATCHER_EVENTS.has(event) ? 'toolName' : HOOK_MATCHER_FIELD[event];
   const matcherValues = matcherField !== undefined ? resolveMatcherValues(event, matcherField, opts) : undefined;
   return {
@@ -309,7 +311,7 @@ const memoizedHookEventMetadata = memoizeWithLRU(computeHookEventMetadata, hookE
  *  event result is memoized (sorted-join cache key) so repeated same-set calls do
  *  not re-allocate the record. */
 export function getHookEventMetadata(event: string, opts: HookEventMetadataOpts = {}): HookEventMetadata | undefined {
-  if (!HOOK_EVENT_SUMMARY_DESC[event]) return undefined;
+  if (!Object.prototype.hasOwnProperty.call(HOOK_EVENT_SUMMARY_DESC, event)) return undefined;
   return memoizedHookEventMetadata(event, opts);
 }
 

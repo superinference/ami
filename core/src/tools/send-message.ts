@@ -921,6 +921,7 @@ export function deliverDirectMemberMessage(recipientName: string, message: strin
 
 export const sendMessageTool: ToolDefinition = {
   name: 'send_message',
+  summary: 'Sends a message to a teammate agent, or to all of them.',
   // PARITY (additive): declarative per-tool gate for the teammate subsystem.
   isEnabled: () => isTeammatesEnabled(),
   description:
