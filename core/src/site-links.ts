@@ -15,6 +15,9 @@ export const SITE_URL = 'https://www.superinference.org';
 
 export const DOCS_URL = `${SITE_URL}/docs/`;
 
+/** The feedback form (a short survey), linked from the mascots' feedback ask. */
+export const FEEDBACK_URL = 'https://feedback.superinference.org';
+
 export const SITE_LINKS = {
   docs: DOCS_URL,
   /** Where settings live and every config key. */
