@@ -4,11 +4,11 @@ import { streamChatCompletion } from './provider';
 import './session';
 import { stripDisplayTags, stripDisplayTagsAllowEmpty } from './utils/display-tags';
 import { startsWithApiErrorPrefix } from './error-classifier';
-import { capTitleInput, deriveTitle, isUsableTitle, parseTitleJson, runAuxQuery, sanitizeTitle, truncateTitle } from './title-generator-run-aux-query';
+import { capTitleInput, deriveTitle, isUsableTitle, looksLikeJsonReply, parseTitleJson, runAuxQuery, sanitizeTitle, truncateTitle } from './title-generator-run-aux-query';
 import type { OnAuxQueryResult } from './title-generator-run-aux-query';
 import { TOOL_USE_SUMMARY_LABEL_MAX, buildToolUseSummaryPrompt, parseBranchJson, reportAuxResult, sanitizeBranchSlug } from './title-generator-create-auxiliary-query';
 import type { ToolUseSummaryInput } from './title-generator-create-auxiliary-query';
-export { AUX_QUERY_ERROR_REASONS, AUX_QUERY_SOURCES, AUX_QUERY_TIMEOUT_MS, MAX_CONVERSATION_TEXT, TITLE_MAX_LEN, capTitleInput, countHumanUserMessages, deriveTitle, extractConversationText, isHumanAuthoredUserMessage, isUsableTitle, parseTitleJson, runAuxQuery, sanitizeTitle, selectTitleSource, truncateTitle } from './title-generator-run-aux-query';
+export { AUX_QUERY_ERROR_REASONS, AUX_QUERY_SOURCES, AUX_QUERY_TIMEOUT_MS, MAX_CONVERSATION_TEXT, TITLE_MAX_LEN, capTitleInput, countHumanUserMessages, deriveTitle, extractConversationText, isHumanAuthoredUserMessage, isUsableTitle, looksLikeJsonReply, parseTitleJson, runAuxQuery, sanitizeTitle, selectTitleSource, truncateTitle } from './title-generator-run-aux-query';
 export type { AuxQueryError, AuxQueryErrorReason, AuxQueryFailure, AuxQueryOutcome, AuxQueryResult, AuxQuerySource, AuxQuerySuccess, OnAuxQueryResult } from './title-generator-run-aux-query';
 export { TOOL_USE_SUMMARY_IO_MAX, TOOL_USE_SUMMARY_LABEL_MAX, buildAuxResult, buildToolUseSummaryPrompt, createAuxiliaryQuery, parseBranchJson, sanitizeBranchSlug, truncateJsonForSummary } from './title-generator-create-auxiliary-query';
 export type { AuxiliaryQueryConfig, AuxiliaryQueryRun, ToolUseSummaryInput } from './title-generator-create-auxiliary-query';
@@ -114,7 +114,9 @@ export async function generateTitle(
     .replace(/<think>[\s\S]*$/g, '')
     .trim();
   const structured = parseTitleJson(stripped);
-  const candidate = sanitizeTitle(
+  // A JSON-shaped reply whose field could not be read is never the title (it would
+  // show as `{"title": …` on the separator): fall back to the prompt below.
+  const candidate = structured === undefined && looksLikeJsonReply(stripped) ? '' : sanitizeTitle(
     (structured ?? stripped)
       .trim()
       .replace(/^["'“”‘’«»]+|["'“”‘’«»]+$/g, '')

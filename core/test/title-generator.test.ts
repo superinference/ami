@@ -4,6 +4,7 @@ import * as http from 'http';
 
 import {
   generateTitle,
+  parseTitleJson,
   sanitizeTitle,
   isHumanAuthoredUserMessage,
   selectTitleSource,
@@ -395,5 +396,42 @@ describe('extractConversationText', () => {
       { role: 'assistant', content: null },
     ];
     assert.equal(extractConversationText(msgs), 'User: q');
+  });
+});
+
+describe('generateTitle never shows raw JSON as the title', () => {
+  const reply = (raw: string) => async function* () {
+    yield { type: 'content_delta', text: raw };
+    yield { type: 'done' };
+  } as unknown as typeof import('../src/provider').streamChatCompletion;
+  const provider = { baseUrl: 'http://x', apiKey: 'k', model: 'm' } as never;
+  const title = (raw: string, source = 'hello there') => generateTitle(source, provider, undefined, reply(raw));
+
+  it('salvages the field of a reply cut off mid-string', async () => {
+    assert.equal(await title('{"title": "Greeting the user'), 'Greeting the user');
+    assert.equal(await title('```json\n{"title": "Add release build'), 'Add release build');
+    assert.equal(await title('{"title":"Fix CI \\"flaky\\" job'), 'Fix CI "flaky" job');
+  });
+
+  it('falls back to the prompt when nothing can be salvaged', async () => {
+    for (const raw of ['{"title":', '{"title": "', '{', '{"other": "x"}', '```json\n{']) {
+      const t = await title(raw, 'Set up the release pipeline');
+      assert.doesNotMatch(t, /[{}]|"title"/, `${JSON.stringify(raw)} → ${JSON.stringify(t)}`);
+      assert.match(t, /release pipeline/i);
+    }
+  });
+
+  it('a complete reply and plain prose still work', async () => {
+    assert.equal(await title('{"title": "Add pgModeler release build workflow"}'), 'Add pgModeler release build workflow');
+    assert.equal(await title('Debug failing CI tests'), 'Debug failing CI tests');
+  });
+});
+
+describe('parseTitleJson / parseBranchJson read a truncated reply', () => {
+  it('reads the field up to the cut', () => {
+    assert.equal(parseTitleJson('{"title": "Greeting the'), 'Greeting the');
+    assert.equal(parseTitleJson('{"title": ""'), undefined);
+    assert.equal(parseTitleJson('{"title":'), undefined);
+    assert.equal(parseTitleJson('no json here'), undefined);
   });
 });

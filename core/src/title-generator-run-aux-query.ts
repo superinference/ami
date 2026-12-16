@@ -329,7 +329,54 @@ export function extractJsonStringField(raw: string, fields: readonly string[]): 
   const direct = fromObject(text);
   if (direct !== undefined) return direct;
   const block = text.match(/\{[\s\S]*\}/);
-  return block ? fromObject(block[0]) : undefined;
+  const fromBlock = block ? fromObject(block[0]) : undefined;
+  if (fromBlock !== undefined) return fromBlock;
+  return fromTruncatedObject(text, fields);
+}
+
+/**
+ * Read a field out of a JSON reply that was cut off before it closed, such as
+ * `{"title": "Greeting the user` (an output-token cap, or a stream that ended
+ * early): the string value up to its closing quote or the end of the text.
+ * Escapes are decoded; an empty value is no value.
+ */
+function fromTruncatedObject(text: string, fields: readonly string[]): string | undefined {
+  if (!text.includes('{')) return undefined;
+  for (const field of fields) {
+    const at = text.indexOf(`"${field}"`);
+    if (at < 0) continue;
+    let i = at + field.length + 2;
+    while (i < text.length && /\s/.test(text[i]!)) i++;
+    if (text[i] !== ':') continue;
+    i++;
+    while (i < text.length && /\s/.test(text[i]!)) i++;
+    if (text[i] !== '"') continue;
+    let value = '';
+    for (i++; i < text.length && text[i] !== '"'; i++) {
+      if (text[i] === '\\' && i + 1 < text.length) {
+        const c = text[++i]!;
+        value += c === 'n' || c === 't' || c === 'r' ? ' ' : c;
+      } else {
+        value += text[i];
+      }
+    }
+    if (value.trim()) return value.trim();
+  }
+  return undefined;
+}
+
+/**
+ * True when a model reply is JSON-shaped (an object, maybe in a code fence) — such
+ * text is never shown as a title or name itself, even when no field could be read.
+ */
+export function looksLikeJsonReply(raw: string): boolean {
+  let s = raw.trimStart();
+  if (s.startsWith('```')) {
+    let i = 3;
+    while (i < s.length && /[a-z]/i.test(s[i]!)) i++;
+    s = s.slice(i).trimStart();
+  }
+  return s.startsWith('{');
 }
 
 export interface AuxQueryFailure { reason: AuxQueryErrorReason; error?: string }
