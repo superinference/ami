@@ -35,9 +35,9 @@ describe('lsp config registry', () => {
   });
 
   it('resets registered servers but keeps defaults', () => {
-    registerLspServers({ ruby: { command: 'solargraph' } });
+    registerLspServers({ 'ami-test-lang': { command: 'solargraph' } });
     resetLspServers();
-    assert.equal(getAllLspServers().ruby, undefined);
+    assert.equal(getAllLspServers()['ami-test-lang'], undefined);
     assert.ok(getAllLspServers().typescript);
   });
 

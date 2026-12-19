@@ -312,9 +312,16 @@ export function detectSessionTranscriptWrite(command: string): { blocked: boolea
   return { blocked: false, description: null };
 }
 
+/**
+ * Character devices that are safe, ubiquitous redirect sinks/sources. `2>/dev/null`
+ * must never read as "writes to a system directory" — it is in nearly every
+ * exploratory command and would otherwise prompt even in auto-allow mode.
+ */
+const BENIGN_DEVICE_PATH = /^\/dev\/(null|zero|stdin|stdout|stderr|tty|full|random|urandom|fd\/\d+)$/;
+
 export function commandTargetsSystemDir(command: string): boolean {
   const targets = collectWriteTargets(command);
-  return targets.some(t => isSystemDirPath(t));
+  return targets.some(t => !BENIGN_DEVICE_PATH.test(t) && isSystemDirPath(t));
 }
 
 export function extractCommandPaths(command: string): string[] {

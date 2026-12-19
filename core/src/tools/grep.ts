@@ -6,7 +6,7 @@ import { isWSL } from '../utils/env';
 import { validatePatternAndPath, assertReadableTarget, rejectEscapingPattern, isUNCPath, ORPHANED_PLUGIN_HOLD_DIRNAME } from './tool-utils';
 import { suggestSimilarPaths } from './path-suggest';
 import { coerceBool } from '../utils/coerce';
-import { resolveRipgrepConfig } from './ripgrep-config';
+import { prepareRipgrep } from './ripgrep-install';
 import { matchesReadIgnore } from './read-ignore';
 import { escapeRegExp } from '../utils/string';
 import { FALLBACK_MAX_FILES, FALLBACK_MAX_FILE_BYTES, KILL_GRACE_MS, MAX_LINES, SIGKILL_ESCALATION_MS, buildGrepArgs, buildRgArgs, makeIncludeMatcher, formatResult, grepTimeoutMs, isEagainStderr, isGrepNoMatchExit, optionalBool, optionalNumber, sortFilesWithMatchesByMtime, splitStreamLines, stripGrepFlags, stripTrailingCR } from './grep-sort-files-with-matches-by-mtime';
@@ -227,7 +227,9 @@ Usage:
     // Resolve which ripgrep binary to spawn. A config-level sandbox.ripgrep override wins
     // over the USE_BUILTIN_RIPGREP / AMI_RIPGREP_PATH env waterfall (shared with the glob
     // tool). Falls back to the bare name `rg`.
-    const rgConfig = resolveRipgrepConfig(process.env, context.sandbox?.ripgrep);
+    // When the machine has no `rg`, AMI installs one first (once; ripgrepAutoInstall: false opts out).
+    const prepared = await prepareRipgrep(process.env, context.sandbox?.ripgrep);
+    const rgConfig = prepared.config;
     const rgCommand = rgConfig.command;
     // File-READ deny globs the permission layer wants excluded from search output, so a
     // file the user forbade reading never surfaces (its path OR its matching lines) in any
@@ -264,6 +266,7 @@ Usage:
       if (rgOutcome.searchError && !result.isError) {
         result.output += `\n\n[Warning: search exited with error: ${rgOutcome.searchError}]`;
       }
+      if (prepared.note && !result.isError) result.output += `\n\n${prepared.note}`;
       return result;
     }
 

@@ -1114,16 +1114,7 @@ You should build up this memory system over time so that future conversations ca
 
 If the user explicitly asks you to remember something, save it immediately as whichever type fits best. If they ask you to forget something, find and remove the relevant entry with forget_memory.
 
-### When to save memories
-- User preferences, corrections, project conventions
-- NOT: code patterns derivable from files, git history, debugging recipes, ephemeral task state
-- Include *why* you are saving so you can judge edge cases later.
-
 ${WHAT_NOT_TO_SAVE_GUIDANCE}
-
-### Memory freshness
-- Verify memories >1 day old against current state before acting
-- Trust observed reality (file contents, git log) over stale memories
 
 ### Memory types
 ${MEMORY_TYPES_GUIDANCE}

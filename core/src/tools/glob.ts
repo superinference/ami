@@ -9,6 +9,7 @@ import { validatePatternAndPath, assertReadableTarget, rejectEscapingPattern, is
 import { suggestSimilarPaths } from './path-suggest';
 import { isEagainStderr } from './grep';
 import { resolveRipgrepConfig, type RipgrepOverride } from './ripgrep-config';
+import { prepareRipgrep } from './ripgrep-install';
 import { toAnyDepthGlob } from './read-ignore';
 import { collectGitignoreGlobs } from '../workspace-indexer';
 
@@ -178,6 +179,9 @@ function runRipgrepFiles(args: string[], cwd: string, signal?: AbortSignal, over
 }
 
 async function ripgrepFiles(pattern: string, cwd: string, ignore: string[], signal?: AbortSignal, override?: RipgrepOverride): Promise<string[] | null> {
+  // Install ripgrep first when the machine has none (once per process); the spawn below
+  // then resolves the managed copy through resolveRipgrepConfig.
+  await prepareRipgrep(process.env, override);
   // --no-ignore: don't respect .gitignore (default; AMI_GLOB_NO_IGNORE=false lets
   // ripgrep honor it natively). --hidden: include dotfiles (AMI_GLOB_HIDDEN=false
   // excludes them). Mirrors the reference's rg flag assembly.

@@ -968,8 +968,8 @@ describe('MemoryManager — getMemoryContext with team memories (lines 504-528)'
     const mgr = new MemoryManager(tmpDir);
     const context = mgr.getMemoryContext();
     assert.ok(context.includes('## Auto Memory'));
-    assert.ok(context.includes('When to save memories'));
-    assert.ok(context.includes('Memory freshness'));
+    assert.ok(context.includes('What NOT to save'));
+    assert.ok(context.includes('Before recommending from memory'));
     assert.ok(context.includes('Memory types'));
   });
 

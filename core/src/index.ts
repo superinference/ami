@@ -485,6 +485,19 @@ export {
   RIPGREP_PATH_ENV,
 } from './tools/ripgrep-config';
 export type { RipgrepConfig, RipgrepMode } from './tools/ripgrep-config';
+export {
+  MANAGED_RIPGREP_VERSION,
+  DEFAULT_RIPGREP_AUTO_INSTALL,
+  RIPGREP_AUTO_INSTALL_ENV,
+  RIPGREP_ASSETS,
+  ripgrepAssetFor,
+  setRipgrepAutoInstall,
+  resolveRipgrepAutoInstall,
+  ensureManagedRipgrep,
+  prepareRipgrep,
+} from './tools/ripgrep-install';
+export type { RipgrepAsset, EnsureRipgrepResult, PreparedRipgrep } from './tools/ripgrep-install';
+export { managedBinDir, managedRipgrepPath, isOnPath } from './tools/ripgrep-config';
 export { expandBraces, estimateBraceExpansions } from './brace-expansion';
 export { SubagentLimiter } from './subagent-limiter';
 
@@ -856,6 +869,9 @@ export { JET_BRAINS_IDE_TYPES } from './ide';
 export { LSP_SERVER_STATES } from './lsp/client';
 export { LSP_TRANSPORTS } from './lsp/config';
 export { LSP_RECOMMENDATION_RESPONSES } from './lsp/recommendation';
+export { HINT_PLATFORMS } from './lsp/install-hints';
+export { AUTO_INSTALL_PROGRAMS, HINT_INSTALL_TIMEOUT_MS, planHintInstall, runHintInstall } from './lsp/hint-install';
+export type { HintInstallPlan, HintInstallResult } from './lsp/hint-install';
 export { MCP_CONNECTION_STATES } from './mcp/connection-notice';
 export { MCP_CONFIG_SEVERITYS } from './mcp/manager';
 export { CLIENT_AUTH_METHODS } from './mcp/oauth';

@@ -88,10 +88,17 @@ export interface ProjectConfig {
    */
   permissionAutoAnswer?: { answer?: 'allow' | 'deny' | 'off'; seconds?: number };
   /**
-   * Managed install of a missing language server: `ask` (default — countdown, then the
-   * `permissionAutoAnswer` answer), `always` (install immediately) or `never`.
+   * Install of a missing language server: `always` (DEFAULT — install in the background),
+   * `ask` (countdown, then the `permissionAutoAnswer` answer) or `never`. `true`/`false`
+   * are accepted as `always`/`never`.
    */
-  lspAutoInstall?: 'ask' | 'always' | 'never';
+  lspAutoInstall?: 'ask' | 'always' | 'never' | boolean;
+  /**
+   * Install ripgrep (into `~/.ami/bin`, from the pinned official release) the first time
+   * a search needs it and the machine has none. On by default; `false` keeps the slower
+   * grep / in-process fallbacks. Env override: `AMI_RIPGREP_AUTO_INSTALL`.
+   */
+  ripgrepAutoInstall?: boolean;
   model?: string;
   provider?: string;
   baseUrl?: string;
@@ -587,6 +594,20 @@ export interface ProjectConfig {
   strictMcpConfig?: boolean;
   /** Require explicit approval before any MCP tool call. */
   mcpRequireApproval?: boolean;
+  /**
+   * Per-MCP-server tool exposure policy, keyed by server name. A server with a policy
+   * exposes ONLY its allowlisted tools; `metadata` may replace reviewed descriptions and
+   * `toolPrefix` rewrites sibling tool-name references in descriptions. Servers without
+   * an entry keep full exposure.
+   */
+  mcpServerToolPolicies?: Record<
+    string,
+    {
+      allowlist: string[];
+      metadata?: Record<string, { text: string; paths: string[] }[]>;
+      toolPrefix?: string;
+    }
+  >;
   /** Cap (ms) on how long a 429/usage-limit wait may block before giving up. */
   maxUsageLimitWaitMs?: number;
   /** Turn interval (positive integer) at which session-memory extraction runs. */

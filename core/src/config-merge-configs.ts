@@ -153,6 +153,7 @@ export function mergeConfigs(
     // managed language-server install policy is last-layer-wins.
     if (layer.permissionAutoAnswer !== undefined) merged.permissionAutoAnswer = deepMergeConfigObjects(merged.permissionAutoAnswer as Record<string, unknown> | undefined, layer.permissionAutoAnswer as Record<string, unknown>) as typeof merged.permissionAutoAnswer;
     if (layer.lspAutoInstall !== undefined) merged.lspAutoInstall = layer.lspAutoInstall;
+    if (layer.ripgrepAutoInstall !== undefined) merged.ripgrepAutoInstall = layer.ripgrepAutoInstall;
     if (layer.architectEnabled !== undefined) merged.architectEnabled = layer.architectEnabled;
     if (layer.architectModel !== undefined) merged.architectModel = layer.architectModel;
     if (layer.embeddedSearchTools !== undefined) merged.embeddedSearchTools = layer.embeddedSearchTools;
@@ -165,6 +166,7 @@ export function mergeConfigs(
     if (layer.openrouterZdr !== undefined) merged.openrouterZdr = layer.openrouterZdr;
     if (layer.strictMcpConfig !== undefined) merged.strictMcpConfig = layer.strictMcpConfig;
     if (layer.mcpRequireApproval !== undefined) merged.mcpRequireApproval = layer.mcpRequireApproval;
+    if (layer.mcpServerToolPolicies !== undefined) merged.mcpServerToolPolicies = layer.mcpServerToolPolicies;
     if (layer.maxUsageLimitWaitMs !== undefined) merged.maxUsageLimitWaitMs = layer.maxUsageLimitWaitMs;
     if (layer.sessionMemoryInterval !== undefined) merged.sessionMemoryInterval = layer.sessionMemoryInterval;
     if (layer.alwaysLoadMcpServers !== undefined) merged.alwaysLoadMcpServers = mergeConfigArray(merged.alwaysLoadMcpServers, layer.alwaysLoadMcpServers);

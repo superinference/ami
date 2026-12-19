@@ -1,17 +1,73 @@
 import { execFileSync } from 'child_process';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 
 /**
  * Centralized ripgrep binary resolution shared by the grep and glob tools, plus a
  * cached availability self-test. Mirrors the reference's `utils/ripgrep.ts`
  * (getRipgrepConfig / getRipgrepStatus / testRipgrepOnFirstUse), adapted to AMI:
- * AMI ships no bundled ripgrep, so "builtin" means an operator-configured binary
- * path (AMI_RIPGREP_PATH) and "system" means the PATH-resolved `rg`.
+ * AMI ships no bundled ripgrep: "builtin" means an operator-configured binary path
+ * (AMI_RIPGREP_PATH) or the copy AMI installed for itself under `~/.ami/bin`, and "system"
+ * means the PATH-resolved `rg`.
  */
 
 /** Env knob: when falsy, never use an operator-configured binary — force system `rg`. */
 export const USE_BUILTIN_RIPGREP_ENV = 'USE_BUILTIN_RIPGREP';
 /** Env knob: an explicit ripgrep binary path to prefer (the AMI "builtin" slot). */
 export const RIPGREP_PATH_ENV = 'AMI_RIPGREP_PATH';
+
+/**
+ * Directory AMI keeps tools it installed for itself (`~/.ami/bin`). Nothing here is
+ * ever on the user's PATH; search resolves a binary from it only when no `rg` is on PATH.
+ */
+export function managedBinDir(homeDir: string = os.homedir()): string {
+  return path.join(homeDir, '.ami', 'bin');
+}
+
+/** Full path of the AMI-managed ripgrep binary (it may not exist yet). */
+export function managedRipgrepPath(
+  homeDir: string = os.homedir(),
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return path.join(managedBinDir(homeDir), platform === 'win32' ? 'rg.exe' : 'rg');
+}
+
+const onPathCache = new Map<string, boolean>();
+
+/**
+ * True when an executable file named `cmd` is reachable through `env.PATH`. Scans the
+ * directories itself rather than spawning, so a shell FUNCTION or alias named `rg` (which
+ * a child process cannot run) does not count as ripgrep being installed. Cached per PATH
+ * value; {@link resetRipgrepStatus} clears it.
+ */
+export function isOnPath(
+  cmd: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  const raw = env.PATH ?? env.Path ?? '';
+  const key = `${platform}\0${cmd}\0${raw}`;
+  const hit = onPathCache.get(key);
+  if (hit !== undefined) return hit;
+  const names = platform === 'win32' ? [`${cmd}.exe`, `${cmd}.cmd`, cmd] : [cmd];
+  let found = false;
+  for (const dir of raw.split(platform === 'win32' ? ';' : ':')) {
+    if (!dir) continue;
+    for (const name of names) {
+      try {
+        const full = path.join(dir, name);
+        if (!fs.statSync(full).isFile()) continue;
+        if (platform !== 'win32') fs.accessSync(full, fs.constants.X_OK);
+        found = true;
+        break;
+      } catch { /* not here */ }
+    }
+    if (found) break;
+  }
+  onPathCache.set(key, found);
+  return found;
+}
 
 export const RIPGREP_MODES = ['system', 'builtin', 'config'] as const;
 export type RipgrepMode = (typeof RIPGREP_MODES)[number];
@@ -60,6 +116,8 @@ function useBuiltinDefaultTrue(raw: string | undefined): boolean {
  *   optional explicit `argv0` (for multi-call ripgrep binaries).
  * - `USE_BUILTIN_RIPGREP` truthy (default) AND `AMI_RIPGREP_PATH` set → the
  *   configured path, mode `builtin`.
+ * - No `rg` on PATH but an AMI-installed copy exists at `~/.ami/bin/rg` → that
+ *   path, mode `builtin` (see ripgrep-install.ts).
  * - Otherwise → the bare name `rg`, mode `system`.
  *
  * SECURITY: when falling back we return the bare command name `rg` (never a
@@ -84,6 +142,15 @@ export function resolveRipgrepConfig(
   if (useBuiltin && configured) {
     return { mode: 'builtin', command: configured };
   }
+  // No operator override and no `rg` on PATH: use the copy AMI installed for itself
+  // (`~/.ami/bin/rg`, see ripgrep-install.ts), when it exists. A PATH `rg` always wins.
+  if (useBuiltin && !isOnPath('rg', env)) {
+    const home = env.HOME ?? env.USERPROFILE;
+    const managed = managedRipgrepPath(home || os.homedir());
+    try {
+      if (fs.statSync(managed).isFile()) return { mode: 'builtin', command: managed };
+    } catch { /* not installed */ }
+  }
   return { mode: 'system', command: 'rg' };
 }
 
@@ -101,6 +168,7 @@ let ripgrepStatus: { working: boolean; lastTested: number; config: RipgrepConfig
 /** Clear the cached probe result (used by tests and after a config change). */
 export function resetRipgrepStatus(): void {
   ripgrepStatus = null;
+  onPathCache.clear();
 }
 
 /**

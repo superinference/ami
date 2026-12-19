@@ -1,4 +1,5 @@
 import { execSync, execFileSync } from 'child_process';
+import * as fs from 'fs';
 import * as path from 'path';
 import { errorMessage } from './credential-guard';
 
@@ -27,26 +28,35 @@ export interface FormatterConfig {
    * (5000).
    */
   checkTimeout?: number;
+  /**
+   * Files (searched from the edited file's directory upward) whose presence means the
+   * project has chosen this formatter. When set, {@link formatFile} runs the formatter
+   * ONLY if one is found, so a formatter with style options never rewrites a project
+   * that has not opted in (prettier defaults would reflow a whole file). A
+   * `file#key` entry also requires that key/section inside the file (`package.json#prettier`,
+   * `pyproject.toml#tool.ruff`). Omit for formatters with a single canonical style.
+   */
+  projectConfigMarkers?: string[];
 }
 
 const BUILT_IN_FORMATTERS: FormatterConfig[] = [
-  { extensions: ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' },
-  { extensions: ['.py', '.pyw'], command: 'ruff', args: ['format'], check: 'ruff --version' },
+  { extensions: ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' , projectConfigMarkers: ['.prettierrc', '.prettierrc.json', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.toml', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs', 'prettier.config.ts', 'package.json#prettier'] },
+  { extensions: ['.py', '.pyw'], command: 'ruff', args: ['format'], check: 'ruff --version' , projectConfigMarkers: ['ruff.toml', '.ruff.toml', 'pyproject.toml#tool.ruff'] },
   { extensions: ['.go'], command: 'gofmt', args: ['-w'], check: 'gofmt --help' },
   { extensions: ['.rs'], command: 'rustfmt', args: [], check: 'rustfmt --version' },
-  { extensions: ['.java'], command: 'google-java-format', args: ['-i'], check: 'google-java-format --version' },
-  { extensions: ['.rb'], command: 'rubocop', args: ['-a', '--fail-level', 'fatal'], check: 'rubocop --version' },
-  { extensions: ['.php'], command: 'php-cs-fixer', args: ['fix'], check: 'php-cs-fixer --version' },
-  { extensions: ['.swift'], command: 'swift-format', args: ['format', '-i'], check: 'swift-format --version' },
-  { extensions: ['.kt', '.kts'], command: 'ktlint', args: ['-F'], check: 'ktlint --version' },
-  { extensions: ['.css', '.scss', '.less'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' },
-  { extensions: ['.json'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' },
-  { extensions: ['.yaml', '.yml'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' },
-  { extensions: ['.md'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' },
-  { extensions: ['.html', '.htm'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' },
-  { extensions: ['.c', '.cpp', '.h', '.hpp'], command: 'clang-format', args: ['-i'], check: 'clang-format --version' },
-  { extensions: ['.sh', '.bash'], command: 'shfmt', args: ['-w'], check: 'shfmt --version' },
-  { extensions: ['.lua'], command: 'stylua', args: [], check: 'stylua --version' },
+  { extensions: ['.java'], command: 'google-java-format', args: ['-i'], check: 'google-java-format --version' , projectConfigMarkers: ['.google-java-format'] },
+  { extensions: ['.rb'], command: 'rubocop', args: ['-a', '--fail-level', 'fatal'], check: 'rubocop --version' , projectConfigMarkers: ['.rubocop.yml'] },
+  { extensions: ['.php'], command: 'php-cs-fixer', args: ['fix'], check: 'php-cs-fixer --version' , projectConfigMarkers: ['.php-cs-fixer.php', '.php-cs-fixer.dist.php'] },
+  { extensions: ['.swift'], command: 'swift-format', args: ['format', '-i'], check: 'swift-format --version' , projectConfigMarkers: ['.swift-format'] },
+  { extensions: ['.kt', '.kts'], command: 'ktlint', args: ['-F'], check: 'ktlint --version' , projectConfigMarkers: ['.editorconfig'] },
+  { extensions: ['.css', '.scss', '.less'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' , projectConfigMarkers: ['.prettierrc', '.prettierrc.json', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.toml', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs', 'prettier.config.ts', 'package.json#prettier'] },
+  { extensions: ['.json'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' , projectConfigMarkers: ['.prettierrc', '.prettierrc.json', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.toml', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs', 'prettier.config.ts', 'package.json#prettier'] },
+  { extensions: ['.yaml', '.yml'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' , projectConfigMarkers: ['.prettierrc', '.prettierrc.json', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.toml', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs', 'prettier.config.ts', 'package.json#prettier'] },
+  { extensions: ['.md'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' , projectConfigMarkers: ['.prettierrc', '.prettierrc.json', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.toml', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs', 'prettier.config.ts', 'package.json#prettier'] },
+  { extensions: ['.html', '.htm'], command: 'npx', args: ['prettier', '--write'], check: 'npx prettier --version' , projectConfigMarkers: ['.prettierrc', '.prettierrc.json', '.prettierrc.yaml', '.prettierrc.yml', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.mjs', '.prettierrc.toml', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs', 'prettier.config.ts', 'package.json#prettier'] },
+  { extensions: ['.c', '.cpp', '.h', '.hpp'], command: 'clang-format', args: ['-i'], check: 'clang-format --version' , projectConfigMarkers: ['.clang-format', '_clang-format'] },
+  { extensions: ['.sh', '.bash'], command: 'shfmt', args: ['-w'], check: 'shfmt --version' , projectConfigMarkers: ['.editorconfig'] },
+  { extensions: ['.lua'], command: 'stylua', args: [], check: 'stylua --version' , projectConfigMarkers: ['stylua.toml', '.stylua.toml'] },
   { extensions: ['.zig'], command: 'zig', args: ['fmt'], check: 'zig version' },
   { extensions: ['.dart'], command: 'dart', args: ['format'], check: 'dart --version' },
   { extensions: ['.ex', '.exs'], command: 'mix', args: ['format'], check: 'mix --version' },
@@ -238,11 +248,44 @@ export function isFormatterAvailable(config: FormatterConfig): boolean {
   }
 }
 
+/**
+ * Whether the project has opted into this formatter: always true for a formatter with no
+ * {@link FormatterConfig.projectConfigMarkers}; otherwise one marker must exist in the
+ * file's directory or an ancestor.
+ */
+export function hasProjectFormatterConfig(config: FormatterConfig, filePath: string): boolean {
+  const markers = config.projectConfigMarkers;
+  if (!markers || markers.length === 0) return true;
+  let dir = path.dirname(path.resolve(filePath));
+  for (;;) {
+    for (const marker of markers) {
+      const [file, key] = marker.split('#') as [string, string | undefined];
+      const target = path.join(dir, file);
+      try {
+        if (!fs.existsSync(target)) continue;
+        if (!key) return true;
+        const text = fs.readFileSync(target, 'utf-8');
+        if (file === 'package.json') {
+          if (Object.prototype.hasOwnProperty.call(JSON.parse(text), key)) return true;
+        } else if (text.includes(`[${key}`)) {
+          return true;
+        }
+      } catch { /* unreadable marker: treat as absent */ }
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+  }
+}
+
 export function formatFile(filePath: string, cwd: string): { formatted: boolean; error?: string } {
   const ext = extensionOfPath(filePath);
   if (ext === '') return { formatted: false };
   const config = getFormatterForExtension(ext);
   if (!config) return { formatted: false };
+  // Never impose a formatter the project has not chosen (prettier defaults would reflow
+  // the whole file and make the agent's next edit fail on a stale read).
+  if (!hasProjectFormatterConfig(config, filePath)) return { formatted: false };
   if (!isFormatterAvailable(config)) return { formatted: false };
   try {
     // Shell-free: pass the executable + args array (incl. the file path) so no

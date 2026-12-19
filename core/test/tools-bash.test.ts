@@ -465,14 +465,24 @@ describe('bashTool – non-interactive env forcing', () => {
 // ---------------------------------------------------------------------------
 
 describe('bashTool – command chaining detection', () => {
-  it('appends chaining note when 3+ commands are chained', async () => {
+  it('appends chaining note when 4+ commands are chained', async () => {
     const result = await bashTool.execute(
-      { command: 'echo a && echo b && echo c' },
+      { command: 'echo a && echo b && echo c && echo d' },
       ctx(),
     );
     assert.ok(!result.isError);
     assert.ok(result.output.includes('[Note:'));
-    assert.ok(result.output.includes('chains 3 commands'));
+    assert.ok(result.output.includes('chains 4 commands'));
+  });
+
+  it('does not nag about a 3-command chain', async () => {
+    const result = await bashTool.execute({ command: 'echo a && echo b && echo c' }, ctx());
+    assert.ok(!result.output.includes('[Note:'));
+  });
+
+  it('points a shell read at the dedicated file_read tool', async () => {
+    const result = await bashTool.execute({ command: 'cat /etc/hostname' }, ctx());
+    assert.ok(result.output.includes('file_read'), result.output);
   });
 
   it('does not append note for 2-command chain', async () => {

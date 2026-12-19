@@ -17,6 +17,7 @@
  *   - a scrubbed subprocess environment and a supply-chain guard against npx
  *     auto-fetching servers from the registry.
  */
+import { installHintFor } from './install-hints';
 import * as child_process from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -160,6 +161,8 @@ export class LSPClient implements DiagnosticSource {
    * fixed boolean so the spawn path can be driven without a real server on PATH.
    */
   _isBinaryInstalled: (command: string) => boolean = isBinaryInstalled;
+  /** Platform used to pick OS-specific install hints (test seam). */
+  _platform: NodeJS.Platform = process.platform;
   /**
    * Fallback launcher for an AMI-managed (consented, pinned) install of this language's
    * server, used only when none of the configured commands is on PATH. `undefined` = not
@@ -343,6 +346,10 @@ export class LSPClient implements DiagnosticSource {
       const candidates = [config.command, ...(config.commandAlternatives ?? [])];
       let resolvedCommand = firstAvailableBinary(candidates, this._isBinaryInstalled);
       let spawnArgs = config.args ?? [];
+      // Workspace-aware launch (e.g. TypeScript 7's native `tsc --lsp`): takes
+      // precedence over the generic command when the workspace requires it.
+      const workspaceLaunch = config.resolveLaunch?.(config.workspaceFolder ?? cwd);
+      if (workspaceLaunch) { resolvedCommand = workspaceLaunch.command; spawnArgs = workspaceLaunch.args; }
       if (!resolvedCommand) {
         // Not on PATH: fall back to an AMI-managed install (installed with the user's
         // consent from the pinned catalog), run with this process's own Node.
@@ -356,9 +363,10 @@ export class LSPClient implements DiagnosticSource {
         // auto-installs — the hint is surfaced in lastError (→ /doctor) for the user
         // to run. Shares the client's `_isBinaryInstalled` seam so the package-manager
         // probe is deterministic under test.
+        const osHint = installHintFor(language, this._platform);
         const hint = config.pythonPackage
           ? ` ${pythonBootstrapHint(config.pythonPackage, this._isBinaryInstalled)}`
-          : '';
+          : osHint ? ` ${osHint}` : '';
         this.recordNotInstalled(language, candidates, hint);
         return false;
       }

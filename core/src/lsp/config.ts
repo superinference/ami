@@ -13,6 +13,7 @@
  * defaults are built in. `loadLspServersFromFile` parses a plugin `.lsp.json`
  * so the (out-of-core) plugin loader can feed validated configs in.
  */
+import { resolveNativeTypescriptLaunch } from './native-typescript';
 import * as fs from 'fs';
 import { expandEnvVarsTracked, substitutePluginMcpVars, type PluginMcpVars } from '../mcp/manager';
 
@@ -40,6 +41,12 @@ export interface LspServerConfig {
   commandAlternatives?: string[];
   /** Arguments passed to the server. */
   args?: string[];
+  /**
+   * Per-workspace launch override, consulted before `command`. Returns the
+   * command+args to spawn for `cwd`, or `null` to use `command`/`args`. Lets a
+   * built-in server adapt to the workspace (e.g. native TypeScript 7).
+   */
+  resolveLaunch?: (cwd: string) => { command: string; args: string[] } | null;
   /**
    * Communication transport mechanism. Defaults to `stdio` when absent. `socket`
    * is a recognized value (schema parity) but unsupported at runtime.
@@ -109,6 +116,7 @@ export const DEFAULT_LSP_SERVERS: Record<string, LspServerConfig> = {
   typescript: {
     command: 'npx',
     args: ['--no-install', 'typescript-language-server', '--stdio'],
+    resolveLaunch: resolveNativeTypescriptLaunch,
     extensionToLanguage: {
       '.ts': 'typescript', '.tsx': 'typescriptreact',
       '.js': 'javascript', '.jsx': 'javascriptreact',
@@ -120,6 +128,51 @@ export const DEFAULT_LSP_SERVERS: Record<string, LspServerConfig> = {
     args: ['--stdio'],
     extensionToLanguage: { '.py': 'python', '.pyw': 'python', '.pyi': 'python' },
   },
+  c: {
+    command: 'clangd', commandAlternatives: ['clangd-19', 'clangd-18', 'clangd-17', 'clangd-16', 'ccls'],
+    args: [],
+    extensionToLanguage: {
+      '.c': 'c', '.h': 'c', '.cc': 'cpp', '.cpp': 'cpp', '.cxx': 'cpp',
+      '.hpp': 'cpp', '.hh': 'cpp', '.hxx': 'cpp', '.m': 'objective-c', '.mm': 'objective-cpp',
+    },
+  },
+  java: { command: 'jdtls', args: [], extensionToLanguage: { '.java': 'java' } },
+  kotlin: { command: 'kotlin-language-server', args: [], extensionToLanguage: { '.kt': 'kotlin', '.kts': 'kotlin' } },
+  scala: { command: 'metals', args: [], extensionToLanguage: { '.scala': 'scala', '.sc': 'scala' } },
+  csharp: {
+    command: 'csharp-ls', commandAlternatives: ['OmniSharp'], args: [],
+    extensionToLanguage: { '.cs': 'csharp' },
+  },
+  ruby: {
+    command: 'ruby-lsp', commandAlternatives: ['solargraph'], args: [],
+    extensionToLanguage: { '.rb': 'ruby', '.rake': 'ruby', '.gemspec': 'ruby' },
+  },
+  php: { command: 'intelephense', commandAlternatives: ['phpactor'], args: ['--stdio'], extensionToLanguage: { '.php': 'php' } },
+  swift: { command: 'sourcekit-lsp', args: [], extensionToLanguage: { '.swift': 'swift' } },
+  dart: { command: 'dart', args: ['language-server', '--protocol=lsp'], extensionToLanguage: { '.dart': 'dart' } },
+  lua: { command: 'lua-language-server', args: [], extensionToLanguage: { '.lua': 'lua' } },
+  zig: { command: 'zls', args: [], extensionToLanguage: { '.zig': 'zig' } },
+  elixir: { command: 'elixir-ls', commandAlternatives: ['language_server.sh'], args: [], extensionToLanguage: { '.ex': 'elixir', '.exs': 'elixir' } },
+  haskell: { command: 'haskell-language-server-wrapper', args: ['--lsp'], extensionToLanguage: { '.hs': 'haskell', '.lhs': 'haskell' } },
+  ocaml: { command: 'ocamllsp', args: [], extensionToLanguage: { '.ml': 'ocaml', '.mli': 'ocaml' } },
+  bash: {
+    command: 'bash-language-server', args: ['start'],
+    extensionToLanguage: { '.sh': 'shellscript', '.bash': 'shellscript', '.zsh': 'shellscript' },
+  },
+  yaml: { command: 'yaml-language-server', args: ['--stdio'], extensionToLanguage: { '.yaml': 'yaml', '.yml': 'yaml' } },
+  json: {
+    command: 'vscode-json-language-server', args: ['--stdio'],
+    extensionToLanguage: { '.json': 'json', '.jsonc': 'jsonc' },
+  },
+  html: { command: 'vscode-html-language-server', args: ['--stdio'], extensionToLanguage: { '.html': 'html', '.htm': 'html' } },
+  css: {
+    command: 'vscode-css-language-server', args: ['--stdio'],
+    extensionToLanguage: { '.css': 'css', '.scss': 'scss', '.less': 'less' },
+  },
+  toml: { command: 'taplo', args: ['lsp', 'stdio'], extensionToLanguage: { '.toml': 'toml' } },
+  terraform: { command: 'terraform-ls', args: ['serve'], extensionToLanguage: { '.tf': 'terraform', '.tfvars': 'terraform' } },
+  dockerfile: { command: 'docker-langserver', args: ['--stdio'], extensionToLanguage: { '.dockerfile': 'dockerfile' } },
+  markdown: { command: 'marksman', args: ['server'], extensionToLanguage: { '.md': 'markdown' } },
   go: {
     command: 'gopls',
     args: ['serve'],

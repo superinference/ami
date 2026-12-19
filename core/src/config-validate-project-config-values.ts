@@ -20,6 +20,8 @@ export function configFieldTypeToSchemaNode(type: ConfigFieldType): ConfigSchema
     // item schema permissive so either shape validates (parity with the governed schema's
     // permissive fallback for union-typed keys).
     case 'mcpAllowlist': return { type: 'array', items: {}, description: '' };
+    // string | boolean union: leave the type permissive so either shape validates.
+    case 'stringOrBoolean': return { description: '' };
   }
 }
 

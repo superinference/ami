@@ -77,20 +77,29 @@ export const CONFIG_KEY_DESCRIPTIONS: Record<keyof ProjectConfig, string> = {
   language: 'Language the model replies in, whatever language you write in (for example "japanese").',
   lastReleaseNotesSeen: `Version whose release notes you have seen. ${STATE}`,
   lastSessionMetrics: `Counters from the previous session. ${STATE}`,
-  lspAutoInstall: 'What to do when a language server is missing: ask (default), always (install it) or never.',
+  lspAutoInstall:
+    'What to do when a language server is missing: always (default — install it in the background, from the pinned catalog or the per-OS install command), ask (offer with a countdown) or never. true/false also work.',
   managedMcpServers: 'MCP servers defined by the administrator.',
-  max529RetriesBeforeFallback: 'How many "overloaded" (HTTP 529) errors to accept before moving to the fallback models.',
-  maxBudgetUsd: 'Stop the session when its estimated cost exceeds this many US dollars.',
+  max529RetriesBeforeFallback:
+    'How many "overloaded" (HTTP 529) errors to accept before moving to the fallback models.',
+  maxBudgetUsd:
+    'Stop the session when its estimated cost exceeds this many US dollars.',
   maxEffortLevel: 'Highest reasoning effort level that may be selected.',
-  maxSkillProgressMessages: 'How many steps of a skill running in a subagent to show live; the rest are summarized. 0 shows only the result.',
+  maxSkillProgressMessages:
+    'How many steps of a skill running in a subagent to show live; the rest are summarized. 0 shows only the result.',
   maxTurns: 'Maximum agent turns per prompt.',
-  maxUsageLimitWaitMs: 'Longest wait (ms) for a usage limit to reset before giving up.',
+  maxUsageLimitWaitMs:
+    'Longest wait (ms) for a usage limit to reset before giving up.',
   maxWebSearchesPerSession: 'Maximum web_search calls per session.',
   mcpRequireApproval: 'Ask before every MCP tool call.',
+  mcpServerToolPolicies:
+    'Per-MCP-server tool allowlist, reviewed description overrides, and description tool-name prefix.',
   memoryCriticalRssBytes: 'Memory use (bytes) treated as critical.',
-  memoryExcludes: 'Glob patterns of instruction files (AGENTS.md, CLAUDE.md, …) not to load.',
+  memoryExcludes:
+    'Glob patterns of instruction files (AGENTS.md, CLAUDE.md, …) not to load.',
   memoryWarningRssBytes: 'Memory use (bytes) at which AMI starts warning.',
-  messageIdleNotifThresholdMs: 'Only send a "done" notification for turns that took longer than this (ms).',
+  messageIdleNotifThresholdMs:
+    'Only send a "done" notification for turns that took longer than this (ms).',
   migrationVersion: `Settings migrations already applied. ${STATE}`,
   minimumVersion: 'Lowest AMI version allowed to run; an older install is updated or refused.',
   model: 'Model to use.',
@@ -111,6 +120,8 @@ export const CONFIG_KEY_DESCRIPTIONS: Record<keyof ProjectConfig, string> = {
   provider: 'Provider to use (anthropic, openai, google, …).',
   redactThinking: 'Ask Anthropic models to redact their thinking (beta).',
   respectGitignore: 'Make file search skip what .gitignore ignores.',
+  ripgrepAutoInstall:
+    'Install ripgrep (into ~/.ami/bin, from the pinned official release) the first time a search needs it and none is on PATH. On by default; false keeps the slower grep fallback. Env: AMI_RIPGREP_AUTO_INSTALL.',
   safeMode: 'Skip the project\'s hooks, MCP servers, memory and skills.',
   sandboxExcludedCommands: 'Commands that always run outside the sandbox.',
   sessionMemoryEnabled: 'Same as autoMemoryEnabled.',

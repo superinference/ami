@@ -1118,7 +1118,8 @@ describe('logger', () => {
 // ===========================================================================
 describe('formatter', () => {
   let dir: string;
-  beforeEach(() => { dir = mkTmp(); __clearFormatterCache(); });
+  // The project has opted into prettier (formatters with style options only run then).
+  beforeEach(() => { dir = mkTmp(); fs.writeFileSync(path.join(dir, '.prettierrc'), '{}'); __clearFormatterCache(); });
   afterEach(() => { mock.restoreAll(); __clearFormatterCache(); fs.rmSync(dir, { recursive: true, force: true }); });
 
   it('returns not-formatted for unknown extensions', () => {

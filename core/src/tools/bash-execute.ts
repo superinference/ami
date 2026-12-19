@@ -1,6 +1,6 @@
 // Split from bash.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { ToolContext, ToolResult } from '../types';
-import { detectCommandChaining } from '../permissions';
+import { chainingAdvisory, dedicatedToolAdvisory } from './bash-advice';
 import { getSessionEnvironmentScript } from '../session-environment';
 import { SPAWN_FAILURE_EXIT_CODE } from '../utils/shell';
 import { coerceBool, parseOptionalBool } from '../utils/coerce';
@@ -606,12 +606,8 @@ if (noOutputExpected && !stdout.trim() && result.exitCode === 0) {
 }
 
 let output = formatOutput(stdout, stderr, result.exitCode === 0 ? 0 : null);
-const chaining = detectCommandChaining(command);
-if (chaining.chained && chaining.count > 2) {
-  output += '\n\n[Note: This command chains ' + chaining.count +
-    ' commands via ' + chaining.operators.join(', ') +
-    '. Consider using separate tool calls for better error handling and readability.]';
-}
+output += chainingAdvisory(command);
+if (result.exitCode === 0) output += dedicatedToolAdvisory(command);
 if (forcePushAdvisory) output += `\n\n[Warning: ${forcePushAdvisory}]`;
 if (compoundCdGitAdvisory) output += `\n\n[Warning: ${compoundCdGitAdvisory}]`;
 if (cwdResetNote) output += `\n\n[Warning: ${cwdResetNote}]`;

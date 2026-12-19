@@ -56,7 +56,7 @@ describe('config parity — Gap 1: unknown top-level keys are surfaced', () => {
       model: 'm', provider: 'p', baseUrl: 'u', permissionMode: 'ask',
       thinkingLevel: 't', maxEffortLevel: 'e', fallbackModel: 'f', compactionModel: 'c',
       maxTurns: 1, tokenBudget: 1, maxBudgetUsd: 1, superinference: { enforcing: true },
-      skill: 's', enforceAvailableModels: ['a'], bashOutputMaxChars: 1, taskOutputMaxChars: 1, toolOutputMaxChars: 1,
+      skill: 's', mcpServerToolPolicies: {}, enforceAvailableModels: ['a'], bashOutputMaxChars: 1, taskOutputMaxChars: 1, toolOutputMaxChars: 1,
       cacheTtl: '5m', safeMode: true, hasTrustDialogAccepted: true, trustedProjectPaths: ['/srv/trusted'], maxWebSearchesPerSession: 1, deferTools: true,
       alwaysLoadTools: ['a'], fallbackModels: ['a'], disableBypassPermissionsMode: true,
       disableAllHooks: true, allowManagedHooksOnly: true, enabledPlugins: {}, allowManagedModsOnly: true,
@@ -74,7 +74,7 @@ describe('config parity — Gap 1: unknown top-level keys are surfaced', () => {
       // Persisted GitHub-repo -> local-clone-path MRU registry (global-only internal state,
       // declared/validated like skillUsage).
       githubRepoPaths: { 'acme/widget': ['/home/u/widget'] },
-      permissionAutoAnswer: { answer: 'allow', seconds: 120 }, lspAutoInstall: 'ask',
+      permissionAutoAnswer: { answer: 'allow', seconds: 120 }, lspAutoInstall: 'ask', ripgrepAutoInstall: false,
       strictPluginOnlyCustomization: ['skills'],
       // Engine-behavior knobs (U010 w78): read off the merged config by the engine
       // factory, now declared/validated/merged so a config-file value takes effect.

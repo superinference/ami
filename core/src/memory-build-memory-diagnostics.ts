@@ -6,7 +6,10 @@ import { abbreviateHome } from './utils/path';
 import { formatRelativeTimeAgo } from './utils/format';
 import {
   LOCAL_VARIANTS,
+  MAX_ENTRYPOINT_BYTES,
+  MAX_ENTRYPOINT_LINES,
   MAX_INSTRUCTION_FILE_SIZE,
+  MEMORY_INDEX_FILENAME,
   MAX_MEMORY_CHARACTER_COUNT,
   MAX_PARENT_SCAN_DEPTH,
 } from './memory-memory-diagnostic';
@@ -47,6 +50,61 @@ export function getLargeMemoryFiles(
   }
   large.sort((a, b) => b.chars - a.chars);
   return large;
+}
+
+/** An index entry longer than this is no longer a one-line pointer (the guidance says ~150). */
+export const MEMORY_INDEX_ENTRY_SOFT_CHARS = 150;
+/** The index counts as crowded once it reaches this fraction of its line or byte cap. */
+export const MEMORY_INDEX_CROWDED_FRACTION = 0.8;
+/** Over-long entries are only reported when there are at least this many and they are a quarter of all. */
+const MIN_OVERLONG_ENTRIES = 5;
+const OVERLONG_SHARE = 0.25;
+
+/**
+ * Health of the auto-memory INDEX (`MEMORY.md`). The index is sent on every turn and
+ * entries past its line/byte cap are cut, so a crowded index of long entries costs tokens
+ * on every request and eventually hides memories. Two signals, both non-fatal:
+ * the index nearing its cap, and most entries being more than a one-line pointer.
+ */
+export function buildMemoryIndexDiagnostics(
+  memoryDir: string,
+  statSync: typeof fs.statSync = fs.statSync,
+): MemoryDiagnostic[] {
+  const file = path.join(memoryDir, MEMORY_INDEX_FILENAME);
+  let raw: string;
+  try {
+    if (!statSync(file).isFile()) return [];
+    raw = fs.readFileSync(file, 'utf-8');
+  } catch {
+    return [];
+  }
+  const lines = raw.split('\n');
+  const bytes = Buffer.byteLength(raw, 'utf-8');
+  const entries = lines.filter(l => /^\s*[-*]\s/.test(l));
+  const overLong = entries.filter(l => l.length > MEMORY_INDEX_ENTRY_SOFT_CHARS);
+  const diags: MemoryDiagnostic[] = [];
+  const nearCap =
+    bytes >= MAX_ENTRYPOINT_BYTES * MEMORY_INDEX_CROWDED_FRACTION ||
+    lines.length >= MAX_ENTRYPOINT_LINES * MEMORY_INDEX_CROWDED_FRACTION;
+  if (nearCap && bytes <= MAX_MEMORY_CHARACTER_COUNT) {
+    const pct = Math.round((bytes / MAX_ENTRYPOINT_BYTES) * 100);
+    diags.push({
+      level: 'warn',
+      file,
+      chars: raw.length,
+      message: `${abbreviateHome(file)} is ${bytes.toLocaleString('en-US')} bytes (${pct}% of the ${MAX_ENTRYPOINT_BYTES.toLocaleString('en-US')}-byte cap) and ${lines.length} lines (cap ${MAX_ENTRYPOINT_LINES}) — it is sent on every turn and entries past the cap are cut · shorten entries or merge old ones`,
+    });
+  }
+  if (overLong.length >= MIN_OVERLONG_ENTRIES && overLong.length >= entries.length * OVERLONG_SHARE) {
+    const longest = Math.max(...overLong.map(l => l.length));
+    diags.push({
+      level: 'warn',
+      file,
+      chars: raw.length,
+      message: `${overLong.length} of ${entries.length} entries in ${abbreviateHome(file)} are longer than ~${MEMORY_INDEX_ENTRY_SOFT_CHARS} chars (longest ${longest}) — it is sent on every turn; keep each entry to one short line and put the detail in its topic file`,
+    });
+  }
+  return diags;
 }
 
 export interface CollectInstructionFilePathsParams {
@@ -132,6 +190,8 @@ export function buildMemoryDiagnostics(params: BuildMemoryDiagnosticsParams): Me
       message: `Large ${abbreviateHome(f.path)} will impact performance (${n(f.chars)} chars > ${n(MAX_MEMORY_CHARACTER_COUNT)}) · /memory to edit`,
     });
   }
+
+  diags.push(...buildMemoryIndexDiagnostics(params.memoryDir, statSync));
 
   for (const file of params.instructionFiles) {
     let raw: string;

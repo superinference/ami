@@ -59,7 +59,7 @@ export const PROJECT_CONFIG_ENUMS: ReadonlyArray<readonly [keyof ProjectConfig, 
 ];
 
 /** The expected runtime base-type of each typed ProjectConfig field. */
-export type ConfigFieldType = 'string' | 'number' | 'boolean' | 'string[]' | 'object' | 'mcpAllowlist';
+export type ConfigFieldType = 'string' | 'number' | 'boolean' | 'string[]' | 'object' | 'mcpAllowlist' | 'stringOrBoolean';
 
 /**
  * Expected runtime base-type of each typed ProjectConfig field. Enum fields live in
@@ -92,7 +92,8 @@ export const PROJECT_CONFIG_FIELD_TYPES: ReadonlyArray<readonly [keyof ProjectCo
   ['fallbackModels', 'string[]'], ['alwaysLoadTools', 'string[]'],
   ['sandboxExcludedCommands', 'string[]'], ['memoryExcludes', 'string[]'],
   ['externalMemoryImportsApproved', 'boolean'], ['externalMemoryImportRoots', 'string[]'],
-  ['permissionAutoAnswer', 'object'], ['lspAutoInstall', 'string'],
+  ['permissionAutoAnswer', 'object'], ['lspAutoInstall', 'stringOrBoolean'], ['ripgrepAutoInstall', 'boolean'],
+  ['mcpServerToolPolicies', 'object'],
   ['superinference', 'object'], ['managedMcpServers', 'object'],
   ['enabledPlugins', 'object'], ['env', 'object'],
   ['tipsOverride', 'object'], ['composerHintsOverride', 'object'],
@@ -192,6 +193,7 @@ export function matchesConfigFieldType(value: unknown, type: ConfigFieldType): b
     case 'string[]': return Array.isArray(value) && value.every(v => typeof v === 'string');
     case 'object': return value !== null && typeof value === 'object' && !Array.isArray(value);
     case 'mcpAllowlist': return Array.isArray(value) && value.every(isMcpAllowedServerEntry);
+    case 'stringOrBoolean': return typeof value === 'string' || typeof value === 'boolean';
   }
 }
 
@@ -204,6 +206,7 @@ export function matchesConfigFieldType(value: unknown, type: ConfigFieldType): b
 export function configFieldTypeLabel(type: ConfigFieldType): string {
   switch (type) {
     case 'mcpAllowlist': return 'an array of server names/URLs or provenance entries';
+    case 'stringOrBoolean': return 'a string or boolean';
     default: return `a ${type}`;
   }
 }
@@ -287,6 +290,7 @@ export function getConfigValidationTip(field: string, ctx: ConfigTipKind): strin
         case 'string[]': return 'Must be an array of strings, e.g. ["a", "b"].';
         case 'object': return 'Must be a JSON object, e.g. { "key": "value" }.';
         case 'string': return 'Must be a quoted string, e.g. "value".';
+        case 'stringOrBoolean': return 'Must be a quoted string or true/false, e.g. "always" or true.';
         case 'mcpAllowlist': return 'Must be an array of server names/URLs or provenance objects, e.g. ["my-server", { "pluginSource": "acme" }, { "marketplace": "official", "plugin": "acme" }].';
       }
   }
