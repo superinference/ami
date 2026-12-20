@@ -60,6 +60,34 @@ describe('an npx --no-install server whose package is missing', () => {
     assert.deepEqual(collectLspHealthErrors({ status: 'success' }, c.getAllServerStatus()).errors, []);
   });
 
+  it('is still not-installed when the exit event arrives BEFORE the last stderr chunk (the recorder runner)', async () => {
+    registerLspServers({ fakelang: { command: 'npx', args: ['--no-install', 'fake-lang-server', '--stdio'], extensionToLanguage: { '.fkl': 'fakelang' } } });
+    const c = new LSPClient();
+    c._isBinaryInstalled = () => true;
+    c._sleep = async () => {};
+    const fake = new FakeChild();
+    c._spawn = (() => {
+      setImmediate(() => {
+        fake.emit('spawn');
+        fake.emit('exit', 1, null); // Node may report the exit before the pipes are drained …
+        setTimeout(() => {
+          fake.stderr.emit('data', Buffer.from(NPX_MISSING)); // … so the reason arrives afterwards
+          fake.emit('close', 1, null);
+        }, 40);
+      });
+      return fake;
+    }) as unknown as typeof c._spawn;
+    const health: unknown[] = [];
+    c.onHealthError((e) => health.push(e));
+    const seen: unknown[] = [];
+    c.onNotInstalled((e) => seen.push(e));
+    assert.equal(await c.ensureServer('fakelang', process.cwd()), false);
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(c.getServerStatus('fakelang')?.errorKind, 'not-installed');
+    assert.deepEqual(health, [], 'no red "LSP failed" banner for a server that is merely not installed');
+    assert.equal(seen.length, 1);
+  });
+
   it('a crash of the same npx server for another reason stays a failure', async () => {
     registerLspServers({ fakelang: { command: 'npx', args: ['--no-install', 'fake-lang-server', '--stdio'], extensionToLanguage: { '.fkl': 'fakelang' } } });
     const { c } = clientDying('TypeError: cannot read properties of undefined\n', 1);

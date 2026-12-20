@@ -56,6 +56,9 @@ import {
 } from './health-monitor';
 import { DEFAULT_DIAGNOSTICS_TIMEOUT_MS, DEFAULT_MAX_RESTARTS, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_SHUTDOWN_TIMEOUT_MS, DIAGNOSTIC_FAILURE_WARN_THRESHOLD, EXIT_GRACE_MS, LSP_CONTENT_MODIFIED, LSP_STDERR_TAIL_BYTES, isLspDisabledByEnv, lspLocale } from './client-handler-registration-result';
 import type { HandlerRegistrationResult, LspInitializationStatus, LspNotInstalledEvent, LspServerStatus, NotificationHandler, RequestHandler, ServerConn } from './client-handler-registration-result';
+
+/** How long a failing server exit waits for its stderr to finish arriving before it is classified. */
+const LSP_EXIT_STDERR_GRACE_MS = 250;
 export { LSP_SERVER_STATES, lspLocale } from './client-handler-registration-result';
 export type { HandlerRegistrationResult, LspInitializationStatus, LspServerState, LspServerStatus, NotificationHandler, RequestHandler } from './client-handler-registration-result';
 
@@ -428,7 +431,17 @@ export class LSPClient implements DiagnosticSource {
         this.clearServer(language);
       };
       proc.on('error', onError);
-      proc.on('exit', onExit);
+      // Node can report `exit` before the child's last stderr chunk has been read, and the stderr tail is what tells
+      // "package not installed" from a real crash. So a failing exit is classified once the pipes have closed (or
+      // after a short cap, in case a grandchild keeps them open); a clean or signal exit needs no stderr.
+      proc.on('exit', (code: number | null) => {
+        if (code === 0 || code === null) { onExit(code); return; }
+        let settled = false;
+        const settle = () => { if (settled) return; settled = true; clearTimeout(cap); onExit(code); };
+        const cap = setTimeout(settle, LSP_EXIT_STDERR_GRACE_MS);
+        cap.unref?.();
+        proc.once('close', settle);
+      });
       proc.stdin?.on('error', () => {});
       // Surface the language-server's own stderr as a named diagnostic log line
       // (`[LSP SERVER <language>] …`) instead of swallowing it — a misbehaving
