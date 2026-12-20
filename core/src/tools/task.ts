@@ -20,7 +20,7 @@ import {
   isReadOrSearchActivity,
 } from './tool-activity-class';
 import { inheritBedrockRegionPrefix } from '../bedrock';
-import { getCurrentTeam, registerTeamMember, registerTeamMemberInto, teamAllowedPathsToRules, teamScratchpadRules, getTeamScratchpadDir, loadTeamFromDisk } from './team';
+import { getCurrentTeam, registerTeamMember, registerTeamMemberInto, teamAllowedPathsToRules, teamScratchpadNote, teamScratchpadRules, getTeamScratchpadDir, loadTeamFromDisk } from './team';
 import { reviewSubagentHandoff, type HandoffAction } from './handoff-review';
 import { isTeammatesEnabled } from './tool-gates';
 import { SessionManager } from '../session';
@@ -1826,7 +1826,7 @@ export const taskTool: ToolDefinition = {
       // goes — it has prompt-free read/write there (teamScratchpadRules below).
       const scratchpadDir = getTeamScratchpadDir(context.cwd, resolvedTeam);
       const scratchpadNote = scratchpadDir
-        ? `\n\nShared team scratchpad (durable cross-teammate knowledge, no permission prompt needed): ${scratchpadDir}`
+        ? `\n\n${teamScratchpadNote(scratchpadDir)}`
         : '';
       effectivePrompt = `${TEAMMATE_PROMPT_ADDENDUM}${scratchpadNote}\n\n---\n\n${effectivePrompt}`;
 

@@ -444,6 +444,16 @@ export function teamScratchpadRules(cwd: string, team: TeamFile | null = current
   return [{ tool: '*', pattern: `${dir}/**`, action: 'allow' }];
 }
 
+/**
+ * What a teammate (and the lead) is told about the team's shared scratchpad. The folder is granted prompt-free for the FILE tools
+ * only: a shell command that names it still asks, because the team dir lives under the sensitive `.ami/` folder, so the note
+ * says that plainly (a reviewer that ran `mkdir -p … && ls -l` there prompted even under --yolo).
+ */
+export function teamScratchpadNote(scratchpadDir: string): string {
+  return `Shared team scratchpad (durable cross-teammate knowledge): ${scratchpadDir}. It already exists. Read and write it with the file tools ` +
+    '(file_read, file_write, file_edit), which need no permission prompt there; do not use the shell for it (mkdir, ls, cat, …) — a shell command on that folder asks for confirmation.';
+}
+
 export const teamCreateTool: ToolDefinition = {
   name: 'team_create',
   summary: 'Creates a team of agents that share a task list and a memory directory.',
@@ -709,7 +719,7 @@ export const teamCreateTool: ToolDefinition = {
     // spawned teammates get prompt-free read/write there (teamScratchpadRules).
     const scratchpadDir = path.join(teamDir, TEAM_SCRATCHPAD_SUBDIR);
     teamDebug(`Team ${name} shared scratchpad: ${scratchpadDir} (prompt-free for teammates)`);
-    const scratchpadNote = ` Shared scratchpad (durable cross-teammate knowledge, prompt-free for teammates): ${scratchpadDir}.`;
+    const scratchpadNote = ` ${teamScratchpadNote(scratchpadDir)}`;
     return {
       output: `Team "${name}" created${renamed}. Team file: ${teamFilePath(teamDir)}. Lead agent id: ${leadAgentId}.${declaredNote}${roleNote}${scratchpadNote} ` +
         `Spawn teammates with task({ name: "<teammate>" }) to add members.`,
