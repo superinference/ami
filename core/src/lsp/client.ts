@@ -427,6 +427,13 @@ export class LSPClient implements DiagnosticSource {
       // start failure, not a crash. `awaitSpawn` also rejects so the handshake bails.
       const onError = (err: Error) => {
         this.crashCounts.set(language, (this.crashCounts.get(language) ?? 0) + 1);
+        // The command was found on PATH (or resolved to a file) yet the OS could not run it: the program is not
+        // there, which is the same "not installed" as a missing command, not a failure to blame on the server.
+        if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+          this.clearServer(language);
+          this.recordNotInstalled(language, [resolvedCommand], this.notInstalledHint(language, config));
+          return;
+        }
         this.recordError(language, `LSP server "${language}" failed to start: ${err.message}`);
         this.clearServer(language);
       };
@@ -458,7 +465,12 @@ export class LSPClient implements DiagnosticSource {
         if (output) log('lsp', `[LSP SERVER ${language}] ${output}`);
       });
       if (!proc.pid) {
-        this.recordError(language, `LSP server "${language}" failed to spawn`);
+        // The spawn failed; the reason arrives on the 'error' event, whose handler above records it. Wait for that
+        // so the status says why, and only fall back to the bare message when nothing was recorded.
+        await this.awaitSpawn(proc).catch(() => undefined);
+        if (this.serverStatus.get(language)?.state !== 'error') {
+          this.recordError(language, `LSP server "${language}" failed to spawn: ${resolvedCommand}`);
+        }
         return false;
       }
 

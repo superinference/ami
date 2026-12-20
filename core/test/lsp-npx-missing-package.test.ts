@@ -17,7 +17,7 @@ const NPX_MISSING =
   'npm error A complete log of this run can be found in: /home/u/.npm/_logs/x-debug-0.log\n';
 
 class FakeChild extends EventEmitter {
-  pid = 4242;
+  pid: number | undefined = 4242;
   exitCode: number | null = null;
   signalCode: string | null = null;
   stdout = new EventEmitter();
@@ -87,6 +87,42 @@ describe('an npx --no-install server whose package is missing', () => {
     assert.equal(c.getServerStatus('fakelang')?.errorKind, 'not-installed');
     assert.deepEqual(health, [], 'no red "LSP failed" banner for a server that is merely not installed');
     assert.equal(seen.length, 1);
+  });
+
+  function clientFailingToSpawn(code: string): { c: LSPClient } {
+    const c = new LSPClient();
+    c._isBinaryInstalled = () => true;
+    c._sleep = async () => {};
+    const fake = new FakeChild();
+    fake.pid = undefined; // a failed spawn has no pid; the reason arrives on the 'error' event
+    c._spawn = (() => {
+      setImmediate(() => fake.emit('error', Object.assign(new Error(`spawn fake-lang-server ${code}`), { code })));
+      return fake;
+    }) as unknown as typeof c._spawn;
+    return { c };
+  }
+
+  it('a command that cannot be run because it is not there (ENOENT) is not-installed, not a failure banner', async () => {
+    registerLspServers({ fakelang: { command: 'fake-lang-server', args: ['--stdio'], extensionToLanguage: { '.fkl': 'fakelang' } } });
+    const { c } = clientFailingToSpawn('ENOENT');
+    const health: unknown[] = [];
+    c.onHealthError((e) => health.push(e));
+    const seen: unknown[] = [];
+    c.onNotInstalled((e) => seen.push(e));
+    assert.equal(await c.ensureServer('fakelang', process.cwd()), false);
+    assert.equal(c.getServerStatus('fakelang')?.errorKind, 'not-installed');
+    assert.deepEqual(health, []);
+    assert.equal(seen.length, 1);
+  });
+
+  it('any other spawn failure stays a failure and names the reason', async () => {
+    registerLspServers({ fakelang: { command: 'fake-lang-server', args: ['--stdio'], extensionToLanguage: { '.fkl': 'fakelang' } } });
+    const { c } = clientFailingToSpawn('EACCES');
+    const health: { message: string }[] = [];
+    c.onHealthError((e) => health.push(e));
+    assert.equal(await c.ensureServer('fakelang', process.cwd()), false);
+    assert.notEqual(c.getServerStatus('fakelang')?.errorKind, 'not-installed');
+    assert.ok(health.some((h) => /EACCES/.test(h.message)), JSON.stringify(health));
   });
 
   it('a crash of the same npx server for another reason stays a failure', async () => {
