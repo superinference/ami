@@ -434,13 +434,16 @@ export class LSPClient implements DiagnosticSource {
       // Node can report `exit` before the child's last stderr chunk has been read, and the stderr tail is what tells
       // "package not installed" from a real crash. So a failing exit is classified once the pipes have closed (or
       // after a short cap, in case a grandchild keeps them open); a clean or signal exit needs no stderr.
+      let exitClassified: Promise<void> = Promise.resolve();
       proc.on('exit', (code: number | null) => {
         if (code === 0 || code === null) { onExit(code); return; }
-        let settled = false;
-        const settle = () => { if (settled) return; settled = true; clearTimeout(cap); onExit(code); };
-        const cap = setTimeout(settle, LSP_EXIT_STDERR_GRACE_MS);
-        cap.unref?.();
-        proc.once('close', settle);
+        exitClassified = new Promise<void>((resolve) => {
+          let settled = false;
+          const settle = () => { if (settled) return; settled = true; clearTimeout(cap); onExit(code); resolve(); };
+          const cap = setTimeout(settle, LSP_EXIT_STDERR_GRACE_MS);
+          cap.unref?.();
+          proc.once('close', settle);
+        });
       });
       proc.stdin?.on('error', () => {});
       // Surface the language-server's own stderr as a named diagnostic log line
@@ -490,6 +493,9 @@ export class LSPClient implements DiagnosticSource {
       // crashes on startup). Writing the initialize frame into a dead stream would
       // just block until the request timeout, so bail out fast instead. `onGone`
       // (exit/error) has already bumped the crash counter and dropped the server.
+      // A failing exit is classified once the pipes close (see the exit handler): wait for that verdict, or this check
+      // would call a missing npx package a crash before the verdict lands.
+      await exitClassified;
       if (this.servers.get(language) !== conn || proc.exitCode !== null || proc.signalCode !== null) {
         // A not-installed verdict from the exit handler is the more specific, non-failure answer: keep it.
         if (this.serverStatus.get(language)?.errorKind !== 'not-installed') {

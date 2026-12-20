@@ -69,6 +69,7 @@ describe('an npx --no-install server whose package is missing', () => {
     c._spawn = (() => {
       setImmediate(() => {
         fake.emit('spawn');
+        fake.exitCode = 1; // a real child has its exit code set when 'exit' fires, which the startup check reads
         fake.emit('exit', 1, null); // Node may report the exit before the pipes are drained …
         setTimeout(() => {
           fake.stderr.emit('data', Buffer.from(NPX_MISSING)); // … so the reason arrives afterwards
