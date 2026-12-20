@@ -1063,9 +1063,10 @@ export const taskTool: ToolDefinition = {
       if (agentProjectContext) {
         agentSystemPrompt = `${agentSystemPrompt}\n\n${agentProjectContext}`;
       }
-      // A definition may pin `model: inherit` (the parent's model) or a family alias: resolve it like a per-call
-      // model, so the literal sentinel never reaches the provider as a model name.
-      agentModel = resolveSubagentModel(agentDef.model, parentModel);
+      // A definition may pin `model: inherit` (the parent's model): resolve that sentinel, so the literal word
+      // never reaches the provider as a model name. Any other value (a concrete id or a family alias such as
+      // `haiku`) is left exactly as the definition wrote it, for the provider-aware logic downstream.
+      agentModel = agentDef.model?.trim().toLowerCase() === INHERIT_MODEL_SENTINEL ? parentModel : agentDef.model;
       agentMaxTurns = agentDef.maxTurns;
       // A NON-built-in (user/project/plugin) agent definition — which may come from an
       // untrusted cloned repo — may TIGHTEN but never ESCALATE the subagent's permission

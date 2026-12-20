@@ -54,6 +54,10 @@ describe('an agent definition that pins model: inherit', () => {
   it('a concrete model pinned by the definition is kept', async () => {
     assert.equal(await spawnedModel(def('deepseek-v4-pro'), 'deepseek-chat'), 'deepseek-v4-pro');
   });
+  it('a family alias pinned by the definition is passed through unchanged (provider-aware logic resolves it)', async () => {
+    assert.equal(await spawnedModel(def('haiku'), 'deepseek-chat'), 'haiku');
+    assert.equal(await spawnedModel(def('sonnet'), 'deepseek-chat'), 'sonnet');
+  });
   it('a per-call model still wins over the definition', async () => {
     assert.equal(await spawnedModel(def('inherit'), 'deepseek-chat', { model: 'deepseek-v4-pro' }), 'deepseek-v4-pro');
   });
