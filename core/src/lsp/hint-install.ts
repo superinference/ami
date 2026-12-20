@@ -8,7 +8,7 @@
  * shims on Windows go through `cmd` with already-validated arguments), bounded runtime
  * and output, scrubbed environment.
  */
-import { spawn } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -113,14 +113,42 @@ const defaultRunner: HintRunner = (argv, timeoutMs) => new Promise((resolve) => 
   child.on('close', (code) => { clearTimeout(timer); resolve({ code, output }); });
 });
 
+/**
+ * npm's global prefix (where `npm install -g` writes), or undefined when it cannot be determined.
+ * Honors the env overrides npm itself honors, else asks npm.
+ */
+export function npmGlobalPrefix(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const fromEnv = env.NPM_CONFIG_PREFIX ?? env.npm_config_prefix;
+  if (fromEnv) return fromEnv;
+  try {
+    const out = execFileSync('npm', ['prefix', '-g'], {
+      encoding: 'utf8', timeout: 15_000, stdio: ['ignore', 'pipe', 'ignore'], env: sanitizeEnvForSubprocess({ ...env }),
+      shell: process.platform === 'win32',
+    }).trim();
+    return out || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The directory `npm install -g` puts executables in for `prefix` (the prefix itself on Windows). */
+export function npmGlobalBinDir(prefix: string, platform: NodeJS.Platform = process.platform): string {
+  return platform === 'win32' ? prefix : path.join(prefix, 'bin');
+}
+
 export async function runHintInstall(
   plan: HintInstallPlan,
   run: HintRunner = defaultRunner,
   timeoutMs: number = HINT_INSTALL_TIMEOUT_MS,
+  resolveNpmPrefix: () => string | undefined = npmGlobalPrefix,
 ): Promise<HintInstallResult> {
   const r = await run(plan.argv, timeoutMs);
   if (r.code === 0) {
-    extendPathWithToolBins();
+    // An `npm install -g` writes to npm's own bin dir, which a process started without npm's
+    // environment (a GUI launch, a hook, a pared-down PATH) does not have on PATH: the server was
+    // installed and still "not found". Put that dir on PATH, as the per-user dirs below are.
+    const npmPrefix = plan.argv[0] === 'npm' ? resolveNpmPrefix() : undefined;
+    extendPathWithToolBins(process.env, npmPrefix ? [...toolBinDirs(), npmGlobalBinDir(npmPrefix)] : undefined);
     clearBinaryCache(); // an earlier "not installed" probe is cached
     return { ok: true, command: plan.display };
   }
