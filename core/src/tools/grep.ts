@@ -270,6 +270,10 @@ Usage:
       return result;
     }
 
+    // Without ripgrep, the model must still learn that it is missing and how to install it.
+    const withNote = (r: ToolResult): ToolResult =>
+      prepared.note ? { ...r, output: `${r.output}\n\n${prepared.note}` } : r;
+
     // Track search errors for reporting when all searchers fail
     const searchErrors: string[] = [];
     if (rgOutcome.searchError) searchErrors.push(`rg: ${rgOutcome.searchError}`);
@@ -302,7 +306,7 @@ Usage:
       if (grepOutcome.searchError && !result.isError) {
         result.output += `\n\n[Warning: search exited with error: ${grepOutcome.searchError}]`;
       }
-      return result;
+      return withNote(result);
     }
     if (grepOutcome.searchError) searchErrors.push(`grep: ${grepOutcome.searchError}`);
 
@@ -317,7 +321,7 @@ Usage:
         offset,
         readIgnore,
       });
-      return formatResult(fallback, pattern, headLimit, offset, outputMode);
+      return withNote(formatResult(fallback, pattern, headLimit, offset, outputMode));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       if (/invalid regular expression|unterminated|invalid group/i.test(message)) {
@@ -328,12 +332,12 @@ Usage:
       }
       // Surface the external searcher errors when the in-process fallback also fails
       if (searchErrors.length > 0) {
-        return {
+        return withNote({
           output: `Error: Search failed.\n${searchErrors.join('\n')}`,
           isError: true,
-        };
+        });
       }
-      return { output: `Error: Search failed (${message}). Neither rg nor grep is available.`, isError: true };
+      return withNote({ output: `Error: Search failed (${message}). Neither rg nor grep is available.`, isError: true });
     }
   },
 };

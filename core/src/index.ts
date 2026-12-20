@@ -354,6 +354,8 @@ export {
   prepareRipgrep,
 } from './tools/ripgrep-install';
 export type { RipgrepAsset, EnsureRipgrepResult, PreparedRipgrep } from './tools/ripgrep-install';
+export { PREREQUISITE_STATES } from './prerequisites';
+export type { PrerequisiteState, PrerequisiteStatus } from './prerequisites';
 export { managedBinDir, managedRipgrepPath, isOnPath } from './tools/ripgrep-config';
 export { expandBraces, estimateBraceExpansions } from './brace-expansion';
 export { SubagentLimiter } from './subagent-limiter';

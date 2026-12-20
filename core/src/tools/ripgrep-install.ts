@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as zlib from 'zlib';
+import { describePrerequisite, recordPrerequisite, ripgrepInstallHint, type PrerequisiteInput } from '../prerequisites';
 import {
   isOnPath,
   managedBinDir,
@@ -137,12 +138,28 @@ export type EnsureRipgrepResult =
 let inflight: Promise<EnsureRipgrepResult> | null = null;
 let settled: EnsureRipgrepResult | null = null;
 let noteDelivered = false;
+let problemNoteDelivered = false;
 
 /** Forget the per-process outcome (tests; also after the policy changes). */
 export function resetRipgrepInstallState(): void {
   inflight = null;
   settled = null;
   noteDelivered = false;
+  problemNoteDelivered = false;
+}
+
+const RIPGREP_ID = 'ripgrep';
+
+function ripgrepStatus(state: PrerequisiteInput['state'], reason?: string): PrerequisiteInput {
+  return {
+    id: RIPGREP_ID,
+    label: 'ripgrep',
+    state,
+    ...(reason ? { reason } : {}),
+    ...(state === 'failed' || state === 'declined' || state === 'unavailable'
+      ? { fix: ripgrepInstallHint(ripgrepInstallHooks.platform()) }
+      : {}),
+  };
 }
 
 function failureMarker(home: string): string {
@@ -253,16 +270,29 @@ export interface PreparedRipgrep {
 export async function prepareRipgrep(
   env: NodeJS.ProcessEnv = process.env,
   override?: RipgrepOverride,
+  opts: { canDeliverNote?: boolean } = {},
 ): Promise<PreparedRipgrep> {
+  const canDeliverNote = opts.canDeliverNote ?? true;
   const config = resolveRipgrepConfig(env, override);
-  const needsInstall =
-    config.mode === 'system' && !isOnPath('rg', env) && resolveRipgrepAutoInstall(env);
-  if (!needsInstall) return { config };
+  if (config.mode !== 'system' || isOnPath('rg', env)) {
+    recordPrerequisite(ripgrepStatus('ok'));
+    return { config };
+  }
+  // Searches still work without ripgrep (a slower fallback), but the model and the user
+  // must be told: a silent downgrade looks like a slow tool, not a missing prerequisite.
+  const problem = (state: 'failed' | 'declined' | 'unavailable', reason: string): PreparedRipgrep => {
+    const status = recordPrerequisite(ripgrepStatus(state, reason));
+    if (!canDeliverNote || problemNoteDelivered) return { config };
+    problemNoteDelivered = true;
+    return { config, note: `[${describePrerequisite(status)}. Searches use a slower fallback until it is installed.]` };
+  };
+  if (!resolveRipgrepAutoInstall(env)) return problem('declined', `automatic install is off (${RIPGREP_AUTO_INSTALL_ENV} / ripgrepAutoInstall)`);
   const result = await ensureManagedRipgrep();
-  if (!result.ok) return { config };
+  if (!result.ok) return problem(ripgrepAssetFor(ripgrepInstallHooks.platform(), ripgrepInstallHooks.arch(), ripgrepInstallHooks.assets()) ? 'failed' : 'unavailable', result.reason);
   const resolved = resolveRipgrepConfig(env, override);
+  recordPrerequisite(ripgrepStatus(result.installed ? 'installed' : 'ok'));
   // Announce the install once per process, to whichever search ran first.
-  if (!result.installed || noteDelivered) return { config: resolved };
+  if (!result.installed || noteDelivered || !canDeliverNote) return { config: resolved };
   noteDelivered = true;
   return { config: resolved, note: `[ripgrep was not found; AMI installed ripgrep ${MANAGED_RIPGREP_VERSION} to ${result.path} for faster search. Disable with ripgrepAutoInstall: false.]` };
 }

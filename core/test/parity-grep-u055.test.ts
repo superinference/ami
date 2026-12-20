@@ -79,7 +79,9 @@ describe('grep – semantic coercion of string-serialized params (parity)', () =
     assert.notEqual(strRes.isError, true);
     // "true" must behave like true: the uppercase HELLO is matched.
     assert.match(strRes.output, /HELLO/);
-    assert.equal(strRes.output, boolRes.output);
+    // A missing ripgrep is reported once per process, on whichever search ran first: compare the matches only.
+    const matches = (o: string) => o.replace(/\n\n\[ripgrep [^\]]*\]\s*$/, '');
+    assert.equal(matches(strRes.output), matches(boolRes.output));
   });
 
   it('coerces case_insensitive:"false" (string) to a real false (not truthy)', async () => {

@@ -249,6 +249,13 @@ export function classifyError(error: string | Error | unknown): ClassifiedError 
     /\bHTTP\s+529\b/i.test(errorString) ||
     lower.includes('overloaded') ||
     lower.includes('capacity');
+  // A provider that retired the requested id answers every request with a 400 naming the
+  // models it still serves ("The supported API model names are …") or saying the model is
+  // deprecated/retired. Retrying cannot help and the id never comes back: report it as a
+  // permanent model error so the user is pointed at /model with the provider's own list.
+  if (/supported (?:api )?model names? (?:is|are)\b|\bmodel\b[^\n]{0,100}\b(?:deprecated|retired|discontinued|decommissioned|sunset)\b/i.test(errorString)) {
+    return { category: 'model_unavailable', message: errorString, retryable: false, shouldCompact: false, shouldFallback: true };
+  }
   const modelNotFound =
     lower.includes('model_not_found') ||
     lower.includes('model not found');

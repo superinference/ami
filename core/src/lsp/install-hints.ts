@@ -102,12 +102,19 @@ export const LSP_INSTALL_HINTS: Record<string, LspInstallHint> = {
 };
 
 /** The install-hint sentence for `language` on `platform`, or '' when none is known. */
+function platformKey(platform: NodeJS.Platform): HintPlatform {
+  return platform === 'win32' ? 'win32' : platform === 'darwin' ? 'darwin' : 'linux';
+}
+
+/** The commands a person can run to install `language`'s server on this OS (empty when none are known). */
+export function installCommandsFor(language: string, platform: NodeJS.Platform = process.platform): readonly string[] {
+  return LSP_INSTALL_HINTS[language]?.[platformKey(platform)] ?? [];
+}
+
 export function installHintFor(language: string, platform: NodeJS.Platform = process.platform): string {
-  const entry = LSP_INSTALL_HINTS[language];
-  if (!entry) return '';
-  const key: HintPlatform = platform === 'win32' ? 'win32' : platform === 'darwin' ? 'darwin' : 'linux';
-  const cmds = entry[key];
+  const cmds = installCommandsFor(language, platform);
   if (!cmds.length) return '';
+  const key = platformKey(platform);
   const os = key === 'win32' ? 'Windows' : key === 'darwin' ? 'macOS' : 'Linux';
   return `Install (${os}): ${cmds.join('  |  ')}`;
 }

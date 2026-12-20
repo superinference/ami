@@ -241,8 +241,12 @@ export function collectCreateOrWriteTargets(command: string): string[] {
 
 /** Collect candidate write-target paths from a write-intent bash command. */
 export function collectWriteTargets(command: string): string[] {
-  const writeIntent = /\b(rm|cp|mv|tee|install|ln|dd|truncate|chmod|chown)\b|\bsed\b[^|]*\s-i\b|>>?\s*\S/;
-  if (!writeIntent.test(command)) return [];
+  const writeVerb = /\b(rm|cp|mv|tee|install|ln|dd|truncate|chmod|chown)\b|\bsed\b[^|]*\s-i\b/;
+  const redirect = />>?\s*\S/;
+  // A redirect only to a benign sink (`2>/dev/null`, `>&2`, `2>&1`) writes nothing the user
+  // owns, so it must not turn a read-only command's path arguments into write targets (it made
+  // `ls .ami/ 2>/dev/null` look like a write into a config directory and stop for approval).
+  if (!writeVerb.test(command) && !(redirect.test(command) && !onlyBenignRedirects(command))) return [];
   const targets: string[] = [];
   // Redirect targets (incl. `>>` append and the `>|` noclobber-override form),
   // via the canonical quote-aware AST redirect scanner — one grammar, shared
@@ -318,6 +322,20 @@ export function detectSessionTranscriptWrite(command: string): { blocked: boolea
  * exploratory command and would otherwise prompt even in auto-allow mode.
  */
 const BENIGN_DEVICE_PATH = /^\/dev\/(null|zero|stdin|stdout|stderr|tty|full|random|urandom|fd\/\d+)$/;
+
+/** Operand of each `>`/`>>`/`>|` redirect (`2>&1` yields `&1`). */
+const REDIRECT_OPERAND = /(?:^|[^<>])(?:\d*|&)>>?\|?\s*(&\d+|[^\s;|&<>()]+)/g;
+
+/** True when the command has redirects and every one of them goes to a benign sink. */
+function onlyBenignRedirects(command: string): boolean {
+  let seen = false;
+  for (const m of command.matchAll(REDIRECT_OPERAND)) {
+    seen = true;
+    const operand = m[1]!;
+    if (!/^&\d+$/.test(operand) && !BENIGN_DEVICE_PATH.test(operand)) return false;
+  }
+  return seen;
+}
 
 export function commandTargetsSystemDir(command: string): boolean {
   const targets = collectWriteTargets(command);
