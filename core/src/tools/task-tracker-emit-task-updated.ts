@@ -1,5 +1,6 @@
 // Split from task-tracker.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { ToolContext } from '../types';
+import type { TaskUpdateAction } from '../types-engine-event';
 import { FileLockOptions } from '../utils/file-lock';
 
 /**
@@ -19,9 +20,10 @@ export function emitTaskUpdated(
   taskId: number,
   status: string,
   subject: string,
+  action?: TaskUpdateAction,
 ): void {
   try {
-    context._emitChild?.({ type: 'task_updated', taskId, status, subject });
+    context._emitChild?.({ type: 'task_updated', taskId, status, subject, ...(action ? { action } : {}) });
   } catch {
     /* a frontend listener failure must never fail the mutation */
   }

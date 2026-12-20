@@ -648,7 +648,7 @@ export const taskTrackerTool: ToolDefinition = {
             return { output: `Error: creation of task #${result.id} blocked by hook: ${blocking.join('; ')} [reason: creation_blocked]`, isError: true };
           }
         }
-        emitTaskUpdated(context, result.id, result.status, result.subject);
+        emitTaskUpdated(context, result.id, result.status, result.subject, 'created');
         return { output: capOutput(`Task #${result.id} created successfully: ${result.subject} [pending]`), isError: false };
       }
 
@@ -809,7 +809,7 @@ export const taskTrackerTool: ToolDefinition = {
           return { output: `Error: task #${id} is blocked by: ${startBlocked.map(b => `#${b}`).join(', ')} — resolve blockers before starting. [reason: blocked]`, isError: true };
         }
         void deleted;
-        emitTaskUpdated(context, id, emitStatus, emitSubject);
+        emitTaskUpdated(context, id, emitStatus, emitSubject, 'updated');
         return { output: capOutput(out), isError: false };
       }
 
@@ -862,7 +862,7 @@ export const taskTrackerTool: ToolDefinition = {
         if (notFound) {
           return { output: `Error: task #${id} not found.`, isError: true };
         }
-        emitTaskUpdated(context, id, 'deleted', deletedSubject);
+        emitTaskUpdated(context, id, 'deleted', deletedSubject, 'deleted');
         return { output: `Task #${id} deleted.`, isError: false };
       }
 
@@ -923,7 +923,7 @@ export const taskTrackerTool: ToolDefinition = {
           return { output: `Error: "${owner}" is already busy with: ${detail} [reason: agent_busy]`, isError: true };
         }
         taskDebug(`Claimed task #${id}: ${claimedSubject}`, { owner: owner || context.agentId });
-        emitTaskUpdated(context, id, 'in_progress', claimedSubject);
+        emitTaskUpdated(context, id, 'in_progress', claimedSubject, 'claimed');
         return { output: capOutput(out), isError: false };
       }
 
@@ -965,7 +965,7 @@ export const taskTrackerTool: ToolDefinition = {
           return { output: `Error: task #${id} is already completed — nothing to release. [reason: already_resolved]`, isError: true };
         }
         taskDebug(`Releasing claim on task #${id}: ${releasedSubject}`, { status: releasedStatus });
-        emitTaskUpdated(context, id, releasedStatus, releasedSubject);
+        emitTaskUpdated(context, id, releasedStatus, releasedSubject, 'released');
         return { output: capOutput(out), isError: false };
       }
 

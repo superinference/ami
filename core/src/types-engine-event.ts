@@ -19,6 +19,9 @@ import type { EngineConfig } from './types';
  */
 export const SUBAGENT_ACTIVITYS = ['text', 'thinking', 'tool', 'error', 'retry', 'waiting'] as const;
 
+/** The task-tracker action behind a `task_updated` event (a created and a released task are both 'pending'). */
+export type TaskUpdateAction = 'created' | 'updated' | 'claimed' | 'released' | 'deleted';
+
 export type SubagentActivity = (typeof SUBAGENT_ACTIVITYS)[number];
 
 /**
@@ -131,7 +134,7 @@ export type EngineEvent =
    *  the event is only emitted when the tier rises above 0. */
   | { type: 'memory_warning'; level: 1 | 2 | 3; rssBytes: number; thresholdBytes: number; recoverySteps: string[] }
   | { type: 'plan_mode_changed'; enabled: boolean }
-  | { type: 'task_updated'; taskId: number; status: string; subject: string }
+  | { type: 'task_updated'; taskId: number; status: string; subject: string; action?: TaskUpdateAction }
   | { type: 'skill_activated'; skill: string; description: string; hasMcpServers: boolean; source: 'model' | 'user' }
   | { type: 'subagent_start'; nodeId: string; depth: number; agentName?: string; model?: string; prompt: string; color?: string;
       /** The resolved sub-agent KIND this task was spawned as (`subagent_type`): a built-in
