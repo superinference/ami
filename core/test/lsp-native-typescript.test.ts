@@ -64,11 +64,11 @@ describe('resolveNativeTypescriptLaunch', () => {
   it('returns null when TS7 has no native binary or no typescript is installed', () => {
     assert.equal(resolveNativeTypescriptLaunch(workspace({ tsserver: false, native: false })), null);
     const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-nots-')); tmps.push(empty);
-    assert.equal(resolveNativeTypescriptLaunch(empty, { exists: () => false, platform: 'linux', arch: 'x64' }), null);
+    assert.equal(resolveNativeTypescriptLaunch(empty, { exists: () => false, platform: 'linux', arch: 'x64', globalModuleDirs: () => [] }), null);
   });
   it('uses tsc.exe on win32', () => {
     const r = resolveNativeTypescriptLaunch('/w', {
-      exists: (p) => p.endsWith('package.json') || p.endsWith('tsc.exe'), platform: 'win32', arch: 'x64',
+      exists: (p) => p.endsWith('package.json') || p.endsWith('tsc.exe'), platform: 'win32', arch: 'x64', globalModuleDirs: () => [],
     });
     assert.ok(r!.command.endsWith('tsc.exe'));
   });
