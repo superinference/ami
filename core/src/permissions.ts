@@ -1,4 +1,5 @@
 import { isGitInvocationReadOnly } from './git-invocation';
+import { coerceBool } from './utils/coerce';
 export { isGitInvocationReadOnly } from './git-invocation';
 import { globToRegexSource } from './glob-to-regex';
 export { globToRegexSource } from './glob-to-regex';
@@ -764,7 +765,7 @@ export class PermissionManager {
     if (this.sandboxPolicy?.autoAllowBashIfSandboxed !== true) return false;
     // dangerouslyDisableSandbox cannot override the sandbox, but if the model asked for
     // it we still prompt (handled earlier in check); never silently auto-allow here.
-    if (input.dangerouslyDisableSandbox === true) return false;
+    if (coerceBool(input.dangerouslyDisableSandbox)) return false;
     // Container mode: the container is the boundary → every command is auto-allowed.
     if (this.sandboxPolicy.mode === 'container') return true;
     // Host mode: auto-allow only the commands that WILL be host-sandboxed; others
@@ -999,7 +1000,7 @@ export class PermissionManager {
     }
 
     // dangerouslyDisableSandbox always requires explicit confirmation
-    if (toolName === 'bash' && input.dangerouslyDisableSandbox === true) {
+    if (toolName === 'bash' && coerceBool(input.dangerouslyDisableSandbox)) {
       if (this.mode === 'deny-all') return 'deny';
       return 'ask';
     }
@@ -1469,7 +1470,7 @@ export class PermissionManager {
     // ask to `sandboxOverride` so the prompt explains it needs to bypass the sandbox
     // (parity with the reference's sandboxOverride decisionReason). Only on an `ask`; a
     // deny-all deny stays attributed to the mode below.
-    if (decision === 'ask' && toolName === 'bash' && input.dangerouslyDisableSandbox === true) {
+    if (decision === 'ask' && toolName === 'bash' && coerceBool(input.dangerouslyDisableSandbox)) {
       return { type: 'sandboxOverride' };
     }
     // An explicit matching rule.
