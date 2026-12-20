@@ -112,6 +112,16 @@ export { bashToctouEscalation, classifyBashCommand, classifyBashCommandCore } fr
 // PermissionManager
 // ---------------------------------------------------------------------------
 
+/** The shape of the allow rule the team grants a teammate for its scratchpad: `<...>/.ami/teams/<team>/memory/**`. */
+const TEAM_SCRATCHPAD_RULE_PATTERN = /(^|\/)\.ami\/teams\/[^/*]+\/memory\/\*\*$/;
+
+/** The scratchpad folders named by allow-everything rules of the team scratchpad shape (a code-made grant, see teamScratchpadRules). */
+function teamScratchpadDirsOf(rules: readonly PermissionRule[]): string[] {
+  return rules
+    .filter((r) => r.action === 'allow' && r.tool === '*' && typeof r.pattern === 'string' && TEAM_SCRATCHPAD_RULE_PATTERN.test(r.pattern))
+    .map((r) => path.resolve((r.pattern as string).slice(0, -3)));
+}
+
 export class PermissionManager {
   private mode: PermissionMode = 'ask';
   /** Single observer notified by {@link applyMode} on every real mode transition,
@@ -276,6 +286,8 @@ export class PermissionManager {
    *  session ("Allow always" on a config-path prompt). Keys from
    *  {@link configWriteGrantKey}. In memory only: never persisted. */
   private sessionConfigWriteGrants = new Set<string>();
+  /** Team scratchpad folders (`.ami/teams/<team>/memory`) granted to this agent by code: file tools may write there even though `.ami/` is a sensitive folder. */
+  private teamScratchpadDirs: string[] = [];
 
   // Denial circuit breaker — abort after too many consecutive or total denials
   private consecutiveDenials = 0;
@@ -285,7 +297,10 @@ export class PermissionManager {
 
   constructor(mode?: PermissionMode, rules?: PermissionRule[], allowedRoots?: string[]) {
     if (mode) this.applyMode(mode, 'init');
-    if (rules) this.rules = [...rules];
+    if (rules) {
+      this.rules = [...rules];
+      this.teamScratchpadDirs = teamScratchpadDirsOf(this.rules);
+    }
     if (allowedRoots) for (const r of allowedRoots) this.registerAllowedRoot(r);
     // A session launched directly in bypassPermissions has bypass available, so a
     // later cycle into plan mode inherits it (parity: isBypassPermissionsModeAvailable).
@@ -824,6 +839,16 @@ export class PermissionManager {
     return false;
   }
 
+  /** Is `target` (absolute, or relative to the working directory) inside a team scratchpad folder this agent was granted? */
+  private inTeamScratchpad(target: string): boolean {
+    if (this.teamScratchpadDirs.length === 0) return false;
+    const abs = this.resolveForCheck(target, process.cwd());
+    return this.teamScratchpadDirs.some((dir) => {
+      const root = this.resolveForCheck(dir, process.cwd());
+      return abs === root || abs.startsWith(root + path.sep);
+    });
+  }
+
   /**
    * CONFIG tier: the call has a PATH argument naming a sensitive config location
    * ({@link SENSITIVE_SAFETY_PATHS}). Matched on whole path components and real path
@@ -840,7 +865,7 @@ export class PermissionManager {
     }
     if (toolName === 'file_edit' || toolName === 'file_write') {
       const pathArg = input.file_path || '';
-      return typeof pathArg === 'string' && pathArg !== '' && pathTouchesSensitiveSafetyPath(pathArg);
+      return typeof pathArg === 'string' && pathArg !== '' && pathTouchesSensitiveSafetyPath(pathArg) && !this.inTeamScratchpad(pathArg);
     }
     return false;
   }
@@ -870,7 +895,7 @@ export class PermissionManager {
     }
     if ((toolName === 'file_edit' || toolName === 'file_write') &&
         typeof input.file_path === 'string' && input.file_path !== '' &&
-        pathTouchesSensitiveSafetyPath(input.file_path)) {
+        pathTouchesSensitiveSafetyPath(input.file_path) && !this.inTeamScratchpad(input.file_path)) {
       return [input.file_path];
     }
     return [];

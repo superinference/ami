@@ -71,7 +71,11 @@ describe('U038 w78 — gated prompt-free team scratchpad dir (parity: coordinato
   it('teamScratchpadRules grants every tool prompt-free access scoped to <scratchpad>/**', () => {
     const rules = teamScratchpadRules(tmp, teamFile('crew'));
     const expectedDir = path.join(tmp, '.ami', 'teams', 'crew', 'memory');
-    assert.deepEqual(rules, [{ tool: '*', pattern: `${expectedDir}/**`, action: 'allow' }]);
+    // The same folder twice: absolute, and relative to the project (a teammate often writes the relative form).
+    assert.deepEqual(rules, [
+      { tool: '*', pattern: `${expectedDir}/**`, action: 'allow' },
+      { tool: '*', pattern: '.ami/teams/crew/memory/**', action: 'allow' },
+    ]);
     // The grant must be scoped to the team's own dir only — never a broader path.
     assert.ok(rules[0].pattern.startsWith(expectedDir), 'rule is scoped to the scratchpad dir');
   });

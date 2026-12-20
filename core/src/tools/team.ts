@@ -441,7 +441,10 @@ export function getTeamScratchpadDir(cwd: string, team: TeamFile | null = curren
 export function teamScratchpadRules(cwd: string, team: TeamFile | null = currentTeam): PermissionRule[] {
   const dir = getTeamScratchpadDir(cwd, team);
   if (!dir) return [];
-  return [{ tool: '*', pattern: `${dir}/**`, action: 'allow' }];
+  // The same folder twice: absolute, and relative to the project, since a teammate often writes `.ami/teams/<team>/memory/x.md`.
+  const rel = path.relative(cwd, dir);
+  const relative = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? [{ tool: '*', pattern: `${rel.split(path.sep).join('/')}/**`, action: 'allow' as const }] : [];
+  return [{ tool: '*', pattern: `${dir}/**`, action: 'allow' }, ...relative];
 }
 
 /**
