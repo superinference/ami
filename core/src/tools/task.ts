@@ -1558,6 +1558,11 @@ export const taskTool: ToolDefinition = {
         : undefined) ||
       promptGatePermissionMode ||
       agentPermissionMode ||
+      // A parent running with blanket autonomy (--yolo / bypass) passes it on to a spawn that asked for
+      // nothing: otherwise every teammate edit and bash call fell to 'ask' and stalled on a prompt the
+      // user had said they would not answer. Only these two stances are inherited; anything narrower
+      // keeps the defaults below.
+      inheritedAutonomousMode(context._parentPermissionMode) ||
       (effectiveMode === 'explore'
         ? 'auto-allow'
         : runInBackground && !context._permissionPromptHandler
@@ -2391,3 +2396,8 @@ export const taskTool: ToolDefinition = {
     };
   },
 };
+
+/** The parent's permission mode when it is blanket autonomy (`auto-allow`, `bypassPermissions`), else undefined. */
+function inheritedAutonomousMode(parentMode: string | undefined): string | undefined {
+  return parentMode === 'auto-allow' || parentMode === 'bypassPermissions' ? parentMode : undefined;
+}
