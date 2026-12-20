@@ -5,12 +5,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as net from 'node:net';
 import { handshakeError, isAuthRequiredError } from '../src/mcp/manager-resolve-disabled-mcp-servers';
-import { evaluateSessionAcquisition, acquireAppendLock } from '../src/session-safe-append-transcript';
 import { getSettingsJSONSchema } from '../src/settings-guard';
 import { PendingPromptLatch } from '../src/speculative-classifier';
 import { applyEditsToContent } from '../src/tools/file-edit-equivalence';
 import { sendToUdsSocket } from '../src/tools/send-message-send-to-uds-socket';
-import { parseDotenv } from '../src/utils/env';
 import { parseAnsi } from '../src/utils/ansi-parse';
 import { readMemoryTool } from '../src/tools/read-memory';
 import { cronCreateTool } from '../src/tools/cron-create';
@@ -36,21 +34,6 @@ describe('error wrapping', () => {
   });
 });
 
-describe('append locking', () => {
-  it('treats an unfenced lock as generation one', () => {
-    const decision = evaluateSessionAcquisition({ payload: { pid: 5 } as never, expectedFence: 7, probe: { outcome: 'exited' } as never });
-    assert.deepEqual(decision, { decision: 'refused', reason: 'fenceStale' });
-  });
-
-  it('tolerates releasing a lock that is already gone', async () => {
-    await withTemp((dir) => {
-      const release = acquireAppendLock(path.join(dir, 'l'))!;
-      fs.rmSync(path.join(dir, 'l'));
-      assert.doesNotThrow(release);
-    });
-  });
-});
-
 describe('small registries', () => {
   it('marks keys that are both managed and tier locked once', () => {
     assert.equal(getSettingsJSONSchema().properties.allowManagedHooksOnly?.managed, true);
@@ -66,13 +49,6 @@ describe('small registries', () => {
 
   it('keeps stop-hook prompts distinct from commands', () => {
     assert.deepEqual(Object.keys(stopHookDisplayFromConfig({ type: 'prompt', prompt: 'p' } as never)), ['promptText']);
-  });
-});
-
-describe('dotenv and colour text', () => {
-  it('handles an unterminated quote with expansion and a blank colour code', () => {
-    assert.equal(parseDotenv('A="x \\$ y', { expand: true }).A, 'x $ y');
-    assert.deepEqual(parseAnsi('\x1b[;31mred\x1b[xm')[0][0], { text: 'redm', color: { r: 205, g: 49, b: 49 }, bold: false });
   });
 });
 

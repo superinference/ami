@@ -8,12 +8,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  mapStatementType,
-  mapElementType,
-  toUtf16LeBase64,
-  buildParseScript,
-} from '../src/tools/powershell-parser';
+import { mapElementType } from '../src/tools/powershell-parser';
 import {
   sanitizeTaskListId,
   resolveTaskListId,
@@ -34,30 +29,7 @@ afterEach(() => {
 });
 
 describe('powershell-parser mapStatementType / mapElementType exhaustiveness', () => {
-  it('maps every known statement AST type and falls back to Unknown', () => {
-    const cases: Array<[string, string]> = [
-      ['PipelineAst', 'PipelineAst'],
-      ['PipelineChainAst', 'PipelineChainAst'],
-      ['AssignmentStatementAst', 'AssignmentStatementAst'],
-      ['IfStatementAst', 'IfStatementAst'],
-      ['ForStatementAst', 'ForStatementAst'],
-      ['ForEachStatementAst', 'ForEachStatementAst'],
-      ['WhileStatementAst', 'WhileStatementAst'],
-      ['DoWhileStatementAst', 'DoWhileStatementAst'],
-      ['DoUntilStatementAst', 'DoUntilStatementAst'],
-      ['SwitchStatementAst', 'SwitchStatementAst'],
-      ['TryStatementAst', 'TryStatementAst'],
-      ['TrapStatementAst', 'TrapStatementAst'],
-      ['FunctionDefinitionAst', 'FunctionDefinitionAst'],
-      ['DataStatementAst', 'DataStatementAst'],
-      ['TotallyUnknownAst', 'UnknownStatementAst'],
-    ];
-    for (const [raw, want] of cases) {
-      assert.equal(mapStatementType(raw), want, raw);
-    }
-  });
-
-  it('maps element types including ArrayExpressionAst → SubExpression', () => {
+    it('maps element types including ArrayExpressionAst → SubExpression', () => {
     assert.equal(mapElementType('ScriptBlockExpressionAst'), 'ScriptBlock');
     assert.equal(mapElementType('SubExpressionAst'), 'SubExpression');
     assert.equal(mapElementType('ArrayExpressionAst'), 'SubExpression');
@@ -74,14 +46,7 @@ describe('powershell-parser mapStatementType / mapElementType exhaustiveness', (
     assert.equal(mapElementType('TotallyUnknown'), 'Other');
   });
 
-  it('toUtf16LeBase64 + buildParseScript are deterministic helpers', () => {
-    const b64 = toUtf16LeBase64('hi');
-    assert.equal(Buffer.from(b64, 'base64').toString('utf16le'), 'hi');
-    const script = buildParseScript('Get-ChildItem');
-    assert.ok(script.includes('$EncodedCommand'));
-    assert.ok(script.includes(Buffer.from('Get-ChildItem', 'utf8').toString('base64')));
   });
-});
 
 describe('task-tracker helpers gap closure', () => {
   it('sanitizeTaskListId strips traversal and treats non-strings as empty', () => {

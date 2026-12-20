@@ -3,20 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  teamCreateTool,
-  resetTeam,
-  setDynamicTeamContext,
-  clearDynamicTeamContext,
-  getSelfAgentId,
-  getSelfParentSessionId,
-  getSelfIdentity,
-  isTeammate,
-} from '../src/tools/team';
-import {
-  createTeammateContext,
-  runWithTeammateContext,
-} from '../src/tools/teammate-context';
+import { teamCreateTool, resetTeam, resetDynamicTeamContext, getSelfAgentId, getSelfParentSessionId, getSelfIdentity, isTeammate } from '../src/tools/team';
 import { resetTaskState } from '../src/tools/task-tracker';
 import { __resetLoggerForTest } from '../src/logger';
 import type { ToolContext } from '../src/types';
@@ -48,7 +35,7 @@ describe('U137 team.ts Claude-Code env knobs: CLAUDE_CODE_AGENT_ID / CLAUDE_CODE
   afterEach(() => {
     resetTeam();
     resetTaskState();
-    clearDynamicTeamContext();
+    resetDynamicTeamContext();
     if (prevDataDir === undefined) delete process.env.SUPERINFERENCE_DATA_DIR; else process.env.SUPERINFERENCE_DATA_DIR = prevDataDir;
     for (const k of IDENTITY_ENV) { if (savedEnv[k] === undefined) delete process.env[k]; else process.env[k] = savedEnv[k]; }
     __resetLoggerForTest();
@@ -68,17 +55,7 @@ describe('U137 team.ts Claude-Code env knobs: CLAUDE_CODE_AGENT_ID / CLAUDE_CODE
       assert.equal(getSelfAgentId(), 'ami-agent@ami-team');
     });
 
-    it('dynamic/ALS context takes precedence over the CLAUDE_CODE_AGENT_ID env knob', () => {
-      process.env.CLAUDE_CODE_AGENT_ID = 'cc-agent@cc-team';
-      setDynamicTeamContext({ agentId: 'dyn@t', agentName: 'dyn', teamName: 't', planModeRequired: false });
-      assert.equal(getSelfAgentId(), 'dyn@t');
-      const als = createTeammateContext({ agentId: 'als@t', agentName: 'als', teamName: 't', parentSessionId: 'p' });
-      runWithTeammateContext(als, () => {
-        assert.equal(getSelfAgentId(), 'als@t');
-      });
-    });
-
-    it('ignores an empty CLAUDE_CODE_AGENT_ID (undefined for a standalone session)', () => {
+        it('ignores an empty CLAUDE_CODE_AGENT_ID (undefined for a standalone session)', () => {
       process.env.CLAUDE_CODE_AGENT_ID = '';
       assert.equal(getSelfAgentId(), undefined);
     });
@@ -97,17 +74,7 @@ describe('U137 team.ts Claude-Code env knobs: CLAUDE_CODE_AGENT_ID / CLAUDE_CODE
       assert.equal(getSelfParentSessionId(), 'lead-sess-cc');
     });
 
-    it('dynamic/ALS parent takes precedence over the env knob', () => {
-      process.env.CLAUDE_CODE_PARENT_SESSION_ID = 'env-parent';
-      setDynamicTeamContext({ agentId: 'w@t', agentName: 'w', teamName: 't', planModeRequired: false, parentSessionId: 'dyn-parent' });
-      assert.equal(getSelfParentSessionId(), 'dyn-parent');
-      const als = createTeammateContext({ agentId: 'als@t', agentName: 'als', teamName: 't', parentSessionId: 'als-parent' });
-      runWithTeammateContext(als, () => {
-        assert.equal(getSelfParentSessionId(), 'als-parent');
-      });
-    });
-
-    it('ignores an empty CLAUDE_CODE_PARENT_SESSION_ID', () => {
+        it('ignores an empty CLAUDE_CODE_PARENT_SESSION_ID', () => {
       process.env.CLAUDE_CODE_PARENT_SESSION_ID = '';
       assert.equal(getSelfParentSessionId(), undefined);
     });

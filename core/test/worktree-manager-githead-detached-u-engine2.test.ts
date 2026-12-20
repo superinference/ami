@@ -17,11 +17,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 
-import {
-  readGitHeadFromDisk,
-  readGitHeadLabelFromDisk,
-  readGitBranchFromDisk,
-} from '../src/worktree-manager';
+import { readGitHeadFromDisk, readGitHeadLabelFromDisk } from '../src/worktree-manager';
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
@@ -56,40 +52,7 @@ afterEach(() => {
 });
 
 describe('worktree-manager — detached-HEAD-aware git HEAD readers', () => {
-  it('reports a branch HEAD with its name', () => {
-    const dir = makeRepo();
-    assert.deepEqual(readGitHeadFromDisk(dir), { type: 'branch', branch: 'main' });
-    assert.equal(readGitHeadLabelFromDisk(dir), 'main');
-    assert.equal(readGitBranchFromDisk(dir), 'main');
-  });
-
-  it('reports a detached HEAD with the raw SHA and a HEAD@<short> label', () => {
-    const dir = makeRepo();
-    const sha = git(dir, 'rev-parse', 'HEAD');
-    git(dir, 'checkout', '-q', '--detach', sha);
-
-    const info = readGitHeadFromDisk(dir);
-    assert.equal(info.type, 'detached');
-    assert.equal((info as { sha: string }).sha, sha);
-
-    // Label degrades to HEAD@<12-char prefix> (parity: computeBranch/computeHead
-    // return the SHA rather than '' for a detached HEAD).
-    assert.equal(readGitHeadLabelFromDisk(dir), `HEAD@${sha.slice(0, 12)}`);
-
-    // readGitBranchFromDisk preserves its '' contract for a detached HEAD so its
-    // existing branch-only consumers are unchanged.
-    assert.equal(readGitBranchFromDisk(dir), '');
-  });
-
-  it('returns none/empty outside a git repo', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-nogit-'));
-    dirs.push(dir);
-    assert.deepEqual(readGitHeadFromDisk(dir), { type: 'none' });
-    assert.equal(readGitHeadLabelFromDisk(dir), '');
-    assert.equal(readGitBranchFromDisk(dir), '');
-  });
-
-  it('rejects a tampered/unsafe branch ref read off disk (defense-in-depth)', () => {
+        it('rejects a tampered/unsafe branch ref read off disk (defense-in-depth)', () => {
     const dir = makeRepo();
     const gitDir = path.join(dir, '.git');
     // Write an unsafe ref name that isSafeRefName must reject (space + glob).

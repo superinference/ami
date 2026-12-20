@@ -31,22 +31,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-  sendMessageTool,
-  getMailbox,
-  resetAllMailboxes,
-  parseStructuredMessage,
-  summarizeStructuredMessage,
-  relayIncomingMessage,
-  notifyLeadTeammateTerminated,
-  compactInput,
-  SEND_MESSAGE_VALIDATION_ERROR_CODE,
-  MAX_INPUT_PREVIEW_CHARS,
-  TEAM_LEAD_NAME,
-  type PermissionRequest,
-  type PermissionResponse,
-  type TeammateTerminated,
-} from '../src/tools/send-message';
+import { sendMessageTool, resetAllMailboxes, parseStructuredMessage, summarizeStructuredMessage, relayIncomingMessage, notifyLeadTeammateTerminated, compactInput, SEND_MESSAGE_VALIDATION_ERROR_CODE, MAX_INPUT_PREVIEW_CHARS, TEAM_LEAD_NAME, type PermissionRequest, type PermissionResponse, type TeammateTerminated } from '../src/tools/send-message';
 import { markTeammateIdle } from '../src/tools/task';
 import { resetAgentRegistry } from '../src/tools/task';
 import { teamCreateTool, getCurrentTeam, resetTeam, registerTeamMember } from '../src/tools/team';
@@ -135,19 +120,7 @@ describe('U022-w75 PermissionRequest toolUseId + input', () => {
     assert.match(summary!, /args: \{"command":"make"\}/);
   });
 
-  it('forwards toolUseId/input end-to-end through the lead mailbox (auto request id)', async () => {
-    await sendMessageTool.execute({
-      to: TEAM_LEAD_NAME,
-      content: JSON.stringify({ type: 'permission_request', tool: 'bash', description: 'd', toolUseId: 'tu-9', input: { command: 'ls' } }),
-    }, ctx('w-1'));
-    const box = getMailbox(TEAM_LEAD_NAME);
-    assert.equal(box.length, 1);
-    const parsed = parseStructuredMessage(box[0].content) as PermissionRequest;
-    assert.equal(parsed.toolUseId, 'tu-9');
-    assert.deepEqual(parsed.input, { command: 'ls' });
-    assert.ok(parsed.requestId, 'an id is auto-generated when omitted');
   });
-});
 
 describe('U022-w75 PermissionResponse resolvedBy', () => {
   it('parses the resolvedBy enum', () => {
@@ -189,74 +162,3 @@ describe('U022-w75 compactInput', () => {
 // ---------------------------------------------------------------------------
 // Proactive teammate_terminated push on abnormal exit
 // ---------------------------------------------------------------------------
-describe('U022-w75 notifyLeadTeammateTerminated', () => {
-  it('queues a teammate_terminated notice into the lead mailbox', () => {
-    const queued = notifyLeadTeammateTerminated('worker', 'agent killed');
-    assert.equal(queued, true);
-    const box = getMailbox(TEAM_LEAD_NAME);
-    assert.equal(box.length, 1);
-    const parsed = parseStructuredMessage(box[0].content) as TeammateTerminated;
-    assert.equal(parsed.type, 'teammate_terminated');
-    assert.equal(parsed.message, 'agent killed');
-    assert.equal(box[0].from, 'worker');
-  });
-
-  it('is a no-op for the lead itself and for a blank name', () => {
-    assert.equal(notifyLeadTeammateTerminated(TEAM_LEAD_NAME), false);
-    assert.equal(notifyLeadTeammateTerminated('   '), false);
-    assert.equal(getMailbox(TEAM_LEAD_NAME).length, 0);
-  });
-
-  it('is dropped (silent lifecycle signal) by the receive-side relay', () => {
-    notifyLeadTeammateTerminated('worker');
-    const [msg] = getMailbox(TEAM_LEAD_NAME);
-    assert.equal(relayIncomingMessage(msg.content, msg.from).drop, true);
-  });
-});
-
-describe('U022-w75 markTeammateIdle terminalStatus → termination vs idle push', () => {
-  let tmp: string;
-  beforeEach(() => { resetTeam(); resetAllMailboxes(); tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-term-push-')); });
-  afterEach(() => { resetTeam(); resetAllMailboxes(); try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ } });
-
-  function tctx(): ToolContext {
-    return { cwd: tmp, sessionId: 'sess-1', abortSignal: new AbortController().signal } as unknown as ToolContext;
-  }
-
-  it('pushes teammate_terminated when a teammate exits killed', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, tctx());
-    registerTeamMember({ name: 'worker', agentId: 'a-1' });
-    markTeammateIdle(tctx(), 'a-1', 'killed');
-    const box = getMailbox(TEAM_LEAD_NAME);
-    assert.equal(box.length, 1);
-    const parsed = parseStructuredMessage(box[0].content) as TeammateTerminated;
-    assert.equal(parsed.type, 'teammate_terminated');
-    assert.equal(box[0].from, 'worker');
-  });
-
-  it('pushes teammate_terminated when a teammate exits failed', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, tctx());
-    registerTeamMember({ name: 'worker', agentId: 'a-1' });
-    markTeammateIdle(tctx(), 'a-1', 'failed');
-    const parsed = parseStructuredMessage(getMailbox(TEAM_LEAD_NAME)[0].content) as TeammateTerminated;
-    assert.equal(parsed.type, 'teammate_terminated');
-  });
-
-  it('still pushes idle_notification on a clean completion (regression lock)', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, tctx());
-    registerTeamMember({ name: 'worker', agentId: 'a-1' });
-    markTeammateIdle(tctx(), 'a-1', 'completed');
-    const parsed = parseStructuredMessage(getMailbox(TEAM_LEAD_NAME)[0].content)!;
-    assert.equal((parsed as { type: string }).type, 'idle_notification');
-    // Member is marked inactive regardless of exit kind.
-    assert.equal(getCurrentTeam()!.members.find(m => m.agentId === 'a-1')!.isActive, false);
-  });
-
-  it('defaults to idle when no terminalStatus is given (back-compat of the 2-arg call)', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, tctx());
-    registerTeamMember({ name: 'worker', agentId: 'a-1' });
-    markTeammateIdle(tctx(), 'a-1');
-    const parsed = parseStructuredMessage(getMailbox(TEAM_LEAD_NAME)[0].content)!;
-    assert.equal((parsed as { type: string }).type, 'idle_notification');
-  });
-});

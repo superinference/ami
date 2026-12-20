@@ -144,28 +144,6 @@ export function createUnifiedPatch(
 // Cost tracking safety — bounds checking, serialization for persistence
 // ---------------------------------------------------------------------------
 
-export const MAX_REASONABLE_COST_USD = 1000;
-
-export const MAX_REASONABLE_TOKENS = 100_000_000;
-
-export function validateCostEntry(
-  cost: number,
-  inputTokens: number,
-  outputTokens: number,
-): { valid: boolean; reason?: string } {
-  if (cost < 0) return { valid: false, reason: 'Negative cost' };
-  if (inputTokens < 0) return { valid: false, reason: 'Negative input token count' };
-  if (outputTokens < 0) return { valid: false, reason: 'Negative output token count' };
-  const totalTokens = inputTokens + outputTokens;
-  if (cost > MAX_REASONABLE_COST_USD) {
-    return { valid: true, reason: `Cost $${cost.toFixed(2)} exceeds $${MAX_REASONABLE_COST_USD} threshold` };
-  }
-  if (totalTokens > MAX_REASONABLE_TOKENS) {
-    return { valid: true, reason: `Token count ${totalTokens} exceeds ${MAX_REASONABLE_TOKENS} threshold` };
-  }
-  return { valid: true };
-}
-
 export interface CostState {
   totalCost: number;
   totalInputTokens: number;

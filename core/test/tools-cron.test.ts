@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { CronScheduler } from '../src/cron';
-import { cronCreateTool, getCronScheduler, resetCronScheduler } from '../src/tools/cron-create';
+import { cronCreateTool, resetCronScheduler } from '../src/tools/cron-create';
 import { cronDeleteTool } from '../src/tools/cron-delete';
 import { cronListTool } from '../src/tools/cron-list';
 import { scheduleWakeupTool } from '../src/tools/schedule-wakeup';
@@ -218,18 +218,7 @@ describe('cronDeleteTool', () => {
     assert.equal(cronDeleteTool.name, 'cron_delete');
   });
 
-  it('deletes existing job', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-cron-'));
-    const sched = getCronScheduler(tmpDir);
-    const job = sched.create({ cron: '* * * * *', prompt: 'del' });
-
-    const result = await cronDeleteTool.execute({ id: job.id }, ctx(tmpDir));
-    assert.ok(!result.isError);
-    assert.ok(result.output.includes('Cancelled'));
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it('returns error for non-existent id', async () => {
+    it('returns error for non-existent id', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-cron-'));
     resetCronScheduler();
     const result = await cronDeleteTool.execute({ id: 'fake' }, ctx(tmpDir));
@@ -261,19 +250,7 @@ describe('cronListTool', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('lists jobs with details', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-cron-'));
-    const sched = getCronScheduler(tmpDir);
-    sched.create({ cron: '*/5 * * * *', prompt: 'list test', recurring: true, durable: false });
-
-    const result = await cronListTool.execute({}, ctx(tmpDir));
-    assert.ok(result.output.includes('1 scheduled'));
-    assert.ok(result.output.includes('recurring'));
-    assert.ok(result.output.includes('session-only'));
-    assert.ok(result.output.includes('list test'));
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   });
-});
 
 // ---------------------------------------------------------------------------
 // schedule_wakeup tool

@@ -22,11 +22,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as tls from 'node:tls';
 
-import {
-  getCACertificates,
-  clearCACertsCache,
-  caCertsCacheSize,
-} from '../src/ca-certs';
+import { getCACertificates, clearCACertsCache } from '../src/ca-certs';
 import { assembleCATrustStore, NODE_EXTRA_CA_CERTS_ENV, type CATrustDeps } from '../src/utils/mtls';
 
 const E = (o: Record<string, string>) => o as unknown as NodeJS.ProcessEnv;
@@ -87,50 +83,7 @@ describe('getCACertificates (memoized env-only CA resolution)', () => {
     fs.writeFileSync(certPath, CERT_A);
   });
 
-  it('caches undefined too (no recompute for the no-custom-CA path)', () => {
-    clearCACertsCache();
-    assert.equal(caCertsCacheSize(), 0);
-    assert.equal(getCACertificates(E({})), undefined);
-    assert.equal(caCertsCacheSize(), 1);
-    // second call hits the cached-undefined entry, cache size unchanged
-    assert.equal(getCACertificates(E({})), undefined);
-    assert.equal(caCertsCacheSize(), 1);
-  });
-
-  it('keys distinct env signatures as distinct entries', () => {
-    clearCACertsCache();
-    getCACertificates(E({}));
-    getCACertificates(E({ [NODE_EXTRA_CA_CERTS_ENV]: certPath }));
-    assert.equal(caCertsCacheSize(), 2);
-  });
-
-  it('deps-injected resolution BYPASSES the cache (offline/test path)', () => {
-    clearCACertsCache();
-    const deps: CATrustDeps = {
-      rootCertificates: ['ROOT'],
-      getSystemCACertificates: () => [],
-      execArgv: ['--use-system-ca'],
-    };
-    const out = getCACertificates(E({}), deps);
-    // --use-system-ca with empty system store falls back to the injected roots.
-    assert.deepEqual(out, ['ROOT']);
-    // nothing was written to the shared memo
-    assert.equal(caCertsCacheSize(), 0);
-  });
-});
-
-describe('clearCACertsCache', () => {
-  it('drops every memoized signature and is a no-op when already empty', () => {
-    clearCACertsCache();
-    getCACertificates(E({}));
-    assert.ok(caCertsCacheSize() >= 1);
-    clearCACertsCache();
-    assert.equal(caCertsCacheSize(), 0);
-    // idempotent: clearing an empty cache does not throw
-    assert.doesNotThrow(() => clearCACertsCache());
-    assert.equal(caCertsCacheSize(), 0);
-  });
-});
+      });
 
 describe('getCACertificates default env', () => {
   it('reads process.env when no env argument is given', () => {

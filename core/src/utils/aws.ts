@@ -94,7 +94,7 @@ export function readStsEnvCredentials(
 // AWS shared-credentials (~/.aws/credentials) INI source + cache invalidation.
 //
 // the reference reads long-term/SSO credentials through the AWS SDK credential
-// provider chain and exposes `clearAwsIniCache()` — a wrapper over
+// provider chain and exposes `resetAwsIniCache()` — a wrapper over
 // `fromIni({ ignoreCache: true })` — so a user who rotates or re-authenticates
 // mid-session has the edited `~/.aws/credentials` picked up WITHOUT a restart
 // (utils/aws.ts:L57-74). AMI previously resolved Bedrock auth from a STATIC env
@@ -103,7 +103,7 @@ export function readStsEnvCredentials(
 //
 // This adds a dependency-free INI reader for the standard credentials file with
 // the same cache-invalidation knob: a parsed profile table is memoized per file
-// path (reads are cheap on the hot path) and {@link clearAwsIniCache} / the
+// path (reads are cheap on the hot path) and {@link resetAwsIniCache} / the
 // `ignoreCache` option force a fresh read so rotated credentials are honored.
 // ---------------------------------------------------------------------------
 
@@ -118,7 +118,7 @@ export interface AwsIniCredentials {
  * Env knob mirroring AWS SDK `fromIni({ ignoreCache: true })`: when truthy, every
  * {@link readAwsIniCredentials} call bypasses the in-process cache and re-reads
  * the credentials file, so edits are always picked up (at the cost of a disk read
- * per resolution). Default OFF — the cache is used and {@link clearAwsIniCache}
+ * per resolution). Default OFF — the cache is used and {@link resetAwsIniCache}
  * is the explicit invalidation hook.
  */
 export const AWS_INI_IGNORE_CACHE_ENV = 'AMI_AWS_INI_IGNORE_CACHE';
@@ -126,19 +126,9 @@ export const AWS_INI_IGNORE_CACHE_ENV = 'AMI_AWS_INI_IGNORE_CACHE';
 /**
  * Parsed-profile cache keyed by resolved credentials-file path. `null` means the
  * cache is empty/invalidated. Mirrors the AWS SDK's global ini cache that
- * `clearAwsIniCache` clears.
+ * `resetAwsIniCache` clears.
  */
 let awsIniCache: Map<string, Record<string, AwsIniCredentials>> | null = null;
-
-/**
- * Invalidate the shared-credentials INI cache so the next
- * {@link readAwsIniCredentials} re-reads `~/.aws/credentials` from disk. Mirrors
- * the reference's `clearAwsIniCache()` (utils/aws.ts) — call it after the user
- * re-authenticates or rotates credentials mid-session.
- */
-export function clearAwsIniCache(): void {
-  awsIniCache = null;
-}
 
 /**
  * Resolve the path to the AWS shared-credentials file: `AWS_SHARED_CREDENTIALS_FILE`
@@ -250,4 +240,14 @@ export function assertValidStsEnvCredentials(
       `${missing.length > 1 ? 'are' : 'is'} empty or missing. ` +
       'Re-export the full credential triple from your STS/SSO source before using amazon-bedrock.',
   );
+}
+
+/**
+ * Invalidate the shared-credentials INI cache so the next
+ * {@link readAwsIniCredentials} re-reads `~/.aws/credentials` from disk. Mirrors
+ * the reference's `resetAwsIniCache()` (utils/aws.ts) — call it after the user
+ * re-authenticates or rotates credentials mid-session.
+ */
+export function resetAwsIniCache(): void {
+  awsIniCache = null;
 }

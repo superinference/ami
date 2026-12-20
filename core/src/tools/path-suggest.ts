@@ -321,61 +321,6 @@ export interface BasenameSearchOptions {
   maxDepth?: number;
 }
 
-const BASENAME_SKIP_DIRS = new Set(['node_modules', '.git']);
-
-/**
- * PARITY: suggest real paths whose *basename* matches (or is close to) the
- * basename of `missingPath`, searching the tree rooted at `searchRoot` up to a
- * bounded depth. Results are ranked nearest-first (edit distance, then shorter
- * path), de-duplicated, and capped at `maxResults`. `node_modules`/`.git` are
- * skipped; symlinked directories are not traversed (loop-safe).
- */
-export function suggestByBasename(
-  missingPath: string,
-  searchRoot: string,
-  opts: BasenameSearchOptions = {},
-): string[] {
-  const maxResults = clampCount(opts.maxResults ?? 5);
-  const maxDistance = clampCount(opts.maxDistance ?? 2);
-  const maxDepth = clampCount(opts.maxDepth ?? 5);
-
-  const baseLower = path.basename(missingPath).toLowerCase();
-  const matches: Array<{ p: string; d: number }> = [];
-
-  const walk = (dir: string, depth: number): void => {
-    if (depth > maxDepth) return;
-    let ents: fs.Dirent[];
-    try {
-      ents = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of ents) {
-      const full = path.join(dir, e.name);
-      if (e.isDirectory()) {
-        if (!BASENAME_SKIP_DIRS.has(e.name)) walk(full, depth + 1);
-      } else if (e.isFile()) {
-        const d = levenshteinDistance(baseLower, e.name.toLowerCase());
-        if (d <= maxDistance) matches.push({ p: full, d });
-      }
-    }
-  };
-
-  walk(searchRoot, 0);
-
-  matches.sort((a, b) => a.d - b.d || a.p.length - b.p.length);
-
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const m of matches) {
-    if (seen.has(m.p)) continue;
-    seen.add(m.p);
-    out.push(m.p);
-    if (out.length >= maxResults) break;
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------------------
 // PARITY (suggestPathUnderCwd): recover from the common "dropped repo folder"
 // model error where an absolute path is built as a SIBLING of the project root

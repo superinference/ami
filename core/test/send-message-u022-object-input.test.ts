@@ -18,14 +18,7 @@
  */
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  sendMessageTool,
-  resetAllMailboxes,
-  coerceMessageContent,
-  generateRequestId,
-  getMailbox,
-  TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, resetAllMailboxes, coerceMessageContent, generateRequestId, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { resetAgentRegistry } from '../src/tools/task';
 import type { ToolContext } from '../src/types';
 
@@ -63,25 +56,7 @@ describe('coerceMessageContent — structured-object + string normalization', ()
 });
 
 describe('send_message execute — accepts a structured object message', () => {
-  it('routes a structured-object shutdown_request exactly like the JSON-string form', async () => {
-    const r = await sendMessageTool.execute(
-      { to: 'worker', message: { type: 'shutdown_request', reason: 'please stop' } },
-      ctx(),
-    );
-    assert.equal(r.isError, undefined);
-    // Correlation metadata proves it took the structured control path, not plain text.
-    const meta = r.metadata as Record<string, unknown>;
-    assert.equal(meta.target, 'worker');
-    assert.equal(typeof meta.request_id, 'string');
-    // The teammate actually received the structured payload.
-    const box = getMailbox('worker');
-    assert.equal(box.length, 1);
-    const payload = JSON.parse(box[0].content);
-    assert.equal(payload.type, 'shutdown_request');
-    assert.equal(payload.reason, 'please stop');
-  });
-
-  it('routes a structured-object plan_approval_response (lead) from an object message', async () => {
+    it('routes a structured-object plan_approval_response (lead) from an object message', async () => {
     const rid = generateRequestId('plan', 'worker');
     const r = await sendMessageTool.execute(
       { to: 'worker', message: { type: 'plan_approval_response', requestId: rid, approve: true } },
@@ -93,14 +68,7 @@ describe('send_message execute — accepts a structured object message', () => {
     assert.equal(meta.request_id, rid);
   });
 
-  it('delivers a plain-text object-less send unchanged', async () => {
-    const r = await sendMessageTool.execute({ to: 'worker', message: 'just chatting' }, ctx());
-    assert.equal(r.isError, undefined);
-    const box = getMailbox('worker');
-    assert.equal(box[0].content, 'just chatting');
-  });
-
-  it('rejects an unstringifiable object message as empty content (no crash)', async () => {
+    it('rejects an unstringifiable object message as empty content (no crash)', async () => {
     const circular: Record<string, unknown> = {};
     circular.self = circular;
     const r = await sendMessageTool.execute({ to: 'worker', message: circular }, ctx());

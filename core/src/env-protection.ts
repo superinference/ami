@@ -76,38 +76,6 @@ export const TELEMETRY_VARIABLES = new Set([
 export const PIN_CATEGORIES = ['policy', 'code_loading', 'telemetry', 'dynamic_policy'] as const;
 export type PinCategory = (typeof PIN_CATEGORIES)[number];
 
-/**
- * Plain-language risk explanation per pin category. A blocked env-var message
- * must tell the user WHY the variable is dangerous rather than surfacing the raw
- * internal category slug — the rationales already exist as code comments above
- * (policy/code-loading/telemetry) but were previously discarded in the message.
- *
- * Parity: the reference's ManagedSettingsSecurityDialog / managedEnvConstants.ts, which
- * explain the concrete threat ("can inject arbitrary code into child processes",
- * "could allow … interception of your prompts and responses") instead of an
- * opaque "cannot be modified".
- */
-export const PIN_CATEGORY_RISK: Record<PinCategory, string> = {
-  policy: 'controls where policy/auth configuration is read from',
-  code_loading: 'can inject arbitrary code into child processes',
-  telemetry: 'controls telemetry/tracking behavior',
-  dynamic_policy: 'is pinned by managed policy',
-};
-
-/**
- * Build the human-readable reason a pinned env-var write was blocked. Names the
- * variable, keeps the auditable `pinned (<category>)` tokens, adds the
- * category's plain-language risk, and points at the remediation (set it from a
- * trusted source instead of letting untrusted code mutate it).
- */
-export function explainPinnedBlock(variable: string, category: PinCategory): string {
-  return (
-    `Environment variable "${variable}" is pinned (${category}) and cannot be modified: ` +
-    `it ${PIN_CATEGORY_RISK[category]}. ` +
-    `Set it from a trusted source (global/user config, managed policy, or a CLI flag) instead.`
-  );
-}
-
 export function isPinnedVariable(name: string): boolean {
   const upper = name.toUpperCase();
   return (
@@ -366,18 +334,6 @@ export function isHostManagedProvider(envSource: NodeJS.ProcessEnv = process.env
   return v != null && v !== '' && v !== '0' && v.toLowerCase() !== 'false';
 }
 
-export function getPinCategory(name: string): PinCategory | null {
-  const upper = name.toUpperCase();
-  if (POLICY_VARIABLES.has(upper)) return 'policy';
-  if (CODE_LOADING_VARIABLES.has(upper) || matchesCodeLoadingPrefix(upper)) return 'code_loading';
-  if (TELEMETRY_VARIABLES.has(upper)) return 'telemetry';
-  return null;
-}
-
-export function getAllPinnedVariables(): string[] {
-  return [...POLICY_VARIABLES, ...CODE_LOADING_VARIABLES, ...TELEMETRY_VARIABLES];
-}
-
 export interface EnvSetAttempt {
   variable: string;
   category: PinCategory;
@@ -392,59 +348,3 @@ export interface EnvCheckResult {
   reason: string;
 }
 
-export class EnvProtectionGuard {
-  private _blockedAttempts: EnvSetAttempt[] = [];
-  private _maxAttempts = 1000;
-  private _dynamicPins = new Set<string>();
-
-  mergePinnedFromPolicy(keys: string[]): void {
-    for (const k of keys) this._dynamicPins.add(k.toUpperCase());
-  }
-
-  isDynamicallyPinned(name: string): boolean {
-    return this._dynamicPins.has(name.toUpperCase());
-  }
-
-  checkAndBlock(variable: string, source: string): EnvCheckResult {
-    const category = getPinCategory(variable);
-    const isDynamic = this._dynamicPins.has(variable.toUpperCase());
-    if (!category && !isDynamic) {
-      return { blocked: false, variable, category: null, reason: '' };
-    }
-    this.checkSet(variable, source);
-    const effectiveCategory = category ?? 'dynamic_policy';
-    return {
-      blocked: true,
-      variable: variable.toUpperCase(),
-      category: effectiveCategory,
-      reason: explainPinnedBlock(variable, effectiveCategory),
-    };
-  }
-
-  checkSet(variable: string, source: string): EnvSetAttempt | null {
-    const category = getPinCategory(variable);
-    if (!category) return null;
-    const attempt: EnvSetAttempt = {
-      variable: variable.toUpperCase(),
-      category,
-      source,
-      timestamp: Date.now(),
-    };
-    if (this._blockedAttempts.length < this._maxAttempts) {
-      this._blockedAttempts.push(attempt);
-    }
-    return attempt;
-  }
-
-  getBlockedAttempts(): readonly EnvSetAttempt[] {
-    return this._blockedAttempts;
-  }
-
-  getBlockedCount(): number {
-    return this._blockedAttempts.length;
-  }
-
-  clear(): void {
-    this._blockedAttempts = [];
-  }
-}

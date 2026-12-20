@@ -55,27 +55,7 @@ import {
   getSimpleCommandPrefix,
   suggestAllowPrefix,
 } from './permissions-bash-decompose-prefix';
-import {
-  SAFE_ENV_VARS,
-  stripSafeEnvVars,
-  stripEnvVarPrefix,
-  wildcardMatch,
-  matchPattern,
-  matchRootedFileRulePattern,
-  PERMISSION_TOOL_ALIASES,
-  normalizeToolName,
-  getLegacyToolNames,
-  toolPatternClass,
-  isFilePatternTool,
-  isBashPrefixTool,
-  permissionRuleValueFromString,
-  deriveWebFetchDomainRuleContent,
-  getCustomValidation,
-  validatePermissionRule,
-  filterInvalidPermissionRules,
-  matchBashPattern,
-  bashCommandArgLeaksValue,
-} from './permissions-bash-rule-matching';
+import { SAFE_ENV_VARS, stripEnvVarPrefix, wildcardMatch, matchPattern, matchRootedFileRulePattern, PERMISSION_TOOL_ALIASES, normalizeToolName, getLegacyToolNames, toolPatternClass, isFilePatternTool, isBashPrefixTool, permissionRuleValueFromString, deriveWebFetchDomainRuleContent, getCustomValidation, validatePermissionRule, filterInvalidPermissionRules, matchBashPattern, bashCommandArgLeaksValue } from './permissions-bash-rule-matching';
 import { commandHasDangerousRemoval, isOverlyBroadBashAllowRule } from './permissions-find-overly-broad-bash-permissions';
 export { commandHasDangerousRemoval, findOverlyBroadBashPermissions, isOverlyBroadBashAllowRule } from './permissions-find-overly-broad-bash-permissions';
 import {
@@ -92,20 +72,20 @@ import {
   validateCommandFlags,
 } from './permissions-safe-command-catalog';
 export { getDestructiveCommandWarning, validateCommandFlags } from './permissions-safe-command-catalog';
-export { BASH_CLASSIFICATIONS, EXTERNAL_PERMISSION_MODES, OUT_OF_WORKSPACE_PATH_DISPOSITIONS, PERMISSION_MODES, PERMISSION_MODE_ALIASES, PERMISSION_MODE_CYCLE, PERMISSION_RULE_SOURCES, PERMISSION_UPDATE_DESTINATIONS, SHADOW_TYPES, coercePermissionRuleSource, cyclePermissionMode, isDefaultMode, isManagedPermissionSource, isPermissivePermissionMode, isSharedSettingSource, managedPermissionsPath, outOfWorkspaceAccessDisposition, outOfWorkspacePathDisposition, permissionDestinationPath, permissionRuleSourceDisplayString } from './permissions-permission-mode-aliases';
+export { BASH_CLASSIFICATIONS, EXTERNAL_PERMISSION_MODES, OUT_OF_WORKSPACE_PATH_DISPOSITIONS, PERMISSION_MODES, PERMISSION_MODE_ALIASES, PERMISSION_RULE_SOURCES, PERMISSION_UPDATE_DESTINATIONS, SHADOW_TYPES, coercePermissionRuleSource, isDefaultMode, isManagedPermissionSource, isPermissivePermissionMode, isSharedSettingSource, managedPermissionsPath, outOfWorkspaceAccessDisposition, outOfWorkspacePathDisposition, permissionDestinationPath, permissionRuleSourceDisplayString } from './permissions-permission-mode-aliases';
 export type { AutoModeSafetyContext, AutoModeSafetyVerdict, BashClassification, DetectUnreachableRulesOptions, ExternalPermissionMode, OutOfWorkspacePathDisposition, PermissionMode, PermissionModeChange, PermissionModeChangeListener, PermissionRule, PermissionRuleSource, PermissionUpdateDestination, ShadowType, UnreachableRule } from './permissions-permission-mode-aliases';
-export { ASKS_EVERY_TIME_NOTE, summaryAsksEveryTime, withoutAsksEveryTimeNote, PERMISSION_GRANT_TIERS, PERMISSION_PROMPT_TOOL_TYPES, RISK_LEVELS, SAFETY_CHECK_KINDS, SESSION_GRANT_SCOPES, createPermissionRequestMessage, getRuleBehaviorDescription, isSessionOnlyGrant, permissionGrantTier, riskLevelRank } from './permissions-permission-prompt-result';
+export { ASKS_EVERY_TIME_NOTE, summaryAsksEveryTime, withoutAsksEveryTimeNote, PERMISSION_GRANT_TIERS, PERMISSION_PROMPT_TOOL_TYPES, RISK_LEVELS, SAFETY_CHECK_KINDS, SESSION_GRANT_SCOPES, createPermissionRequestMessage, getRuleBehaviorDescription, isSessionOnlyGrant, permissionGrantTier } from './permissions-permission-prompt-result';
 export type { AutoModeSafetyClassifier, AutoModeScreen, DenyCheckResult, PermissionDecisionReason, PermissionExplanation, PermissionGrantTier, PermissionPromptHandler, PermissionPromptResult, PermissionPromptToolType, RecentDenial, RiskLevel, SafetyCheckKind, SessionGrantScope } from './permissions-permission-prompt-result';
-export { GLOB_PATTERN_REGEX, PATH_EXPANSION_HAZARDS, containsGlobPattern, containsPathTraversal, detectPathExpansionHazard, holdsOver, isUnvalidatableReadGlob, mostRestrictiveVerdict, normalizeCaseForComparison, pathExpansionHazardReason, stripPathObscuring, validateFlagArgument, verdictRank } from './permissions-permission-verdict';
+export { GLOB_PATTERN_REGEX, PATH_EXPANSION_HAZARDS, containsGlobPattern, containsPathTraversal, detectPathExpansionHazard, isUnvalidatableReadGlob, normalizeCaseForComparison, pathExpansionHazardReason, stripPathObscuring, validateFlagArgument, verdictRank } from './permissions-permission-verdict';
 export type { FlagArgType, PathExpansionHazard, PermissionVerdict } from './permissions-permission-verdict';
-export { containsShellSubstitution, containsUnquotedExpansion, hasUnbalancedQuotes } from './permissions-contains-shell-substitution';
+export { containsShellSubstitution, hasUnbalancedQuotes } from './permissions-contains-shell-substitution';
 export type { DefaultPermissionPatterns } from './permissions-contains-shell-substitution';
 export { MAX_COMMAND_PARSE_DEPTH, detectCommandChaining, detectHardlineCommand, getAutoAllowedPowerShellCmdlets, getPathsForPermissionCheck, ghArgsTargetForeignHost, hasSuspiciousPathPattern, isDangerousRemovalPath, isGitReadOnlyCommandSafe, isNormalizedCdCommand, isNormalizedGitCommand, unwrapShellControlStructures } from './permissions-get-paths-for-permission-check';
 export { MAX_SUBCOMMANDS_FOR_SECURITY_CHECK, commandHasCdWriteDesync, countDirectoryChanges, isDisguisedBareGitRepo, normalizeLineContinuations, patternWithRoot, stripLeadingNoopCd, stripOutputRedirections } from './permissions-strip-output-redirections';
 export type { BashCommandSpec } from './permissions-strip-output-redirections';
-export { AGENT_TOOL_NAME, CONFIG_FOLDER_SCOPES, FILE_OPERATION_TYPES, LEGACY_AGENT_TOOL_NAME, MAX_SUGGESTED_RULES_FOR_COMPOUND, PERMISSION_BEHAVIORS, TOOL_PATTERN_CLASS, TOOL_PATTERN_CLASSES, escapeRuleContent, isHelpCommand, mcpInfoFromString, permissionRuleValueToString, resolveConfigFolderScope, unescapeRuleContent, validatePermissionUpdate } from './permissions-validate-permission-update';
+export { AGENT_TOOL_NAME, CONFIG_FOLDER_SCOPES, FILE_OPERATION_TYPES, LEGACY_AGENT_TOOL_NAME, MAX_SUGGESTED_RULES_FOR_COMPOUND, PERMISSION_BEHAVIORS, TOOL_PATTERN_CLASS, TOOL_PATTERN_CLASSES, escapeRuleContent, isHelpCommand, mcpInfoFromString, permissionRuleValueToString, unescapeRuleContent, validatePermissionUpdate } from './permissions-validate-permission-update';
 export type { ConfigFolderScope, DangerousPermissionInfo, FileOperationType, PermissionBehavior, PermissionRuleValue, PermissionUpdate, ToolPatternClass } from './permissions-validate-permission-update';
-export { MAX_ALLOWED_PROMPT_LENGTH, PROMPT_RULE_PREFIX, TOOL_CONTENT_VALIDATORS, createPermissionRetryMessage, createPromptRuleContent, createReadRuleSuggestion, describeRule, dynamicAllowPatternToken, extractPromptDescription, formatPermissionRuleError, getSkillScopeRule, isPromptRuleContent, managedRuleReadOnlyNotice, partitionAllowedPromptRules, permissionRuleExtractPrefix, validateAllowedPromptRule } from './permissions-get-skill-scope-rule';
+export { MAX_ALLOWED_PROMPT_LENGTH, PROMPT_RULE_PREFIX, TOOL_CONTENT_VALIDATORS, createPermissionRetryMessage, createReadRuleSuggestion, describeRule, dynamicAllowPatternToken, extractPromptDescription, formatPermissionRuleError, getSkillScopeRule, isPromptRuleContent, managedRuleReadOnlyNotice, partitionAllowedPromptRules, permissionRuleExtractPrefix, validateAllowedPromptRule } from './permissions-get-skill-scope-rule';
 export type { PermissionRuleValidationResult, ToolContentValidator } from './permissions-get-skill-scope-rule';
 export { PolicyMemo } from './permissions-policy-memo';
 export { SHELL_WRAPPERS } from './permissions-shell-wrappers';
@@ -119,58 +99,11 @@ export {
   SUBCOMMAND_AWARE_ROOTS,
   suggestAllowPrefix,
 } from './permissions-bash-decompose-prefix';
-export {
-  SAFE_ENV_VARS,
-  stripSafeEnvVars,
-  stripEnvVarPrefix,
-  wildcardMatch,
-  matchPattern,
-  matchRootedFileRulePattern,
-  PERMISSION_TOOL_ALIASES,
-  normalizeToolName,
-  getLegacyToolNames,
-  toolPatternClass,
-  isFilePatternTool,
-  isBashPrefixTool,
-  permissionRuleValueFromString,
-  deriveWebFetchDomainRuleContent,
-  getCustomValidation,
-  validatePermissionRule,
-  filterInvalidPermissionRules,
-  matchBashPattern,
-  bashCommandArgLeaksValue,
-} from './permissions-bash-rule-matching';
+export { SAFE_ENV_VARS, stripEnvVarPrefix, wildcardMatch, matchPattern, matchRootedFileRulePattern, PERMISSION_TOOL_ALIASES, normalizeToolName, getLegacyToolNames, toolPatternClass, isFilePatternTool, isBashPrefixTool, permissionRuleValueFromString, deriveWebFetchDomainRuleContent, getCustomValidation, validatePermissionRule, filterInvalidPermissionRules, matchBashPattern, bashCommandArgLeaksValue } from './permissions-bash-rule-matching';
 
-import { ACCEPT_EDITS_EDIT_TOOLS, FILE_PATH_RULE_TOOLS, classifyPermissionRisk, clearSessionStableBaseRealpathCache, commandInvokesGit, getAutoAllowedCommands, getDefaultPermissionPatterns, hasSessionStableBaseRealpath, invalidateSessionStableBaseRealpath, isAcceptEditsFilesystemMutation, isAgentConfigPath, isAutoModeSafeTool, isBuildConfigFile, isGhInvocationReadOnly, isGhReadOnlyCommandSafe, permissionPromptToolType, resolveFileOperationType, resolveSessionStableBaseRealpath, screenAutoModeToolCall, buildPermissionSuggestions, toExternalPermissionMode } from './permissions-guards-and-suggestions';
+import { ACCEPT_EDITS_EDIT_TOOLS, FILE_PATH_RULE_TOOLS, classifyPermissionRisk, commandInvokesGit, getAutoAllowedCommands, getDefaultPermissionPatterns, invalidateSessionStableBaseRealpath, isAcceptEditsFilesystemMutation, isAgentConfigPath, isAutoModeSafeTool, isBuildConfigFile, isGhInvocationReadOnly, isGhReadOnlyCommandSafe, permissionPromptToolType, resolveFileOperationType, resolveSessionStableBaseRealpath, screenAutoModeToolCall, buildPermissionSuggestions, toExternalPermissionMode } from './permissions-guards-and-suggestions';
 import { bashToctouEscalation, classifyBashCommand as classifyBashCommandFn } from './permissions-bash-classifier';
-export {
-  AUTO_MODE_SAFE_TOOLS,
-  permissionModeSchema,
-  normalizePermissionMode,
-  externalPermissionModeSchema,
-  isExternalPermissionMode,
-  toExternalPermissionMode,
-  permissionPromptToolType,
-  classifyPermissionRisk,
-  isAutoModeSafeTool,
-  screenAutoModeToolCall,
-  getDefaultPermissionPatterns,
-  isBuildConfigFile,
-  isAgentConfigPath,
-  resolveSessionStableBaseRealpath,
-  invalidateSessionStableBaseRealpath,
-  clearSessionStableBaseRealpathCache,
-  hasSessionStableBaseRealpath,
-  isAcceptEditsFilesystemMutation,
-  getAutoAllowedCommands,
-  isGhInvocationReadOnly,
-  isGhReadOnlyCommandSafe,
-  commandInvokesGit,
-  resolveFileOperationType,
-  buildPermissionSuggestions,
-  ACCEPT_EDITS_EDIT_TOOLS,
-  FILE_PATH_RULE_TOOLS,
-} from './permissions-guards-and-suggestions';
+export { AUTO_MODE_SAFE_TOOLS, permissionModeSchema, normalizePermissionMode, externalPermissionModeSchema, isExternalPermissionMode, toExternalPermissionMode, permissionPromptToolType, classifyPermissionRisk, isAutoModeSafeTool, screenAutoModeToolCall, getDefaultPermissionPatterns, isBuildConfigFile, isAgentConfigPath, resolveSessionStableBaseRealpath, invalidateSessionStableBaseRealpath, isAcceptEditsFilesystemMutation, getAutoAllowedCommands, isGhInvocationReadOnly, isGhReadOnlyCommandSafe, commandInvokesGit, resolveFileOperationType, buildPermissionSuggestions, ACCEPT_EDITS_EDIT_TOOLS, FILE_PATH_RULE_TOOLS } from './permissions-guards-and-suggestions';
 export { bashToctouEscalation, classifyBashCommand, classifyBashCommandCore } from './permissions-bash-classifier';
 
 
@@ -3562,3 +3495,4 @@ export class PermissionManager {
     return JSON.stringify(input);
   }
 }
+export { resetSessionStableBaseRealpathCache } from './permissions-guards-and-suggestions';

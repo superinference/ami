@@ -26,7 +26,7 @@ import {
   type PrivacyLevel,
   type PrivacyPosture,
 } from './privacy-level';
-import { BASH_TOKEN_SPLIT, MAX_IN_MEMORY_EVENTS, SINK_NAMES, filterEventForEgress, getFileExtensionForAnalytics, hashFilePath, isToolContentLoggingEnabled, markAnalyticsSafe, resolveBetaTracingConfig, resolveKilledSinks, resolveLocalOnlyFields, resolveSampleRate, sanitizeAnalyticsValue, sanitizeToolNameForAnalytics, shouldSampleEvent, stripLocalOnlyFields, toolDetailsEnabled, truncateToolInputValue, trySerialize } from './analytics-truncate-tool-input-value';
+import { MAX_IN_MEMORY_EVENTS, SINK_NAMES, filterEventForEgress, getFileExtensionForAnalytics, hashFilePath, isToolContentLoggingEnabled, markAnalyticsSafe, resolveBetaTracingConfig, resolveKilledSinks, resolveLocalOnlyFields, resolveSampleRate, sanitizeAnalyticsValue, sanitizeToolNameForAnalytics, shouldSampleEvent, stripLocalOnlyFields, toolDetailsEnabled, truncateToolInputValue, trySerialize } from './analytics-truncate-tool-input-value';
 import type { AnalyticsEvent, AnalyticsSafeMetadata, BetaTracingConfig, EgressAllowlist, LocalOnlyFieldMatcher, SanitizeOpts, SinkName } from './analytics-truncate-tool-input-value';
 import { CLOSE_GRACE_MS, TelemetryContentDedup, formatFlushTimeoutGuidance, isTelemetrySuppressedForTest, parseExporterTypes, raceWithTimeout, resolveExportIntervalMs, resolveFlushTimeoutMs, resolveOtelHeadersHelperCommand, resolveOtlpProtocol, validateOtelHeaders } from './analytics-telemetry-content-dedup';
 import type { OtelHeadersHelperDeps, OtlpProtocol } from './analytics-telemetry-content-dedup';
@@ -37,7 +37,7 @@ import type { IncrementalContextDelta, TelemetryBatch, TelemetryDiagLogger, Tele
 import { OTLP_TEMPORALITY, TelemetryBatchSender, buildTelemetryResourceAttrs, otlpLogsUrl, otlpSignalUrl, parseOtelHeaders, parseOtelResourceAttrs, resolveMetricsTemporalityPreference, resolveOtlpSignalEndpoint } from './analytics-telemetry-batch-sender';
 import { otlpSpanId, otlpTraceId, postOtlpPayload, resolveOtlpTlsConfig } from './analytics-analytics-tracker-opts';
 import type { AnalyticsTrackerOpts, MetricSnapshot, OtlpSendResult, OtlpTlsConfig, UndiciDispatchers } from './analytics-analytics-tracker-opts';
-export { FILE_PATH_HASH_LEN, MAX_ANALYTICS_STRING_LEN, MAX_FILE_EXTENSION_LENGTH, SINK_NAMES, TOOL_INPUT_MAX_COLLECTION_ITEMS, TOOL_INPUT_MAX_DEPTH, TOOL_INPUT_STRING_TRUNCATE_AT, TOOL_INPUT_STRING_TRUNCATE_TO, filterEventForEgress, getFileExtensionForAnalytics, hashFilePath, isToolContentLoggingEnabled, markAnalyticsSafe, resolveBetaTracingConfig, resolveKilledSinks, resolveLocalOnlyFields, resolveSampleRate, sanitizeAgentName, sanitizeAnalyticsValue, sanitizeToolNameForAnalytics, shouldSampleEvent, stripLocalOnlyFields, truncateToolInputValue, trySerialize } from './analytics-truncate-tool-input-value';
+export { FILE_PATH_HASH_LEN, MAX_ANALYTICS_STRING_LEN, MAX_FILE_EXTENSION_LENGTH, SINK_NAMES, TOOL_INPUT_MAX_COLLECTION_ITEMS, TOOL_INPUT_MAX_DEPTH, TOOL_INPUT_STRING_TRUNCATE_AT, TOOL_INPUT_STRING_TRUNCATE_TO, filterEventForEgress, getFileExtensionForAnalytics, hashFilePath, isToolContentLoggingEnabled, markAnalyticsSafe, resolveBetaTracingConfig, resolveKilledSinks, resolveLocalOnlyFields, resolveSampleRate, sanitizeAnalyticsValue, sanitizeToolNameForAnalytics, shouldSampleEvent, stripLocalOnlyFields, truncateToolInputValue, trySerialize } from './analytics-truncate-tool-input-value';
 export type { AnalyticsEvent, AnalyticsSafeMetadata, BetaTracingConfig, EgressAllowlist, LocalOnlyFieldMatcher, SanitizeOpts, SinkName } from './analytics-truncate-tool-input-value';
 export { CLOSE_GRACE_MS, DEDUP_MIN_CONTENT_LEN, DEDUP_PREVIEW_LEN, DEFAULT_EXPORT_INTERVALS, DEFAULT_FLUSH_TIMEOUT_MS, HOST_PLATFORM_OVERRIDES, OTEL_HEADERS_HELPER_ENV_VARS, OTLP_PROTOCOLS, TelemetryContentDedup, detectTerminalType, detectWslForAnalytics, formatFlushTimeoutGuidance, getEnvironmentFingerprint, getHostPlatformForAnalytics, isTelemetrySuppressedForTest, parseExporterTypes, raceWithTimeout, resolveExportIntervalMs, resolveFlushTimeoutMs, resolveOtelHeadersHelperCommand, resolveOtlpProtocol, validateOtelHeaders } from './analytics-telemetry-content-dedup';
 export type { OtelHeadersHelperDeps, OtlpProtocol, ProcessMetrics, ProcessMetricsDeps } from './analytics-telemetry-content-dedup';
@@ -123,34 +123,6 @@ export function extractToolInputForTelemetry(input: unknown, env: NodeJS.Process
   let json = trySerialize(truncated) ?? 'null';
   if (json.length > TOOL_INPUT_MAX_JSON_CHARS) json = json.slice(0, TOOL_INPUT_MAX_JSON_CHARS) + '…[truncated]';
   return json;
-}
-/** Commands whose arguments are file paths (so their extensions are analytics-safe signal). */
-const FILE_COMMANDS = new Set([
-  'rm', 'mv', 'cp', 'touch', 'cat', 'grep', 'rg', 'sed', 'awk', 'head', 'tail',
-  'less', 'more', 'nano', 'vim', 'vi', 'code', 'wc', 'diff', 'chmod', 'chown',
-]);
-
-/**
- * Extract the set of distinct file extensions referenced by file-oriented commands
- * in a bash string — file-TYPE usage telemetry without logging raw paths. Walks
- * tokens, and after a known file command collects extensions of subsequent
- * non-flag arguments until the next command boundary (mirrors the reference's
- * getFileExtensionsFromBashCommand).
- */
-export function getFileExtensionsFromBashCommand(command: string): string[] {
-  const exts = new Set<string>();
-  if (!command) return [];
-  let inFileCommand = false;
-  for (const tok of command.split(BASH_TOKEN_SPLIT)) {
-    if (!tok) continue;
-    if (FILE_COMMANDS.has(tok)) { inFileCommand = true; continue; }
-    if (tok.startsWith('-')) continue; // flag
-    if (inFileCommand) {
-      const ext = getFileExtensionForAnalytics(tok);
-      if (ext) exts.add(ext);
-    }
-  }
-  return [...exts].sort();
 }
 /**
  * Max content bytes hashed by {@link hashFileContent} — above this the content is
@@ -1824,13 +1796,4 @@ export async function postOtlpBatch(
   return postOtlpPayload(otlpLogsUrl(endpoint, deps.perSignal), toOtlpLogsPayload(batch, resourceAttrs, env), {
     fetchImpl: deps.fetchImpl, timeoutMs: deps.timeoutMs, headers: deps.headers, dispatcher: deps.dispatcher,
   });
-}
-
-/** Boolean convenience over {@link postOtlpBatch}: true iff the POST got a 2xx. */
-export async function sendOtlpBatch(
-  endpoint: string,
-  batch: TelemetryBatch,
-  deps: { fetchImpl?: typeof fetch; timeoutMs?: number; headers?: Record<string, string>; resourceAttrs?: Record<string, string>; env?: NodeJS.ProcessEnv; dispatcher?: unknown; perSignal?: boolean } = {},
-): Promise<boolean> {
-  return (await postOtlpBatch(endpoint, batch, deps)).ok;
 }

@@ -9,7 +9,6 @@ import * as assert from 'node:assert/strict';
 import {
   parseAnsi,
   tokenizeAnsi,
-  stripAnsi,
   get256Color,
   ANSI_COLORS,
   DEFAULT_FG,
@@ -181,21 +180,6 @@ describe('ansi-parse: get256Color', () => {
     assert.deepEqual(get256Color(256), DEFAULT_FG);
     assert.deepEqual(get256Color(1.5), DEFAULT_FG);
     assert.deepEqual(get256Color(NaN), DEFAULT_FG);
-  });
-});
-
-describe('ansi-parse: stripAnsi', () => {
-  it('removes SGR/CSI sequences but keeps visible text and newlines', () => {
-    assert.equal(stripAnsi('\x1b[31mred\x1b[0m\nplain'), 'red\nplain');
-  });
-
-  it('removes bell, reset, unknown and unterminated sequences', () => {
-    // '\x1bc' is ESC c (reset) and consumes the following 'c' as the final byte.
-    assert.equal(stripAnsi('a\x07b\x1bcc\x1b[2Jd\x1b[38;5'), 'abcd');
-  });
-
-  it('leaves plain text untouched', () => {
-    assert.equal(stripAnsi('hello world'), 'hello world');
   });
 });
 

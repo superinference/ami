@@ -144,14 +144,3 @@ export class WindowsToWSLConverter implements IDEPathConverter {
   }
 }
 
-/**
- * Build a {@link WindowsToWSLConverter} from the environment, reading the active
- * distro name from `WSL_DISTRO_NAME`. `env` is injectable for tests. The distro
- * name is optional: when absent, cross-distro UNC protection is skipped and every
- * path is passed to `wslpath`.
- */
-export function createWSLConverterFromEnv(
-  env: NodeJS.ProcessEnv = process.env,
-): WindowsToWSLConverter {
-  return new WindowsToWSLConverter(env.WSL_DISTRO_NAME || undefined);
-}

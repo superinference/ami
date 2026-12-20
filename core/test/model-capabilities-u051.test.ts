@@ -11,16 +11,7 @@ import { describe, it, afterEach, before } from 'node:test';
 import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
-import {
-  getContextWindow,
-  registerModelCapabilities,
-  clearDynamicCapabilities,
-  discoverFromModelList,
-  THINKING_LEVELS,
-  THINKING_LEVEL_DESCRIPTIONS,
-  getThinkingLevelDescription,
-  getModelDeprecationWarning,
-} from '../src/model-capabilities';
+import { getContextWindow, clearDynamicCapabilities, discoverFromModelList, THINKING_LEVELS, THINKING_LEVEL_DESCRIPTIONS, getModelDeprecationWarning } from '../src/model-capabilities';
 
 afterEach(() => {
   clearDynamicCapabilities();
@@ -83,16 +74,7 @@ describe('THINKING_LEVEL_DESCRIPTIONS / getThinkingLevelDescription (U051)', () 
     }
   });
 
-  it('getThinkingLevelDescription returns the description for a valid level', () => {
-    assert.equal(getThinkingLevelDescription('max'), THINKING_LEVEL_DESCRIPTIONS.max);
-    assert.equal(getThinkingLevelDescription('off'), THINKING_LEVEL_DESCRIPTIONS.off);
-  });
-
-  it('getThinkingLevelDescription returns undefined for an unknown level', () => {
-    assert.equal(getThinkingLevelDescription('bogus'), undefined);
-    assert.equal(getThinkingLevelDescription(''), undefined);
-  });
-});
+    });
 
 describe('getModelDeprecationWarning (U051)', () => {
   it('warns from the published date and successor', () => {

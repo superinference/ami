@@ -7,15 +7,8 @@
 
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  requiredEnvSatisfied,
-  isSkillEnabled,
-  agentFileNameMismatch,
-  SAFE_SKILL_PROPERTIES,
-  skillHasOnlySafeProperties,
-  type SkillDefinition,
-  type AgentDefinition,
-} from '../src/skills';
+import { requiredEnvSatisfied, isSkillEnabled, SAFE_SKILL_PROPERTIES, type SkillDefinition, type AgentDefinition } from '../src/skills';
+import { skillHasOnlySafeProperties } from '../src/tools/skill-resolve-skill-target';
 
 function skill(extra: Partial<SkillDefinition>): SkillDefinition {
   return {
@@ -99,28 +92,3 @@ function agent(extra: Partial<AgentDefinition>): AgentDefinition {
   return { name: 'reviewer', description: 'd', systemPrompt: 'p', filePath: '<test>', ...extra };
 }
 
-describe('agentFileNameMismatch', () => {
-  it('returns null when there is no filename', () => {
-    assert.equal(agentFileNameMismatch(agent({})), null);
-    assert.equal(agentFileNameMismatch(agent({ fileName: '   ' })), null);
-  });
-
-  it('returns null when the filename (sans extension) matches the name', () => {
-    assert.equal(agentFileNameMismatch(agent({ name: 'reviewer', fileName: 'reviewer.md' })), null);
-  });
-
-  it('returns the filename-derived type when it diverges from the name', () => {
-    assert.equal(
-      agentFileNameMismatch(agent({ name: 'reviewer', fileName: 'code-checker.md' })),
-      'code-checker',
-    );
-  });
-
-  it('strips only a single trailing extension and keeps casing', () => {
-    assert.equal(agentFileNameMismatch(agent({ name: 'x', fileName: 'My-Agent.md' })), 'My-Agent');
-  });
-
-  it('returns null for an extension-only filename with no base', () => {
-    assert.equal(agentFileNameMismatch(agent({ name: 'x', fileName: '.md' })), null);
-  });
-});

@@ -1,7 +1,7 @@
 // Split from skills.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import type { HookConfigEntry } from './hooks';
 import type { McpServerConfig } from './mcp/manager';
-import { MAX_SKILL_ARG_NAMES, MAX_SKILL_ARG_NAME_LENGTH, SYSTEM_PROMPT_MODES, normalizeNameList } from './skills-validate-skill-args';
+import { MAX_SKILL_ARG_NAMES, MAX_SKILL_ARG_NAME_LENGTH, normalizeNameList } from './skills-validate-skill-args';
 import type { AgentColorName, AgentIsolationMode, AgentMemoryScope, AgentSource, SystemPromptMode } from './skills-validate-skill-args';
 
 export interface AgentDefinition {
@@ -157,60 +157,6 @@ export interface AgentDefinition {
 }
 
 /**
- * True when `agent` is permitted to spawn a sub-agent of type `type`. An agent
- * with no `allowedAgentTypes` (or an empty list) is unrestricted and may spawn
- * any type; otherwise the type must appear in the allowlist (case-sensitive,
- * matching how agent types are registered by name).
- */
-export function canSpawnAgentType(agent: Pick<AgentDefinition, 'allowedAgentTypes'>, type: string): boolean {
-  const allowed = agent.allowedAgentTypes;
-  if (!allowed || allowed.length === 0) return true;
-  return allowed.includes(type);
-}
-
-/**
- * True when every MCP server the agent REQUIRES is available (parity with the reference
- * Code's `hasRequiredMcpServers`). With no requirements the agent is always
- * available. Each required pattern must match at least one available server name
- * as a case-insensitive substring.
- */
-export function hasRequiredMcpServers(
-  agent: Pick<AgentDefinition, 'requiredMcpServers'>,
-  availableServers: readonly string[],
-): boolean {
-  if (!agent.requiredMcpServers || agent.requiredMcpServers.length === 0) {
-    return true;
-  }
-  return agent.requiredMcpServers.every((pattern) =>
-    availableServers.some((server) => server.toLowerCase().includes(pattern.toLowerCase())),
-  );
-}
-
-/**
- * Filter a list of agents down to those whose required MCP servers are all
- * available (parity with the reference's `filterAgentsByMcpRequirements`). Agents
- * with unmet requirements are dropped from the spawnable/listable set.
- */
-export function filterAgentsByMcpRequirements<T extends Pick<AgentDefinition, 'requiredMcpServers'>>(
-  agents: readonly T[],
-  availableServers: readonly string[],
-): T[] {
-  return agents.filter((agent) => hasRequiredMcpServers(agent, availableServers));
-}
-
-/**
- * Validate + normalize a raw frontmatter `systemPromptMode`/`system-prompt-mode`
- * value against {@link SYSTEM_PROMPT_MODES}. Case-insensitive; returns `undefined`
- * for an unknown/non-string value so an arbitrary mode can never silently reshape
- * how a subagent's prompt is assembled.
- */
-export function parseSystemPromptMode(value: unknown): SystemPromptMode | undefined {
-  if (typeof value !== 'string') return undefined;
-  const t = value.trim().toLowerCase();
-  return (SYSTEM_PROMPT_MODES as readonly string[]).includes(t) ? (t as SystemPromptMode) : undefined;
-}
-
-/**
  * Validate a skill/agent *identifier* against the shared name rule (parity with
  * the reference's `validateAgentType`): a non-empty token that starts and ends with
  * an alphanumeric, contains only letters/numbers/hyphens, and is 3–50 characters.
@@ -342,27 +288,6 @@ export interface AgentValidationResult {
   warnings: string[];  // non-fatal issues the author should see
 }
 
-/** The affordance shown while a COMMAND runs when it declares no custom message
- *  (parity with the reference's default command `progressMessage` of `'running'`). */
-export const DEFAULT_SKILL_PROGRESS_MESSAGE = 'running';
-
-/** The affordance shown while a SKILL loads when it declares no custom message
- *  (parity with the reference's loadPluginCommands, which defaults a skill-sourced
- *  entry's `progressMessage` to `'loading'` rather than a command's `'running'`). */
-export const SKILL_LOADING_PROGRESS_MESSAGE = 'loading';
-
-/**
- * The kind-aware DEFAULT progress affordance (parity with the reference's
- * loadPluginCommands `progressMessage: isSkill ? 'loading' : 'running'`): a
- * skill-sourced entry defaults to {@link SKILL_LOADING_PROGRESS_MESSAGE}
- * (`'loading'`), a command-sourced entry to {@link DEFAULT_SKILL_PROGRESS_MESSAGE}
- * (`'running'`) — so a listing/affordance distinguishes a skill loading from a
- * command running even when neither declares a custom message.
- */
-export function defaultProgressMessage(isSkill: boolean): string {
-  return isSkill ? SKILL_LOADING_PROGRESS_MESSAGE : DEFAULT_SKILL_PROGRESS_MESSAGE;
-}
-
 // ---------------------------------------------------------------------------
 // Skill-metadata flags — declarative command/skill knobs (parity with the reference's
 // command `isSensitive` / `isHidden` / `userFacingName()` /
@@ -397,20 +322,3 @@ export function agentPluginRoot(
   return dir.length > 0 ? dir : undefined;
 }
 
-/**
- * Resolve an agent's system prompt for a given runtime context (parity with
- * the reference's agent `getSystemPrompt({ toolUseContext })`). When the agent declares a
- * {@link AgentDefinition.getSystemPrompt} builder it is invoked (awaited) with
- * `ctx` and its return value becomes the prompt; a non-string return yields `''`.
- * With no builder, the static {@link AgentDefinition.systemPrompt} is returned.
- */
-export async function resolveAgentSystemPrompt(
-  agent: Pick<AgentDefinition, 'systemPrompt' | 'getSystemPrompt'>,
-  ctx?: Record<string, unknown>,
-): Promise<string> {
-  if (typeof agent.getSystemPrompt === 'function') {
-    const out = await agent.getSystemPrompt(ctx);
-    return typeof out === 'string' ? out : '';
-  }
-  return agent.systemPrompt;
-}

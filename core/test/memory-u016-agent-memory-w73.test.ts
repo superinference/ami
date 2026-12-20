@@ -3,13 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  sanitizeAgentTypeForPath,
-  getAgentMemoryDir,
-  getAgentMemoryEntrypoint,
-  buildAgentMemoryPrompt,
-  AGENT_REMOTE_MEMORY_DIR_ENV,
-} from '../src/memory';
+import { sanitizeAgentTypeForPath, getAgentMemoryDir, buildAgentMemoryPrompt, AGENT_REMOTE_MEMORY_DIR_ENV } from '../src/memory';
 import { resolveConfigDir, projectSlug, canonicalGitRoot } from '../src/reference-journal';
 
 /**
@@ -109,13 +103,6 @@ describe('getAgentMemoryDir — AMI_REMOTE_MEMORY_DIR redirect (local scope only
     const redirectEnv = { ...env, [AGENT_REMOTE_MEMORY_DIR_ENV]: '   ' };
     const dir = getAgentMemoryDir('reviewer', 'local', tmpDir, redirectEnv);
     assert.equal(dir, path.join(canonicalGitRoot(tmpDir), '.ami', 'agent-memory-local', 'reviewer'));
-  });
-});
-
-describe('getAgentMemoryEntrypoint', () => {
-  it('appends MEMORY.md to the scope dir', () => {
-    const ep = getAgentMemoryEntrypoint('reviewer', 'project', tmpDir, env);
-    assert.equal(ep, path.join(getAgentMemoryDir('reviewer', 'project', tmpDir, env), 'MEMORY.md'));
   });
 });
 

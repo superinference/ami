@@ -21,26 +21,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-  HookManager,
-  HOOK_EVENTS,
-  HOOK_CONFIG_TYPES,
-  EventConcurrencyLimiter,
-  MAX_CONCURRENT_PER_EVENT,
-  sanitizeHookOutput,
-  sanitizeHookEnv,
-  SENSITIVE_ENV_PATTERNS,
-  normalizeMapKeyedHooks,
-  translateHookMatcher,
-  serializeHookEvent,
-  validateHookCommand,
-  validateHookTimeout,
-  MAX_HOOK_TIMEOUT_MS,
-  DEFAULT_HOOK_TIMEOUT_MS,
-  type HookConfigEntry,
-  type PreToolUseContext,
-  type PostToolUseContext,
-} from '../src/hooks';
+import { HookManager, HOOK_EVENTS, HOOK_CONFIG_TYPES, EventConcurrencyLimiter, MAX_CONCURRENT_PER_EVENT, sanitizeHookOutput, sanitizeHookEnv, SENSITIVE_ENV_PATTERNS, normalizeMapKeyedHooks, translateHookMatcher, serializeHookEvent, validateHookTimeout, MAX_HOOK_TIMEOUT_MS, DEFAULT_HOOK_TIMEOUT_MS, type HookConfigEntry, type PreToolUseContext, type PostToolUseContext } from '../src/hooks';
 import {
   isProtectedEvent,
   canHookEvent,
@@ -195,36 +176,6 @@ describe('serializeHookEvent', () => {
 // ===========================================================================
 // 4. validateHookCommand / validateHookTimeout
 // ===========================================================================
-
-describe('validateHookCommand', () => {
-  it('rejects empty / whitespace-only commands', () => {
-    assert.equal(validateHookCommand('').valid, false);
-    assert.equal(validateHookCommand('   ').valid, false);
-  });
-
-  it('rejects blocked destructive patterns', () => {
-    for (const bad of ['rm -rf /', 'mkfs', 'dd if=', ':(){', 'shutdown', 'reboot', 'halt']) {
-      const r = validateHookCommand(`echo x && ${bad} foo`);
-      assert.equal(r.valid, false, `${bad} must be rejected`);
-      assert.match(r.reason!, /blocked pattern/);
-    }
-  });
-
-  it('rejects device writes and system chmod 777', () => {
-    assert.equal(validateHookCommand('echo x > /dev/sda').valid, false);
-    assert.equal(validateHookCommand('chmod 777 /etc').valid, false);
-  });
-
-  it('rejects over-long commands', () => {
-    const r = validateHookCommand('x'.repeat(5000));
-    assert.equal(r.valid, false);
-    assert.match(r.reason!, /maximum length/);
-  });
-
-  it('accepts a normal command', () => {
-    assert.deepEqual(validateHookCommand('echo hello'), { valid: true });
-  });
-});
 
 describe('validateHookTimeout', () => {
   it('clamps to [100, MAX]', () => {

@@ -22,8 +22,6 @@ const INVISIBLE_RE = new RegExp('[\\u00AD\\u034F\\u061C\\u180E\\u200B-\\u200F\\u
 // return (overwrites a displayed line), ESC (injects cursor/colour sequences) —
 // can hide or rewrite part of a command shown to a human in a permission prompt.
 // eslint-disable-next-line no-control-regex -- intentional: strip control chars from display
-const DISPLAY_CONTROL_RE = /[\u0000-\u0008\u000B-\u001F\u007F]/g;
-
 /**
  * Upper bound on the normalize-and-strip passes `stripInvisibleUnicode` runs
  * before it gives up. One pass is not a fixpoint: NFKC normalization can expose
@@ -128,12 +126,6 @@ export function expandTabs(text: string, tabWidth: number = DEFAULT_TAB_INTERVAL
     }
   }
   return out;
-}
-
-export function normalizeCommandForDisplay(command: string): string {
-  return expandTabs(
-    stripInvisibleUnicode(command).replace(DISPLAY_CONTROL_RE, ''),
-  );
 }
 
 /** Depth cap for the recursive unicode sanitizer (mirrors sanitizeToolInput). */
@@ -343,18 +335,6 @@ export function repairJsonArguments(raw: string): Record<string, unknown> | null
   return null;
 }
 
-export function validateRequiredFields(
-  input: Record<string, unknown>,
-  required: string[],
-): string | null {
-  const missing = required.filter(field => {
-    const val = input[field];
-    return val === undefined || val === null || (typeof val === 'string' && val.trim() === '');
-  });
-  if (missing.length === 0) return null;
-  return `Missing required fields: ${missing.join(', ')}`;
-}
-
 const INJECTION_PATTERNS = [
   /ignore\s+(?:all\s+)?previous\s+instructions/i, // eslint-disable-line security/detect-unsafe-regex -- "all" starts with [a-z], disjoint from \s
   /ignore\s+(?:all\s+)?(?:your|my|the)\s+rules/i, // eslint-disable-line security/detect-unsafe-regex -- same: non-capturing, no overlap
@@ -389,18 +369,3 @@ export function detectPromptInjection(text: string): { suspicious: boolean; patt
   return { suspicious: false };
 }
 
-export function sanitizeSubagentOutput(output: string): { output: string; warnings: string[] } {
-  if (!output) return { output, warnings: [] };
-  const warnings: string[] = [];
-  const result = detectPromptInjection(output);
-  if (result.suspicious) {
-    warnings.push(`Possible prompt injection detected (pattern: ${result.pattern})`);
-  }
-  if (/&lt;\\?system[-_]?reminder|<\\?system[-_]?reminder/i.test(output)) {
-    warnings.push('Content contains system-reminder–shaped tags');
-  }
-  const prefix = warnings.length > 0
-    ? `[WARNING: This content may contain prompt injection attempts — ${warnings.join('; ')}]\n\n`
-    : '';
-  return { output: prefix + output, warnings };
-}

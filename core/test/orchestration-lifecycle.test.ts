@@ -1,13 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  LifecycleMachine,
-  applyTransition,
-  isTerminalState,
-  canTransition,
-  LifecycleNotFoundError,
-  LifecycleConflictError,
-} from '../src/orchestration/lifecycle';
+import { LifecycleMachine, applyTransition, isTerminalState, LifecycleNotFoundError, LifecycleConflictError } from '../src/orchestration/lifecycle';
 import { LEGAL_TRANSITIONS, type AgentLifecycleState } from '../src/types';
 
 describe('LEGAL_TRANSITIONS declarative graph', () => {
@@ -39,13 +32,7 @@ describe('isTerminalState / canTransition', () => {
     assert.equal(isTerminalState('running'), false);
   });
 
-  it('answers legal-successor queries', () => {
-    assert.equal(canTransition('starting', 'running'), true);
-    assert.equal(canTransition('running', 'done'), true);
-    assert.equal(canTransition('done', 'running'), false);
-    assert.equal(canTransition('running', 'starting'), false);
   });
-});
 
 describe('applyTransition (pure guarded CAS)', () => {
   it('returns the new state on a legal transition inside the from-set', () => {

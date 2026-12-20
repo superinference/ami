@@ -9,22 +9,15 @@
 //   - buildRequestDumpEntries: init once, system_update on drift, message per new
 //     user turn; messageCountSeen advances; assistant turns skipped.
 //   - the per-key DumpState registry (getOrCreateDumpState / clearDumpState /
-//     clearAllDumpState) keeps each session independent.
+//     resetAllDumpState) keeps each session independent.
 // ===========================================================================
 
 import { describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  createDumpState,
-  initFingerprint,
-  buildRequestDumpEntries,
-  getOrCreateDumpState,
-  clearDumpState,
-  clearAllDumpState,
-} from '../src/dump-prompts';
+import { createDumpState, initFingerprint, buildRequestDumpEntries, getOrCreateDumpState, resetAllDumpState } from '../src/dump-prompts';
 
-afterEach(() => clearAllDumpState());
+afterEach(() => resetAllDumpState());
 
 describe('createDumpState', () => {
   it('returns a fresh uninitialized state', () => {
@@ -152,17 +145,10 @@ describe('DumpState registry', () => {
     assert.equal(getOrCreateDumpState('B').initialized, false);
   });
 
-  it('clearDumpState drops one session (next use re-emits init)', () => {
-    const a = getOrCreateDumpState('A');
-    a.initialized = true;
-    clearDumpState('A');
-    assert.equal(getOrCreateDumpState('A').initialized, false);
-  });
-
-  it('clearAllDumpState drops every session', () => {
+    it('resetAllDumpState drops every session', () => {
     getOrCreateDumpState('A').initialized = true;
     getOrCreateDumpState('B').initialized = true;
-    clearAllDumpState();
+    resetAllDumpState();
     assert.equal(getOrCreateDumpState('A').initialized, false);
     assert.equal(getOrCreateDumpState('B').initialized, false);
   });

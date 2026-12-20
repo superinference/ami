@@ -5,7 +5,7 @@ import { decodeBuffer, normalizePathForComparison } from './tools/tool-utils';
 import { estimateTokensForFileType } from './utils/tokens';
 import { DEFAULT_MAX_ENTRIES, agentCacheKey, isENOENT } from './file-cache-file-state';
 import type { FileCacheDump, FileChangeResult, FileState } from './file-cache-file-state';
-export { DEFAULT_MAX_ENTRIES, FILE_CHANGE_REASONS, describeFileChangeMessage, mergeFileStateCaches } from './file-cache-file-state';
+export { DEFAULT_MAX_ENTRIES, FILE_CHANGE_REASONS, describeFileChangeMessage } from './file-cache-file-state';
 export type { FileCacheDump, FileChangeReason, FileChangeResult, FileState } from './file-cache-file-state';
 
 /**

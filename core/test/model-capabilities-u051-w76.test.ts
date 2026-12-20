@@ -16,53 +16,12 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  getModelSwitchWarning,
-  getAvailableContextUpgrade,
-  getModelCapabilities,
-  getModelMaxOutputTokens,
-  clearDynamicCapabilities,
-  writeModelCapabilitiesCache,
-  warmModelCapabilitiesFromCache,
-} from '../src/model-capabilities';
+import { getAvailableContextUpgrade, getModelCapabilities, getModelMaxOutputTokens, clearDynamicCapabilities, writeModelCapabilitiesCache } from '../src/model-capabilities';
 import { replaceInstalledModelFacts } from '../src/model-facts';
 
 // ---------------------------------------------------------------------------
 // gap: actionable /compact remediation in getModelSwitchWarning
 // ---------------------------------------------------------------------------
-describe('U051(w76): getModelSwitchWarning surfaces a concrete /compact command', () => {
-  before(() => {
-    replaceInstalledModelFacts({
-      'claude-opus-4': { contextWindow: 200_000 },
-      'deepseek-chat': { contextWindow: 64_000 },
-    });
-  });
-
-  it('names /compact in the Critical branch (tokens exceed target window)', () => {
-    const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', 100_000);
-    assert.ok(warning);
-    assert.ok(warning.startsWith('Critical'));
-    // Red-green discriminator: the pre-fix string ended "...before switching." with
-    // no runnable command. The fix appends the exact affordance.
-    assert.match(warning, /run \/compact first\./);
-  });
-
-  it('names /compact in the near-limit Warning branch', () => {
-    const targetWindow = 64_000; // deepseek-chat window
-    const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', targetWindow * 0.85);
-    assert.ok(warning);
-    assert.ok(warning.startsWith('Warning'));
-    assert.match(warning, /run \/compact first\./);
-  });
-
-  it('leaves the informational Note branch without a command (no action needed)', () => {
-    const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', 10_000);
-    assert.ok(warning);
-    assert.ok(warning.startsWith('Note'));
-    assert.doesNotMatch(warning, /\/compact/);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // gap: getAvailableContextUpgrade — forward larger-context descriptor + multiplier
 // ---------------------------------------------------------------------------
@@ -96,29 +55,6 @@ describe('U051(w76): getAvailableContextUpgrade', () => {
 // ---------------------------------------------------------------------------
 // gap: a live/cached output cap bounds the thinking budget (not just output)
 // ---------------------------------------------------------------------------
-describe('U051(w76): a cached output cap bounds the derived thinking budget', () => {
-  let dir: string;
-  const PRIOR = process.env.SUPERINFERENCE_MODEL_CACHE_DIR;
-  afterEach(() => {
-    clearDynamicCapabilities();
-    if (PRIOR === undefined) delete process.env.SUPERINFERENCE_MODEL_CACHE_DIR;
-    else process.env.SUPERINFERENCE_MODEL_CACHE_DIR = PRIOR;
-    if (dir) fs.rmSync(dir, { recursive: true, force: true });
-  });
-
-  it('caps maxThinkingBudget at (advertised output cap - 1) for a warmed Claude model', () => {
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-mcap-'));
-    process.env.SUPERINFERENCE_MODEL_CACHE_DIR = dir;
-    clearDynamicCapabilities();
-    // Persist then warm an advertised output cap well BELOW the static 128k ladder.
-    writeModelCapabilitiesCache(dir, [{ id: 'claude-opus-4-8', maxOutputTokens: 50_000 }]);
-    const warmed = warmModelCapabilitiesFromCache(dir);
-    assert.ok(warmed >= 1);
-    assert.equal(getModelCapabilities('claude-opus-4-8'), null);
-    assert.equal(getModelMaxOutputTokens('claude-opus-4-8').upperLimit, 50_000);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // gap: output-cap lookup is longest-key-first (structural specificity)
 // ---------------------------------------------------------------------------

@@ -282,42 +282,9 @@ export interface TurnInterruption {
   pendingToolCallIds: string[];
 }
 
-/**
- * Detect a mid-turn interruption over a loaded message list: any assistant
- * `tool_calls` id that is not satisfied by a later `tool` message (`tool_call_id`)
- * means the turn was cut off before the tool result was recorded. Pure + order-
- * preserving (pending ids are returned in request order), so the --resume path can
- * decide to synthesize a continuation prompt.
- */
-export function detectTurnInterruption(messages: Message[]): TurnInterruption {
-  const answered = new Set<string>();
-  for (const m of messages) {
-    if (m.role === 'tool' && typeof m.tool_call_id === 'string') answered.add(m.tool_call_id);
-  }
-  const pendingToolCallIds: string[] = [];
-  for (const m of messages) {
-    if (m.role !== 'assistant' || !Array.isArray(m.tool_calls)) continue;
-    for (const tc of m.tool_calls) {
-      if (tc && typeof tc.id === 'string' && !answered.has(tc.id)) {
-        pendingToolCallIds.push(tc.id);
-      }
-    }
-  }
-  return { interrupted: pendingToolCallIds.length > 0, pendingToolCallIds };
-}
-
 // ---------------------------------------------------------------------------
 // Transcript DAG reconstruction (parentUuid threading)
 // ---------------------------------------------------------------------------
-
-/**
- * The single-glyph assistant sentinel appended after a trailing user turn on
- * resume, so a transcript that ends on an unanswered user prompt is still a
- * valid request/response conversation if --resume takes no action. Parity:
- * the reference's `NO_RESPONSE_REQUESTED` (createAssistantMessage sentinel in
- * conversationRecovery.deserializeMessages).
- */
-export const NO_RESPONSE_REQUESTED = '[No response requested]';
 
 /**
  * Select the newest resumable LEAF of a transcript's parentUuid DAG: the latest

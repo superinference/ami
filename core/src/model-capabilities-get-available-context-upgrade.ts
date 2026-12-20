@@ -1,5 +1,4 @@
 // Split from model-capabilities.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { formatTokenCount } from './token-format';
 import { getContextWindow } from './model-capabilities-get-context-window';
 import { lookupInstalledModelFact } from './model-facts';
 import { getModelDisplayName } from './model-display-patterns';
@@ -13,31 +12,6 @@ function formatDeprecationDate(iso: string): string {
   ];
   const month = months[Number(m[2]) - 1] ?? m[2];
   return `${month} ${Number(m[3])}, ${m[1]}`;
-}
-
-/**
- * Human-readable warning about a model switch when the target model has a
- * smaller context window.  Returns `null` if the switch is safe.
- */
-export function getModelSwitchWarning(
-  currentModel: string,
-  targetModel: string,
-  currentTokens: number,
-): string | null {
-  const currentWindow = getContextWindow(currentModel);
-  const targetWindow = getContextWindow(targetModel);
-
-  if (targetWindow >= currentWindow) return null;
-
-  if (currentTokens > targetWindow) {
-    return `Critical: conversation uses ${formatTokenCount(currentTokens)} tokens but ${targetModel} only supports ${formatTokenCount(targetWindow)}. Compaction required before switching — run /compact first.`;
-  }
-
-  if (currentTokens > targetWindow * 0.8) {
-    return `Warning: conversation uses ${formatTokenCount(currentTokens)} tokens and ${targetModel} supports ${formatTokenCount(targetWindow)}. Consider compacting before switching — run /compact first.`;
-  }
-
-  return `Note: ${targetModel} has a smaller context window (${formatTokenCount(targetWindow)}) than ${currentModel} (${formatTokenCount(currentWindow)}).`;
 }
 
 /** Context size threshold for upgrade suggestions (catalog successor comparison). */

@@ -1,15 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  detectToolConflict,
-  validateToolName,
-  validateToolDefinition,
-  filterAvailableTools,
-  ToolRegistryGuard,
-  TOOL_NAME_PATTERN,
-  MAX_TOOL_NAME_LENGTH,
-  type RegistrableToolLike,
-} from '../src/tools/tool-registry-guard';
+import { detectToolConflict, validateToolName, filterAvailableTools, ToolRegistryGuard, TOOL_NAME_PATTERN, MAX_TOOL_NAME_LENGTH, type RegistrableToolLike } from '../src/tools/tool-registry-guard';
 
 // ---------------------------------------------------------------------------
 // FIX 1: tool-name validation (Anthropic/OpenAI provider name constraint).
@@ -70,36 +61,6 @@ describe('FIX 2 — source validation', () => {
 // FIX 3: structural tool-definition validation (schema presence check).
 // RED on revert: validateToolDefinition would not exist / not flag bad schemas.
 // ---------------------------------------------------------------------------
-describe('FIX 3 — validateToolDefinition (schema presence)', () => {
-  const good: RegistrableToolLike = {
-    name: 'ok_tool',
-    inputSchema: { type: 'object', properties: {} },
-  };
-
-  it('accepts a well-formed definition', () => {
-    assert.equal(validateToolDefinition(good), null);
-  });
-
-  it('rejects a missing inputSchema', () => {
-    assert.ok(validateToolDefinition({ name: 'no_schema' })?.includes('missing an inputSchema'));
-  });
-
-  it('rejects a non-object schema type', () => {
-    const bad: RegistrableToolLike = { name: 'bad_type', inputSchema: { type: 'string', properties: {} } };
-    assert.ok(validateToolDefinition(bad)?.includes('must be "object"'));
-  });
-
-  it('rejects missing properties', () => {
-    const bad: RegistrableToolLike = { name: 'no_props', inputSchema: { type: 'object' } };
-    assert.ok(validateToolDefinition(bad)?.includes('properties must be an object'));
-  });
-
-  it('rejects an invalid name before touching the schema', () => {
-    assert.ok(validateToolDefinition({ name: '', inputSchema: { type: 'object', properties: {} } })
-      ?.includes('non-empty string'));
-  });
-});
-
 // ---------------------------------------------------------------------------
 // FIX 4: alias-aware registration, conflict detection, and resolution.
 // RED on revert: the guard would not track aliases, so resolveToolName would not

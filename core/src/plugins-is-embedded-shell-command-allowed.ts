@@ -42,9 +42,6 @@ export function isScpLikeGitSource(source: string): boolean {
   return typeof source === 'string' && SSH_SCP_RE.test(source.trim());
 }
 
-/** GitHub shorthand `owner/repo` (single separator, no scheme, no host). */
-export const GITHUB_SHORTHAND_RE = /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/;
-
 /** A git transport-helper prefix, e.g. `ext::`, `fd::`, `file::` — these can run
  *  arbitrary programs and MUST be rejected. Matches `<scheme>::` but NOT a normal
  *  URL `<scheme>://` (single colon before the slashes). */

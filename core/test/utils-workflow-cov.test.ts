@@ -5,7 +5,7 @@ import * as path from 'path';
 import { EventEmitter } from 'events';
 import { PassThrough } from 'stream';
 
-import { expandPath, isPathSafe, toRelativePath } from '../src/utils/path';
+import { expandPath } from '../src/utils/path';
 import { execCommand, shellHooks } from '../src/utils/shell';
 import {
   detectCpuCount,
@@ -32,24 +32,7 @@ describe('path.ts — branch completion', () => {
     assert.equal(expandPath('~', '/tmp'), path.normalize(os.homedir()));
   });
 
-  it('isPathSafe accepts a cwd that already ends in a separator', () => {
-    const cwd = '/home/user/project' + path.sep;
-    assert.equal(isPathSafe('/home/user/project/src/a.ts', cwd), true);
-  });
-
-  it('isPathSafe rejects a sibling directory that only shares a prefix', () => {
-    // "/home/user2" must NOT be considered inside "/home/user".
-    const home = os.homedir();
-    if (!'/home/user2'.startsWith(home) && !home.startsWith('/home/user2')) {
-      assert.equal(isPathSafe('/home/user2/secret', '/home/user'), false);
-    }
-    // Deterministic structural variant independent of the real homedir:
-    assert.equal(
-      toRelativePath('/home/user2/secret', '/home/user'),
-      path.normalize('/home/user2/secret'),
-    );
-  });
-});
+    });
 
 // ===========================================================================
 // shell.ts — deterministic fake-child-process driver

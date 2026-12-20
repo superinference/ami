@@ -246,21 +246,3 @@ export function getSecureTLSConnectOptions(
   return base ? { ...base, minVersion } : { minVersion };
 }
 
-/**
- * NEW (parity): produce a log-safe view of mTLS material. Private secrets (the
- * key and passphrase) are replaced with `[redacted]`; the certificate and CA
- * (public material, but still worth not dumping) are summarized by byte length.
- * Use this anywhere mTLS state is logged or surfaced in diagnostics so key
- * material never leaks into logs.
- */
-export function redactMTLSMaterial(
-  material: MTLSMaterial | undefined,
-): Record<string, string> | undefined {
-  if (!material) return undefined;
-  const out: Record<string, string> = {};
-  if (material.cert) out.cert = `<cert:${material.cert.length}b>`;
-  if (material.ca) out.ca = `<ca:${material.ca.length}b>`;
-  if (material.key) out.key = '[redacted]';
-  if (material.passphrase) out.passphrase = '[redacted]';
-  return out;
-}

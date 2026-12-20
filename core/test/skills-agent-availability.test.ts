@@ -7,19 +7,8 @@
 
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  parseAgentSkills,
-  parseAllowedAgentTypes,
-  canSpawnAgentType,
-  hasRequiredMcpServers,
-  filterAgentsByMcpRequirements,
-  SAFE_SKILL_PROPERTIES,
-  skillHasOnlySafeProperties,
-  validateAgentDefinition,
-  MAX_SKILL_ARG_NAMES,
-  MAX_SKILL_ARG_NAME_LENGTH,
-  type AgentDefinition,
-} from '../src/skills';
+import { parseAgentSkills, parseAllowedAgentTypes, SAFE_SKILL_PROPERTIES, MAX_SKILL_ARG_NAMES, MAX_SKILL_ARG_NAME_LENGTH, type AgentDefinition } from '../src/skills';
+import { skillHasOnlySafeProperties } from '../src/tools/skill-resolve-skill-target';
 
 const base: AgentDefinition = {
   name: 'worker',
@@ -62,45 +51,6 @@ describe('parseAgentSkills / parseAllowedAgentTypes', () => {
   });
 });
 
-describe('canSpawnAgentType', () => {
-  it('allows any type when unrestricted (undefined or empty)', () => {
-    assert.equal(canSpawnAgentType({}, 'anything'), true);
-    assert.equal(canSpawnAgentType({ allowedAgentTypes: [] }, 'anything'), true);
-  });
-
-  it('enforces the allowlist when present', () => {
-    const a = { allowedAgentTypes: ['worker', 'researcher'] };
-    assert.equal(canSpawnAgentType(a, 'worker'), true);
-    assert.equal(canSpawnAgentType(a, 'intruder'), false);
-  });
-});
-
-describe('hasRequiredMcpServers', () => {
-  it('is available when there are no requirements', () => {
-    assert.equal(hasRequiredMcpServers({}, []), true);
-    assert.equal(hasRequiredMcpServers({ requiredMcpServers: [] }, []), true);
-  });
-
-  it('requires every pattern to match some server (case-insensitive substring)', () => {
-    const agent = { requiredMcpServers: ['Kali', 'github'] };
-    assert.equal(hasRequiredMcpServers(agent, ['kali-tools', 'github-mcp']), true);
-    assert.equal(hasRequiredMcpServers(agent, ['kali-tools']), false); // github missing
-    assert.equal(hasRequiredMcpServers(agent, []), false);
-  });
-});
-
-describe('filterAgentsByMcpRequirements', () => {
-  it('drops agents whose required servers are unavailable', () => {
-    const agents: AgentDefinition[] = [
-      { ...base, name: 'free' },
-      { ...base, name: 'needs-kali', requiredMcpServers: ['kali'] },
-      { ...base, name: 'needs-missing', requiredMcpServers: ['nonesuch'] },
-    ];
-    const kept = filterAgentsByMcpRequirements(agents, ['kali-tools']);
-    assert.deepEqual(kept.map((a) => a.name), ['free', 'needs-kali']);
-  });
-});
-
 describe('SAFE_SKILL_PROPERTIES / skillHasOnlySafeProperties', () => {
   it('lists known-safe property names', () => {
     for (const key of ['name', 'description', 'version', 'aliases', 'model', 'effort']) {
@@ -130,27 +80,3 @@ describe('SAFE_SKILL_PROPERTIES / skillHasOnlySafeProperties', () => {
   });
 });
 
-describe('validateAgentDefinition — skills + allowedAgentTypes', () => {
-  it('warns on unknown preload skills when knownSkills is supplied', () => {
-    const res = validateAgentDefinition(
-      { ...base, skills: ['known', 'missing'] },
-      { knownSkills: ['known'] },
-    );
-    assert.equal(res.valid, true);
-    assert.ok(res.warnings.some((w) => w.includes('Unknown preload skill') && w.includes('missing')));
-    assert.ok(!res.warnings.some((w) => w.includes('"known"')));
-  });
-
-  it('warns on unknown allowed agent types when knownAgentTypes is supplied', () => {
-    const res = validateAgentDefinition(
-      { ...base, allowedAgentTypes: ['worker', 'ghost'] },
-      { knownAgentTypes: ['worker'] },
-    );
-    assert.ok(res.warnings.some((w) => w.includes('Unknown allowed agent type') && w.includes('ghost')));
-  });
-
-  it('does not warn about lists when no allowlist is supplied', () => {
-    const res = validateAgentDefinition({ ...base, skills: ['x'], allowedAgentTypes: ['y'] });
-    assert.equal(res.warnings.length, 0);
-  });
-});

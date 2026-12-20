@@ -46,7 +46,7 @@ export function normalizeToolChoice(value: unknown): ProviderConfig['toolChoice'
  *     explicit/env `apiKey` is present, fall back to the access key id from the
  *     AWS shared-credentials file ({@link readAwsIniCredentials}), so an ini-only
  *     setup authenticates and a mid-session credential rotation is picked up once
- *     the cache is invalidated ({@link clearAwsIniCache}). Mirrors the reference's
+ *     the cache is invalidated ({@link resetAwsIniCache}). Mirrors the reference's
  *     `fromIni` credential source.
  *
  * An explicit `config.baseUrl` (trailing slashes trimmed) always wins over the

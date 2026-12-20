@@ -18,9 +18,23 @@ import { BATCH_TIER_DISCOUNT, CACHED_PRICE_RATIO, CACHE_WRITE_1H_PRICE_RATIO, CA
 import type { CacheBreakCause, CacheDiagRequest, CacheMissCause, ExtendedUsageStats, GatewayModel, ModelCostUsage, ModelSpeed, PricingEntry, ToolSchemaDelta, UsageServiceTier } from './cost-tracker-cache-diag-request';
 import { createUnifiedPatch } from './cost-tracker-create-unified-patch';
 import type { CostState } from './cost-tracker-create-unified-patch';
+
+/** Reset the live pricing cache (for testing). */
+export function _resetPricingCache(): void {
+  livePricing = null;
+  fetchPromise = null;
+}
+
+
+/** Fetch and await live pricing (for testing / eager init). */
+export async function _fetchPricing(): Promise<void> {
+  fetchPromise = fetchLivePricing();
+  await fetchPromise;
+}
+
 export { CACHE_MISS_CAUSES, MIN_CACHE_MISS_TOKENS, MODEL_SPEEDS, PARTIAL_CACHE_BREAK_RATIO, USAGE_SERVICE_TIERS, WEB_SEARCH_COST_PER_REQUEST, buildDiffableContent, categorizeTool, diffStringLists, diffToolHashes, fingerprint, formatModelPricing, formatPrice, isExcludedModel } from './cost-tracker-cache-diag-request';
 export type { CacheBreakCause, CacheDiagRequest, CacheMissCause, DiffableTool, ExtendedUsageStats, ModelCostUsage, ModelSpeed, ToolSchemaDelta, UsageServiceTier } from './cost-tracker-cache-diag-request';
-export { MAX_REASONABLE_COST_USD, MAX_REASONABLE_TOKENS, createUnifiedPatch, deserializeCostState, deserializeCostStateForSession, serializeCostState, validateCostEntry } from './cost-tracker-create-unified-patch';
+export { createUnifiedPatch, deserializeCostState, deserializeCostStateForSession, serializeCostState } from './cost-tracker-create-unified-patch';
 export type { CostState } from './cost-tracker-create-unified-patch';
 
 let livePricing: Record<string, PricingEntry> | null = null;
@@ -710,14 +724,3 @@ export class CacheMissDiagnostics {
   }
 }
 
-/** Reset the live pricing cache (for testing). */
-export function _resetPricingCache(): void {
-  livePricing = null;
-  fetchPromise = null;
-}
-
-/** Fetch and await live pricing (for testing / eager init). */
-export async function _fetchPricing(): Promise<void> {
-  fetchPromise = fetchLivePricing();
-  await fetchPromise;
-}

@@ -155,30 +155,6 @@ function parseCentralDirectory(buf: Buffer): CentralEntry[] | null {
   return entries;
 }
 
-/**
- * Parse Unix file modes from a zip's central directory.
- *
- * A plain unzip surfaces only `name → bytes` and drops the external file
- * attributes, so executable bits are lost (everything becomes 0644). This
- * reconstructs `name → st_mode` for entries written on a Unix host
- * (`versionMadeBy` high byte === 3) that carry a non-zero mode; entries from
- * other hosts, or with no mode bits, are omitted (callers treat a missing key
- * as "use the default mode").
- *
- * Returns `{}` for a malformed archive (no EOCD) or a ZIP64 archive
- * (>4GB / >65535 entries), both of which are out of scope here.
- */
-export function parseZipModes(data: Uint8Array): Record<string, number> {
-  const buf = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-  const entries = parseCentralDirectory(buf);
-  if (!entries) return {};
-  const modes: Record<string, number> = {};
-  for (const e of entries) {
-    if (e.mode) modes[e.name] = e.mode;
-  }
-  return modes;
-}
-
 /** One extracted entry: its decompressed bytes and (optionally) its Unix mode. */
 export interface ExtractedEntry {
   data: Uint8Array;

@@ -3,14 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  taskTool,
-  resetAgentRegistry,
-  resolvePromptGatePermissionMode,
-  recordAgentMeta,
-  getAgentMeta,
-  EXPLORE_SUBAGENT_SYSTEM_PROMPT,
-} from '../src/tools/task';
+import { taskTool, resetAgentRegistry, resolvePromptGatePermissionMode, recordAgentMeta, EXPLORE_SUBAGENT_SYSTEM_PROMPT } from '../src/tools/task';
 import type { ToolContext, EngineEvent, EngineConfig } from '../src/types';
 
 interface RunCapture {
@@ -170,19 +163,6 @@ describe('task tool — worktree_path (existing worktree) spawn option', () => {
 // Gap: resume restores the original agent's identity/defaults from metadata
 // (resumeAgent.ts:L99-114)
 // ---------------------------------------------------------------------------
-describe('recordAgentMeta / getAgentMeta — resume identity store', () => {
-  beforeEach(() => resetAgentRegistry());
-  it('stores only the non-empty identity fields', () => {
-    recordAgentMeta('agent-1', { agentType: 'reviewer', model: '', permissionMode: 'auto-allow', description: undefined });
-    assert.deepEqual(getAgentMeta('agent-1'), { agentType: 'reviewer', permissionMode: 'auto-allow' });
-  });
-  it('resetAgentRegistry clears the metadata store', () => {
-    recordAgentMeta('agent-2', { agentType: 'x' });
-    resetAgentRegistry();
-    assert.equal(getAgentMeta('agent-2'), undefined);
-  });
-});
-
 describe('task tool — resume restores the original agent identity/defaults', () => {
   beforeEach(() => resetAgentRegistry());
 

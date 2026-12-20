@@ -3,15 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  teamCreateTool,
-  getCurrentTeam,
-  resetTeam,
-  registerTeamMember,
-  setMemberMode,
-  cycleMemberMode,
-  getNextPermissionMode,
-} from '../src/tools/team';
+import { teamCreateTool, getCurrentTeam, resetTeam, registerTeamMember, getNextPermissionMode } from '../src/tools/team';
 import { PERMISSION_MODES } from '../src/permissions';
 import type { ToolContext } from '../src/types';
 
@@ -57,42 +49,4 @@ describe('per-teammate permission mode (gap: setMemberMode + getNextPermissionMo
     assert.equal(getNextPermissionMode(undefined), PERMISSION_MODES[0]);
   });
 
-  it('setMemberMode sets and persists a single teammate mode', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, ctx());
-    registerTeamMember({ name: 'worker', agentId: 'a-1' });
-    const applied = setMemberMode('worker', 'auto-allow');
-    assert.equal(applied, 'auto-allow');
-    const team = getCurrentTeam()!;
-    assert.equal(team.members.find(m => m.name === 'worker')!.permissionMode, 'auto-allow');
-    // Persisted to disk (persistTeam flushes fire-and-forget under a file lock);
-    // poll the team file until the mode lands rather than racing a fixed window.
-    const teamFile = path.join(tmp, '.ami', 'teams', 'sq', 'team.json');
-    const raw = await readTeamWhen(teamFile, (r) => r.members.find((m) => m.name === 'worker')?.permissionMode === 'auto-allow');
-    assert.equal(raw.members.find((m) => m.name === 'worker')!.permissionMode, 'auto-allow');
-  });
-
-  it('setMemberMode rejects an invalid mode and an unknown member', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, ctx());
-    registerTeamMember({ name: 'worker', agentId: 'a-1' });
-    assert.equal(setMemberMode('worker', 'nonsense'), null);
-    assert.equal(setMemberMode('ghost', 'ask'), null);
-  });
-
-  it('setMemberMode / cycleMemberMode are no-ops without an active team', () => {
-    assert.equal(setMemberMode('x', 'ask'), null);
-    assert.equal(cycleMemberMode('x'), null);
-  });
-
-  it('cycleMemberMode advances one teammate to the next mode', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, ctx());
-    registerTeamMember({ name: 'worker', agentId: 'a-1', permissionMode: 'ask' });
-    const next = cycleMemberMode('worker');
-    assert.equal(next, getNextPermissionMode('ask'));
-    assert.equal(getCurrentTeam()!.members.find(m => m.name === 'worker')!.permissionMode, next!);
-  });
-
-  it('cycleMemberMode returns null for an unknown member', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, ctx());
-    assert.equal(cycleMemberMode('ghost'), null);
-  });
-});
+          });

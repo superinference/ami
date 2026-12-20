@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import { FileCache, getFileCache, releaseFileCache, mergeFileStateCaches, MAX_CACHE_BYTES, DEFAULT_MAX_ENTRIES, MAX_CONTENT_HASH_SIZE } from '../src/file-cache';
+import { FileCache, getFileCache, releaseFileCache, MAX_CACHE_BYTES, DEFAULT_MAX_ENTRIES, MAX_CONTENT_HASH_SIZE } from '../src/file-cache';
 import type { FileCacheDump } from '../src/file-cache';
 
 // ---------------------------------------------------------------------------
@@ -1144,61 +1144,3 @@ describe('FileCache – dump/load/fromDump', () => {
 // ---------------------------------------------------------------------------
 // mergeFileStateCaches  (timestamp-wins reconciliation)
 // ---------------------------------------------------------------------------
-describe('mergeFileStateCaches', () => {
-  it('a newer entry in second overrides first; older is ignored', () => {
-    const first = new FileCache();
-    first.set('/f.ts', 'old-content', 100);
-    const second = new FileCache();
-    second.set('/f.ts', 'new-content', 200); // strictly newer mtime
-    const merged = mergeFileStateCaches(first, second);
-    assert.deepEqual(merged.listPaths(), ['/f.ts']);
-    // Pull the merged state via dump (get() would re-read disk and fail).
-    const state = merged.dump().entries.find(([k]) => k === '/f.ts')![1];
-    assert.equal(state.content, 'new-content');
-    assert.equal(state.mtime, 200);
-  });
-
-  it('an equal-or-older entry in second does NOT override first', () => {
-    const first = new FileCache();
-    first.set('/f.ts', 'keep-this', 500);
-    const secondOlder = new FileCache();
-    secondOlder.set('/f.ts', 'older', 300);
-    const secondEqual = new FileCache();
-    secondEqual.set('/f.ts', 'equal', 500);
-    for (const s of [secondOlder, secondEqual]) {
-      const merged = mergeFileStateCaches(first, s);
-      const state = merged.dump().entries.find(([k]) => k === '/f.ts')![1];
-      assert.equal(state.content, 'keep-this', 'fresher/equal first entry must be kept');
-      assert.equal(state.mtime, 500);
-    }
-  });
-
-  it('a path only in second is added to the merge', () => {
-    const first = new FileCache();
-    first.set('/a.ts', 'a', 1);
-    const second = new FileCache();
-    second.set('/b.ts', 'b', 2);
-    const merged = mergeFileStateCaches(first, second);
-    assert.deepEqual(merged.listPaths().sort(), ['/a.ts', '/b.ts']);
-  });
-
-  it('merge leaves BOTH inputs untouched (returns a new cache)', () => {
-    const first = new FileCache();
-    first.set('/a.ts', 'a', 1);
-    const second = new FileCache();
-    second.set('/a.ts', 'a2', 9);
-    const merged = mergeFileStateCaches(first, second);
-    assert.equal(first.dump().entries[0][1].content, 'a');
-    assert.equal(second.dump().entries[0][1].content, 'a2');
-    assert.equal(merged.dump().entries[0][1].content, 'a2');
-  });
-
-  it('merge preserves partial-view flag from the fresher entry', () => {
-    const first = new FileCache();
-    first.set('/f.ts', 'full', 100);
-    const second = new FileCache();
-    second.markPartialView('/f.ts', 200);
-    const merged = mergeFileStateCaches(first, second);
-    assert.equal(merged.isPartialView('/f.ts'), true);
-  });
-});

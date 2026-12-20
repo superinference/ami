@@ -138,7 +138,3 @@ export function isGeneratedFile(filePath: string): boolean {
   return false;
 }
 
-/** Return `files` with every generated/vendored path removed. */
-export function filterGeneratedFiles(files: string[]): string[] {
-  return files.filter(file => !isGeneratedFile(file));
-}

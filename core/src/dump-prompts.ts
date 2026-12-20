@@ -131,12 +131,8 @@ export function getOrCreateDumpState(key: string): DumpState {
   return state;
 }
 
-/** Drop one session's dump bookkeeping (next request re-emits `init`). */
-export function clearDumpState(key: string): void {
-  dumpStates.delete(key);
-}
 
 /** Drop ALL sessions' dump bookkeeping. */
-export function clearAllDumpState(): void {
+export function resetAllDumpState(): void {
   dumpStates.clear();
 }

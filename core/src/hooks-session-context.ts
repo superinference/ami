@@ -128,11 +128,6 @@ export const SAMPLING_ORIGINS = ['main', 'subagent'] as const;
 
 export type SamplingOrigin = (typeof SAMPLING_ORIGINS)[number];
 
-/** Narrow an arbitrary value to a {@link SamplingOrigin}. */
-export function isSamplingOrigin(v: unknown): v is SamplingOrigin {
-  return typeof v === 'string' && (SAMPLING_ORIGINS as readonly string[]).includes(v);
-}
-
 /**
  * Whether the conversation is mid tool-chain — the reference's
  * `hasToolCallsInLastAssistantTurn` (MagicDocs idle-gating). Returns true when the

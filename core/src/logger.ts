@@ -9,11 +9,11 @@ import { createBufferedWriter, type BufferedWriter } from './buffered-writer';
 import './version';
 import { DEFAULT_TAIL_LINES, DIR_MODE, FILE_MODE, LEVEL_ORDER, MAX_IN_MEMORY_ERRORS, MAX_PENDING_WRITES, categoriesForLine, dateToFilename, debugBody, debugTruncate, escapeLogField, getErrorsDir, getMinLogLevel, hasPerSessionFile, httpErrorContext, isDebugToStderr, logFileName, runtimeHooks, shouldShowDebugCategories, standardLogFields } from './logger-http-error-context';
 import type { DebugFilter, LogLevel } from './logger-http-error-context';
-import { apiRequestRing, captureApiRequest, getPositiveIntEnv, getSlowOpThresholdMs, isENOENT, shouldSurfaceToTelemetry } from './logger-capture-api-request';
+import { apiRequestRing, captureApiRequest, getPositiveIntEnv, isENOENT, shouldSurfaceToTelemetry } from './logger-capture-api-request';
 import type { LogTailResult } from './logger-capture-api-request';
 export { LOG_LEVELS, dateToFilename, debugBody, debugTruncate, extractDebugCategories, extractServerMessage, httpErrorContext, runtimeHooks, shouldShowDebugCategories } from './logger-http-error-context';
 export type { DebugFilter, LogLevel } from './logger-http-error-context';
-export { MAX_CACHED_API_REQUESTS, captureApiRequest, clearApiRequestCache, getLastApiRequest, getLastApiRequests, shouldSurfaceToTelemetry, summarizeValue } from './logger-capture-api-request';
+export { MAX_CACHED_API_REQUESTS, captureApiRequest, getLastApiRequests, shouldSurfaceToTelemetry } from './logger-capture-api-request';
 export type { CapturedApiRequest, LogTailResult } from './logger-capture-api-request';
 
 const DEFAULT_LOG_DIR = path.join(os.tmpdir(), 'superinference', 'core');
@@ -592,44 +592,7 @@ export function recordDiagnostic(level: LogLevel, event: string, data?: Record<s
   }
 }
 
-/**
- * Wrap an async operation with start/complete/fail diagnostic timing events
- * (`<event>_started`, `<event>_completed`, `<event>_failed`) carrying
- * `duration_ms`, plus automatic slow-operation detection: if the op exceeds
- * `AMI_SLOW_OPERATION_THRESHOLD_MS` a `[SLOW OPERATION DETECTED]` warn record is
- * emitted. `getData` optionally extracts extra fields from the result for the
- * completion event. Mirrors the reference's `withDiagnosticsTiming` +
- * slow-operation logging. The original error is always rethrown unchanged.
- */
-export async function withDiagnosticsTiming<T>(
-  event: string,
-  fn: () => Promise<T>,
-  getData?: (result: T) => Record<string, unknown>,
-): Promise<T> {
-  const start = Date.now();
-  recordDiagnostic('debug', `${event}_started`);
-  try {
-    const result = await fn();
-    const duration = Date.now() - start;
-    const extra = getData ? getData(result) : {};
-    recordDiagnostic('debug', `${event}_completed`, { duration_ms: duration, ...extra });
-    maybeWarnSlowOp(event, duration);
-    return result;
-  } catch (err) {
-    const duration = Date.now() - start;
-    recordDiagnostic('error', `${event}_failed`, { duration_ms: duration });
-    maybeWarnSlowOp(event, duration);
-    throw err;
-  }
-}
-
-/** Emit a `[SLOW OPERATION DETECTED]` warn record when `duration` exceeds the threshold. */
-function maybeWarnSlowOp(description: string, duration: number): void {
-  if (duration > getSlowOpThresholdMs()) {
-    recordDiagnostic('warn', `[SLOW OPERATION DETECTED] ${description} (${duration}ms)`);
-  }
-}
-
 export function getLogPath(): string {
   return initialized ? logFile : resolveLogTarget().file;
 }
+export { resetApiRequestCache } from './logger-capture-api-request';

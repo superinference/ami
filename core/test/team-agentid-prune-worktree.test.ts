@@ -3,19 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  teamCreateTool,
-  teamDeleteTool,
-  getCurrentTeam,
-  resetTeam,
-  registerTeamMember,
-  setTeamMemberActive,
-  setMemberMode,
-  pruneIdleMembers,
-  formatAgentId,
-  parseAgentId,
-  _teamHooks,
-} from '../src/tools/team';
+import { teamCreateTool, teamDeleteTool, getCurrentTeam, resetTeam, registerTeamMember, setTeamMemberActive, formatAgentId, parseAgentId, _teamHooks } from '../src/tools/team';
 import { TEAM_LEAD_NAME } from '../src/tools/send-message';
 import type { ToolContext } from '../src/types';
 
@@ -77,66 +65,7 @@ describe('deterministic agentName@teamName agent IDs', () => {
     assert.equal(team.members[0].agentId, 'main@squad');
   });
 
-  it('a member is addressable by its deterministic name@team id (lookup-free)', async () => {
-    await teamCreateTool.execute({ team_name: 'squad' }, ctx());
-    // Registered with an arbitrary spawn/task id, NOT the deterministic id.
-    registerTeamMember({ name: 'bob', agentId: 'task-xyz-123' });
-    // Addressing by the deterministic id still resolves the member.
-    const applied = setMemberMode(formatAgentId('bob', 'squad'), 'plan');
-    assert.equal(applied, 'plan');
-    assert.equal(getCurrentTeam()!.members.find(m => m.name === 'bob')!.permissionMode, 'plan');
-  });
-
-  it('a deterministic id for a DIFFERENT team does not match a member', async () => {
-    await teamCreateTool.execute({ team_name: 'squad' }, ctx());
-    registerTeamMember({ name: 'bob', agentId: 'task-xyz-123' });
-    assert.equal(setMemberMode(formatAgentId('bob', 'other-team'), 'plan'), null);
-  });
-});
-
-describe('pruneIdleMembers', () => {
-  beforeEach(() => {
-    resetTeam();
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'team-prune-'));
-  });
-  afterEach(() => {
-    resetTeam();
-    try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
-  });
-
-  it('returns [] when there is no active team', () => {
-    assert.deepEqual(pruneIdleMembers(), []);
-  });
-
-  it('removes only idle non-lead members, keeps lead + active, persists', async () => {
-    await teamCreateTool.execute({ team_name: 'squad' }, ctx());
-    registerTeamMember({ name: 'active-one', agentId: 'a1' });
-    registerTeamMember({ name: 'idle-one', agentId: 'i1' });
-    registerTeamMember({ name: 'idle-two', agentId: 'i2' });
-    setTeamMemberActive('idle-one', false);
-    setTeamMemberActive('idle-two', false);
-
-    const removed = pruneIdleMembers();
-    assert.deepEqual(removed.map(m => m.name).sort(), ['idle-one', 'idle-two']);
-
-    const team = getCurrentTeam()!;
-    assert.deepEqual(team.members.map(m => m.name).sort(), ['active-one', TEAM_LEAD_NAME].sort());
-
-    // Persisted to disk (async lock — poll until flushed).
-    const persisted = await readPersistedMembers(
-      path.join(tmp, '.ami', 'teams', 'squad', 'team.json'),
-      ['active-one', TEAM_LEAD_NAME],
-    );
-    assert.deepEqual(persisted, ['active-one', TEAM_LEAD_NAME].sort());
-  });
-
-  it('never prunes the lead and is a no-op (returns []) when nothing is idle', async () => {
-    await teamCreateTool.execute({ team_name: 'squad' }, ctx());
-    registerTeamMember({ name: 'active-one', agentId: 'a1' });
-    assert.deepEqual(pruneIdleMembers(), []);
-    assert.equal(getCurrentTeam()!.members.length, 2);
-  });
-});
+    });
 
 describe('team_delete removes git worktrees', () => {
   let origExec: typeof _teamHooks.exec;

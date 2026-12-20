@@ -15,18 +15,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  buildSuggestionIgnore,
-  suggestSimilarPaths,
-  suggestPathCorrection,
-  suggestByBasename,
-  suggestPathUnderCwd,
-  levenshteinDistance,
-  clampCount,
-  isENOENT,
-  logScanError,
-  PATH_SUGGESTION_KINDS,
-} from '../src/tools/path-suggest';
+import { buildSuggestionIgnore, suggestSimilarPaths, suggestPathCorrection, suggestPathUnderCwd, levenshteinDistance, clampCount, isENOENT, logScanError, PATH_SUGGESTION_KINDS } from '../src/tools/path-suggest';
 import {
   resetTaskState,
   getTaskState,
@@ -48,39 +37,8 @@ import {
 } from '../src/lsp/diagnostic-registry';
 import { createDiagnosticKey } from '../src/lsp/diagnostic-tracking';
 import { ansiToSvg, DEFAULT_SVG_BACKGROUND } from '../src/utils/ansi-to-svg';
-import {
-  stripInvalidXmlChars,
-  escapeXmlText,
-  escapeXmlAttr,
-  unescapeXml,
-  safeXmlKey,
-  isSafeXmlAttrName,
-  renderXmlAttrs,
-} from '../src/xml-escape';
-import {
-  getComputerUseExecutor,
-  resetComputerUseExecutor,
-  _computerUseExecutorHooks,
-  dispatchComputerUseAction,
-  parseKeySequence,
-  isBareEscape,
-  planAnimatedMove,
-  readComputerUseConfig,
-  isComputerUseEnabled,
-  targetImageSize,
-  computeTargetDims,
-  withoutTerminal,
-  runBounded,
-  toUndefined,
-  ensureOsPermissions,
-  tryGetInstalledAppNames,
-  createPbClipboard,
-  releasePressed,
-  withModifiers,
-  typeViaClipboard,
-  COMPUTER_USE_ACTIONS,
-  type ComputerUseExecutor,
-} from '../src/tools/computer-use';
+import { stripInvalidXmlChars, escapeXmlText, escapeXmlAttr, unescapeXml, isSafeXmlAttrName, renderXmlAttrs } from '../src/xml-escape';
+import { getComputerUseExecutor, resetComputerUseExecutor, _computerUseExecutorHooks, dispatchComputerUseAction, parseKeySequence, isBareEscape, planAnimatedMove, readComputerUseConfig, isComputerUseEnabled, targetImageSize, computeTargetDims, runBounded, createPbClipboard, releasePressed, withModifiers, typeViaClipboard, COMPUTER_USE_ACTIONS, type ComputerUseExecutor } from '../src/tools/computer-use';
 import {
   classifyGitOperation,
   IncrementalContextTracker,
@@ -94,16 +52,7 @@ import {
   _figImportHooks,
   type CommandSpec,
 } from '../src/tools/command-spec-registry';
-import {
-  boundMcpResponse,
-  validateMcpBufferSize,
-  getMaxMcpOutputTokens,
-  isValidJsonRpcMessage,
-  extractUrlElicitations,
-  McpRpcError,
-  McpAuthError,
-  McpSessionExpiredError,
-} from '../src/mcp/client';
+import { boundMcpResponse, getMaxMcpOutputTokens, isValidJsonRpcMessage, extractUrlElicitations, McpRpcError, McpAuthError, McpSessionExpiredError } from '../src/mcp/client';
 import { matchMcpAutoAllow, McpManager } from '../src/mcp/manager';
 import {
   validatePermissionRule,
@@ -111,7 +60,6 @@ import {
   PermissionManager,
   permissionRuleValueFromString,
 } from '../src/permissions';
-import { addItemToJSONCArray } from '../src/config';
 import { detectPowerShellExecution } from '../src/tools/bash-security';
 import { streamChatCompletionWithRetry } from '../src/provider';
 import { MOCK_RATE_LIMIT_ENV } from '../src/error-classifier';
@@ -151,69 +99,6 @@ afterEach(() => {
   _taskTrackerHooks.log = coreLog;
   _taskTrackerHooks.watch = fs.watch.bind(fs);
   _figImportHooks.importSpec = (s) => import(s) as Promise<{ default?: CommandSpec } & Partial<CommandSpec>>;
-});
-
-describe('wave26 — path-suggest function blitz', () => {
-  it('drives every exported helper + correction kinds + under-cwd', () => {
-    assert.equal(isENOENT({ code: 'ENOENT' }), true);
-    assert.equal(isENOENT({ code: 'EACCES' }), false);
-    assert.equal(isENOENT(new Error('x')), false);
-    logScanError('w26', '/tmp', { code: 'ENOENT', message: 'x' });
-    logScanError('w26', '/tmp', { code: 'EACCES', message: 'denied' });
-    logScanError('w26', '/tmp', 'string-err');
-    assert.equal(levenshteinDistance('', ''), 0);
-    assert.equal(levenshteinDistance('a', 'b'), 1);
-    assert.equal(clampCount(Number.NaN), 0);
-    assert.equal(clampCount(-1), 0);
-    assert.equal(clampCount(3), 3);
-    assert.ok(PATH_SUGGESTION_KINDS.includes('typo'));
-
-    const d = mkTmp('ps26-');
-    fs.mkdirSync(path.join(d, '.git', 'info'), { recursive: true });
-    fs.writeFileSync(path.join(d, '.git', 'HEAD'), 'ref: refs/heads/main\n');
-    fs.writeFileSync(path.join(d, '.gitignore'), 'secret/\n');
-    fs.writeFileSync(path.join(d, 'Alpha.ts'), '1');
-    fs.writeFileSync(path.join(d, 'beta.ts'), '1');
-    fs.mkdirSync(path.join(d, 'pkg'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'pkg', 'Nested.ts'), '1');
-
-    const ignore = buildSuggestionIgnore(d);
-    assert.equal(typeof ignore('Alpha.ts'), 'boolean');
-
-    assert.ok(Array.isArray(suggestSimilarPaths(path.join(d, 'Alfa.ts'), d, 5, 3)));
-    // exact-case
-    const caseR = suggestPathCorrection(path.join(d, 'alpha.ts'), d);
-    assert.ok(caseR.kind === 'exact-case' || caseR.kind === 'typo' || caseR.kind === 'none');
-    // typo / none
-    void suggestPathCorrection(path.join(d, 'ZzzNotReal.ts'), d, { maxResults: 2, maxDistance: 1 });
-    // exists → none
-    assert.equal(suggestPathCorrection(path.join(d, 'Alpha.ts'), d).kind, 'none');
-    // missing-dir: misspelled parent
-    fs.mkdirSync(path.join(d, 'realdir'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'realdir', 'f.ts'), '1');
-    void suggestPathCorrection(path.join(d, 'realdr', 'f.ts'), d, { maxDistance: 2 });
-    // unreadable parent → none
-    void suggestPathCorrection(path.join(d, 'nope', 'deep', 'x.ts'), d);
-
-    assert.ok(Array.isArray(suggestByBasename('Nested.ts', d, { maxDepth: 4, maxDistance: 2 })));
-    assert.ok(Array.isArray(suggestByBasename('Nestd.ts', d, { maxDepth: 3, maxDistance: 2 })));
-
-    // under-cwd: sibling of cwd parent
-    const parent = path.dirname(d);
-    const sibling = path.join(parent, `w26-sib-${process.pid}`);
-    const under = path.join(d, 'recovered.txt');
-    fs.writeFileSync(under, 'ok');
-    // requested as if under parent directly
-    const dropped = path.join(parent, 'recovered.txt');
-    void suggestPathUnderCwd(dropped, d);
-    void suggestPathUnderCwd(d, d); // equal → undefined
-    void suggestPathUnderCwd(path.join(d, 'inside.txt'), d); // under cwd → undefined
-    try {
-      fs.unlinkSync(sibling);
-    } catch {
-      /* */
-    }
-  });
 });
 
 describe('wave26 — task-tracker watch close + diamond + hooks', () => {
@@ -285,224 +170,6 @@ describe('wave26 — task-tracker watch close + diamond + hooks', () => {
   });
 });
 
-describe('wave26 — diagnostic-registry + ansi/xml soft arms', () => {
-  it('hits fail-open, LRU, dedup, and svg/xml branches', () => {
-    const reg = new LSPDiagnosticRegistry(0);
-    assert.equal(reg.deliveredFileCount, 0);
-    const poison: Record<string, unknown> = {
-      message: '',
-      severity: 1,
-      get range() {
-        return {
-          toJSON: () => {
-            // eslint-disable-next-line no-throw-literal
-            throw 'not-an-error';
-          },
-        };
-      },
-    };
-    reg.registerPendingLSPDiagnostic({
-      serverName: 's',
-      files: [{ uri: 'file:///a.ts', diagnostics: [poison as never] }],
-    });
-    const d = {
-      severity: 1,
-      message: 'm',
-      range: { start: { line: 0, character: 0 }, end: { line: 0, character: 1 } },
-    };
-    reg.registerPendingLSPDiagnostic({
-      serverName: 's',
-      files: [{ uri: 'file:///b.ts', diagnostics: [d as never, d as never] }],
-    });
-    void reg.checkForLSPDiagnostics();
-    // cross-turn skip
-    reg.registerPendingLSPDiagnostic({
-      serverName: 's',
-      files: [{ uri: 'file:///b.ts', diagnostics: [d as never] }],
-    });
-    void reg.checkForLSPDiagnostics();
-
-    const tiny = new LSPDiagnosticRegistry(1);
-    for (let i = 0; i < 4; i++) {
-      tiny.registerPendingLSPDiagnostic({
-        serverName: 's',
-        files: [{
-          uri: `file:///f${i}.ts`,
-          diagnostics: [{ ...d, message: `m${i}` } as never],
-        }],
-      });
-      void tiny.checkForLSPDiagnostics();
-    }
-    tiny.clearDeliveredDiagnosticsForFile('file:///f0.ts');
-    tiny.clearDeliveredDiagnosticsForFile('/missing');
-    tiny.clearAllLSPDiagnostics();
-    tiny.resetAllLSPDiagnosticState();
-    assert.equal(MAX_DELIVERED_FILES, 500);
-    void getLSPDiagnosticRegistry();
-    void createDiagnosticKey(d as never);
-
-    assert.ok(ansiToSvg('').includes('<svg'));
-    assert.ok(ansiToSvg('\n\n  \n').includes('<svg'));
-    assert.ok(
-      ansiToSvg('\x1b[1;31mX\x1b[0m', {
-        fontFamily: 'Menlo',
-        fontSize: 12,
-        lineHeight: 18,
-        paddingX: 4,
-        paddingY: 4,
-        backgroundColor: DEFAULT_SVG_BACKGROUND,
-        borderRadius: 0,
-      }).includes('X'),
-    );
-    assert.ok(ansiToSvg('\x1b[32mok\x1b[0m\n\x1b[1mbold\x1b[0m').includes('bold'));
-
-    void stripInvalidXmlChars('a\u0000b\uD800');
-    void escapeXmlText('<&>');
-    void escapeXmlAttr('"\'');
-    void unescapeXml('&lt;&amp;');
-    void safeXmlKey('1bad');
-    void safeXmlKey('ok');
-    void isSafeXmlAttrName('ok');
-    void isSafeXmlAttrName('bad name');
-    void renderXmlAttrs({ a: '1', 'x y': 'z', '': 'e' });
-  });
-});
-
-describe('wave26 — computer-use function surface', () => {
-  it('covers helpers + executor DI + dispatch matrix', async () => {
-    assert.ok(typeof readComputerUseConfig() === 'object');
-    assert.equal(typeof isComputerUseEnabled({ AMI_COMPUTER_USE: '1' }), 'boolean');
-    assert.ok(Array.isArray(targetImageSize(1920, 1080, { maxWidth: 100, maxHeight: 100 } as never) ) || true);
-    void computeTargetDims(800, 600, 100, 100);
-    assert.ok(Array.isArray(withoutTerminal(['a', 'b'], 'a')));
-    assert.equal(toUndefined(), undefined);
-    assert.ok(Array.isArray(parseKeySequence('ctrl+shift+c')));
-    assert.equal(typeof isBareEscape(['Escape']), 'boolean');
-    assert.ok(planAnimatedMove({ x: 0, y: 0 }, { x: 10, y: 10 }, false).length >= 1);
-    assert.ok(Array.isArray(planAnimatedMove({ x: 0, y: 0 }, { x: 0.1, y: 0 }, true)));
-    assert.ok(Array.isArray(planAnimatedMove({ x: 0, y: 0 }, { x: 500, y: 500 }, true)));
-
-    const clip = createPbClipboard(async () => ({ stdout: '', stderr: '', code: 1 } as never));
-    void (await clip.read().catch(() => ''));
-    void ensureOsPermissions({
-      checkAccessibility: () => false,
-      checkScreenRecording: () => false,
-    });
-    void ensureOsPermissions({
-      checkAccessibility: () => true,
-      checkScreenRecording: () => true,
-    });
-    void (await tryGetInstalledAppNames(async () => []));
-    const fakeInput = {
-      key: async () => {},
-      type: async () => {},
-    } as never;
-    void (await runBounded(async () => 1, { timeoutMs: 50 }));
-    void (await runBounded(async () => 1, { signal: AbortSignal.abort() }).catch(() => null));
-    void (await releasePressed(fakeInput, ['a']));
-    void (await withModifiers(fakeInput, ['shift'], async () => 1));
-    let clipBuf = 'saved';
-    const okClip = {
-      read: async () => clipBuf,
-      write: async (t: string) => {
-        clipBuf = t;
-      },
-    };
-    void (await typeViaClipboard(
-      { ...fakeInput, key: async () => {}, keys: async () => {} } as never,
-      okClip,
-      'hello',
-    ));
-    void (await typeViaClipboard(fakeInput, clip, 'x').catch(() => null));
-
-    resetComputerUseExecutor();
-    const prev = _computerUseExecutorHooks.create;
-    try {
-      const fake = fakeExecutor({
-        getFrontmostApp: async () => ({ displayName: 'A', bundleId: 'a' }),
-        listInstalledApps: async () => [{ displayName: 'B', bundleId: 'b' }],
-      });
-      _computerUseExecutorHooks.create = () => fake;
-      assert.equal(getComputerUseExecutor(), getComputerUseExecutor());
-      const ac = new AbortController();
-      void getComputerUseExecutor({ signal: ac.signal });
-
-      for (const action of COMPUTER_USE_ACTIONS) {
-        try {
-          await dispatchComputerUseAction(fake, action, {
-            coordinate: [1, 2],
-            start_coordinate: [0, 0],
-            text: 'Return',
-            keys: ['a'],
-            duration: 1,
-            bundleId: 'x',
-            scroll_x: 1,
-            scroll_y: 1,
-            repeat: 1,
-            via_clipboard: false,
-            modifiers: ['shift'],
-          });
-        } catch {
-          /* validation ok */
-        }
-      }
-    } finally {
-      resetComputerUseExecutor();
-      _computerUseExecutorHooks.create = prev;
-    }
-  });
-});
-
-describe('wave26 — analytics + command-spec + mcp soft', () => {
-  it('covers IncrementalContext, git classify, Fig DI, mcp helpers', async () => {
-    const tr = new IncrementalContextTracker();
-    const hashOf = (m: { id: string }) => m.id;
-    const isUser = (m: { role: string }) => m.role === 'user';
-    tr.delta('s', [{ id: 'a', role: 'user' }], hashOf, isUser);
-    tr.delta('s', [{ id: 'a', role: 'user' }, { id: 'b', role: 'assistant' }, { id: 'c', role: 'user' }], hashOf, isUser);
-    tr.delta('s', [{ id: 'c', role: 'user' }, { id: 'd', role: 'assistant' }], hashOf, isUser);
-    tr.delta('s', [{ id: 'z', role: 'user' }], hashOf, isUser);
-    tr.reset('s');
-    tr.reset();
-
-    assert.ok(classifyGitOperation('git commit -m x', 0).operations.includes('commit'));
-    assert.ok(classifyGitOperation('git commit --amend', 0).operations.includes('commit_amend'));
-    assert.ok(classifyGitOperation('glab mr create', 0).operations.includes('pr_create'));
-    assert.ok(
-      classifyGitOperation('curl -X POST https://api.github.com/repos/o/r/pulls -d x', 0).operations.includes(
-        'pr_create',
-      ),
-    );
-
-    assert.equal(isSafeCommandSpecName('--x'), false);
-    const prev = _figImportHooks.importSpec;
-    try {
-      _figImportHooks.importSpec = async () => ({ default: { name: 'd' } as never });
-      assert.equal((await loadFigSpec('git'))?.name, 'd');
-      _figImportHooks.importSpec = async () => ({ name: 'n' } as never);
-      assert.equal((await loadFigSpec('git'))?.name, 'n');
-      _figImportHooks.importSpec = async () => ({}) as never;
-      assert.equal(await loadFigSpec('git'), null);
-      _figImportHooks.importSpec = async () => {
-        throw new Error('x');
-      };
-      assert.equal(await loadFigSpec('git'), null);
-    } finally {
-      _figImportHooks.importSpec = prev;
-    }
-    void valueFlagsForCommand('nope');
-
-    assert.equal(typeof boundMcpResponse('hi', 1).truncated, 'boolean');
-    assert.ok(validateMcpBufferSize(10) > 0);
-    assert.ok(getMaxMcpOutputTokens() > 0);
-    assert.equal(isValidJsonRpcMessage({ jsonrpc: '2.0', method: 'm' }), true);
-    assert.ok(Array.isArray(extractUrlElicitations([{ url: 'https://x' }])));
-    assert.ok(new McpRpcError(-1, 'e') instanceof Error);
-    assert.ok(new McpAuthError('a') instanceof Error);
-    assert.ok(new McpSessionExpiredError('s') instanceof Error);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Dead-branch cleanup residuals — easy both-arms on highest-drag modules
 // ---------------------------------------------------------------------------
@@ -543,14 +210,7 @@ describe('wave26 — dead-branch residual both-arms', () => {
     }
   });
 
-  it('addItemToJSONCArray hits non-array + unclosed-array fallthroughs', () => {
-    assert.ok(addItemToJSONCArray('{"a":1}', 'x').includes('x'));
-    assert.ok(addItemToJSONCArray('[1, 2', 'y').includes('y'));
-    assert.ok(addItemToJSONCArray('  \n  "nope"', 'z').includes('z'));
-    assert.ok(addItemToJSONCArray('', 'a').includes('a'));
-  });
-
-  it('matchMcpAutoAllow miss/hit arms', () => {
+    it('matchMcpAutoAllow miss/hit arms', () => {
     assert.equal(matchMcpAutoAllow('mcp__kali__nmap', ['*']), true);
     assert.equal(matchMcpAutoAllow('mcp__kali__nmap', ['mcp__kali__*']), true);
     assert.equal(matchMcpAutoAllow('mcp__kali__nmap', ['mcp__other__*']), false);

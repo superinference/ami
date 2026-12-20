@@ -6,12 +6,7 @@ import {
   deobfuscateEnvExpansion,
   collapseWhitespace,
 } from '../src/tools/command-normalize';
-import {
-  detectToolConflict,
-  isReservedToolName,
-  RESERVED_TOOL_PREFIXES,
-  ToolRegistryGuard,
-} from '../src/tools/tool-registry-guard';
+import { detectToolConflict, RESERVED_TOOL_PREFIXES, ToolRegistryGuard } from '../src/tools/tool-registry-guard';
 
 // POV: core tools/command-normalize.ts + tool-registry-guard.ts.
 // Observable behaviour only: every assertion drives the real exported function
@@ -178,51 +173,6 @@ describe('normalizeCommand — full normalization pipeline', () => {
   it('keeps a hash that opens the command after leading spaces stripped', () => {
     // leading whitespace precedes the hash, so the whole line is a comment.
     assert.equal(normalizeCommand('   # hidden'), '');
-  });
-});
-
-describe('isReservedToolName — reserved-prefix membership', () => {
-  it('matches an exact non-underscore reserved name', () => {
-    assert.equal(isReservedToolName('bash'), true);
-    assert.equal(isReservedToolName('grep'), true);
-    assert.equal(isReservedToolName('glob'), true);
-  });
-
-  it('matches an underscore-boundary extension of a reserved name', () => {
-    assert.equal(isReservedToolName('bash_v2'), true);
-    assert.equal(isReservedToolName('file_edit_strict'), true);
-  });
-
-  it('matches the underscore-suffixed prefixes exactly', () => {
-    assert.equal(isReservedToolName('task_'), true);
-    assert.equal(isReservedToolName('agent_'), true);
-    assert.equal(isReservedToolName('task_run'), true);
-    assert.equal(isReservedToolName('agent_spawn'), true);
-  });
-
-  it('does NOT match a name that merely shares a prefix without the boundary', () => {
-    // 'bashful' is not 'bash' and not 'bash_*'
-    assert.equal(isReservedToolName('bashful'), false);
-    assert.equal(isReservedToolName('file_editor'), false);
-    assert.equal(isReservedToolName('grepper'), false);
-  });
-
-  it('does NOT match the stem of an underscore-only prefix', () => {
-    // 'task' alone is neither 'task_' nor 'task_*'
-    assert.equal(isReservedToolName('task'), false);
-    assert.equal(isReservedToolName('agent'), false);
-  });
-
-  it('does NOT match an unrelated plugin tool name', () => {
-    assert.equal(isReservedToolName('my_plugin_tool'), false);
-    assert.equal(isReservedToolName('deploy'), false);
-    assert.equal(isReservedToolName(''), false);
-  });
-
-  it('every declared reserved prefix reports as reserved', () => {
-    for (const prefix of RESERVED_TOOL_PREFIXES) {
-      assert.equal(isReservedToolName(prefix), true, `prefix ${prefix}`);
-    }
   });
 });
 

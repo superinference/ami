@@ -2,14 +2,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import { generateTitle, sanitizeTitle } from '../src/title-generator';
-import {
-  SessionMemoryExtractor,
-  validateMemoryEntry,
-  sanitizeMemoryEntry,
-  MAX_MEMORY_ENTRIES,
-  MAX_MEMORY_ENTRY_CHARS,
-  type SessionFact,
-} from '../src/session-memory';
+import { SessionMemoryExtractor, validateMemoryEntry, sanitizeMemoryEntry, MAX_MEMORY_ENTRY_CHARS, type SessionFact } from '../src/session-memory';
 import { SubagentLimiter } from '../src/subagent-limiter';
 import type { ProviderConfig, StreamChunk, Message } from '../src/types';
 
@@ -430,16 +423,7 @@ describe('SessionMemoryExtractor.mergeFacts: dedup + confidence precedence + cap
     assert.equal(out[0].fact, 'clean me up');
   });
 
-  it('caps at MAX_MEMORY_ENTRIES, keeping highest confidence', () => {
-    const existing: SessionFact[] = Array.from({ length: MAX_MEMORY_ENTRIES }, (_, i) =>
-      SAMPLE_FACT({ fact: `old-${i}`, confidence: 0.75 }),
-    );
-    const out = ex.mergeFacts(existing, [SAMPLE_FACT({ fact: 'new-high', confidence: 0.99 })]);
-    assert.equal(out.length, MAX_MEMORY_ENTRIES);
-    assert.ok(out.some(f => f.fact === 'new-high'));
-    assert.equal(out[0].confidence, 0.99);
   });
-});
 
 // ===========================================================================
 // SubagentLimiter — concurrency / lifetime admission control

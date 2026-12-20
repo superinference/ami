@@ -13,18 +13,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  HookManager,
-  SAMPLING_ORIGINS,
-  isSamplingOrigin,
-  serializeHookEvent,
-  matcherAppliesToCtx,
-  HOOK_MATCHER_FIELD,
-  eventSupportsMatcher,
-  getHookEventMetadata,
-  type PreSamplingContext,
-  type HookContext,
-} from '../src/hooks';
+import { HookManager, SAMPLING_ORIGINS, serializeHookEvent, matcherAppliesToCtx, HOOK_MATCHER_FIELD, eventSupportsMatcher, getHookEventMetadata, type PreSamplingContext, type HookContext } from '../src/hooks';
 
 function writeTmpHooks(entries: any[]): string {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hooks-u007-so-'));
@@ -45,14 +34,7 @@ describe('sampling-origin — constant + guard', () => {
   it('SAMPLING_ORIGINS enumerates main + subagent', () => {
     assert.deepEqual([...SAMPLING_ORIGINS], ['main', 'subagent']);
   });
-  it('isSamplingOrigin narrows only the valid values', () => {
-    assert.equal(isSamplingOrigin('main'), true);
-    assert.equal(isSamplingOrigin('subagent'), true);
-    assert.equal(isSamplingOrigin('repl_main_thread'), false);
-    assert.equal(isSamplingOrigin(undefined), false);
-    assert.equal(isSamplingOrigin(7), false);
   });
-});
 
 describe('sampling-origin — matcher wiring', () => {
   it('pre/postSampling match on the samplingOrigin field', () => {

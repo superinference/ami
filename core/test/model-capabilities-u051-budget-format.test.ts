@@ -4,7 +4,6 @@ import * as assert from 'node:assert/strict';
 import { formatTokenCount } from '../src/token-format';
 import { replaceInstalledModelFacts } from '../src/model-facts';
 import {
-  getModelSwitchWarning,
   getModelCapabilities,
   resolveThinkingBudget,
   getModelMaxOutputTokens,
@@ -30,44 +29,6 @@ describe('U051: formatTokenCount (canonical compact token formatter)', () => {
     assert.equal(formatTokenCount(NaN), '0');
     assert.equal(formatTokenCount(Infinity), '0');
     assert.equal(formatTokenCount(-Infinity), '0');
-  });
-});
-
-describe('U051: getModelSwitchWarning uses human-readable compact counts', () => {
-  before(() => {
-    replaceInstalledModelFacts({
-      'claude-opus-4': { contextWindow: 200_000 },
-      'deepseek-chat': { contextWindow: 64_000 },
-    });
-  });
-
-  it('formats the critical warning figures compactly', () => {
-    // opus-4 window 200k → deepseek-chat window 64k; 100k tokens exceed target.
-    const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', 100_000);
-    assert.ok(warning);
-    assert.ok(warning.startsWith('Critical'));
-    assert.ok(warning.includes(`${formatTokenCount(100_000)} tokens`)); // "100.0k tokens"
-    assert.ok(warning.includes(formatTokenCount(64_000)));              // "64.0k"
-    // No raw integer leaks into the user-facing string.
-    assert.ok(!/\b100000\b/.test(warning));
-    assert.ok(!/\b64000\b/.test(warning));
-  });
-
-  it('formats the near-limit warning figures compactly', () => {
-    const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', 60_000);
-    assert.ok(warning);
-    assert.ok(warning.startsWith('Warning'));
-    assert.ok(warning.includes(formatTokenCount(60_000)));
-    assert.ok(!/\b60000\b/.test(warning));
-  });
-
-  it('formats the informational note figures compactly', () => {
-    const warning = getModelSwitchWarning('claude-opus-4', 'deepseek-chat', 10_000);
-    assert.ok(warning);
-    assert.ok(warning.startsWith('Note'));
-    assert.ok(warning.includes(formatTokenCount(64_000)));   // target window
-    assert.ok(warning.includes(formatTokenCount(200_000)));  // current window
-    assert.ok(!/\b200000\b/.test(warning));
   });
 });
 

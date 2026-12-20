@@ -16,11 +16,9 @@ import {
   formatCronSchedule,
   resolveCronRuntimeJitter,
 } from './cron-scheduler';
-export { MAX_AGE_DAYS, MAX_CRON_NAME_LEN, fenceFor, fieldCoversFullRange, formatClockTime, isProcessRunning, localTimeZoneLabel, matchField, parseCronLock, to12Hour, validateCronExpression, validateCronName, validateJitterConfig, wrapPromptSafely } from './cron-match-field';
+export { MAX_AGE_DAYS, MAX_CRON_NAME_LEN, fenceFor, fieldCoversFullRange, formatClockTime, isProcessRunning, localTimeZoneLabel, matchField, parseCronLock, to12Hour, validateCronExpression, validateCronName, validateJitterConfig } from './cron-match-field';
 export type { CronJitterConfig, CronJob, CronLockRecord } from './cron-match-field';
 export { DEFAULT_CRON_JITTER, cronRuntimeBehaviorNote } from './cron-scheduler';
-const MAX_AGE_MS = MAX_AGE_DAYS * 24 * 60 * 60 * 1000;
-
 /** True when a caught fs error is an expected "missing / inaccessible" condition
  *  (so the caller can treat it as an empty state silently) vs a genuine, unexpected
  *  read fault (I/O error, EISDIR, …) that deserves a logged diagnostic trail.

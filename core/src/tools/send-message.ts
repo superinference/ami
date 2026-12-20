@@ -3,31 +3,15 @@ import { isTerminalTaskStatus } from '../process-manager';
 import { isTeammatesEnabled } from './tool-gates';
 import '../logger';
 import { TEAM_LEAD_NAME, generateRequestId, traceMailbox } from './send-message-agent-message';
-import {
-  getShutdownMessageSummary,
-  isPermissionRelatedResponse,
-  isStructuredProtocolMessage,
-  parseStructuredMessage,
-  relayIncomingMessage,
-  summarizeStructuredMessage,
-  toAutoClassifierInput,
-} from './send-message-structured-protocol';
+import { getShutdownMessageSummary, isStructuredProtocolMessage, parseStructuredMessage, relayIncomingMessage, summarizeStructuredMessage } from './send-message-structured-protocol';
 import type { AgentMessage, IdleNotification, IncomingRelay, MessageSource, MessageStatus, StructuredMessage, TeamPermissionUpdate, TeammateTerminated } from './send-message-agent-message';
 import { MAX_MAILBOX, MAX_MESSAGE_CHARS, MAX_OUTBOUND_DM_HISTORY, coerceMessageContent, deriveSummary, fsMailboxEnabled, parseAddress, requestCorrelation, requestOriginTag, responseCorrelation, sendToUdsSocket, validationError } from './send-message-send-to-uds-socket';
 import type { DeliveryWarning, DirectMessageResult, MailboxWaiter, OutboundDm } from './send-message-send-to-uds-socket';
 export { MAX_INPUT_PREVIEW_CHARS, MESSAGE_SOURCES, MESSAGE_STATUS, TEAM_LEAD_NAME, compactInput, generateRequestId } from './send-message-agent-message';
 export type { AgentMessage, IdleNotification, IncomingRelay, MessageSource, MessageStatus, ModeSetRequest, PermissionRequest, PermissionResponse, PlanApprovalRequest, PlanApprovalResponse, SandboxPermissionRequest, SandboxPermissionResponse, ShutdownRequest, ShutdownResponse, StructuredMessage, TaskAssignment, TeamPermissionUpdate, TeammateTerminated } from './send-message-agent-message';
-export { DELIVERY_WARNINGS, MAX_MAILBOX, MAX_MESSAGE_CHARS, MAX_OUTBOUND_DM_HISTORY, MAX_SUMMARY_PREVIEW_CHARS, SEND_MESSAGE_VALIDATION_ERROR_CODE, coerceMessageContent, deriveSummary, describeDeliveryHold, parseAddress, parseRequestId, sendToUdsSocket, shouldSuppressSendMessageTranscript } from './send-message-send-to-uds-socket';
+export { DELIVERY_WARNINGS, MAX_MAILBOX, MAX_MESSAGE_CHARS, MAX_OUTBOUND_DM_HISTORY, MAX_SUMMARY_PREVIEW_CHARS, SEND_MESSAGE_VALIDATION_ERROR_CODE, coerceMessageContent, deriveSummary, parseAddress, parseRequestId, sendToUdsSocket, shouldSuppressSendMessageTranscript } from './send-message-send-to-uds-socket';
 export type { DeliveryWarning, DirectMessageResult, PeerAddress, SendMessageCorrelation } from './send-message-send-to-uds-socket';
-export {
-  getShutdownMessageSummary,
-  isPermissionRelatedResponse,
-  isStructuredProtocolMessage,
-  parseStructuredMessage,
-  relayIncomingMessage,
-  summarizeStructuredMessage,
-  toAutoClassifierInput,
-} from './send-message-structured-protocol';
+export { getShutdownMessageSummary, isStructuredProtocolMessage, parseStructuredMessage, relayIncomingMessage, summarizeStructuredMessage } from './send-message-structured-protocol';
 
 /** The accepted {@link MessageStatus} values, for input validation. */
 const MESSAGE_STATUSES = new Set<MessageStatus>(['normal', 'proactive']);
@@ -271,18 +255,6 @@ export function unregisterMailboxNotifier(agentName: string): void {
  */
 const mailboxSubscribers = new Map<string, Set<() => void>>();
 
-export function subscribeMailbox(agentName: string, listener: () => void): () => void {
-  const set = mailboxSubscribers.get(agentName) ?? new Set<() => void>();
-  set.add(listener);
-  mailboxSubscribers.set(agentName, set);
-  return () => {
-    const s = mailboxSubscribers.get(agentName);
-    if (!s) return;
-    s.delete(listener);
-    if (s.size === 0) mailboxSubscribers.delete(agentName);
-  };
-}
-
 /**
  * Fire BOTH the single eager-delivery notifier AND every reactive subscriber for
  * an agent, if any. Never throws — one listener failing must never break delivery
@@ -341,15 +313,6 @@ const awaitingPlanApproval = new Map<string, string>();
  */
 export function isAwaitingPlanApproval(agentName: string): boolean {
   return awaitingPlanApproval.has(agentName);
-}
-
-/**
- * The request id of the plan `agentName` is awaiting approval on, or undefined when
- * it is not blocked. Lets a consumer correlate the pending plan to the eventual
- * plan_approval_response.
- */
-export function getAwaitingPlanApprovalRequestId(agentName: string): string | undefined {
-  return awaitingPlanApproval.get(agentName);
 }
 
 /**
@@ -417,10 +380,6 @@ export function getOpenTaskAssignments(assignee: string): { taskId: string; subj
   return [...tasks.entries()].map(([taskId, subject]) => ({ taskId, subject }));
 }
 
-export function getMailbox(agentName: string): AgentMessage[] {
-  return mailboxes.get(agentName) || [];
-}
-
 export function clearMailbox(agentName: string): void {
   mailboxes.delete(agentName);
 }
@@ -475,44 +434,6 @@ export function mailboxLength(agentName: string): number {
  */
 export function mailboxRevision(agentName: string): number {
   return mailboxRevisions.get(agentName) || 0;
-}
-
-/**
- * Selectively extract ONE queued message by predicate (default: the first one),
- * removing it and leaving every other message queued. Returns undefined when no
- * queued message matches. Non-blocking. Mirrors the reference's Mailbox.poll(fn).
- */
-export function pollMessage(
-  agentName: string,
-  fn: (msg: AgentMessage) => boolean = () => true,
-): AgentMessage | undefined {
-  const box = mailboxes.get(agentName);
-  if (!box || box.length === 0) return undefined;
-  const idx = box.findIndex(fn);
-  if (idx === -1) return undefined;
-  return box.splice(idx, 1)[0];
-}
-
-/**
- * Await a message matching the predicate (default: any). If one is already
- * queued it resolves immediately and is removed; otherwise a Waiter is
- * registered and the promise resolves when the next matching message is
- * delivered — handed off directly by enqueue(), bypassing the queue. Mirrors
- * the reference's Mailbox.receive(fn), enabling request/response correlation
- * (e.g. await the shutdown_response whose requestId I sent) without draining
- * unrelated mailbox traffic.
- */
-export function receiveMessage(
-  agentName: string,
-  fn: (msg: AgentMessage) => boolean = () => true,
-): Promise<AgentMessage> {
-  const existing = pollMessage(agentName, fn);
-  if (existing) return Promise.resolve(existing);
-  return new Promise<AgentMessage>(resolve => {
-    const waiters = mailboxWaiters.get(agentName) ?? [];
-    waiters.push({ fn, resolve });
-    mailboxWaiters.set(agentName, waiters);
-  });
 }
 
 /**
@@ -618,27 +539,6 @@ export function drainMailboxPrioritized(agentName: string): AgentMessage[] {
  */
 export function peekMailbox(agentName: string): AgentMessage[] {
   return (mailboxes.get(agentName) || []).slice();
-}
-
-/**
- * Ack the "mark-as-read" half of the protocol: remove the messages whose ids were
- * successfully processed, leaving every other message queued (an unacked message
- * is requeued automatically — it simply stays). Removal is BY ID, not by index or
- * wholesale clear, so a message enqueued (e.g. via the eager notifier) between a
- * peek and this ack is never silently dropped. Returns the number removed. Mirrors
- * the reference's markMessagesAsRead.
- */
-export function markMailboxDelivered(agentName: string, ids: string[]): number {
-  const box = mailboxes.get(agentName);
-  if (!box || box.length === 0 || ids.length === 0) return 0;
-  const acked = new Set(ids);
-  let removed = 0;
-  const kept = box.filter(m => {
-    if (m.id !== undefined && acked.has(m.id)) { removed++; return false; }
-    return true;
-  });
-  mailboxes.set(agentName, kept);
-  return removed;
 }
 
 /**

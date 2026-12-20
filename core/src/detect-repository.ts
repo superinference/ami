@@ -27,16 +27,6 @@ export type ParsedRepository = {
 const repositoryWithHostCache = new Map<string, ParsedRepository | null>();
 
 /**
- * Invalidate the cwd-keyed repository cache (both positive and negative entries).
- * Call after a checkout's `origin` remote changes (add/rename/remove) so the next
- * detection re-reads git instead of serving a stale (possibly negative) result.
- * Parity with the reference's `clearRepositoryCaches()`.
- */
-export function clearRepositoryCaches(): void {
-  repositoryWithHostCache.clear();
-}
-
-/**
  * Resolve the `{host, owner, name}` of the repository checked out at `cwd` (any
  * host — github.com or a GHE instance) from its `origin` remote URL, memoised
  * per cwd with a fail-soft fallback: a checkout with no remote, an unparseable
@@ -79,19 +69,6 @@ export function detectCurrentRepository(cwd: string = process.cwd()): string | n
   if (!result) return null;
   if (result.host !== 'github.com') return null;
   return `${result.owner}/${result.name}`;
-}
-
-/**
- * Synchronously return the ALREADY-CACHED github.com repository for `cwd` as
- * `owner/name`, or `null` when it has not been resolved yet or the host is not
- * github.com. Unlike {@link detectCurrentRepository} this NEVER spawns git —
- * call {@link detectCurrentRepositoryWithHost}/{@link detectCurrentRepository}
- * first to populate the cache. Parity with the reference's `getCachedRepository()`.
- */
-export function getCachedRepository(cwd: string = process.cwd()): string | null {
-  const parsed = repositoryWithHostCache.get(cwd);
-  if (!parsed || parsed.host !== 'github.com') return null;
-  return `${parsed.owner}/${parsed.name}`;
 }
 
 /**
@@ -152,37 +129,6 @@ export function parseGitRemote(input: string): ParsedRepository | null {
 }
 
 /**
- * Parse a git remote URL OR a plain `owner/repo` shorthand into `owner/repo`,
- * restricted to github.com hosts (GHE URLs return `null` — use
- * {@link parseGitRemote} for GHE support). A trailing `.git` on the shorthand's
- * repo segment is stripped. Returns `null` for anything unrecognized.
- *
- * Parity with the reference's `parseGitHubRepository()`.
- */
-export function parseGitHubRepository(input: string): string | null {
-  const trimmed = input.trim();
-
-  // Try a full remote URL first; only github.com results are returned.
-  const parsed = parseGitRemote(trimmed);
-  if (parsed) {
-    if (parsed.host !== 'github.com') return null;
-    return `${parsed.owner}/${parsed.name}`;
-  }
-
-  // Otherwise accept a plain `owner/repo` shorthand (no scheme / no userinfo).
-  if (!trimmed.includes('://') && !trimmed.includes('@') && trimmed.includes('/')) {
-    const parts = trimmed.split('/');
-    if (parts.length === 2 && parts[0] && parts[1]) {
-      const repo = parts[1].replace(/\.git$/, '');
-      return `${parts[0]}/${repo}`;
-    }
-  }
-
-  log('detect-repository', `Could not parse repository from: ${trimmed}`);
-  return null;
-}
-
-/**
  * Whether `host` looks like a real domain rather than an SSH-config alias. A bare
  * dot check is insufficient because aliases like `github.com-work` contain a dot;
  * the last segment (the TLD) must be purely alphabetic — real TLDs (`com`, `org`,
@@ -193,4 +139,14 @@ function looksLikeRealHostname(host: string): boolean {
   const lastSegment = host.split('.').pop();
   if (!lastSegment) return false;
   return /^[a-zA-Z]+$/.test(lastSegment);
+}
+
+/**
+ * Invalidate the cwd-keyed repository cache (both positive and negative entries).
+ * Call after a checkout's `origin` remote changes (add/rename/remove) so the next
+ * detection re-reads git instead of serving a stale (possibly negative) result.
+ * Parity with the reference's `resetRepositoryCaches()`.
+ */
+export function resetRepositoryCaches(): void {
+  repositoryWithHostCache.clear();
 }

@@ -235,34 +235,6 @@ export interface McpServerStatus {
 }
 
 /**
- * Group a flat list of MCP server statuses by their originating stance/agent
- * (the reference-parity `MCPListPanel` agent grouping, MCPListPanel.tsx:L166-170/L408): each
- * server is emitted once under EVERY agent in its {@link McpServerStatus.sourceAgents}
- * list, agent names are de-duplicated, and both the agent headings and the servers
- * within each group are alphabetically ordered for a stable `/mcp` rendering. Servers
- * with no `sourceAgents` are omitted (they appear in the ungrouped/by-scope view). The
- * single source of truth a `/mcp` "Used by @<agent>" section renders.
- */
-export function groupMcpServersBySourceAgent(
-  statuses: McpServerStatus[],
-): Array<{ agent: string; servers: McpServerStatus[] }> {
-  const byAgent = new Map<string, McpServerStatus[]>();
-  for (const status of statuses) {
-    for (const agent of status.sourceAgents ?? []) {
-      const bucket = byAgent.get(agent);
-      if (bucket) bucket.push(status);
-      else byAgent.set(agent, [status]);
-    }
-  }
-  return [...byAgent.entries()]
-    .map(([agent, servers]) => ({
-      agent,
-      servers: servers.slice().sort((a, b) => a.name.localeCompare(b.name)),
-    }))
-    .sort((a, b) => a.agent.localeCompare(b.agent));
-}
-
-/**
  * A partition of the live MCP servers into the two actionable connectivity buckets
  * the reference surfaces as proactive notifications (useMcpConnectivityStatus.tsx:L24-75):
  * `failed` servers are in a hard `error` state, `needsAuth` servers are in the
@@ -360,8 +332,6 @@ export interface HeadersHelperLogHooks {
 export type McpClientFactory = (options: ConstructorParameters<typeof McpClient>[0]) => McpClient;
 
 export const MAX_MCP_TOOLS_PER_SERVER = 200;
-
-export const MAX_MCP_TOOL_NAME_LENGTH = 128;
 
 /**
  * A health-check tick arriving later than `interval × this factor` is treated as

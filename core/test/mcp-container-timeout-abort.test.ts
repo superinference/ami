@@ -4,11 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  pullImage,
-  isImageAvailable,
-  getImageInfo,
-} from '../src/mcp/container';
+import { pullImage, isImageAvailable } from '../src/mcp/container';
 
 // ---------------------------------------------------------------------------
 // These exercise the error/edge guards added to container.ts:
@@ -119,30 +115,4 @@ describe('synchronous probe timeout', () => {
     }
   });
 
-  it('getImageInfo returns { available: false } (does not hang) when the daemon wedges', () => {
-    const prev = process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS;
-    process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS = '200';
-    try {
-      const start = Date.now();
-      const info = getImageInfo(hangRuntime, 'img:latest');
-      assert.equal(info.available, false);
-      assert.ok(Date.now() - start < 8000, 'must be bounded by the probe timeout');
-    } finally {
-      if (prev === undefined) delete process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS;
-      else process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS = prev;
-    }
-  });
-
-  it('uses the default probe timeout when the env var is unset or non-positive', () => {
-    // nonexistent runtime fails fast (ENOENT) so the default-bound path runs
-    // without any real wait; exercises the `n > 0 ? n : DEFAULT` fallback arm.
-    const prev = process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS;
-    delete process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS;
-    try {
-      assert.equal(isImageAvailable('_nonexistent_runtime_', 'img'), false);
-      assert.equal(getImageInfo('_nonexistent_runtime_', 'img').available, false);
-    } finally {
-      if (prev !== undefined) process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS = prev;
-    }
-  });
-});
+    });

@@ -167,11 +167,6 @@ export function listProviders(): Array<{ id: string; models: string[] }> {
   return out;
 }
 
-/** Catalog models for a provider slug, as {@link ModelInfo} rows (no network fetch). */
-export function catalogModelList(provider: string): ModelInfo[] {
-  return catalogModelsForDetectedProvider(provider).map(id => ({ id, name: id }));
-}
-
 /**
  * Human-readable env-var hint for a provider's credential, used in empty-state
  * diagnostics. Falls back to a generic phrase for providers without a single
@@ -322,18 +317,6 @@ export function connectivityProbeTarget(
   return { url: `${base}/models`, headers };
 }
 
-/** Deprecated: catalog-only policy — no pattern-based successor remap. */
-export function suggestDeprecatedReplacement(_modelId: string, _available: string[] = []): string | undefined {
-  void _modelId;
-  void _available;
-  return undefined;
-}
-
 /** Kept for settings introspection; remap is disabled. */
 export const LEGACY_MODEL_REMAP_OPT_OUT_ENV = 'CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP';
-
-/** Legacy remap is always off; only catalog models are allowed. */
-export function isLegacyModelRemapDisabled(): boolean {
-  return true;
-}
 

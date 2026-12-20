@@ -143,27 +143,6 @@ export interface IncrementalWindow {
   nextCursor?: string;
 }
 
-/**
- * Compute the incremental extraction window: every message AFTER the one whose
- * `uuid` equals `cursorUuid`. When the cursor is absent, or no longer present in
- * the transcript (compaction dropped it), fall back to the FULL transcript so no
- * context is silently skipped. `nextCursor` is the uuid of the last message that
- * has one, so a uuid-less trailing message does not reset the cursor. The caller
- * persists `nextCursor` only after the extraction succeeds (advance-only-on-success).
- */
-export function selectIncrementalWindow(messages: Message[], cursorUuid?: string): IncrementalWindow {
-  let lastUuid: string | undefined;
-  for (const m of messages) if (m.uuid) lastUuid = m.uuid;
-
-  let window = messages;
-  if (cursorUuid !== undefined) {
-    const idx = messages.findIndex(m => m.uuid === cursorUuid);
-    // idx === -1 → cursor compacted away: fall back to the full transcript.
-    if (idx !== -1) window = messages.slice(idx + 1);
-  }
-  return { window, nextCursor: lastUuid };
-}
-
 export const SUSPICIOUS_PATTERNS = [
   /<script/i,
   /javascript:/i,

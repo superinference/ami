@@ -10,29 +10,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  agentMemoryScopeDisplay,
-  formatAgentMemoryDimension,
-  formatAgentSkillsList,
-  getFilesForLanguage,
-  buildInlineReference,
-  requiredMcpServerReadiness,
-  substituteNamedArgPlaceholders,
-  contentReferencesArgName,
-} from '../src/skills';
-
-describe('agentMemoryScopeDisplay', () => {
-  it('maps each scope to a descriptive label', () => {
-    assert.match(agentMemoryScopeDisplay('user')!, /User/);
-    assert.match(agentMemoryScopeDisplay('project')!, /Project/);
-    assert.match(agentMemoryScopeDisplay('local')!, /Local/);
-  });
-  it('returns undefined for unset / unknown scope', () => {
-    assert.equal(agentMemoryScopeDisplay(undefined), undefined);
-    // @ts-expect-error — exercise the unknown-value branch
-    assert.equal(agentMemoryScopeDisplay('cloud'), undefined);
-  });
-});
+import { formatAgentMemoryDimension, formatAgentSkillsList, requiredMcpServerReadiness, substituteNamedArgPlaceholders, contentReferencesArgName } from '../src/skills';
 
 describe('formatAgentMemoryDimension', () => {
   it('renders "<scope> memory" when a valid scope is declared', () => {
@@ -60,60 +38,6 @@ describe('formatAgentSkillsList', () => {
   it('returns empty string for undefined / empty', () => {
     assert.equal(formatAgentSkillsList(undefined), '');
     assert.equal(formatAgentSkillsList([]), '');
-  });
-});
-
-describe('getFilesForLanguage', () => {
-  const files = {
-    'python/quickstart.md': 'py',
-    'python/advanced.md': 'py2',
-    'typescript/quickstart.md': 'ts',
-    'shared/overview.md': 'sh',
-    'other.md': 'x',
-  };
-  it('selects language-prefixed and shared docs only', () => {
-    const got = getFilesForLanguage(files, 'python').sort();
-    assert.deepEqual(got, ['python/advanced.md', 'python/quickstart.md', 'shared/overview.md']);
-  });
-  it('trims the language and keeps shared when no lang match', () => {
-    const got = getFilesForLanguage(files, '  ruby  ').sort();
-    assert.deepEqual(got, ['shared/overview.md']);
-  });
-  it('returns [] for missing files or blank language', () => {
-    assert.deepEqual(getFilesForLanguage(undefined, 'python'), []);
-    assert.deepEqual(getFilesForLanguage(files, ''), []);
-    assert.deepEqual(getFilesForLanguage(files, '   '), []);
-    // @ts-expect-error — non-string language
-    assert.deepEqual(getFilesForLanguage(files, 42), []);
-  });
-});
-
-describe('buildInlineReference', () => {
-  const files = {
-    'python/b.md': 'B body',
-    'python/a.md': '<!-- hidden -->A body with {{name}}',
-    'shared/c.md': '  padded  ',
-  };
-  it('sorts keys, strips comments, applies vars, trims, wraps in <doc> tags', () => {
-    const out = buildInlineReference(files, ['python/b.md', 'python/a.md'], { name: 'AMI' });
-    // deterministic sort → a before b
-    assert.ok(out.indexOf('python/a.md') < out.indexOf('python/b.md'), out);
-    assert.ok(out.includes('<doc path="python/a.md">\nA body with AMI\n</doc>'), out);
-    assert.ok(out.includes('<doc path="python/b.md">\nB body\n</doc>'), out);
-    assert.ok(!out.includes('hidden'), 'HTML comment must be stripped');
-  });
-  it('skips requested keys with no matching file (no empty tag)', () => {
-    const out = buildInlineReference(files, ['shared/c.md', 'missing/x.md']);
-    assert.ok(out.includes('<doc path="shared/c.md">\npadded\n</doc>'), out);
-    assert.ok(!out.includes('missing/x.md'), out);
-  });
-  it('returns "" for no files or no resolved keys', () => {
-    assert.equal(buildInlineReference(undefined, ['a']), '');
-    assert.equal(buildInlineReference(files, ['none']), '');
-  });
-  it('leaves unknown {{tokens}} intact when no vars supplied', () => {
-    const out = buildInlineReference({ 'shared/c.md': 'x {{name}} y' }, ['shared/c.md']);
-    assert.ok(out.includes('x {{name}} y'), out);
   });
 });
 

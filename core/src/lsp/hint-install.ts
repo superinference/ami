@@ -67,8 +67,20 @@ export function planHintInstall(
 }
 
 /** Per-user tool bin dirs a fresh install may land in but a running process lacks on PATH. */
-export function toolBinDirs(home: string = os.homedir(), platform: NodeJS.Platform = process.platform): string[] {
+export function toolBinDirs(
+  home: string = os.homedir(),
+  platform: NodeJS.Platform = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+): string[] {
+  // Installers honor these overrides, so a server installed under a custom location must be
+  // found there: `go install` writes to GOBIN, else the first GOPATH entry's bin, and cargo
+  // writes to CARGO_HOME/bin.
+  const custom: string[] = [];
+  if (env.GOBIN) custom.push(env.GOBIN);
+  for (const gp of (env.GOPATH ?? '').split(path.delimiter).filter(Boolean)) custom.push(path.join(gp, 'bin'));
+  if (env.CARGO_HOME) custom.push(path.join(env.CARGO_HOME, 'bin'));
   const dirs = [
+    ...custom,
     path.join(home, 'go', 'bin'), path.join(home, '.cargo', 'bin'), path.join(home, '.local', 'bin'),
     path.join(home, '.dotnet', 'tools'), path.join(home, '.ghcup', 'bin'), path.join(home, '.opam', 'default', 'bin'),
     path.join(home, '.local', 'share', 'coursier', 'bin'),

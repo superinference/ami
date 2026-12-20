@@ -1,13 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  CHANNEL_TAG,
-  SAFE_CHANNEL_META_KEY,
-  wrapChannelMessage,
-  parseChannelMessage,
-  displayChannelServerName,
-  isChannelMessage,
-} from '../src/channel-message';
+import { CHANNEL_TAG, wrapChannelMessage, parseChannelMessage } from '../src/channel-message';
 
 describe('channel-message: wrapChannelMessage', () => {
   it('writes source first, then safe meta attributes, framing the body with newlines', () => {
@@ -71,23 +64,3 @@ describe('channel-message: parseChannelMessage', () => {
   });
 });
 
-describe('channel-message: displayChannelServerName', () => {
-  it('returns the leaf after the last colon for plugin-scoped names', () => {
-    assert.equal(displayChannelServerName('plugin:slack-channel:slack'), 'slack');
-  });
-  it('returns the name unchanged when there is no colon', () => {
-    assert.equal(displayChannelServerName('slack'), 'slack');
-  });
-});
-
-describe('channel-message: isChannelMessage + SAFE_CHANNEL_META_KEY', () => {
-  it('detects a channel wrapper without fully parsing', () => {
-    assert.equal(isChannelMessage('<channel source="x">y</channel>'), true);
-    assert.equal(isChannelMessage('nope'), false);
-  });
-  it('exposes the safe-key guard', () => {
-    assert.equal(SAFE_CHANNEL_META_KEY.test('chat_id'), true);
-    assert.equal(SAFE_CHANNEL_META_KEY.test('1bad'), false);
-    assert.equal(SAFE_CHANNEL_META_KEY.test('has-dash'), false);
-  });
-});

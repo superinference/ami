@@ -4,14 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-  getMTLSConfig,
-  getTLSConnectOptions,
-  getSecureTLSConnectOptions,
-  redactMTLSMaterial,
-  MTLS_ENV,
-  DEFAULT_MIN_TLS_VERSION,
-} from '../src/utils/mtls';
+import { getMTLSConfig, getTLSConnectOptions, getSecureTLSConnectOptions, MTLS_ENV, DEFAULT_MIN_TLS_VERSION } from '../src/utils/mtls';
 
 const FAKE_CERT = '-----BEGIN CERTIFICATE-----\nFAKECERT\n-----END CERTIFICATE-----\n';
 const FAKE_KEY = '-----BEGIN PRIVATE KEY-----\nFAKEKEY\n-----END PRIVATE KEY-----\n';
@@ -121,22 +114,3 @@ describe('utils/mtls parity — secure TLS min-version floor', () => {
   });
 });
 
-describe('utils/mtls parity — secret redaction', () => {
-  // RED on revert: redactMTLSMaterial does not exist, so the key/passphrase would
-  // never be masked for logging.
-  it('masks private key and passphrase, summarizes public material', () => {
-    const red = redactMTLSMaterial({ cert: FAKE_CERT, key: FAKE_KEY, passphrase: 'hunter2', ca: FAKE_CA });
-    assert.equal(red!.key, '[redacted]');
-    assert.equal(red!.passphrase, '[redacted]');
-    assert.equal(red!.cert, `<cert:${FAKE_CERT.length}b>`);
-    assert.equal(red!.ca, `<ca:${FAKE_CA.length}b>`);
-    // The secret bytes must not appear anywhere in the redacted view.
-    const serialized = JSON.stringify(red);
-    assert.ok(!serialized.includes('FAKEKEY'));
-    assert.ok(!serialized.includes('hunter2'));
-  });
-
-  it('returns undefined for undefined material', () => {
-    assert.equal(redactMTLSMaterial(undefined), undefined);
-  });
-});

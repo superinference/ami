@@ -1,13 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  RISK_LEVELS,
-  riskLevelRank,
-  classifyPermissionRisk,
-  PermissionManager,
-  type RiskLevel,
-  type PermissionExplanation,
-} from '../src/permissions';
+import { RISK_LEVELS, classifyPermissionRisk, PermissionManager, type RiskLevel, type PermissionExplanation } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
 // U003 (w78): deterministic permission risk explainer (RiskLevel /
@@ -18,15 +11,6 @@ import {
 // side-query; AMI computes it DETERMINISTICALLY from the canonical permission
 // classifiers, so there is no model round-trip and the output is stable.
 // ---------------------------------------------------------------------------
-
-test('RISK_LEVELS is ordered LOW < MEDIUM < HIGH and riskLevelRank reflects it', () => {
-  assert.deepEqual([...RISK_LEVELS], ['LOW', 'MEDIUM', 'HIGH']);
-  assert.equal(riskLevelRank('LOW'), 1);
-  assert.equal(riskLevelRank('MEDIUM'), 2);
-  assert.equal(riskLevelRank('HIGH'), 3);
-  assert.ok(riskLevelRank('LOW') < riskLevelRank('MEDIUM'));
-  assert.ok(riskLevelRank('MEDIUM') < riskLevelRank('HIGH'));
-});
 
 function shape(e: PermissionExplanation): void {
   assert.ok(RISK_LEVELS.includes(e.riskLevel));

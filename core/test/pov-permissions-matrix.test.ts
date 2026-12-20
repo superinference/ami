@@ -20,25 +20,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-  PermissionManager,
-  PolicyMemo,
-  PERMISSION_MODES,
-  BASH_CLASSIFICATIONS,
-  normalizePermissionMode,
-  verdictRank,
-  holdsOver,
-  mostRestrictiveVerdict,
-  containsUnquotedExpansion,
-  containsShellSubstitution,
-  isBuildConfigFile,
-  unwrapShellControlStructures,
-  normalizeLineContinuations,
-  stripEnvVarPrefix,
-  stripSafeEnvVars,
-  detectCommandChaining,
-  detectHardlineCommand,
-} from '../src/permissions';
+import { PermissionManager, PolicyMemo, PERMISSION_MODES, BASH_CLASSIFICATIONS, normalizePermissionMode, verdictRank, containsShellSubstitution, isBuildConfigFile, unwrapShellControlStructures, normalizeLineContinuations, stripEnvVarPrefix, detectCommandChaining, detectHardlineCommand } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
 // classifyBashCommand — safe / unsafe / destructive matrix
@@ -204,40 +186,9 @@ test('verdictRank orders deny > ask = modify > allow > unknown', () => {
   assert.equal(verdictRank('nonsense'), 0);
 });
 
-test('holdsOver: stronger held verdict holds; weaker does not', () => {
-  assert.equal(holdsOver({ decision: 'deny' }, { decision: 'allow' }), true);
-  assert.equal(holdsOver({ decision: 'allow' }, { decision: 'deny' }), false);
-});
-
-test('holdsOver: at equal rank, an attributed held verdict beats an unattributed answer', () => {
-  assert.equal(holdsOver({ decision: 'ask', rule: 'r1' }, { decision: 'ask' }), true);
-  assert.equal(holdsOver({ decision: 'ask' }, { decision: 'ask' }), false);
-  assert.equal(holdsOver({ decision: 'ask', rule: 'a' }, { decision: 'ask', source: 'b' }), false);
-});
-
-test('mostRestrictiveVerdict: empty -> passthrough (abstain); picks the strongest', () => {
-  // An empty verdict chain is an ABSTAIN: no rule had an opinion. `passthrough` is the
-  // lattice identity element (check() treats it identically to allow/undefined). (U-perm1 w123)
-  assert.deepEqual(mostRestrictiveVerdict([]), { decision: 'passthrough' });
-  assert.equal(mostRestrictiveVerdict([{ decision: 'allow' }, { decision: 'deny' }]).decision, 'deny');
-  assert.equal(mostRestrictiveVerdict([{ decision: 'allow' }, { decision: 'ask' }]).decision, 'ask');
-  assert.equal(mostRestrictiveVerdict([{ decision: 'allow' }]).decision, 'allow');
-});
-
 // ---------------------------------------------------------------------------
 // expansion / substitution detectors
 // ---------------------------------------------------------------------------
-
-test('containsUnquotedExpansion: flags $VAR, globs, brackets; tolerates quoted / plain', () => {
-  assert.equal(containsUnquotedExpansion('echo $HOME'), true);
-  assert.equal(containsUnquotedExpansion('ls *.ts'), true);
-  assert.equal(containsUnquotedExpansion('cat file?.txt'), true);
-  assert.equal(containsUnquotedExpansion('ls [abc]'), true);
-  assert.equal(containsUnquotedExpansion('cmd $(date)'), true);
-  assert.equal(containsUnquotedExpansion('echo "$HOME"'), false);
-  assert.equal(containsUnquotedExpansion("echo '$HOME'"), false);
-  assert.equal(containsUnquotedExpansion('echo hello'), false);
-});
 
 test('containsShellSubstitution: flags $VAR / $(cmd), tolerates globs + quoted', () => {
   assert.equal(containsShellSubstitution('echo $HOME'), true);
@@ -288,11 +239,6 @@ test('normalizeLineContinuations joins backslash-newline', () => {
 test('stripEnvVarPrefix strips assignments and shell wrappers', () => {
   assert.equal(stripEnvVarPrefix('FOO=1 bash -c ls'), 'ls');
   assert.equal(stripEnvVarPrefix('ls -la'), 'ls -la');
-});
-
-test('stripSafeEnvVars removes safe env assignments but keeps unsafe ones', () => {
-  assert.equal(stripSafeEnvVars('NODE_ENV=prod FOO=bar ls'), 'FOO=bar ls');
-  assert.equal(stripSafeEnvVars('NODE_ENV=prod ls'), 'ls');
 });
 
 test('detectCommandChaining reports operators and segment count', () => {

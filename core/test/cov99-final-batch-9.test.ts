@@ -12,9 +12,6 @@ import { buildStructuredPatch } from '../src/tools/tool-utils';
 import { toOtlpTracePayload } from '../src/analytics';
 import { searchSessionsRanked } from '../src/session-search';
 import { isTrustedByAncestor } from '../src/safe-mode';
-import { aggregateToolGroupCounts } from '../src/tool-group-counts';
-import { parseDotenv } from '../src/utils/env';
-
 const withTemp = async (fn: (dir: string) => unknown) => {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ami-final9-')));
   const saved = process.env.SUPERINFERENCE_DATA_DIR;
@@ -102,12 +99,4 @@ describe('searches and records with little to go on', () => {
     assert.equal(isTrustedByAncestor('/', ['relative-root']), false);
   });
 
-  it('reads the file path of a search call', () => {
-    const counts = aggregateToolGroupCounts([{ name: 'grep', input: { file_path: '/m/a' } }], { isMemoryPath: () => true });
-    assert.equal(counts.searchCount, 0);
-  });
-
-  it('keeps an escaped dollar in a double-quoted value literal', () => {
-    assert.equal(parseDotenv('A="\\$B"', { expand: true }).A, '$B');
-  });
-});
+    });

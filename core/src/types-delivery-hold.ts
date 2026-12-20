@@ -1,5 +1,4 @@
 // Split from types.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { relative, isAbsolute } from 'node:path';
 import { isValidPort } from './types-validate-engine-config';
 import type { EngineConfig, SandboxPolicy } from './types';
 
@@ -85,39 +84,7 @@ export interface InferenceConfigImmediacy {
   experimentEnabled?: boolean;
 }
 
-/**
- * Whether inference-config commands (`/model`, `/thinking`, `/fast`) should apply
- * immediately to an in-flight turn rather than deferring to turn end. Matches
- * the reference's `shouldInferenceConfigCommandBeImmediate()`: a privileged user OR an
- * enabled experiment forces it on; otherwise the persisted config toggle decides
- * (default OFF). Pure.
- */
-export function isInferenceConfigImmediate(r: InferenceConfigImmediacy = {}): boolean {
-  return r.privilegedUser === true || r.experimentEnabled === true || r.configEnabled === true;
-}
-
 // --- Diff-preview width (parity: NotebookEditPermissionRequest `verbose ? 120 : 80`) ---
-
-/** Diff-preview column width used in verbose mode. Parity: the reference's `120`. */
-export const VERBOSE_DIFF_PREVIEW_WIDTH = 120;
-
-/** Diff-preview column width used in compact (non-verbose) mode. Parity: the reference's `80`. */
-export const COMPACT_DIFF_PREVIEW_WIDTH = 80;
-
-/**
- * Column width for the inline diff preview in a file-edit permission prompt. An
- * explicit {@link EngineConfig.diffPreviewWidth} override wins; otherwise the width
- * follows the verbose flag ({@link VERBOSE_DIFF_PREVIEW_WIDTH} vs
- * {@link COMPACT_DIFF_PREVIEW_WIDTH}). Parity: the reference's `verbose ? 120 : 80`. Pure.
- */
-export function resolveDiffPreviewWidth(
-  verbose: boolean,
-  config?: Pick<EngineConfig, 'diffPreviewWidth'>,
-): number {
-  const override = config?.diffPreviewWidth;
-  if (typeof override === 'number' && Number.isFinite(override) && override > 0) return override;
-  return verbose ? VERBOSE_DIFF_PREVIEW_WIDTH : COMPACT_DIFF_PREVIEW_WIDTH;
-}
 
 // --- Symlink disclosure in the edit-approval prompt (parity: ShowInIDEPrompt.tsx) ---
 
@@ -133,28 +100,6 @@ export interface SymlinkEditDisclosure {
   note: string;
 }
 
-/**
- * Build the symlink-target disclosure for a file-edit permission prompt. Returns
- * `undefined` when there is no symlink target or it resolves to the same path being
- * edited (not a redirecting symlink). Otherwise mirrors the reference's wording: a target
- * that escapes the working directory ⇒
- * `"This will modify <target> (outside working directory) via a symlink"`, an
- * in-workspace target ⇒ `"Symlink target: <target>"`. Pure.
- */
-export function describeSymlinkEdit(
-  editPath: string,
-  symlinkTarget: string | null | undefined,
-  cwd: string,
-): SymlinkEditDisclosure | undefined {
-  if (!symlinkTarget || symlinkTarget === editPath) return undefined;
-  const rel = relative(cwd, symlinkTarget);
-  const outsideWorkspace = rel === '' ? false : rel.startsWith('..') || isAbsolute(rel);
-  const note = outsideWorkspace
-    ? `This will modify ${symlinkTarget} (outside working directory) via a symlink`
-    : `Symlink target: ${symlinkTarget}`;
-  return { target: symlinkTarget, outsideWorkspace, note };
-}
-
 // --- Worker/subagent attribution badge (parity: WorkerBadge.tsx) ---
 
 /** Identity of a non-primary swarm worker/subagent requesting a permission, so a
@@ -167,24 +112,7 @@ export interface WorkerAttribution {
   color?: string;
 }
 
-/**
- * Whether a permission prompt should show a worker-attribution badge. The badge is
- * shown ONLY when the request originates from a named, non-primary subagent — the
- * primary session never badges itself. Parity: the reference renders `WorkerBadge` only for
- * swarm workers. Pure.
- */
-export function shouldShowWorkerBadge(
-  requestingAgent: WorkerAttribution | undefined,
-  isPrimary: boolean,
-): requestingAgent is WorkerAttribution {
-  return !isPrimary && !!requestingAgent && requestingAgent.name.trim() !== '';
-}
-
 // --- In-REPL startup notification queue (parity: context/notifications.tsx) ---
-
-/** Default auto-dismiss timeout for a {@link ReplNotification}. Parity: the reference's
- *  `DEFAULT_TIMEOUT_MS = 8000`. */
-export const DEFAULT_NOTIFICATION_TIMEOUT_MS = 8000;
 
 /** Priority tier of a {@link ReplNotification}. Parity: the reference's notification
  *  `Priority`. */
@@ -205,27 +133,6 @@ export interface ReplNotification {
   timeoutMs?: number;
   /** Keys of queued/displayed notifications this one invalidates (removes). */
   invalidates?: string[];
-}
-
-/** Effective auto-dismiss timeout for a notification. Parity: `timeoutMs ?? DEFAULT_TIMEOUT_MS`. */
-export function resolveNotificationTimeout(n: Pick<ReplNotification, 'timeoutMs'>): number {
-  return n.timeoutMs ?? DEFAULT_NOTIFICATION_TIMEOUT_MS;
-}
-
-/**
- * Compute the next notification queue after an incoming notification arrives,
- * mirroring the reference's queue semantics: the incoming notification's `invalidates`
- * keys are dropped from the queue; an existing entry with the SAME key is folded
- * (replaced) by the incoming one; an `'immediate'` notification jumps to the front,
- * any other is appended. Pure — returns a new array, never mutates `existing`.
- */
-export function planNotificationQueue(
-  existing: readonly ReplNotification[],
-  incoming: ReplNotification,
-): ReplNotification[] {
-  const invalid = new Set(incoming.invalidates ?? []);
-  const kept = existing.filter((n) => n.key !== incoming.key && !invalid.has(n.key));
-  return incoming.priority === 'immediate' ? [incoming, ...kept] : [...kept, incoming];
 }
 
 // --- Slash-command lifecycle beacon (parity: utils/commandLifecycle.ts) ---

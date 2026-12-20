@@ -346,8 +346,6 @@ export const SHUTDOWN_SIGTERM_MS = 400;
 
 export const SHUTDOWN_TOTAL_MS = 500;
 
-export const SHUTDOWN_POLL_MS = 50;
-
 /** Backoff bounds for re-opening the Streamable-HTTP server→client GET stream. */
 export const HTTP_STREAM_RECONNECT_BASE_MS = 1000;
 

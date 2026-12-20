@@ -18,7 +18,6 @@ import * as http from 'http';
 
 import {
   extractErrorDetail,
-  modelMatchesVersionPrefix,
   diagnoseModelDiscovery,
   listModelsDiagnostic,
   validateModel,
@@ -84,23 +83,6 @@ describe('listModelsDiagnostic — surfaces the server body on HTTP error', () =
     assert.ok(models.length > 0, 'picker list stays on the published catalog');
     assert.ok(diagnostic && diagnostic.includes('no such model: gpt-foo'),
       `diagnostic should surface server body, got: ${diagnostic}`);
-  });
-});
-
-describe('modelMatchesVersionPrefix — segment-boundary + claude- shorthand', () => {
-  it('matches at a segment boundary', () => {
-    assert.equal(modelMatchesVersionPrefix('claude-opus-4-5-20251101', 'claude-opus-4-5'), true);
-    assert.equal(modelMatchesVersionPrefix('claude-opus-4-5', 'claude-opus-4-5'), true);
-  });
-  it('refuses a non-boundary over-match', () => {
-    assert.equal(modelMatchesVersionPrefix('claude-opus-4-50-preview', 'claude-opus-4-5'), false);
-  });
-  it('auto-expands the claude- shorthand', () => {
-    assert.equal(modelMatchesVersionPrefix('claude-opus-4-5-20251101', 'opus-4-5'), true);
-    assert.equal(modelMatchesVersionPrefix('claude-opus-4-50-preview', 'opus-4-5'), false);
-  });
-  it('is case-insensitive', () => {
-    assert.equal(modelMatchesVersionPrefix('Claude-Opus-4-5-20251101', 'claude-opus-4-5'), true);
   });
 });
 

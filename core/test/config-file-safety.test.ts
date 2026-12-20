@@ -3,21 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  safeWriteConfig,
-  cleanupStaleConfigTmp,
-  validateConfigJson,
-  CONFIG_WRITE_TIMEOUT_MS,
-  markInternalWrite,
-  consumeInternalWrite,
-  INTERNAL_WRITE_WINDOW_MS,
-} from '../src/config';
-
-describe('CONFIG_WRITE_TIMEOUT_MS', () => {
-  it('is 5000', () => {
-    assert.equal(CONFIG_WRITE_TIMEOUT_MS, 5000);
-  });
-});
+import { safeWriteConfig, validateConfigJson, markInternalWrite, consumeInternalWrite, INTERNAL_WRITE_WINDOW_MS } from '../src/config';
 
 describe('validateConfigJson', () => {
   it('accepts a valid JSON object', () => {
@@ -118,72 +104,6 @@ describe('safeWriteConfig', () => {
     safeWriteConfig(fp, { version: 2 });
     const parsed = JSON.parse(fs.readFileSync(fp, 'utf-8'));
     assert.equal(parsed.version, 2);
-  });
-});
-
-describe('cleanupStaleConfigTmp', () => {
-  const tmpDirs: string[] = [];
-  function makeTmp(): string {
-    const d = fs.mkdtempSync(path.join(os.tmpdir(), 'cfg-cleanup-'));
-    tmpDirs.push(d);
-    return d;
-  }
-
-  after(() => {
-    for (const d of tmpDirs) {
-      try { fs.rmSync(d, { recursive: true, force: true }); } catch { /* */ }
-    }
-  });
-
-  it('returns false when no .tmp file exists', () => {
-    const dir = makeTmp();
-    const fp = path.join(dir, 'config.json');
-    assert.equal(cleanupStaleConfigTmp(fp), false);
-  });
-
-  it('recovers a valid .tmp file by renaming it', () => {
-    const dir = makeTmp();
-    const fp = path.join(dir, 'config.json');
-    const tmpPath = fp + '.tmp';
-    fs.writeFileSync(tmpPath, '{"recovered": true}', 'utf-8');
-    const result = cleanupStaleConfigTmp(fp);
-    assert.equal(result, true);
-    assert.equal(fs.existsSync(tmpPath), false);
-    const parsed = JSON.parse(fs.readFileSync(fp, 'utf-8'));
-    assert.equal(parsed.recovered, true);
-  });
-
-  it('deletes a corrupt .tmp file', () => {
-    const dir = makeTmp();
-    const fp = path.join(dir, 'config.json');
-    const tmpPath = fp + '.tmp';
-    fs.writeFileSync(tmpPath, '{corrupt data!!!', 'utf-8');
-    const result = cleanupStaleConfigTmp(fp);
-    assert.equal(result, true);
-    assert.equal(fs.existsSync(tmpPath), false);
-    assert.equal(fs.existsSync(fp), false);
-  });
-
-  it('does not overwrite existing config with corrupt .tmp', () => {
-    const dir = makeTmp();
-    const fp = path.join(dir, 'config.json');
-    fs.writeFileSync(fp, '{"original": true}', 'utf-8');
-    const tmpPath = fp + '.tmp';
-    fs.writeFileSync(tmpPath, 'not json', 'utf-8');
-    cleanupStaleConfigTmp(fp);
-    const parsed = JSON.parse(fs.readFileSync(fp, 'utf-8'));
-    assert.equal(parsed.original, true);
-  });
-
-  it('replaces existing config with valid .tmp', () => {
-    const dir = makeTmp();
-    const fp = path.join(dir, 'config.json');
-    fs.writeFileSync(fp, '{"old": true}', 'utf-8');
-    const tmpPath = fp + '.tmp';
-    fs.writeFileSync(tmpPath, '{"new": true}', 'utf-8');
-    cleanupStaleConfigTmp(fp);
-    const parsed = JSON.parse(fs.readFileSync(fp, 'utf-8'));
-    assert.equal(parsed.new, true);
   });
 });
 

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { resolvePluginManifestHooks, mcpServerKey, parseCommandsMetadata, binOnPath, parsePluginRequirements } from '../src/plugins-plugin-bundle';
-import { readPluginOptionValues, validatePluginOptionValues, safeReaddir, validateMarkdownComponent, getPluginErrorMessage, formatPluginPathTraversalWarning } from '../src/plugins-validate-plugin-option-values';
+import { resolvePluginManifestHooks, parseCommandsMetadata, binOnPath, parsePluginRequirements } from '../src/plugins-plugin-bundle';
+import { readPluginOptionValues, safeReaddir, validateMarkdownComponent, getPluginErrorMessage, formatPluginPathTraversalWarning } from '../src/plugins-validate-plugin-option-values';
 
 describe('plugin manifest helpers', () => {
   it('skips blank hook paths', () => {
@@ -12,12 +12,7 @@ describe('plugin manifest helpers', () => {
     assert.deepEqual(result, { hookFiles: [], inlineHooks: [], errors: [] });
   });
 
-  it('keys a server with neither URL, command nor argument list', () => {
-    assert.equal(mcpServerKey({} as never), 'cmd:');
-    assert.equal(mcpServerKey({ url: ' ', command: ' c ', args: [1] } as never), 'cmd:c 1');
-  });
-
-  it('keeps a command model override', () => {
+    it('keeps a command model override', () => {
     assert.deepEqual(parseCommandsMetadata({ commandsMetadata: { a: { source: 'a.md', model: 'm' } } })?.a?.model, 'm');
   });
 
@@ -36,12 +31,7 @@ describe('plugin manifest helpers', () => {
 });
 
 describe('plugin option and component validation', () => {
-  it('labels an untitled option by its key', () => {
-    const result = validatePluginOptionValues({}, { token: { type: 'string', title: '  ', description: 'd', required: true } } as never);
-    assert.match(result.errors.join(), /token/);
-  });
-
-  it('reads nothing from missing directories and reports unreadable components', () => {
+    it('reads nothing from missing directories and reports unreadable components', () => {
     assert.deepEqual(safeReaddir('/nonexistent-plugin-dir'), []);
     assert.deepEqual(readPluginOptionValues('/nonexistent-plugin-dir'), {});
     const errors: Array<{ message: string }> = [];

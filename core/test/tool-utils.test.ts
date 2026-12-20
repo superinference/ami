@@ -4,33 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  validateRequiredString,
-  resolveSearchPath,
-  resolveFilePath,
-  validatePatternAndPath,
-  extractQuery,
-  buildToolDescriptionContext,
-  renderToolDescription,
-  detectLineEnding,
-  normalizeToLf,
-  convertToLineEnding,
-  scanForSecrets,
-  scanAddedSecrets,
-  redactSecrets,
-  isNonUtfEncoding,
-  detectEncoding,
-  decodeBuffer,
-  encodeText,
-  validateFilePath,
-  sanitizePathForDisplay,
-  validateFileWritePath,
-  resolveDeepestExistingAncestor,
-  detectVcs,
-  normalizePathForComparison,
-  isWithinWorkspaceRoots,
-  _toolUtilsHooks,
-} from '../src/tools/tool-utils';
+import { validateRequiredString, resolveSearchPath, resolveFilePath, validatePatternAndPath, extractQuery, detectLineEnding, normalizeToLf, convertToLineEnding, scanForSecrets, scanAddedSecrets, redactSecrets, isNonUtfEncoding, detectEncoding, decodeBuffer, encodeText, validateFilePath, sanitizePathForDisplay, validateFileWritePath, resolveDeepestExistingAncestor, normalizePathForComparison, isWithinWorkspaceRoots, _toolUtilsHooks } from '../src/tools/tool-utils';
 
 // ---------------------------------------------------------------------------
 // validateRequiredString
@@ -266,121 +240,9 @@ describe('extractQuery', () => {
 // buildToolDescriptionContext
 // ---------------------------------------------------------------------------
 
-describe('buildToolDescriptionContext', () => {
-  let tmpDir: string;
-
-  beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-tool-desc-'));
-  });
-
-  afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it('sets cwd and projectName', () => {
-    const ctx = buildToolDescriptionContext(tmpDir);
-    assert.equal(ctx.cwd, tmpDir);
-    assert.equal(ctx.projectName, path.basename(tmpDir));
-  });
-
-  it('detects .git directory', () => {
-    fs.mkdirSync(path.join(tmpDir, '.git'));
-    const ctx = buildToolDescriptionContext(tmpDir);
-    assert.equal(ctx.hasGit, true);
-  });
-
-  it('detects missing .git', () => {
-    const ctx = buildToolDescriptionContext(tmpDir);
-    assert.equal(ctx.hasGit, false);
-  });
-
-  it('detects package.json', () => {
-    fs.writeFileSync(path.join(tmpDir, 'package.json'), '{}');
-    const ctx = buildToolDescriptionContext(tmpDir);
-    assert.equal(ctx.hasPackageJson, true);
-  });
-
-  it('detects missing package.json', () => {
-    const ctx = buildToolDescriptionContext(tmpDir);
-    assert.equal(ctx.hasPackageJson, false);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // renderToolDescription
 // ---------------------------------------------------------------------------
-
-describe('renderToolDescription', () => {
-  it('replaces {{cwd}} placeholder', () => {
-    const result = renderToolDescription('Working in {{cwd}}', {
-      cwd: '/home/user/project',
-    });
-    assert.equal(result, 'Working in /home/user/project');
-  });
-
-  it('replaces {{projectName}} placeholder', () => {
-    const result = renderToolDescription('Project: {{projectName}}', {
-      cwd: '/tmp',
-      projectName: 'my-app',
-    });
-    assert.equal(result, 'Project: my-app');
-  });
-
-  it('includes hasGit block when git is present', () => {
-    const result = renderToolDescription(
-      'Run commands.{{#hasGit}} Use git for version control.{{/hasGit}}',
-      { cwd: '/tmp', hasGit: true },
-    );
-    assert.ok(result.includes('Use git'));
-  });
-
-  it('removes hasGit block when git is absent', () => {
-    const result = renderToolDescription(
-      'Run commands.{{#hasGit}} Use git for version control.{{/hasGit}}',
-      { cwd: '/tmp', hasGit: false },
-    );
-    assert.ok(!result.includes('Use git'));
-  });
-
-  it('includes hasPackageJson block when present', () => {
-    const result = renderToolDescription(
-      '{{#hasPackageJson}}npm available{{/hasPackageJson}}',
-      { cwd: '/tmp', hasPackageJson: true },
-    );
-    assert.equal(result, 'npm available');
-  });
-
-  it('removes hasPackageJson block when absent', () => {
-    const result = renderToolDescription(
-      '{{#hasPackageJson}}npm available{{/hasPackageJson}}',
-      { cwd: '/tmp', hasPackageJson: false },
-    );
-    assert.equal(result, '');
-  });
-
-  it('handles multiple replacements', () => {
-    const result = renderToolDescription(
-      '{{cwd}} {{cwd}} {{projectName}}',
-      { cwd: '/a', projectName: 'b' },
-    );
-    assert.equal(result, '/a /a b');
-  });
-
-  it('handles empty projectName', () => {
-    const result = renderToolDescription('{{projectName}}', { cwd: '/tmp' });
-    assert.equal(result, '');
-  });
-
-  it('leaves templates with no placeholders unchanged', () => {
-    assert.equal(renderToolDescription('plain text', { cwd: '/tmp' }), 'plain text');
-  });
-
-  it('handles adjacent conditional blocks', () => {
-    const tmpl = '{{#hasGit}}git{{/hasGit}} {{#hasPackageJson}}npm{{/hasPackageJson}}';
-    const result = renderToolDescription(tmpl, { cwd: '/tmp', hasGit: true, hasPackageJson: false });
-    assert.equal(result, 'git ');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // CRLF helpers
@@ -1351,82 +1213,6 @@ describe('resolveFilePath — security additions', () => {
 // ---------------------------------------------------------------------------
 // detectVcs (gaps #15, #16) + ancestor-walking hasGit
 // ---------------------------------------------------------------------------
-
-describe('detectVcs', () => {
-  let tmpDir: string;
-  let savedP4: string | undefined;
-  beforeEach(() => {
-    tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'si-vcs-')));
-    savedP4 = process.env.P4PORT;
-    delete process.env.P4PORT;
-  });
-  afterEach(() => {
-    if (savedP4 === undefined) delete process.env.P4PORT; else process.env.P4PORT = savedP4;
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it('detects a git repo at the directory itself', () => {
-    fs.mkdirSync(path.join(tmpDir, '.git'));
-    assert.deepEqual(detectVcs(tmpDir), ['git']);
-  });
-
-  it('detects git from a nested subdirectory (walks ancestors)', () => {
-    fs.mkdirSync(path.join(tmpDir, '.git'));
-    const sub = path.join(tmpDir, 'a', 'b');
-    fs.mkdirSync(sub, { recursive: true });
-    assert.ok(detectVcs(sub).includes('git'));
-  });
-
-  it('treats a .git FILE (worktree/submodule) as git', () => {
-    fs.writeFileSync(path.join(tmpDir, '.git'), 'gitdir: /somewhere');
-    assert.ok(detectVcs(tmpDir).includes('git'));
-  });
-
-  it('detects mercurial via .hg marker', () => {
-    fs.mkdirSync(path.join(tmpDir, '.hg'));
-    assert.ok(detectVcs(tmpDir).includes('mercurial'));
-  });
-
-  it('detects svn via .svn marker', () => {
-    fs.mkdirSync(path.join(tmpDir, '.svn'));
-    assert.ok(detectVcs(tmpDir).includes('svn'));
-  });
-
-  it('detects perforce via the P4PORT env knob', () => {
-    process.env.P4PORT = 'perforce:1666';
-    assert.ok(detectVcs(tmpDir).includes('perforce'));
-  });
-
-  it('detects a git + mercurial hybrid working copy', () => {
-    fs.mkdirSync(path.join(tmpDir, '.git'));
-    fs.mkdirSync(path.join(tmpDir, '.hg'));
-    const got = detectVcs(tmpDir);
-    assert.ok(got.includes('git') && got.includes('mercurial'));
-  });
-
-  it('returns [] for a plain directory with no VCS', () => {
-    assert.deepEqual(detectVcs(tmpDir), []);
-  });
-
-  it('uses process.cwd() when no dir is given', () => {
-    // Smoke: must not throw and must return an array.
-    assert.ok(Array.isArray(detectVcs()));
-  });
-});
-
-describe('buildToolDescriptionContext — ancestor-walking git', () => {
-  let tmpDir: string;
-  beforeEach(() => { tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'si-btdc-'))); });
-  afterEach(() => { fs.rmSync(tmpDir, { recursive: true, force: true }); });
-
-  it('reports hasGit=true from a subdirectory of a repo', () => {
-    fs.mkdirSync(path.join(tmpDir, '.git'));
-    const sub = path.join(tmpDir, 'src', 'deep');
-    fs.mkdirSync(sub, { recursive: true });
-    const ctx = buildToolDescriptionContext(sub);
-    assert.equal(ctx.hasGit, true);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // New curated provider secret rules (gap #38)

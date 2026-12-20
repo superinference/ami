@@ -183,15 +183,6 @@ export function recordEscapeCancel(sessionId: string | undefined): void {
   effortFor(keyFor(sessionId)).escapeCount += 1;
 }
 
-/**
- * The number of user prompts ("shots") recorded for a session so far, or `0` when
- * none were recorded (bare engines / tests). A thin accessor over the effort state's
- * cumulative `promptCount`; `computeCommitEffort` derives the per-commit delta.
- */
-export function getSessionPromptCount(sessionId: string | undefined): number {
-  return sessionEffort.get(keyFor(sessionId))?.promptCount ?? 0;
-}
-
 /** A read-only copy of a session's full {@link SessionEffortState} (empty defaults
  *  when nothing was recorded). */
 export function getSessionEffort(sessionId: string | undefined): SessionEffortState {

@@ -194,11 +194,7 @@ describe('index exports', () => {
     assert.equal(typeof core.TelemetryBatchSender, 'function');
   });
 
-  it('exports SessionDiffTracker', () => {
-    assert.equal(typeof core.SessionDiffTracker, 'function');
-  });
-
-  it('exports fingerprint', () => {
+    it('exports fingerprint', () => {
     assert.equal(typeof core.fingerprint, 'function');
   });
 
@@ -206,15 +202,7 @@ describe('index exports', () => {
     assert.equal(typeof core.CacheMissDiagnostics, 'function');
   });
 
-  it('exports safeReadFile', () => {
-    assert.equal(typeof core.safeReadFile, 'function');
-  });
-
-  it('exports safeLstat', () => {
-    assert.equal(typeof core.safeLstat, 'function');
-  });
-
-  it('exports boundMcpResponse', () => {
+      it('exports boundMcpResponse', () => {
     assert.equal(typeof core.boundMcpResponse, 'function');
   });
 
@@ -234,15 +222,7 @@ describe('index exports', () => {
     assert.equal(typeof core.verdictRank, 'function');
   });
 
-  it('exports holdsOver', () => {
-    assert.equal(typeof core.holdsOver, 'function');
-  });
-
-  it('exports containsUnquotedExpansion', () => {
-    assert.equal(typeof core.containsUnquotedExpansion, 'function');
-  });
-
-  it('exports isBuildConfigFile', () => {
+      it('exports isBuildConfigFile', () => {
     assert.equal(typeof core.isBuildConfigFile, 'function');
   });
 
@@ -250,11 +230,7 @@ describe('index exports', () => {
     assert.equal(typeof core.matchesPaths, 'function');
   });
 
-  it('exports registerModelCapabilities', () => {
-    assert.equal(typeof core.registerModelCapabilities, 'function');
-  });
-
-  it('exports clearDynamicCapabilities', () => {
+    it('exports clearDynamicCapabilities', () => {
     assert.equal(typeof core.clearDynamicCapabilities, 'function');
   });
 
@@ -278,15 +254,7 @@ describe('index exports', () => {
     assert.equal(typeof core.MAX_WORKTREES, 'number');
   });
 
-  it('exports validateWorktreeGitFile', () => {
-    assert.equal(typeof core.validateWorktreeGitFile, 'function');
-  });
-
-  it('exports findStaleWorktrees', () => {
-    assert.equal(typeof core.findStaleWorktrees, 'function');
-  });
-
-  it('exports isGrepNoMatchExit', () => {
+      it('exports isGrepNoMatchExit', () => {
     assert.equal(typeof core.isGrepNoMatchExit, 'function');
   });
 
@@ -322,11 +290,7 @@ describe('index exports', () => {
     assert.equal(typeof core.detectToolConflict, 'function');
   });
 
-  it('exports isReservedToolName', () => {
-    assert.equal(typeof core.isReservedToolName, 'function');
-  });
-
-  it('exports ToolRegistryGuard', () => {
+    it('exports ToolRegistryGuard', () => {
     assert.equal(typeof core.ToolRegistryGuard, 'function');
   });
 
@@ -338,11 +302,7 @@ describe('index exports', () => {
     assert.equal(typeof core.sanitizeToolInput, 'function');
   });
 
-  it('exports validateRequiredFields', () => {
-    assert.equal(typeof core.validateRequiredFields, 'function');
-  });
-
-  it('exports detectPromptInjection', () => {
+    it('exports detectPromptInjection', () => {
     assert.equal(typeof core.detectPromptInjection, 'function');
   });
 
@@ -371,19 +331,11 @@ describe('index exports', () => {
     assert.equal(typeof core.isPinnedVariable, 'function');
   });
 
-  it('exports EnvProtectionGuard', () => {
-    assert.equal(typeof core.EnvProtectionGuard, 'function');
-  });
-
-  it('exports isProtectedEvent', () => {
+    it('exports isProtectedEvent', () => {
     assert.equal(typeof core.isProtectedEvent, 'function');
   });
 
-  it('exports HookChainGuard', () => {
-    assert.equal(typeof core.HookChainGuard, 'function');
-  });
-
-  it('exports isManagedHookSource', () => {
+    it('exports isManagedHookSource', () => {
     assert.equal(typeof core.isManagedHookSource, 'function');
   });
 
@@ -407,43 +359,7 @@ describe('index exports', () => {
     assert.equal(typeof core.parseRateLimitHeaders, 'function');
   });
 
-  it('exports SettingsGuard', () => {
-    assert.equal(typeof core.SettingsGuard, 'function');
-  });
-
-  it('exports scanCodeForSecurityPatterns', () => {
-    assert.equal(typeof core.scanCodeForSecurityPatterns, 'function');
-  });
-
-  it('exports containsCredential', () => {
-    assert.equal(typeof core.containsCredential, 'function');
-  });
-
-  it('exports CredentialGuard', () => {
-    assert.equal(typeof core.CredentialGuard, 'function');
-  });
-
-  it('exports SafeModeGuard', () => {
-    assert.equal(typeof core.SafeModeGuard, 'function');
-  });
-
-  it('exports NonceTracker', () => {
-    assert.equal(typeof core.NonceTracker, 'function');
-  });
-
-  it('exports isSensitiveEnvVar', () => {
-    assert.equal(typeof core.isSensitiveEnvVar, 'function');
-  });
-
-  it('exports EnvAccessGuard', () => {
-    assert.equal(typeof core.EnvAccessGuard, 'function');
-  });
-
-  it('exports UILogGuard', () => {
-    assert.equal(typeof core.UILogGuard, 'function');
-  });
-
-  it('exports CODE_LOADING_VARIABLES', () => {
+                    it('exports CODE_LOADING_VARIABLES', () => {
     assert.ok(Array.isArray(core.CODE_LOADING_VARIABLES));
   });
 

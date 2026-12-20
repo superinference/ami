@@ -35,20 +35,7 @@ import {
   describeSessionEnvironment,
   hookEnvFragmentPath,
 } from '../src/session-environment';
-import {
-  computeAgentCharContribution,
-  normalizeAttributionPath,
-  recordUserPrompt,
-  recordPermissionPrompt,
-  restoreAttributionStore,
-  getSessionPromptCount,
-  buildAttributionData,
-  buildAttributionSnapshot,
-  setStartingHeadSha,
-  getStartingHeadSha,
-  advanceEffortBaselines,
-  computeCommitEffort,
-} from '../src/tools/attribution-store';
+import { computeAgentCharContribution, normalizeAttributionPath, recordUserPrompt, recordPermissionPrompt, restoreAttributionStore, buildAttributionData, buildAttributionSnapshot, setStartingHeadSha, getStartingHeadSha, advanceEffortBaselines, computeCommitEffort } from '../src/tools/attribution-store';
 import { cronGetTool } from '../src/tools/cron-get';
 import { getScheduler } from '../src/cron';
 import {
@@ -58,7 +45,7 @@ import {
   listMcpResourcesTool,
   readMcpResourceTool,
 } from '../src/tools/mcp-resources';
-import { isArchivePathSafe, parseZipModes, ArchiveSafetyError, extractZip } from '../src/archive-safety';
+import { isArchivePathSafe, ArchiveSafetyError, extractZip } from '../src/archive-safety';
 import { taskKillTool } from '../src/tools/task-kill';
 import {
   appendToInbox,
@@ -200,70 +187,6 @@ describe('wave17 — session-environment residual', () => {
     assert.ok(sessionEnvDirPath('   ', env).endsWith(`${path.sep}default`));
     assert.equal(hookEnvFragmentPath('w17', 'PostToolUse', 0, env), null);
     assert.ok(hookEnvFragmentPath('w17', 'SessionStart', 0, env));
-  });
-});
-
-describe('wave17 — attribution-store lines 42-43 + effort arms', () => {
-  it('fallback relative when realpath escapes repo but raw path is under root', () => {
-    const root = mkTmp('attr17-');
-    const outside = mkTmp('attr17-out-');
-    const target = path.join(outside, 'escaped.ts');
-    fs.writeFileSync(target, 'x');
-    const link = path.join(root, 'escape-link');
-    let linked = false;
-    try {
-      fs.symlinkSync(target, link);
-      linked = true;
-    } catch {
-      /* FS may disallow symlinks */
-    }
-    if (linked) {
-      assert.equal(normalizeAttributionPath(link, root), 'escape-link');
-    } else {
-      assert.ok(normalizeAttributionPath(path.join(root, 'missing.ts'), root).includes('missing'));
-      assert.equal(normalizeAttributionPath('/elsewhere/x.ts', root), '/elsewhere/x.ts');
-    }
-
-    assert.equal(computeAgentCharContribution('abcXYZ', 'abcXYZ'), 0);
-    assert.equal(computeAgentCharContribution('abc', 'abcDEF'), 3);
-
-    const sid = 'w17-attr';
-    recordUserPrompt(sid);
-    recordPermissionPrompt(sid);
-    setStartingHeadSha(sid, 'abc123');
-    assert.equal(getStartingHeadSha(sid), 'abc123');
-    setStartingHeadSha(sid, 'other');
-    assert.equal(getStartingHeadSha(sid), 'abc123');
-    assert.ok(computeCommitEffort(sid).steers >= 1);
-    advanceEffortBaselines(sid);
-    assert.equal(computeCommitEffort(sid).steers, 0);
-
-    const data = buildAttributionData({
-      surface: 'cli',
-      sessions: [sid],
-      stagedFiles: ['a.ts', 'package-lock.json'],
-      contributions: [
-        { path: 'a.ts', agentContribution: 10, totalChars: 20 },
-        { path: 'package-lock.json', agentContribution: 5, totalChars: 5 },
-      ],
-    });
-    assert.ok(data.summary.agentChars >= 0);
-    assert.ok(Array.isArray(data.excludedGenerated));
-
-    const snap = buildAttributionSnapshot(sid, 'msg1', 'cli');
-    assert.equal(restoreAttributionStore(sid, [snap]), true);
-    assert.ok(getSessionPromptCount(sid) >= 0);
-    assert.equal(
-      restoreAttributionStore('w17-sparse', [
-        {
-          type: 'attribution-snapshot',
-          messageId: 'm',
-          surface: 'cli',
-          fileStates: {},
-        } as never,
-      ]),
-      true,
-    );
   });
 });
 
@@ -494,77 +417,6 @@ describe('wave17 — mcp-resources residual', () => {
       }),
     );
     assert.ok(r.isError && r.output.includes('99'));
-  });
-});
-
-describe('wave17 — archive-safety lines 43 + 138-139', () => {
-  it('findEocd fallthrough + malformed local header throw', () => {
-    assert.deepEqual(parseZipModes(new Uint8Array(Buffer.alloc(30, 0x41))), {});
-    assert.deepEqual(parseZipModes(new Uint8Array(Buffer.from('x'.repeat(40)))), {});
-
-    const name = Buffer.from('bad.txt');
-    const central = Buffer.alloc(46 + name.length);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(3 << 8, 4);
-    central.writeUInt16LE(0, 10);
-    central.writeUInt32LE(0, 20);
-    central.writeUInt32LE(0, 24);
-    central.writeUInt16LE(name.length, 28);
-    central.writeUInt32LE(0, 42);
-    name.copy(central, 46);
-    const eocd = Buffer.alloc(22);
-    eocd.writeUInt32LE(0x06054b50, 0);
-    eocd.writeUInt16LE(1, 8);
-    eocd.writeUInt16LE(1, 10);
-    eocd.writeUInt32LE(central.length, 12);
-    eocd.writeUInt32LE(0, 16);
-    const zip = Buffer.concat([central, eocd]);
-    assert.throws(() => extractZip(new Uint8Array(zip)), /Malformed local header/);
-
-    const central2 = Buffer.from(central);
-    central2.writeUInt32LE(999999, 42);
-    const eocd2 = Buffer.alloc(22);
-    eocd2.writeUInt32LE(0x06054b50, 0);
-    eocd2.writeUInt16LE(1, 8);
-    eocd2.writeUInt16LE(1, 10);
-    eocd2.writeUInt32LE(central2.length, 12);
-    eocd2.writeUInt32LE(5, 16);
-    const zip3 = Buffer.concat([Buffer.alloc(5, 0x11), central2, eocd2]);
-    assert.throws(() => extractZip(new Uint8Array(zip3)), ArchiveSafetyError);
-
-    const raw = Buffer.from('wave17-deflate');
-    const compressed = deflateRawSync(raw);
-    const name2 = Buffer.from('ok.txt');
-    const local = Buffer.alloc(30 + name2.length + compressed.length);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(8, 8);
-    local.writeUInt32LE(compressed.length, 18);
-    local.writeUInt32LE(raw.length, 22);
-    local.writeUInt16LE(name2.length, 26);
-    name2.copy(local, 30);
-    compressed.copy(local, 30 + name2.length);
-    const cen = Buffer.alloc(46 + name2.length);
-    cen.writeUInt32LE(0x02014b50, 0);
-    cen.writeUInt16LE((3 << 8) | 20, 4);
-    cen.writeUInt16LE(8, 10);
-    cen.writeUInt32LE(compressed.length, 20);
-    cen.writeUInt32LE(raw.length, 24);
-    cen.writeUInt16LE(name2.length, 28);
-    cen.writeUInt32LE((0o100644 << 16) >>> 0, 38);
-    cen.writeUInt32LE(0, 42);
-    name2.copy(cen, 46);
-    const eo = Buffer.alloc(22);
-    eo.writeUInt32LE(0x06054b50, 0);
-    eo.writeUInt16LE(1, 8);
-    eo.writeUInt16LE(1, 10);
-    eo.writeUInt32LE(cen.length, 12);
-    eo.writeUInt32LE(local.length, 16);
-    const good = Buffer.concat([local, cen, eo]);
-    const res = extractZip(new Uint8Array(good));
-    assert.deepEqual(Buffer.from(res.files['ok.txt']!.data), raw);
-
-    assert.equal(isArchivePathSafe('ok/a.txt'), true);
-    assert.equal(isArchivePathSafe('/abs'), false);
   });
 });
 

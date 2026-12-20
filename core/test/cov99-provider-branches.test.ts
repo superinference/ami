@@ -1,9 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  withPromptDump, countTokensWithAPI, withProxyDispatcher, withFreshConnection, clearProxyAgentCache,
-  proxyTransportHooks, nonstreamingFallbackTimeoutMs, runNonStreamingFallback, streamChatCompletionWithRetry,
-} from '../src/provider';
+import { withPromptDump, withProxyDispatcher, withFreshConnection, clearProxyAgentCache, proxyTransportHooks, nonstreamingFallbackTimeoutMs, runNonStreamingFallback, streamChatCompletionWithRetry } from '../src/provider';
 import { MOCK_RATE_LIMIT_ENV } from '../src/error-classifier';
 import type { ProviderConfig } from '../src/types';
 
@@ -31,28 +28,6 @@ describe('prompt dump', () => {
     assert.equal(got, response);
     await new Promise<void>((r) => setImmediate(r));
     assert.ok(lines.every((l) => JSON.parse(l).type !== 'response'));
-  });
-});
-
-describe('token counting', () => {
-  it('targets the first-party endpoint by default and forwards the abort signal', async () => {
-    const seen: Array<{ url: string; signal?: AbortSignal | null }> = [];
-    const signal = new AbortController().signal;
-    const count = await countTokensWithAPI({ apiKey: 'k', model: 'claude-sonnet-4-5' }, {
-      messages: [], signal,
-      fetchImpl: (async (url: string, init: RequestInit) => { seen.push({ url, signal: init.signal }); return Response.json({ input_tokens: 7 }); }) as never,
-    });
-    assert.equal(count, 7);
-    assert.equal(seen[0].url, 'https://api.anthropic.com/v1/messages/count_tokens');
-    assert.equal(seen[0].signal, signal);
-  });
-
-  it('retries one dropped connection and gives up on other errors', async () => {
-    let calls = 0;
-    const flaky = (async () => { if (++calls === 1) throw Object.assign(new Error('reset'), { code: 'ECONNRESET' }); return Response.json({ input_tokens: 3 }); }) as never;
-    assert.equal(await countTokensWithAPI({ apiKey: 'k', model: 'x' }, { messages: [], fetchImpl: flaky }), 3);
-    const broken = (async () => { throw new Error('bug'); }) as never;
-    assert.equal(await countTokensWithAPI({ apiKey: 'k', model: 'x' }, { messages: [], fetchImpl: broken }), null);
   });
 });
 

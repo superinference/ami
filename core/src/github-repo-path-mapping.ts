@@ -1,10 +1,8 @@
-import { access } from 'fs/promises';
 
 import { loadGlobalConfig, saveGlobalConfig } from './config';
-import { detectCurrentRepository, parseGitHubRepository } from './detect-repository';
+import { detectCurrentRepository } from './detect-repository';
 import { log } from './logger';
 import { canonicalGitRoot } from './reference-journal';
-import { getRemoteOriginUrl } from './utils/git';
 
 /**
  * Persistent GitHub-repo -> local-clone-path registry with MRU ordering.
@@ -85,79 +83,3 @@ export async function updateGithubRepoPathMapping(cwd: string = process.cwd()): 
   log('github-repo-path-mapping', `Added ${currentPath} to tracked paths for repo ${repoKey}`);
 }
 
-/**
- * Known local clone paths for `repo` (an `owner/repo` string), most-recently-used first,
- * or an empty array when the repo has never been recorded. Case-insensitive on the key.
- */
-export function getKnownPathsForRepo(repo: string): string[] {
-  return readRegistry()[repoKeyFor(repo)] ?? [];
-}
-
-/**
- * Filter `paths` to only those that currently exist on the filesystem, PRESERVING the
- * input order. Existence is checked in parallel (`Promise.all`), then the original array
- * is index-filtered against the results — so a stale clone path that was moved/deleted is
- * pruned without reordering the surviving MRU entries. Parity with the reference's
- * `filterExistingPaths`.
- */
-export async function filterExistingPaths(paths: string[]): Promise<string[]> {
-  const results = await Promise.all(
-    paths.map(p =>
-      access(p).then(
-        () => true,
-        () => false,
-      ),
-    ),
-  );
-  return paths.filter((_, i) => results[i]);
-}
-
-/**
- * Validate that `path` still hosts the `expectedRepo` (`owner/repo`) clone by reading its
- * git `origin` remote URL, parsing the GitHub `owner/repo` out of it, and comparing
- * case-insensitively. Returns `false` on any missing remote, unparseable URL, or mismatch.
- * Parity with the reference's `validateRepoAtPath` (AMI's remote reader is fail-soft, so no
- * throwing path to guard).
- */
-export async function validateRepoAtPath(path: string, expectedRepo: string): Promise<boolean> {
-  const remoteUrl = getRemoteOriginUrl(path);
-  if (!remoteUrl) return false;
-
-  const actualRepo = parseGitHubRepository(remoteUrl);
-  if (!actualRepo) return false;
-
-  return actualRepo.toLowerCase() === expectedRepo.toLowerCase();
-}
-
-/**
- * Remove `pathToRemove` from `repo`'s tracked clone paths (used when a stored path is
- * found invalid during selection). Self-pruning, parity with the reference's
- * `removePathFromRepo`:
- *   - the path is not in the list → no-op (no write);
- *   - the list becomes empty → the whole repo KEY is deleted (the map stays compact)
- *     rather than left as an empty array;
- *   - otherwise the shortened list is persisted.
- */
-export function removePathFromRepo(repo: string, pathToRemove: string): void {
-  const registry = readRegistry();
-  const repoKey = repoKeyFor(repo);
-  const existingPaths = registry[repoKey] ?? [];
-
-  const updatedPaths = existingPaths.filter(p => p !== pathToRemove);
-  if (updatedPaths.length === existingPaths.length) {
-    // Path wasn't in the list — nothing to do.
-    return;
-  }
-
-  const updatedMapping = { ...registry };
-  if (updatedPaths.length === 0) {
-    // Drop the repo key entirely when no paths remain — keep the map compact.
-    delete updatedMapping[repoKey];
-  } else {
-    updatedMapping[repoKey] = updatedPaths;
-  }
-
-  saveGlobalConfig(current => ({ ...current, githubRepoPaths: updatedMapping }));
-
-  log('github-repo-path-mapping', `Removed ${pathToRemove} from tracked paths for repo ${repoKey}`);
-}

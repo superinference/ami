@@ -8,7 +8,6 @@
 //      sequence of tool invocations (identical tool + input repeated), the
 //      anti-infinite-loop guardrail for the agentic engine.
 
-import { stableStringify } from './stable-hash';
 
 export interface RepetitionOptions {
   /** Minimum text length before any detection runs. Default 200. */
@@ -119,25 +118,6 @@ export function detectRepetition(text: string, options?: RepetitionOptions): Rep
 // Tool-call repetition tracking (anti-infinite-loop guardrail)
 // ---------------------------------------------------------------------------
 
-/**
- * Deterministic, dependency-free FNV-1a hash -> base36. Keeps per-call
- * signatures compact regardless of input size so the tracker never retains the
- * full (possibly huge) tool input.
- */
-function fnv1a(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
-}
-
-/** Build the canonical signature for a (toolName, input) pair. */
-export function toolCallSignature(toolName: string, input: unknown): string {
-  return fnv1a(toolName + '\u0000' + stableStringify(input));
-}
-
 export interface ToolCallRepetitionOptions {
   /**
    * Number of identical calls (consecutive, or within the window when
@@ -165,61 +145,3 @@ export interface ToolCallRepetitionResult {
   threshold: number;
 }
 
-/**
- * Detects runaway tool-call loops: the same tool invoked with the same input
- * over and over (the classic agent anti-paralysis failure). Hash-based so it
- * never retains the full input. Making a *different* call resets the consecutive
- * counter (progress), so a legitimately-repeated-but-interleaved call never
- * trips the strict mode.
- */
-export class ToolCallRepetitionTracker {
-  private readonly threshold: number;
-  private readonly windowSize: number;
-  private lastSignature: string | null = null;
-  private consecutive = 0;
-  private readonly window: string[] = [];
-
-  constructor(options?: ToolCallRepetitionOptions) {
-    this.threshold = Math.max(1, Math.floor(options?.threshold ?? 3));
-    this.windowSize = Math.max(0, Math.floor(options?.windowSize ?? 0));
-  }
-
-  /** Record a tool call and report whether it constitutes a loop. */
-  record(toolName: string, input: unknown): ToolCallRepetitionResult {
-    const signature = toolCallSignature(toolName, input);
-
-    // Consecutive counting (reset-on-progress).
-    if (signature === this.lastSignature) {
-      this.consecutive += 1;
-    } else {
-      this.consecutive = 1;
-      this.lastSignature = signature;
-    }
-
-    let count = this.consecutive;
-    if (this.windowSize > 0) {
-      this.window.push(signature);
-      while (this.window.length > this.windowSize) this.window.shift();
-      count = this.window.reduce((n, s) => (s === signature ? n + 1 : n), 0);
-    }
-
-    return {
-      isLooping: count >= this.threshold,
-      count,
-      signature,
-      threshold: this.threshold,
-    };
-  }
-
-  /** Current consecutive-identical count (0 before any call). */
-  get consecutiveCount(): number {
-    return this.consecutive;
-  }
-
-  /** Clear all state (e.g. after the loop is broken or a new turn begins). */
-  reset(): void {
-    this.lastSignature = null;
-    this.consecutive = 0;
-    this.window.length = 0;
-  }
-}

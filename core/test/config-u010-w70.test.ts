@@ -3,16 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  backupCorruptConfig,
-  findMostRecentConfigBackup,
-  backupConfigBeforeWrite,
-  loadConfigFileChecked,
-  safeWriteConfig,
-  getGlobalConfigWriteCount,
-  getGlobalConfigPath,
-  CONFIG_WRITE_DISPLAY_THRESHOLD,
-} from '../src/config';
+import { backupCorruptConfig, findMostRecentConfigBackup, backupConfigBeforeWrite, loadConfigFileChecked, safeWriteConfig, getGlobalConfigPath, CONFIG_WRITE_DISPLAY_THRESHOLD } from '../src/config';
 
 const tmpDirs: string[] = [];
 function makeTmp(): string {
@@ -97,27 +88,4 @@ describe('global-config write-count introspection', () => {
     assert.equal(CONFIG_WRITE_DISPLAY_THRESHOLD, 20);
   });
 
-  it('increments only on writes to the GLOBAL config path', () => {
-    const home = makeTmp();
-    const savedHome = process.env.HOME;
-    const savedUserProfile = process.env.USERPROFILE;
-    process.env.HOME = home;
-    delete process.env.USERPROFILE;
-    try {
-      const globalPath = getGlobalConfigPath();
-      assert.ok(globalPath, 'global path should resolve under the temp HOME');
-
-      const before = getGlobalConfigWriteCount();
-      safeWriteConfig(globalPath!, { model: 'opus' });
-      assert.equal(getGlobalConfigWriteCount(), before + 1, 'global write counts');
-
-      // A write to a NON-global path must not move the counter.
-      const other = path.join(makeTmp(), '.ami', 'config.json');
-      safeWriteConfig(other, { model: 'sonnet' });
-      assert.equal(getGlobalConfigWriteCount(), before + 1, 'non-global write does not count');
-    } finally {
-      if (savedHome === undefined) delete process.env.HOME; else process.env.HOME = savedHome;
-      if (savedUserProfile !== undefined) process.env.USERPROFILE = savedUserProfile;
-    }
   });
-});

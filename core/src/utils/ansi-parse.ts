@@ -320,16 +320,3 @@ export function parseAnsi(input: string, defaultFg: AnsiColor = DEFAULT_FG): Ans
   return lines;
 }
 
-/**
- * Strip every ANSI / terminal control sequence from `input`, returning only the
- * visible text (newlines and carriage returns preserved). Built on the same
- * defensive tokenizer so unterminated/unknown sequences are removed cleanly
- * rather than partially leaking.
- */
-export function stripAnsi(input: string): string {
-  let out = '';
-  for (const token of tokenizeAnsi(input)) {
-    if (token.type === 'text') out += token.text;
-  }
-  return out;
-}

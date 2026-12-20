@@ -3,14 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  resolveFileOperationType,
-  resolveConfigFolderScope,
-  buildPermissionSuggestions,
-  type FileOperationType,
-  type ConfigFolderScope,
-  type PermissionUpdate,
-} from '../src/permissions';
+import { resolveFileOperationType, buildPermissionSuggestions, type FileOperationType, type ConfigFolderScope, type PermissionUpdate } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
 // U003 (w75): operation-aware (read/write/create) + config-folder-scope permission
@@ -61,42 +54,6 @@ test('resolveFileOperationType: non-file tool / no path → undefined', () => {
 });
 
 // ---- resolveConfigFolderScope ---------------------------------------------
-
-test('resolveConfigFolderScope: project .ami / .ami-plugin / .claude → project', () => {
-  for (const name of ['.ami', '.ami-plugin', '.claude']) {
-    assert.equal(
-      resolveConfigFolderScope(path.join(tmp, name, 'settings.json'), tmp),
-      'project-config-folder' satisfies ConfigFolderScope,
-      `${name} should be project scope`,
-    );
-  }
-});
-
-test('resolveConfigFolderScope: global ~/.ami etc → global', () => {
-  const home = os.homedir();
-  assert.equal(
-    resolveConfigFolderScope(path.join(home, '.ami', 'settings.json'), tmp),
-    'global-config-folder',
-  );
-});
-
-test('resolveConfigFolderScope: project wins when cwd is under $HOME (overlap)', () => {
-  const home = os.homedir();
-  // A project folder nested in HOME: its own .ami must resolve as PROJECT, not global.
-  const projectCwd = path.join(home, '.ami', 'projects', 'demo');
-  assert.equal(
-    resolveConfigFolderScope(path.join(projectCwd, '.ami', 'settings.json'), projectCwd),
-    'project-config-folder',
-  );
-});
-
-test('resolveConfigFolderScope: a path outside every config folder → null', () => {
-  assert.equal(resolveConfigFolderScope(path.join(tmp, 'src', 'a.ts'), tmp), null);
-  assert.equal(resolveConfigFolderScope('', tmp), null);
-  // .vscode / .git are config-ish but NOT AMI's own settings → not self-grantable.
-  assert.equal(resolveConfigFolderScope(path.join(tmp, '.vscode', 'tasks.json'), tmp), null);
-  assert.equal(resolveConfigFolderScope(path.join(tmp, '.git', 'config'), tmp), null);
-});
 
 // ---- buildPermissionSuggestions: config-folder grant -----------------------
 

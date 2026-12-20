@@ -3,11 +3,6 @@ import { getScheduler, resetScheduler, CronScheduler, validateCronExpression, va
 import { coerceBool } from '../utils/coerce';
 import { isCronEnabled } from './tool-gates';
 
-/** @deprecated Use getScheduler from '../cron' directly */
-export function getCronScheduler(cwd: string): CronScheduler {
-  return getScheduler(cwd);
-}
-
 export function resetCronScheduler(): void {
   resetScheduler();
 }

@@ -8,26 +8,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { MemoryManager } from '../src/memory';
-import { deriveSecurityFlags } from '../src/tools/powershell-parser';
 import { wrapWithSandbox, resolveSandboxMethod, SANDBOX_ENCODE_COMMAND_ENV } from '../src/tools/bash-sandbox';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import { unescapeXml } from '../src/xml-escape';
-
-describe('deriveSecurityFlags: nested commands', () => {
-  it('flags a script block that appears only in a nested command', () => {
-    const flags = deriveSecurityFlags({
-      hasStopParsing: false,
-      variables: [],
-      statements: [{
-        statementType: 'IfStatementAst',
-        commands: [],
-        redirections: [],
-        nestedCommands: [{ name: 'Invoke-Thing', elementTypes: ['ScriptBlock'] }],
-      }],
-    } as never);
-    assert.equal(flags.hasScriptBlocks, true);
-  });
-});
 
 describe('wrapWithSandbox: command encoding from the environment', () => {
   const command = 'echo marker-for-encoding';

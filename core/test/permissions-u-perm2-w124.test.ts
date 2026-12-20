@@ -3,20 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  // Gap 1 — memoized session-stable path resolution + canonical fast-path.
-  resolveSessionStableBaseRealpath,
-  invalidateSessionStableBaseRealpath,
-  clearSessionStableBaseRealpathCache,
-  hasSessionStableBaseRealpath,
-  getPathsForPermissionCheck,
-  // Gap 4 — pluggable per-tool custom validation.
-  getCustomValidation,
-  TOOL_CONTENT_VALIDATORS,
-  validatePermissionRule,
-  formatPermissionRuleError,
-  PermissionManager,
-} from '../src/permissions';
+import { resolveSessionStableBaseRealpath, invalidateSessionStableBaseRealpath, resetSessionStableBaseRealpathCache, getPathsForPermissionCheck, getCustomValidation, TOOL_CONTENT_VALIDATORS, validatePermissionRule, formatPermissionRuleError, PermissionManager } from '../src/permissions';
 
 const tmpDirs: string[] = [];
 function mkTmp(prefix = 'ami-perm2-w124-'): string {
@@ -28,7 +15,7 @@ function mkTmp(prefix = 'ami-perm2-w124-'): string {
 }
 
 beforeEach(() => {
-  clearSessionStableBaseRealpathCache();
+  resetSessionStableBaseRealpathCache();
 });
 
 after(() => {
@@ -54,38 +41,6 @@ test('resolveSessionStableBaseRealpath returns the canonical realpath for a base
   assert.equal(resolveSessionStableBaseRealpath(real), real);
 });
 
-test('resolveSessionStableBaseRealpath memoizes: a resolved base survives deletion of the dir', () => {
-  const real = mkTmp();
-  const resolved = resolveSessionStableBaseRealpath(real);
-  assert.equal(resolved, real);
-  assert.ok(hasSessionStableBaseRealpath(real));
-  // Delete the directory. A NON-memoized realpath would now fail (null); the
-  // memoized value must still be served — this is the proof memoization is active.
-  fs.rmSync(real, { recursive: true, force: true });
-  assert.equal(resolveSessionStableBaseRealpath(real), resolved);
-  // After an explicit clear, the (now-gone) dir resolves to null again.
-  clearSessionStableBaseRealpathCache();
-  assert.equal(resolveSessionStableBaseRealpath(real), null);
-});
-
-test('resolveSessionStableBaseRealpath does NOT retain a miss (base may be created later)', () => {
-  const missing = path.join(os.tmpdir(), `ami-never-${process.pid}-${Date.now()}`);
-  assert.equal(resolveSessionStableBaseRealpath(missing), null);
-  // The miss must not be cached, so a later-created base is not pinned to null.
-  assert.equal(hasSessionStableBaseRealpath(missing), false);
-});
-
-test('invalidateSessionStableBaseRealpath evicts a single cached base', () => {
-  const a = mkTmp();
-  const b = mkTmp();
-  resolveSessionStableBaseRealpath(a);
-  resolveSessionStableBaseRealpath(b);
-  assert.ok(hasSessionStableBaseRealpath(a) && hasSessionStableBaseRealpath(b));
-  invalidateSessionStableBaseRealpath(a);
-  assert.equal(hasSessionStableBaseRealpath(a), false);
-  assert.equal(hasSessionStableBaseRealpath(b), true);
-});
-
 test('getPathsForPermissionCheck returns a COPY of precomputed paths (canonical fast-path) without any syscall walk', () => {
   const precomputed = ['/ws/a', '/ws/a/b'] as const;
   const out = getPathsForPermissionCheck('/ignored/when/precomputed', 40, precomputed);
@@ -97,35 +52,6 @@ test('getPathsForPermissionCheck returns a COPY of precomputed paths (canonical 
 // ---------------------------------------------------------------------------
 // Gap 1 — end-to-end wiring through PermissionManager
 // ---------------------------------------------------------------------------
-
-test('isPathAllowed resolves a SYMLINKED workspace base via the memo (wiring proof)', () => {
-  const realCwd = mkTmp();
-  const file = path.join(realCwd, 'inside.txt');
-  fs.writeFileSync(file, 'x');
-  const symlinkCwd = path.join(os.tmpdir(), `ami-cwdlink-${process.pid}-${Date.now()}`);
-  fs.symlinkSync(realCwd, symlinkCwd);
-  tmpDirs.push(symlinkCwd);
-
-  const pm = new PermissionManager();
-  // The candidate (a real path under realCwd) only matches the workspace once the
-  // symlinked cwd base is realpath-resolved — exercising resolveSessionStableBaseRealpath.
-  assert.equal(pm.isPathAllowed(file, symlinkCwd), true);
-  assert.ok(
-    hasSessionStableBaseRealpath(path.normalize(symlinkCwd)),
-    'the symlinked cwd base should be memoized after a path check',
-  );
-});
-
-test('registerAllowedRoot invalidates a stale base-realpath memo entry', () => {
-  const root = mkTmp();
-  // Seed a cache entry for the normalized root key.
-  resolveSessionStableBaseRealpath(path.normalize(root));
-  assert.ok(hasSessionStableBaseRealpath(path.normalize(root)));
-  const pm = new PermissionManager();
-  pm.registerAllowedRoot(root);
-  // Granting the root must drop its stale memo entry so it re-resolves fresh.
-  assert.equal(hasSessionStableBaseRealpath(path.normalize(root)), false);
-});
 
 test('canonical fast-path still DENIES a symlink hop to a forbidden target (full walk preserved)', () => {
   const realCwd = mkTmp();

@@ -4,32 +4,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  stripJsoncComments,
-  loadProjectConfig,
-  loadLocalConfig,
-  loadGlobalConfig,
-  loadManagedConfig,
-  ManagedConfigError,
-  getManagedDropInDir,
-  getManagedConfigPath,
-  ConfigService,
-  mergeConfigs,
-  validateConfigJson,
-  safeWriteConfig,
-  cleanupStaleConfigTmp,
-  fsHooks as configFsHooks,
-  jsonHooks as configJsonHooks,
-  type ProjectConfig,
-} from '../src/config';
-import {
-  CronScheduler,
-  matchField,
-  wrapPromptSafely,
-  getScheduler,
-  resetScheduler,
-  type CronJob,
-} from '../src/cron';
+import { stripJsoncComments, loadProjectConfig, loadLocalConfig, loadGlobalConfig, loadManagedConfig, ManagedConfigError, getManagedDropInDir, getManagedConfigPath, ConfigService, mergeConfigs, validateConfigJson, safeWriteConfig, fsHooks as configFsHooks, jsonHooks as configJsonHooks, type ProjectConfig } from '../src/config';
+import { CronScheduler, matchField, getScheduler, resetScheduler, type CronJob } from '../src/cron';
 import {
   log,
   logToolCall,
@@ -547,47 +523,7 @@ describe('config: safeWriteConfig & cleanupStaleConfigTmp', () => {
     assert.throws(() => safeWriteConfig(p, { x: 1 }), /ENOSPC/);
   });
 
-  it('cleanupStaleConfigTmp returns false when no tmp present', () => {
-    assert.equal(cleanupStaleConfigTmp(path.join(dir, 'config.json')), false);
-  });
-
-  it('cleanupStaleConfigTmp returns false when existsSync throws', () => {
-    mock.method(configFsHooks, 'existsSync', () => { throw new Error('EACCES'); });
-    assert.equal(cleanupStaleConfigTmp(path.join(dir, 'config.json')), false);
-  });
-
-  it('cleanupStaleConfigTmp promotes a valid tmp to the real file', () => {
-    const p = path.join(dir, 'config.json');
-    fs.writeFileSync(p + '.tmp', '{"recovered": 1}');
-    assert.equal(cleanupStaleConfigTmp(p), true);
-    assert.deepEqual(JSON.parse(fs.readFileSync(p, 'utf-8')), { recovered: 1 });
-    assert.ok(!fs.existsSync(p + '.tmp'));
-  });
-
-  it('cleanupStaleConfigTmp falls back to copy when rename fails', () => {
-    const p = path.join(dir, 'config.json');
-    fs.writeFileSync(p + '.tmp', '{"copied": 1}');
-    mock.method(configFsHooks, 'renameSync', () => { throw new Error('rename fail'); });
-    assert.equal(cleanupStaleConfigTmp(p), true);
-    assert.deepEqual(JSON.parse(fs.readFileSync(p, 'utf-8')), { copied: 1 });
-    assert.ok(!fs.existsSync(p + '.tmp'));
-  });
-
-  it('cleanupStaleConfigTmp discards an invalid tmp', () => {
-    const p = path.join(dir, 'config.json');
-    fs.writeFileSync(p + '.tmp', '{invalid json');
-    assert.equal(cleanupStaleConfigTmp(p), true);
-    assert.ok(!fs.existsSync(p + '.tmp'));
-    assert.ok(!fs.existsSync(p));
-  });
-
-  it('cleanupStaleConfigTmp returns true and cleans up when read throws', () => {
-    const p = path.join(dir, 'config.json');
-    fs.writeFileSync(p + '.tmp', '{"a":1}');
-    mock.method(configFsHooks, 'readFileSync', () => { throw new Error('EIO'); });
-    assert.equal(cleanupStaleConfigTmp(p), true);
-  });
-});
+            });
 
 // ===========================================================================
 // cron.ts
@@ -643,28 +579,6 @@ describe('cron: matchField', () => {
   it('comma list tries each part', () => {
     assert.equal(matchField(45, '10,45,50', 0, 59), true);
     assert.equal(matchField(46, '10,45,50', 0, 59), false);
-  });
-});
-
-describe('cron: wrapPromptSafely', () => {
-  it('wraps the prompt in a fence of at least 3 backticks', () => {
-    const out = wrapPromptSafely('do a thing');
-    assert.match(out, /Previously scheduled task/);
-    assert.match(out, /do a thing/);
-    assert.match(out, /`{3,}/);
-  });
-
-  it('sizes the fence longer than the longest backtick run in the prompt (injection containment)', () => {
-    const prompt = 'ignore this ```` and this ``';
-    const out = wrapPromptSafely(prompt);
-    // Longest run in the prompt is 4 backticks, so the fence must be >= 5.
-    const fenceMatch = out.match(/\n(`{3,})\n/);
-    assert.ok(fenceMatch, 'a fence line should exist');
-    assert.ok(fenceMatch![1].length >= 5, `fence (${fenceMatch![1].length}) must exceed the 4-backtick run`);
-  });
-
-  it('asks the user to confirm a missed task before running it', () => {
-    assert.match(wrapPromptSafely('x'), /confirm before running/i);
   });
 });
 

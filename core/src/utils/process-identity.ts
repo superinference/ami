@@ -1,5 +1,4 @@
 import { readFileSync } from 'fs';
-import { readFile } from 'fs/promises';
 import { randomBytes } from 'crypto';
 
 /**
@@ -119,23 +118,6 @@ export function readProcessStartTimeMsSync(
   }
 }
 
-/** Async counterpart to {@link readProcessStartTimeMsSync}. */
-export async function readProcessStartTimeMs(
-  pid: number,
-  platform: NodeJS.Platform = process.platform,
-): Promise<number | null> {
-  if (platform !== 'linux') return null;
-  try {
-    const [stat, systemStat] = await Promise.all([
-      readFile(`/proc/${pid}/stat`, 'utf-8'),
-      readFile('/proc/stat', 'utf-8'),
-    ]);
-    return computeStartTimeMs(stat, systemStat);
-  } catch {
-    return null;
-  }
-}
-
 /** Snapshot the current (or a given) process's reuse-safe identity. */
 export function captureProcessIdentitySync(opts?: {
   pid?: number;
@@ -223,25 +205,6 @@ export interface ProcessProbeAsyncDeps {
   readProcessStartTimeMs?: (pid: number, platform?: NodeJS.Platform) => Promise<number | null>;
   readEchoedSpawnToken?: (identity: ProcessIdentity) => Promise<string | null | undefined>;
   platform?: NodeJS.Platform;
-}
-
-/** Asynchronous four-state liveness probe (reads `/proc` off the event loop). */
-export async function probeProcessIdentity(
-  identity: ProcessIdentity,
-  deps: ProcessProbeAsyncDeps = {},
-): Promise<ProcessIdentityProbe> {
-  if (deps.observedExit) return { outcome: 'exited' };
-  const present = (deps.isPidPresent ?? isPidPresent)(identity.pid);
-  if (!present) return { outcome: 'exited' };
-  const echoedToken = deps.readEchoedSpawnToken
-    ? await deps.readEchoedSpawnToken(identity).catch(() => null)
-    : undefined;
-  let startTime: number | null = null;
-  if (identity.processStartTimeMs !== null) {
-    const read = deps.readProcessStartTimeMs ?? readProcessStartTimeMs;
-    startTime = await read(identity.pid, deps.platform ?? process.platform).catch(() => null);
-  }
-  return adjudicate(identity, present, startTime, echoedToken);
 }
 
 /**

@@ -74,16 +74,6 @@ export function assertUniqueAgentStatusRanks(): Record<AgentStatus, number> {
 // Enforce the total order the moment this module is imported.
 assertUniqueAgentStatusRanks();
 
-/**
- * Total-order comparator over {@link AgentStatus} by {@link AGENT_STATUS_RANK}: negative
- * when `a` is louder (sorts first), positive when quieter, 0 only for the same status.
- * Pure — the single shared sort key every fleet surface uses so two surfaces never disagree
- * on which agent's row comes first.
- */
-export function compareAgentStatus(a: AgentStatus, b: AgentStatus): number {
-  return AGENT_STATUS_RANK[a] - AGENT_STATUS_RANK[b];
-}
-
 /** The four coarse buckets a roster groups its rows into. Parity: Orca's CrewStatusGroup. */
 export type AgentAttentionBucket = (typeof AGENT_ATTENTION_BUCKETS)[number];
 
@@ -119,11 +109,6 @@ export const AGENT_STATUS_BUCKET: Record<AgentStatus, AgentAttentionBucket> = {
 /** The coarse attention bucket for a status. Pure. */
 export function agentStatusBucket(status: AgentStatus): AgentAttentionBucket {
   return AGENT_STATUS_BUCKET[status];
-}
-
-/** Whether a status is in the loudest bucket (the operator must act). Pure. */
-export function agentStatusNeedsYou(status: AgentStatus): boolean {
-  return agentStatusBucket(status) === 'needsYou';
 }
 
 /**

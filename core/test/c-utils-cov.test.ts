@@ -21,11 +21,7 @@ import * as os from 'os';
 import * as http from 'http';
 import { EventEmitter } from 'node:events';
 
-import {
-  buildToolDescriptionContext,
-  safeReadFile,
-  _toolUtilsHooks,
-} from '../src/tools/tool-utils';
+import { _toolUtilsHooks } from '../src/tools/tool-utils';
 import { httpGet, _webHooks, MAX_HTTP_BODY_BYTES } from '../src/tools/web-utils';
 import { workflowTool } from '../src/tools/workflow';
 import { ProcessManager } from '../src/process-manager';
@@ -39,80 +35,9 @@ function mkTmp(): string {
 // tool-utils: buildToolDescriptionContext — defensive catch arms
 // ---------------------------------------------------------------------------
 
-describe('buildToolDescriptionContext — fs failure catch arms', () => {
-  it('falls back to false when the existence probe throws', () => {
-    const orig = _toolUtilsHooks.existsSync;
-    _toolUtilsHooks.existsSync = () => {
-      throw new Error('simulated fs failure');
-    };
-    try {
-      const ctx = buildToolDescriptionContext('/some/project/dir');
-      assert.equal(ctx.cwd, '/some/project/dir');
-      assert.equal(ctx.projectName, 'dir');
-      assert.equal(ctx.hasGit, false);
-      assert.equal(ctx.hasPackageJson, false);
-    } finally {
-      _toolUtilsHooks.existsSync = orig;
-    }
-  });
-});
-
 // ---------------------------------------------------------------------------
 // tool-utils: safeReadFile — symlink re-check (TOCTOU swap) outside workspace
 // ---------------------------------------------------------------------------
-
-describe('safeReadFile — symlink swapped to point outside the workspace', () => {
-  const dirs: string[] = [];
-  after(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })));
-
-  it('rejects when the final realpath resolves outside the workspace', () => {
-    const cwd = mkTmp();
-    dirs.push(cwd);
-    const outside = mkTmp();
-    dirs.push(outside);
-
-    // A real, in-workspace symlink chain so resolveFilePath (which uses the real
-    // fs) passes, and lstat reports a symlink.
-    const real = path.join(cwd, 'real.txt');
-    fs.writeFileSync(real, 'data');
-    fs.symlinkSync(real, path.join(cwd, 'link.txt'));
-
-    // Simulate the TOCTOU race: between resolveFilePath's resolution and
-    // safeReadFile's re-check, the symlink now resolves outside the workspace
-    // (and is not a credential path, so the earlier arm does not fire).
-    const orig = _toolUtilsHooks.realpathSync;
-    _toolUtilsHooks.realpathSync = () => path.join(outside, 'swapped.txt');
-    try {
-      const r = safeReadFile('link.txt', cwd);
-      assert.ok(r.error);
-      assert.ok(r.error!.isError);
-      assert.match(r.error!.output, /symlink resolving outside the workspace/);
-    } finally {
-      _toolUtilsHooks.realpathSync = orig;
-    }
-  });
-
-  it('stringifies a non-Error thrown while re-reading a symlink', () => {
-    const cwd = mkTmp();
-    dirs.push(cwd);
-    const real = path.join(cwd, 'real.txt');
-    fs.writeFileSync(real, 'data');
-    fs.symlinkSync(real, path.join(cwd, 'link.txt'));
-
-    // A non-Error value forces the `String(err)` arm of the catch ternary.
-    const notAnError = { reason: 'synthetic failure' };
-    const orig = _toolUtilsHooks.realpathSync;
-    _toolUtilsHooks.realpathSync = () => { throw notAnError; };
-    try {
-      const r = safeReadFile('link.txt', cwd);
-      assert.ok(r.error);
-      assert.ok(r.error!.isError);
-      assert.match(r.error!.output, /cannot read/);
-    } finally {
-      _toolUtilsHooks.realpathSync = orig;
-    }
-  });
-});
 
 // ---------------------------------------------------------------------------
 // web-utils: httpGet — successful redirect follow (recursion)

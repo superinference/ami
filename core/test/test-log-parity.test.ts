@@ -1,12 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  compactTestLog,
-  foldToolOutputForPrompt,
-  isTestRunnerCommand,
-  looksLikeSuiteLog,
-  parseTestSummary,
-} from '../src/tools/test-log';
+import { compactTestLog, isTestRunnerCommand, looksLikeSuiteLog, parseTestSummary } from '../src/tools/test-log';
 
 /**
  * Parity tests for test-log output handling. Each block targets one additive
@@ -119,15 +113,4 @@ describe('test-log parity', () => {
     assert.equal(out.includes('x'.repeat(100)), false);
   });
 
-  it('keeps existing behavior intact (no regressions)', () => {
-    assert.equal(compactTestLog(''), '');
-    assert.equal(compactTestLog('ok\n'), 'ok\n');
-    assert.equal(looksLikeSuiteLog('ok\n'), false);
-    const jsonLines = ['[Command: go test]'];
-    for (let i = 0; i < 20; i++) jsonLines.push(`{"Action":"pass","Test":"TestOk${i}"}`);
-    jsonLines.push('{"Action":"fail","Test":"TestBad"}');
-    const out = foldToolOutputForPrompt(jsonLines.join('\n'));
-    assert.match(out, /20 passed, 1 failed/);
-    assert.equal(out.includes('TestOk0'), false);
   });
-});

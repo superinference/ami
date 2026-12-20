@@ -3,14 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  SESSION_LOCK_FILE,
-  LOCK_FALLBACK_STALE_MS,
-  acquireSessionLock,
-  cleanupStaleLocks,
-  parseSessionIdentifier,
-  deriveFirstPrompt,
-} from '../src/session';
+import { SESSION_LOCK_FILE, LOCK_FALLBACK_STALE_MS, acquireSessionLock, parseSessionIdentifier, deriveFirstPrompt } from '../src/session';
 import type { Message } from '../src/types';
 
 function tmpDir(): string {
@@ -27,74 +20,6 @@ function writeLock(dir: string, payload: unknown): void {
 // ---------------------------------------------------------------------------
 // U021 — cleanupStaleLocks: bulk stale/legacy lock sweep across session dirs
 // ---------------------------------------------------------------------------
-describe('cleanupStaleLocks', () => {
-  it('unlinks a dead-holder lock and counts it', () => {
-    const dir = tmpDir();
-    writeLock(dir, { pid: 999999, startedAt: Date.now(), execPath: '/x/ami' });
-    const cleaned = cleanupStaleLocks([dir], { isPidAlive: () => false, isWsl: () => false });
-    assert.equal(cleaned, 1);
-    assert.equal(fs.existsSync(path.join(dir, SESSION_LOCK_FILE)), false);
-  });
-
-  it('unlinks a corrupt/unparseable lock', () => {
-    const dir = tmpDir();
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, SESSION_LOCK_FILE), 'not-json-at-all');
-    const cleaned = cleanupStaleLocks([dir]);
-    assert.equal(cleaned, 1);
-    assert.equal(fs.existsSync(path.join(dir, SESSION_LOCK_FILE)), false);
-  });
-
-  it('preserves a lock with a live, verified holder', () => {
-    const dir = tmpDir();
-    writeLock(dir, { pid: 4242, startedAt: Date.now(), execPath: '/opt/ami' });
-    const cleaned = cleanupStaleLocks([dir], {
-      isPidAlive: () => true,
-      getProcessCommand: () => '/opt/ami --prompt',
-      isWsl: () => false,
-    });
-    assert.equal(cleaned, 0);
-    assert.equal(fs.existsSync(path.join(dir, SESSION_LOCK_FILE)), true);
-  });
-
-  it('never sweeps a lock held locally by this process', () => {
-    const dir = tmpDir();
-    const handle = acquireSessionLock(dir);
-    assert.equal(handle.acquired, true);
-    // Even with probes that would declare any PID dead, a locally-held lock stays.
-    const cleaned = cleanupStaleLocks([dir], { isPidAlive: () => false });
-    assert.equal(cleaned, 0);
-    assert.equal(fs.existsSync(path.join(dir, SESSION_LOCK_FILE)), true);
-    handle.release();
-  });
-
-  it('skips a dir with no lock and returns 0', () => {
-    const dir = tmpDir();
-    fs.mkdirSync(dir, { recursive: true });
-    assert.equal(cleanupStaleLocks([dir]), 0);
-  });
-
-  it('isolates a per-dir error and still sweeps the rest', () => {
-    const good = tmpDir();
-    writeLock(good, { pid: 999999, startedAt: Date.now(), execPath: '/x/ami' });
-    // A non-existent dir path exercises the per-dir try/catch without aborting.
-    const missing = path.join(good, 'does', 'not', 'exist');
-    const cleaned = cleanupStaleLocks([missing, good], { isPidAlive: () => false, isWsl: () => false });
-    assert.equal(cleaned, 1);
-  });
-
-  it('respects the WSL cross-OS fallback window (old lock reclaimed, fresh kept)', () => {
-    const fresh = tmpDir();
-    const stale = tmpDir();
-    const now = Date.now();
-    writeLock(fresh, { pid: 123, startedAt: now, execPath: '/x/ami' });
-    writeLock(stale, { pid: 123, startedAt: now - LOCK_FALLBACK_STALE_MS - 1000, execPath: '/x/ami' });
-    const deps = { isPidAlive: () => false, isWsl: () => true, now: () => now };
-    assert.equal(cleanupStaleLocks([fresh], deps), 0); // within fallback window → still held
-    assert.equal(cleanupStaleLocks([stale], deps), 1); // aged past fallback → reclaimed
-  });
-});
-
 // ---------------------------------------------------------------------------
 // U021 — parseSessionIdentifier: .jsonl path / id / url classifier
 // ---------------------------------------------------------------------------

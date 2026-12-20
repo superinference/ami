@@ -1,14 +1,6 @@
 import { describe, it, afterEach, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  WindowsToWSLConverter,
-  checkWSLDistroMatch,
-  manualWindowsToWSL,
-  createWSLConverterFromEnv,
-  WSL_UNC_PATH_RE,
-  execHooks,
-  type IDEPathConverter,
-} from '../src/utils/ide-path-conversion';
+import { WindowsToWSLConverter, checkWSLDistroMatch, manualWindowsToWSL, WSL_UNC_PATH_RE, execHooks, type IDEPathConverter } from '../src/utils/ide-path-conversion';
 
 // A stand-in for execFileSync that records calls and returns a scripted value or
 // throws, so the wslpath-success / wslpath-missing arms run deterministically
@@ -180,29 +172,4 @@ describe('ide-path-conversion', () => {
     });
   });
 
-  describe('createWSLConverterFromEnv', () => {
-    it('reads the distro name from WSL_DISTRO_NAME', () => {
-      const exec = mockWslpath(() => {
-        throw new Error('should not be called');
-      });
-      const conv = createWSLConverterFromEnv({ WSL_DISTRO_NAME: 'Ubuntu' } as NodeJS.ProcessEnv);
-      // Foreign distro → early return, no spawn, proving the distro name was wired in.
-      const foreign = '\\\\wsl$\\Debian\\x';
-      assert.equal(conv.toLocalPath(foreign), foreign);
-      assert.equal(exec.mock.callCount(), 0);
-    });
-
-    it('treats an empty WSL_DISTRO_NAME as no distro (no distro check)', () => {
-      const exec = mockWslpath(() => '/converted');
-      const conv = createWSLConverterFromEnv({ WSL_DISTRO_NAME: '' } as NodeJS.ProcessEnv);
-      assert.equal(conv.toLocalPath('\\\\wsl$\\Debian\\x'), '/converted');
-      assert.equal(exec.mock.callCount(), 1);
-    });
-
-    it('defaults to process.env when no env is given', () => {
-      // Just prove it constructs a usable converter against the ambient env.
-      const conv = createWSLConverterFromEnv();
-      assert.ok(conv instanceof WindowsToWSLConverter);
-    });
   });
-});

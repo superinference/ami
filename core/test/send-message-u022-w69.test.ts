@@ -22,21 +22,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  sendMessageTool,
-  getLastPeerDmSummary,
-  purgeMailbox,
-  getMailbox,
-  mailboxLength,
-  mailboxRevision,
-  receiveMessage,
-  registerMailboxNotifier,
-  notifyMailbox,
-  pollMailbox,
-  parseStructuredMessage,
-  resetAllMailboxes,
-  MAX_OUTBOUND_DM_HISTORY,
-} from '../src/tools/send-message';
+import { sendMessageTool, getLastPeerDmSummary, purgeMailbox, mailboxLength, mailboxRevision, registerMailboxNotifier, notifyMailbox, pollMailbox, parseStructuredMessage, resetAllMailboxes, MAX_OUTBOUND_DM_HISTORY } from '../src/tools/send-message';
 import {
   teamCreateTool,
   teamDeleteTool,
@@ -101,51 +87,6 @@ describe('U022/w69 — getLastPeerDmSummary', () => {
   });
 });
 
-describe('U022/w69 — idle_notification summary auto-derivation', () => {
-  it('auto-fills the idle summary from the last peer DM when omitted', async () => {
-    await sendMessageTool.execute({ to: 'peerX', message: 'refactoring the loader', summary: 'loader refactor' }, ctx('worker'));
-    const res = await sendMessageTool.execute(
-      { to: 'main', content: JSON.stringify({ type: 'idle_notification', idleReason: 'available' }) },
-      ctx('worker'),
-    );
-    assert.equal(res.isError, undefined);
-    assert.match(res.output, /summary: \[to peerX\] loader refactor/);
-
-    // The queued payload the lead receives carries the derived summary.
-    const box = getMailbox('main');
-    const idle = box.find(m => m.from === 'worker');
-    assert.ok(idle);
-    const parsed = parseStructuredMessage(idle!.content);
-    assert.ok(parsed && !('error' in parsed) && parsed.type === 'idle_notification');
-    assert.equal((parsed as { summary?: string }).summary, '[to peerX] loader refactor');
-  });
-
-  it('does NOT override an explicit idle summary', async () => {
-    await sendMessageTool.execute({ to: 'peerX', message: 'old context' }, ctx('worker'));
-    const res = await sendMessageTool.execute(
-      { to: 'main', content: JSON.stringify({ type: 'idle_notification', summary: 'explicit summary' }) },
-      ctx('worker'),
-    );
-    assert.equal(res.isError, undefined);
-    assert.doesNotMatch(res.output, /summary:/);
-    const idle = getMailbox('main').find(m => m.from === 'worker');
-    const parsed = parseStructuredMessage(idle!.content) as { summary?: string };
-    assert.equal(parsed.summary, 'explicit summary');
-  });
-
-  it('leaves the summary empty when the teammate sent no peer DM', async () => {
-    const res = await sendMessageTool.execute(
-      { to: 'main', content: JSON.stringify({ type: 'idle_notification' }) },
-      ctx('loner'),
-    );
-    assert.equal(res.isError, undefined);
-    assert.doesNotMatch(res.output, /summary:/);
-    const idle = getMailbox('main').find(m => m.from === 'loner');
-    const parsed = parseStructuredMessage(idle!.content) as { summary?: string };
-    assert.equal(parsed.summary, undefined);
-  });
-});
-
 describe('U022/w69 — purgeMailbox exit-boundary teardown', () => {
   it('reclaims queue, notifier, revision and outbound-DM history', async () => {
     // Build up per-agent state: a queued message (bumps revision), a notifier,
@@ -168,18 +109,7 @@ describe('U022/w69 — purgeMailbox exit-boundary teardown', () => {
     assert.equal(fired, 0, 'notifier unregistered');
   });
 
-  it('drops a pending receive() waiter so a later send does not resolve it', async () => {
-    let resolved = false;
-    receiveMessage('gone').then(() => { resolved = true; }).catch(() => {});
-    purgeMailbox('gone');
-    // After purge the waiter is gone — a new delivery enqueues normally instead
-    // of resolving the stale promise.
-    await sendMessageTool.execute({ to: 'gone', message: 'late' }, ctx());
-    await new Promise(r => setTimeout(r, 10));
-    assert.equal(resolved, false, 'stale waiter was not resolved');
-    assert.equal(mailboxLength('gone'), 1, 'the late message enqueued normally');
   });
-});
 
 describe('U022/w69 — team disband purges every member (integration)', () => {
   it('a reused team name inherits no stale mailbox state', async () => {

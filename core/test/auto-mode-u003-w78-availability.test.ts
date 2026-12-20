@@ -1,12 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  AUTO_MODE_UNAVAILABLE_REASONS,
-  classifyAutoModeUnavailableReason,
-  getAutoModeUnavailableNotification,
-  type AutoModeUnavailableReason,
-  type AutoModeAvailabilityState,
-} from '../src/auto-mode';
+import { AUTO_MODE_UNAVAILABLE_REASONS, classifyAutoModeUnavailableReason, type AutoModeUnavailableReason, type AutoModeAvailabilityState } from '../src/auto-mode';
 import { PermissionManager } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
@@ -61,16 +55,6 @@ test('model incapability reported last', () => {
     }),
     'model',
   );
-});
-
-test('every reason has a distinct non-empty notification string', () => {
-  const seen = new Set<string>();
-  for (const r of AUTO_MODE_UNAVAILABLE_REASONS) {
-    const text = getAutoModeUnavailableNotification(r);
-    assert.ok(text.length > 0);
-    assert.ok(!seen.has(text));
-    seen.add(text);
-  }
 });
 
 // --- wiring: the manager reports unavailability from its own circuit breaker

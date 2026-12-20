@@ -1,11 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  parseBashAST,
-  extractCommands,
-  extractCommandsFromString,
-  type CommandNode,
-} from '../src/tools/bash-parser';
+import { parseBashAST, extractCommands, type CommandNode } from '../src/tools/bash-parser';
 
 /**
  * cov100 behaviour tests for bash-parser.ts.
@@ -165,12 +160,3 @@ describe('bash-parser: `2>&1`-style fd redirection is NOT understood (documented
   });
 });
 
-describe('bash-parser: extractCommandsFromString over the $VAR / background forms', () => {
-  it('reaches commands across a background list', () => {
-    assert.deepEqual(extractCommandsFromString('a & b & c'), ['a', 'b', 'c']);
-  });
-
-  it('keeps a $VAR invocation as its command name', () => {
-    assert.deepEqual(extractCommandsFromString('$EDITOR file'), ['$EDITOR']);
-  });
-});

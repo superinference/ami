@@ -318,12 +318,6 @@ export const RISK_LEVELS = ['LOW', 'MEDIUM', 'HIGH'] as const;
 
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 
-/** Numeric severity of a {@link RiskLevel} (LOW=1, MEDIUM=2, HIGH=3), for ordering
- *  and analytics bucketing. Parity: the reference's `RISK_LEVEL_NUMERIC` map. */
-export function riskLevelRank(level: RiskLevel): number {
-  return RISK_LEVELS.indexOf(level) + 1;
-}
-
 /**
  * A plain-language risk assessment of a pending tool call, surfaced on the
  * permission prompt so the user can make an informed allow/deny decision and

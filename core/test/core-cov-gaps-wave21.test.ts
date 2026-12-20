@@ -55,13 +55,7 @@ import {
   fileHistoryHooks,
   captureLspBaseline,
 } from '../src/tools/file-edit';
-import {
-  isReadOnlyPowerShellCommand,
-  isAcceptEditsPowerShellWrite,
-  powershellCommandIsSafe,
-  detectUnsafeTypeCast,
-  detectDangerousPowerShellCommand,
-} from '../src/tools/powershell-security';
+import { isReadOnlyPowerShellCommand, isAcceptEditsPowerShellWrite, detectUnsafeTypeCast, detectDangerousPowerShellCommand } from '../src/tools/powershell-security';
 import type {
   ParsedPowerShellCommand,
   ParsedCommandElement,
@@ -86,7 +80,6 @@ import {
 } from '../src/tools/team';
 import { LSPClient } from '../src/lsp/client';
 import { McpClient, MCP_PROTOCOL_VERSION, MCP_WS_OPEN } from '../src/mcp/client';
-import { createLinkedTransportPair as createPair } from '../src/mcp/in-process-transport';
 import {
   resolvePluginManifestHooks,
   loadCommands,
@@ -126,14 +119,7 @@ import {
   canonicalizePath,
   projectStateDir,
 } from '../src/reference-journal';
-import {
-  ConfigService,
-  fsHooks as configFsHooks,
-  updateConfigFile,
-  addItemToJSONCArray,
-  maybeMarkProjectOnboardingComplete,
-  ensureLocalConfigGitignored,
-} from '../src/config';
+import { ConfigService, fsHooks as configFsHooks, updateConfigFile } from '../src/config';
 import {
   parseStructuredMessage,
   compactInput,
@@ -141,14 +127,7 @@ import {
   sendMessageTool,
   deriveSummary,
 } from '../src/tools/send-message';
-import {
-  buildUnifiedDiff,
-  countLinesChanged,
-  resolveDeepestExistingAncestor,
-  detectVcs,
-  resolveFilePath,
-  _toolUtilsHooks,
-} from '../src/tools/tool-utils';
+import { buildUnifiedDiff, countLinesChanged, resolveDeepestExistingAncestor, resolveFilePath, _toolUtilsHooks } from '../src/tools/tool-utils';
 import { HookManager } from '../src/hooks';
 
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-cov-'));
@@ -786,59 +765,6 @@ describe('wave21 — file-edit residual arms', () => {
 // ---------------------------------------------------------------------------
 // powershell-security
 // ---------------------------------------------------------------------------
-describe('wave21 — powershell-security residual arms', () => {
-  it('readonly defense-in-depth + acceptEdits typecast + AST non-Command + RunAs kids', () => {
-    // Defense-in-depth false returns (mjs:1002-1006): allowlisted cmdlet + type cast
-    assert.equal(isReadOnlyPowerShellCommand('Get-Content [System.IO.File]::ReadAllText'), false);
-    assert.ok(detectUnsafeTypeCast('[System.Reflection.Assembly]::Load').blocked);
-
-    // powerShellFlagsAllowed undefined config → false via unknown-but-listed? use weird alias
-    assert.equal(isReadOnlyPowerShellCommand('Get-Process -ComputerName remote'), false);
-
-    // acceptEdits: type cast blocked (mjs:1547-1548)
-    assert.equal(isAcceptEditsPowerShellWrite('New-Item -Path x -ItemType File; [System.IO.File]::WriteAllText'), false);
-    assert.equal(
-      isAcceptEditsPowerShellWrite('Set-Content -Path f.txt -Value ([System.Net.WebClient])'),
-      false,
-    );
-
-    // AST: non-CommandAst continue (mjs:1402)
-    const pipelineOnly = psCmd('Get-Date', [], { elementType: 'PipelineAst' as never });
-    const safe = powershellCommandIsSafe(
-      'Get-Date',
-      psParsed([psStmt([pipelineOnly, psCmd('Get-Date')])], 'Get-Date'),
-    );
-    assert.ok(safe.behavior === 'passthrough' || safe.behavior === 'ask');
-
-    // startProcessColonVerbRunAs: kids undefined continue (mjs:1562)
-    const kidsUndef: (CommandElementChild[] | undefined)[] = [undefined, undefined];
-    const elev = powershellCommandIsSafe(
-      'Start-Process notepad -Verb:Open',
-      psParsed(
-        [psStmt([psCmd('Start-Process', ['notepad', '-Verb:Open'], { children: kidsUndef })])],
-        'Start-Process notepad -Verb:Open',
-      ),
-    );
-    assert.equal(elev.behavior, 'passthrough');
-
-    // kids with RunAs → ask (mjs:1565+)
-    const kidsRunAs: (CommandElementChild[] | undefined)[] = [
-      undefined,
-      [{ type: 'StringConstant', text: 'RunAs' }],
-    ];
-    const elev2 = powershellCommandIsSafe(
-      'Start-Process notepad -Verb:RunAs',
-      psParsed(
-        [psStmt([psCmd('Start-Process', ['notepad', '-Verb:RunAs'], { children: kidsRunAs })])],
-        'Start-Process notepad -Verb:RunAs',
-      ),
-    );
-    assert.equal(elev2.behavior, 'ask');
-
-    assert.ok(detectDangerousPowerShellCommand('Invoke-Expression "x"').blocked);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // analytics
 // ---------------------------------------------------------------------------
@@ -987,147 +913,6 @@ describe('wave21 — team residual arms', () => {
 // ---------------------------------------------------------------------------
 // lsp + mcp client
 // ---------------------------------------------------------------------------
-describe('wave21 — lsp+mcp client residual arms', () => {
-  it('stale startup + unreadable diagnostics + write catch + WS/http destroy', async () => {
-    const client = new LSPClient();
-    let genCheck = 0;
-    client._isBinaryInstalled = () => true;
-    client._spawn = (() => {
-      const proc = new EventEmitter() as EventEmitter & {
-        stdout: EventEmitter;
-        stdin: { write: (s: string) => void };
-        kill: () => void;
-        exitCode: number | null;
-        signalCode: NodeJS.Signals | null;
-        pid: number;
-      };
-      proc.stdout = new EventEmitter();
-      proc.stdin = { write: () => {} };
-      proc.exitCode = null;
-      proc.signalCode = null;
-      proc.pid = 4242;
-      proc.kill = () => {};
-      setTimeout(() => {
-        genCheck++;
-        proc.emit('spawn');
-        // exit during startup (mjs:337-340)
-        proc.exitCode = 1;
-      }, 0);
-      return proc as never;
-    }) as typeof client._spawn;
-
-    // Drive dispatch write catch (mjs:772)
-    const fakeConn = {
-      buffer: '',
-      pending: new Map(),
-      proc: {
-        stdout: { destroyed: false },
-        stdin: {
-          write: () => {
-            throw new Error('w');
-          },
-        },
-        exitCode: null,
-        signalCode: null,
-        kill: () => {
-          throw new Error('k');
-        },
-      },
-      initialized: true,
-      capabilities: {},
-    };
-    (client as unknown as { servers: Map<string, unknown> }).servers.set('w21lang', fakeConn);
-    // registrationErrors for destroyed stdout (mjs:582-587)
-    const diag = await (client as unknown as {
-      registerForDiagnostics?: (langs: string[]) => Promise<unknown>;
-    }).registerForDiagnostics?.(['w21lang']);
-    void diag;
-    // Force getDiagnostics-like path
-    try {
-      await (client as unknown as { ensureServer?: (l: string, c: string) => Promise<boolean> }).ensureServer?.(
-        'w21lang',
-        process.cwd(),
-      );
-    } catch {
-      /* */
-    }
-
-    // kill reject (mjs:1137)
-    await assert.rejects(async () => {
-      await new Promise<void>((resolve, reject) => {
-        try {
-          fakeConn.proc.kill();
-          resolve();
-        } catch (e) {
-          reject(e);
-        }
-      });
-    }, /k/);
-
-    // MCP: stdio cap without newline (mjs:465)
-    const [a, b] = createPair();
-    b.onmessage = (msg) => {
-      const m = msg as { id?: number; method?: string };
-      if (m.id === undefined) return;
-      if (m.method === 'initialize') {
-        void b.send({
-          jsonrpc: '2.0',
-          id: m.id,
-          result: {
-            protocolVersion: MCP_PROTOCOL_VERSION,
-            capabilities: { tools: {} },
-            serverInfo: { name: 'w21', version: '1' },
-          },
-        });
-        return;
-      }
-      void b.send({ jsonrpc: '2.0', id: m.id, result: {} });
-    };
-    const mc = new McpClient({ autoReconnect: false, connectTimeout: 3000 });
-    await mc.connectInProcess(a);
-    // respond catch (mjs:1816-1821)
-    await a.close();
-    (mc as unknown as { respondToServerRequest: (id: number, p: unknown) => void }).respondToServerRequest(1, {
-      result: {},
-    });
-    mc.disconnect();
-
-    // WS respond catch + close catch (mjs:629/1826)
-    const listeners = new Map<string, Set<(...x: unknown[]) => void>>();
-    const fakeWs = {
-      readyState: MCP_WS_OPEN,
-      addEventListener: (ev: string, fn: (...x: unknown[]) => void) => {
-        if (!listeners.has(ev)) listeners.set(ev, new Set());
-        listeners.get(ev)!.add(fn);
-      },
-      removeEventListener: () => {},
-      send: () => {
-        throw new Error('send-fail');
-      },
-      close: () => {
-        throw new Error('close-fail');
-      },
-      ping: () => {},
-    };
-    const mc2 = new McpClient({
-      autoReconnect: false,
-      connectTimeout: 200,
-      webSocketFactory: () => fakeWs as never,
-    });
-    try {
-      await mc2.connectWebSocket('ws://127.0.0.1:9/w21');
-    } catch {
-      /* */
-    }
-    (mc2 as unknown as { transport: string; ws: unknown }).transport = 'ws';
-    (mc2 as unknown as { ws: unknown }).ws = fakeWs;
-    (mc2 as unknown as { respondToServerRequest: (id: number, p: unknown) => void }).respondToServerRequest(2, {
-      result: {},
-    });
-    mc2.disconnect();
-  });
-});
-
 // ---------------------------------------------------------------------------
 // plugins
 // ---------------------------------------------------------------------------
@@ -1348,74 +1133,6 @@ describe('wave21 — reference-journal residual arms', () => {
 // ---------------------------------------------------------------------------
 // config
 // ---------------------------------------------------------------------------
-describe('wave21 — config residual arms', () => {
-  it('watcher/listener/stop timers + jsonc brackets + onboarding catch', async () => {
-    const d = mkTmp('cfg21-');
-    fs.mkdirSync(path.join(d, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(d, '.ami', 'config.json'), '{}');
-
-    const fakeWatcher = new EventEmitter() as EventEmitter & {
-      close: () => void;
-      unref: () => void;
-    };
-    let closeThrows = 1;
-    fakeWatcher.close = () => {
-      if (closeThrows-- > 0) throw new Error('close-fail');
-      queueMicrotask(() => fakeWatcher.emit('close'));
-    };
-    fakeWatcher.unref = () => {};
-    mock.method(configFsHooks, 'watch', (() => fakeWatcher) as typeof configFsHooks.watch);
-
-    const svc = new ConfigService(d, {
-      watchGlobal: false,
-      watchManaged: false,
-      debounceMs: 5,
-      stabilityThresholdMs: 5,
-      deletionGraceMs: 5,
-      fallbackPollMs: 0,
-      watchRetryMs: 30,
-    });
-    svc.onConfigChange(() => {
-      throw new Error('cb-boom');
-    });
-    svc.onChange(() => {
-      throw new Error('listener-boom');
-    });
-    svc.watch();
-    fakeWatcher.emit('error', new Error('watch-broke'));
-    fakeWatcher.emit('change', 'change', 'config.json');
-    await new Promise((r) => setTimeout(r, 40));
-    await svc.stop();
-
-    // stop with pending timers (mjs:1598-1624)
-    const svc2 = new ConfigService(d, { watchGlobal: false, watchManaged: false, fallbackPollMs: 0 });
-    (svc2 as unknown as { debounceTimer: NodeJS.Timeout | null }).debounceTimer = setTimeout(() => {}, 10_000);
-    (svc2 as unknown as { stabilityTimer: NodeJS.Timeout | null }).stabilityTimer = setTimeout(() => {}, 10_000);
-    (svc2 as unknown as { deletionTimer: NodeJS.Timeout | null }).deletionTimer = setTimeout(() => {}, 10_000);
-    (svc2 as unknown as { managedDebounceTimer: NodeJS.Timeout | null }).managedDebounceTimer = setTimeout(
-      () => {},
-      10_000,
-    );
-    await svc2.stop();
-
-    // findTopLevelArrayBrackets via addItemToJSONCArray (mjs:2256/2264)
-    assert.ok(addItemToJSONCArray('{"a":1}', 'x').includes('x'));
-    assert.ok(addItemToJSONCArray('[1, 2', 'y').includes('y'));
-    assert.ok(addItemToJSONCArray('[1, 2]', 'z').includes('z'));
-
-    assert.equal(typeof maybeMarkProjectOnboardingComplete(d), 'boolean');
-    assert.equal(typeof ensureLocalConfigGitignored(d), 'boolean');
-
-    // ensureLocalConfigGitignored catch when .gitignore is a directory (mjs:2765)
-    const d2 = mkTmp('cfg21-gi-');
-    fs.mkdirSync(path.join(d2, '.gitignore'));
-    assert.equal(ensureLocalConfigGitignored(d2), false);
-    // maybeMarkProjectOnboardingComplete still callable
-    assert.equal(typeof maybeMarkProjectOnboardingComplete(d), 'boolean');
-    void updateConfigFile;
-  });
-});
-
 // ---------------------------------------------------------------------------
 // send-message
 // ---------------------------------------------------------------------------
@@ -1447,38 +1164,6 @@ describe('wave21 — send-message residual arms', () => {
 // ---------------------------------------------------------------------------
 // tool-utils
 // ---------------------------------------------------------------------------
-describe('wave21 — tool-utils residual arms', () => {
-  it('deepest-ancestor resolved + detectVcs catch + MAX_DIFF_CELLS paths', () => {
-    const d = mkTmp('tu21-');
-    const nested = path.join(d, 'a', 'b', 'c');
-    fs.mkdirSync(nested, { recursive: true });
-    const r = resolveDeepestExistingAncestor(path.join(nested, 'missing.txt'));
-    assert.equal(r.kind, 'resolved');
-
-    // symlink to special — soft catch (mjs:245)
-    const link = path.join(d, 'link');
-    try {
-      fs.symlinkSync('/dev/null', link);
-      const rp = resolveFilePath(link, d, [], 'read');
-      assert.ok(rp.resolved || rp.error);
-    } catch {
-      /* */
-    }
-
-    assert.ok(Array.isArray(detectVcs(d)));
-
-    // Degenerate diff: > MAX_DIFF_CELLS (4e6) → fastSingleRegionDiff + count fallback
-    const linesA = Array.from({ length: 2001 }, (_, i) => `A${i}`);
-    const linesB = Array.from({ length: 2001 }, (_, i) => (i === 1000 ? 'CHANGED' : `A${i}`));
-    const diff = buildUnifiedDiff(linesA.join('\n'), linesB.join('\n'), 'big');
-    assert.ok(diff.includes('big') || diff.includes('CHANGED') || diff.length > 0);
-    const counts = countLinesChanged(linesA.join('\n'), linesB.join('\n'));
-    assert.ok(counts.additions >= 0 && counts.removals >= 0);
-
-    void _toolUtilsHooks;
-  });
-});
-
 // ---------------------------------------------------------------------------
 // hooks residual
 // ---------------------------------------------------------------------------

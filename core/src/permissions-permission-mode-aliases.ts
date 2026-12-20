@@ -39,36 +39,6 @@ export const PERMISSION_MODE_ALIASES: Record<string, PermissionMode> = {
 };
 
 /**
- * The ordered set of permission modes a user cycles through interactively (the
- * the reference shift-tab cycle: default → accept-edits → plan → default). The
- * blanket modes (`deny-all`, `auto-allow`, `bypassPermissions`) are deliberately
- * EXCLUDED so an accidental keypress can never silently drop into a mode that
- * allows or denies everything — those are reachable only via an explicit flag.
- */
-export const PERMISSION_MODE_CYCLE: readonly PermissionMode[] = ['ask', 'acceptEdits', 'plan'];
-
-/**
- * Advance the permission mode one step around {@link PERMISSION_MODE_CYCLE}
- * (parity with the reference's shift-tab mode toggle). `forward` mirrors shift-tab,
- * `backward` the reverse. If `current` is a flag-only blanket mode outside the
- * cycle, re-enter at the safe interactive default (`forward`) or the last cycle
- * entry (`backward`) — a user-initiated cycle never auto-widens a blanket deny
- * into a permissive blanket mode; it lands on a rule-evaluated mode.
- */
-export function cyclePermissionMode(
-  current: PermissionMode,
-  direction: 'forward' | 'backward' = 'forward',
-): PermissionMode {
-  const n = PERMISSION_MODE_CYCLE.length;
-  const idx = PERMISSION_MODE_CYCLE.indexOf(current);
-  if (idx === -1) {
-    return direction === 'forward' ? PERMISSION_MODE_CYCLE[0]! : PERMISSION_MODE_CYCLE[n - 1]!;
-  }
-  const next = direction === 'forward' ? (idx + 1) % n : (idx - 1 + n) % n;
-  return PERMISSION_MODE_CYCLE[next]!;
-}
-
-/**
  * True when `mode` is the neutral/default permission mode — AMI's default is `ask`
  * — OR is unset (`undefined`). Centralizes the "is this the default?" branch so the
  * undefined-vs-default equivalence lives in ONE place instead of being re-derived as

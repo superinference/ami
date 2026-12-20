@@ -26,17 +26,6 @@ import {
 export const CHANNEL_TAG = 'channel';
 
 /**
- * Meta keys become XML attribute NAMES, so a crafted key like `x="" injected="y`
- * would break out of the attribute structure. Only accept keys that look like
- * plain identifiers — stricter than the XML spec (which also allows `:`/`.`/`-`),
- * but channel servers only send `chat_id`, `user`, `thread_ts`, `message_id` in
- * practice. Parity: the reference's `SAFE_META_KEY`. Aliased to the canonical
- * {@link SAFE_XML_ATTR_NAME} so there is ONE source of the safe-attribute-name
- * charset shared by every tag-wrapping site (no duplicated regex).
- */
-export const SAFE_CHANNEL_META_KEY = SAFE_XML_ATTR_NAME;
-
-/**
  * Serialize a channel message. `source` is always written first; every safe meta
  * key is appended as an escaped attribute (unsafe keys are dropped) via the shared
  * {@link renderXmlAttrs} primitive. The body is framed with one newline on each
@@ -85,17 +74,3 @@ export function parseChannelMessage(text: string): ChannelMessageMeta | null {
   };
 }
 
-/**
- * Plugin-provided channel servers get names like `plugin:slack-channel:slack`;
- * show just the leaf segment after the last `:`. Parity: the reference's
- * `displayServerName`.
- */
-export function displayChannelServerName(name: string): string {
-  const i = name.lastIndexOf(':');
-  return i === -1 ? name : name.slice(i + 1);
-}
-
-/** True when `text` begins a channel wrapper (cheap guard before a full parse). */
-export function isChannelMessage(text: string): boolean {
-  return CHANNEL_RE.test(text);
-}

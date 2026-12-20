@@ -1,16 +1,11 @@
 import * as path from 'path';
-import { DOC_EXTS, GO_EXTS, JS_EXTS, PY_EXTS, collectMatches, isJsxSuppressed, isTestFile } from './code-security-patterns-security-pattern';
+import { DOC_EXTS, GO_EXTS, JS_EXTS, PY_EXTS } from './code-security-patterns-security-pattern';
 import type { SecurityFinding, SecurityPattern } from './code-security-patterns-security-pattern';
-export { SECURITY_SEVERITYS, isTestFile } from './code-security-patterns-security-pattern';
+export { SECURITY_SEVERITYS } from './code-security-patterns-security-pattern';
 export type { SecurityFinding, SecurityPattern, SecuritySeverity } from './code-security-patterns-security-pattern';
 
 // Extensions whose line comments start with `#` (vs the `//` default). Used by
 // the comment-stripping pre-filter so an in-comment match is never reported.
-const HASH_COMMENT_EXTS = new Set([
-  ...PY_EXTS, '.sh', '.bash', '.zsh', '.rb', '.yml', '.yaml', '.toml',
-  '.ini', '.cfg', '.conf', '.pl', '.r', '.tf',
-]);
-
 export const SECURITY_PATTERNS: SecurityPattern[] = [
   {
     id: 'eval_injection',
@@ -304,142 +299,6 @@ export const SECURITY_PATTERNS: SecurityPattern[] = [
   },
 ];
 
-/**
- * PARITY (security-review.ts PRECEDENTS: "Do not report findings in comments"):
- * returns the index at which a line comment starts, or the line length if there
- * is none. String literals are tracked so a comment marker inside a quoted string
- * (e.g. the `//` in `"http://x"`) is not treated as a comment.
- */
-function commentStart(line: string, ext: string): number {
-  const hash = HASH_COMMENT_EXTS.has(ext);
-  let quote: string | null = null;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i];
-    if (quote) {
-      if (c === '\\') { i++; continue; }
-      if (c === quote) quote = null;
-      continue;
-    }
-    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
-    if (hash) {
-      if (c === '#') return i;
-    } else if (c === '/' && line[i + 1] === '/') {
-      return i;
-    }
-  }
-  return line.length;
-}
-
 // Drop the (line-)comment tail so an in-comment match is never scanned. The code
 // portion length is preserved via the original slice, keeping line structure
 // intact when the per-line results are rejoined for multi-line matching.
-function stripComment(line: string, ext: string): string {
-  const idx = commentStart(line, ext);
-  return idx === line.length ? line : line.slice(0, idx);
-}
-
-function patternAppliesTo(pattern: SecurityPattern, ext: string): boolean {
-  if (pattern.extensions && !pattern.extensions.includes(ext)) return false;
-  if (pattern.excludeExtensions && pattern.excludeExtensions.includes(ext)) return false;
-  if (isJsxSuppressed(pattern, ext)) return false;
-  return true;
-}
-
-export function scanCodeForSecurityPatterns(
-  content: string,
-  filePath: string,
-): SecurityFinding[] {
-  if (isTestFile(filePath)) return [];
-  const ext = path.extname(filePath).toLowerCase();
-  const findings: SecurityFinding[] = [];
-  const seen = new Set<string>();
-
-  // Hoisted once (not per pattern): split + comment-strip the whole file.
-  const codeLines = content.split('\n').map(l => stripComment(l, ext));
-  const codeContent = codeLines.join('\n');
-  const allLineIndices: number[] = codeLines.map((_, i) => i);
-
-  for (const pattern of SECURITY_PATTERNS) {
-    if (!patternAppliesTo(pattern, ext)) continue;
-    collectMatches(pattern, codeLines, codeContent, allLineIndices, () => true, findings, seen);
-  }
-
-  return findings;
-}
-
-/**
- * PARITY (security-review.ts "added lines diff"): identifies the lines newly
- * introduced by a change using a positional LCS line diff — not a Set-membership
- * heuristic — so a dangerous line is flagged even when identical text already
- * existed elsewhere (duplicate/boilerplate), and so line numbers are exact.
- * Returns the 0-based indices (into `after`) of added lines, in ascending order.
- */
-export function computeAddedLineIndices(before: string, after: string): number[] {
-  const a = before.split('\n');
-  const b = after.split('\n');
-  const n = a.length;
-  const m = b.length;
-  // dp[i][j] = length of the LCS of a[i:] and b[j:].
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-  const added: number[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      i++; // line removed from `before`
-    } else {
-      added.push(j); // line present only in `after`
-      j++;
-    }
-  }
-  while (j < m) {
-    added.push(j);
-    j++;
-  }
-  return added;
-}
-
-export function scanAddedLinesForPatterns(
-  before: string,
-  after: string,
-  filePath: string,
-): SecurityFinding[] {
-  if (isTestFile(filePath)) return [];
-  const added = computeAddedLineIndices(before, after);
-  if (added.length === 0) return [];
-  const addedSet = new Set(added);
-
-  const ext = path.extname(filePath).toLowerCase();
-  const findings: SecurityFinding[] = [];
-  const seen = new Set<string>();
-
-  const codeLines = after.split('\n').map(l => stripComment(l, ext));
-  const codeContent = codeLines.join('\n');
-
-  for (const pattern of SECURITY_PATTERNS) {
-    if (!patternAppliesTo(pattern, ext)) continue;
-    collectMatches(
-      pattern,
-      codeLines,
-      codeContent,
-      added,
-      idx0 => addedSet.has(idx0),
-      findings,
-      seen,
-    );
-  }
-
-  return findings;
-}
-
-export function getPatternById(id: string): SecurityPattern | undefined {
-  return SECURITY_PATTERNS.find(p => p.id === id);
-}

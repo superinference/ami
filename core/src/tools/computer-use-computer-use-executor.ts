@@ -1,5 +1,4 @@
 // Split from computer-use.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { APP_ENUM_TIMEOUT_MS } from './computer-use-plan-animated-move';
 import type { ClipboardProvider, ComputerUseInputProvider, OsPermissionState } from './computer-use-plan-animated-move';
 
 /** Probe for the two macOS TCC grants computer-use needs. */
@@ -8,50 +7,7 @@ export interface OsPermissionProbe {
   checkScreenRecording(): boolean;
 }
 
-/**
- * Preflight the OS permissions, returning a structured state with per-grant flags
- * when not fully granted. Parity: hostAdapter.ts `ensureOsPermissions`.
- */
-export function ensureOsPermissions(probe: OsPermissionProbe): OsPermissionState {
-  const accessibility = probe.checkAccessibility();
-  const screenRecording = probe.checkScreenRecording();
-  return accessibility && screenRecording
-    ? { granted: true }
-    : { granted: false, accessibility, screenRecording };
-}
-
 // ── Fail-soft timed app enumeration (parity: mcpServer.ts L25-44) ────────────
-
-/**
- * Race an installed-app enumeration against {@link APP_ENUM_TIMEOUT_MS}, failing
- * soft: a slow/throwing enumeration resolves `undefined` (callers just omit the
- * hint list) while the real enumeration continues in the background with its late
- * rejection swallowed (no unhandled-rejection crash). Parity: mcpServer.ts
- * `tryGetInstalledAppNames`.
- */
-export async function tryGetInstalledAppNames(
-  listInstalled: () => Promise<string[]>,
-  timeoutMs: number = APP_ENUM_TIMEOUT_MS,
-): Promise<string[] | undefined> {
-  const enumP = listInstalled();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeoutP = new Promise<undefined>((resolve) => {
-    timer = setTimeout(resolve, timeoutMs, undefined);
-    (timer as { unref?: () => void }).unref?.();
-  });
-  const installed = await Promise.race([enumP, timeoutP])
-    .catch(toUndefined)
-    .finally(() => clearTimeout(timer));
-  if (!installed) {
-    // Enumeration continues in the background — swallow any late rejection.
-    void enumP.catch(toUndefined);
-    return undefined;
-  }
-  return installed;
-}
-
-/** Shared rejection→undefined for fire-and-forget enum promises. Exported for coverage. */
-export function toUndefined(): undefined { return undefined; }
 
 // ── Executor (parity: executor.ts createCliExecutor) ─────────────────────────
 

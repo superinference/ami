@@ -28,26 +28,6 @@ export function resolveToolOpenWorld(
   return flag === true;
 }
 
-/** Whether a {@link SystemMessage} is a proactive `'suggestion'` (e.g. a
- *  skill-improvement confirmation), so a renderer can style it apart from ordinary
- *  system output. Parity: the reference's `'suggestion'` message subtype. */
-export function isSuggestionMessage(message: Pick<SystemMessage, 'kind'>): boolean {
-  return message.kind === 'suggestion';
-}
-
-/** Final permission-check decision for a tool call given an upstream auto-approval
- *  verdict and a {@link ToolContext.requireCanUseTool} override: the override FORCES a
- *  real check (returns `true`) even when `autoApproved` is `true`; otherwise an
- *  auto-approval skips the check (returns `false`). Parity: the reference's forked-agent
- *  `requireCanUseTool` that re-asserts the permission gate past hook auto-approval. */
-export function shouldForcePermissionCheck(opts: {
-  requireCanUseTool?: boolean;
-  autoApproved?: boolean;
-}): boolean {
-  if (opts.requireCanUseTool === true) return true;
-  return opts.autoApproved !== true;
-}
-
 /** Persisted metadata attached to a conversation-summary (compaction) marker so it is
  *  re-rendered inline in history: how many messages were summarized, the direction of
  *  the summary, and the optional user focus/context note. Validate raw/persisted input
@@ -61,23 +41,6 @@ export interface SummarizeMetadata {
   /** Optional free-text focus/context the user supplied to steer the summary
    *  (re-rendered as `Context: "…"`). */
   userContext?: string;
-}
-
-/** Validate + normalize a raw/persisted {@link SummarizeMetadata} object (e.g. loaded
- *  from a resumed session). Returns a clean metadata object, or `null` when the shape
- *  is unusable (missing/negative/non-integer count). Pure guard — no display. */
-export function validateSummarizeMetadata(raw: unknown): SummarizeMetadata | null {
-  if (typeof raw !== 'object' || raw === null) return null;
-  const o = raw as Record<string, unknown>;
-  const count = o.messagesSummarized;
-  if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) return null;
-  const meta: SummarizeMetadata = { messagesSummarized: count };
-  if (o.direction === 'before' || o.direction === 'after') meta.direction = o.direction;
-  if (typeof o.userContext === 'string') {
-    const ctx = o.userContext.trim();
-    if (ctx.length > 0) meta.userContext = ctx;
-  }
-  return meta;
 }
 
 // ---------------------------------------------------------------------------

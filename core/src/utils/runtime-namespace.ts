@@ -65,27 +65,3 @@ export function instanceScopedTempName(target: string, pid: number = runtimeInst
   return `${target}.${pid}.tmp`;
 }
 
-/**
- * Classify a directory entry `fileName` relative to a `baseName` config/state
- * file, identifying atomic-write temp orphans and (when present) the PID that
- * wrote them:
- *   - `undefined` — `fileName` is not a temp of `baseName`.
- *   - `null` — a legacy un-scoped `<baseName>.tmp` (no owner PID recorded).
- *   - a positive integer — a PID-scoped `<baseName>.<pid>.tmp` written by that PID.
- *
- * A crash-recovery sweep uses the returned PID to decide whether an orphan is
- * safe to reclaim: a temp whose PID is a DIFFERENT, still-{@link isPidAlive live}
- * process is an in-flight write by a concurrent instance and MUST be left alone;
- * a dead-PID (or legacy, or own-PID) orphan is reclaimable.
- */
-export function parseInstanceTempPid(fileName: string, baseName: string): number | null | undefined {
-  const legacy = `${baseName}.tmp`;
-  if (fileName === legacy) return null;
-  const prefix = `${baseName}.`;
-  if (!fileName.startsWith(prefix) || !fileName.endsWith('.tmp')) return undefined;
-  const middle = fileName.slice(prefix.length, fileName.length - '.tmp'.length);
-  // A single run of digits with no leading zero (PIDs are positive integers).
-  if (!/^[1-9][0-9]*$/.test(middle)) return undefined;
-  const pid = Number(middle);
-  return Number.isSafeInteger(pid) && pid > 0 ? pid : undefined;
-}

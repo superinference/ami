@@ -4,15 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import * as child_process from 'child_process';
-import {
-  ProcessManager,
-  looksLikePrompt,
-  osHooks,
-  procHooks,
-  forceKillAfterTimeout,
-  isProcessAlive,
-} from '../src/process-manager';
-import { getEffectiveTier } from '../src/settings-guard';
+import { ProcessManager, looksLikePrompt, osHooks, procHooks, isProcessAlive } from '../src/process-manager';
 import { ToolConfirmationService } from '../src/tool-confirmation';
 
 // ---------------------------------------------------------------------------
@@ -176,73 +168,12 @@ describe('process-manager — defensive catch / boundary branches', () => {
   });
 });
 
-describe('process-manager — forceKillAfterTimeout escalation (procHooks seam)', () => {
-  const realIsAlive = procHooks.isAlive;
-  const realKill = procHooks.kill;
-  after(() => { procHooks.isAlive = realIsAlive; procHooks.kill = realKill; });
-
-  it('real seam still kills a genuinely running process end-to-end', async () => {
-    const child = child_process.spawn('sleep', ['30'], { stdio: 'ignore' });
-    const pid = child.pid!;
-    assert.equal(isProcessAlive(pid), true);
-    assert.equal(await forceKillAfterTimeout(pid, 200), true);
-    await new Promise(r => setTimeout(r, 100));
-    assert.equal(isProcessAlive(pid), false);
-  });
-
-  it('returns true via the post-loop check when the process dies after the grace window', async () => {
-    // Alive at the entry + SIGTERM checks, dead at the post-loop check: this is
-    // the `if (!procHooks.isAlive(pid)) return true` arm after the while loop.
-    // timeoutMs=0 skips the loop body, so isAlive is consulted twice.
-    const alive = [true, false];
-    procHooks.isAlive = () => alive.shift() ?? false;
-    procHooks.kill = () => { /* SIGTERM no-op */ };
-    assert.equal(await forceKillAfterTimeout(123456, 0), true);
-  });
-
-  it('escalates to SIGKILL and swallows its throw when the kill races a death', async () => {
-    // Alive throughout (entry + post-loop) -> reaches SIGKILL; the kill throws
-    // (the "already dead" race) and is swallowed, still returning true.
-    procHooks.isAlive = () => true;
-    let sigkillAttempted = false;
-    procHooks.kill = (_pid, signal) => {
-      if (signal === 'SIGKILL') { sigkillAttempted = true; throw new Error('ESRCH'); }
-    };
-    assert.equal(await forceKillAfterTimeout(123456, 0), true);
-    assert.equal(sigkillAttempted, true, 'SIGKILL branch must be reached');
-  });
-
-  it('returns false when the SIGTERM signal itself throws', async () => {
-    procHooks.isAlive = () => true;
-    procHooks.kill = (_pid, signal) => { if (signal === 'SIGTERM') throw new Error('EPERM'); };
-    assert.equal(await forceKillAfterTimeout(123456, 0), false);
-  });
-});
-
 describe('process-manager — looksLikePrompt after refactor', () => {
   it('handles empty and prompt-like last lines without a nullish fallback', () => {
     assert.equal(looksLikePrompt(''), false);
     assert.equal(looksLikePrompt('   '), false);
     assert.equal(looksLikePrompt('all done'), false);
     assert.equal(looksLikePrompt('Overwrite? '), true);
-  });
-});
-
-describe('settings-guard — getEffectiveTier after seed refactor', () => {
-  it('returns null for an empty source list', () => {
-    assert.equal(getEffectiveTier('customKey', []), null);
-    assert.equal(getEffectiveTier('permissionMode', []), null);
-  });
-
-  it('tier-locked: lowest-priority-number source wins regardless of order', () => {
-    // true arm (replace) then later a worse source (false arm, keep).
-    assert.equal(getEffectiveTier('maxTurns', [{ tier: 'cli' }, { tier: 'global' }, { tier: 'local' }]), 'global');
-    assert.equal(getEffectiveTier('maxTurns', [{ tier: 'managed' }]), 'managed');
-  });
-
-  it('normal key: highest-priority-number source wins regardless of order', () => {
-    assert.equal(getEffectiveTier('customKey', [{ tier: 'managed' }, { tier: 'cli' }, { tier: 'project' }]), 'cli');
-    assert.equal(getEffectiveTier('customKey', [{ tier: 'global' }]), 'global');
   });
 });
 

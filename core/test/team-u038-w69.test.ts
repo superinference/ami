@@ -3,22 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  teamCreateTool,
-  resetTeam,
-  getCurrentTeam,
-  setDynamicTeamContext,
-  clearDynamicTeamContext,
-  formatAgentId,
-  // U038-w69 additions: resolved self-identity introspection surface
-  getSelfIdentity,
-  getSelfPlanModeRequired,
-  getSelfParentSessionId,
-} from '../src/tools/team';
-import {
-  createTeammateContext,
-  runWithTeammateContext,
-} from '../src/tools/teammate-context';
+import { teamCreateTool, resetTeam, getCurrentTeam, resetDynamicTeamContext, formatAgentId, getSelfIdentity, getSelfPlanModeRequired, getSelfParentSessionId } from '../src/tools/team';
 import { resetTaskState } from '../src/tools/task-tracker';
 import { TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { __resetLoggerForTest } from '../src/logger';
@@ -58,23 +43,7 @@ describe('U038-w69 team.ts resolved self-identity introspection surface', () => 
       assert.equal(getSelfPlanModeRequired(), false);
     });
 
-    it('reads the dynamic context flag', () => {
-      setDynamicTeamContext({ agentId: 'w@t', agentName: 'w', teamName: 't', planModeRequired: true });
-      assert.equal(getSelfPlanModeRequired(), true);
-      clearDynamicTeamContext();
-      assert.equal(getSelfPlanModeRequired(), false);
-    });
-
-    it('ALS context takes precedence over dynamic for the plan-mode flag', () => {
-      setDynamicTeamContext({ agentId: 'dyn@t', agentName: 'dyn', teamName: 't', planModeRequired: false });
-      const als = createTeammateContext({ agentId: 'als@t', agentName: 'als', teamName: 't', planModeRequired: true, parentSessionId: 'p' });
-      runWithTeammateContext(als, () => {
-        assert.equal(getSelfPlanModeRequired(), true, 'ALS true overrides dynamic false');
-      });
-      // Outside the ALS scope the dynamic layer wins again.
-      assert.equal(getSelfPlanModeRequired(), false);
-    });
-  });
+          });
 
   // --- getSelfParentSessionId (parity: getParentSessionId) --------------------
   describe('getSelfParentSessionId', () => {
@@ -87,20 +56,7 @@ describe('U038-w69 team.ts resolved self-identity introspection surface', () => 
       assert.equal(getSelfParentSessionId(), 'lead-sess-1');
     });
 
-    it('prefers the dynamic context parent over the team leadSessionId', async () => {
-      await teamCreateTool.execute({ team_name: 'beta' }, ctx('lead-sess-2'));
-      setDynamicTeamContext({ agentId: 'w@beta', agentName: 'w', teamName: 'beta', planModeRequired: false, parentSessionId: 'explicit-parent' });
-      assert.equal(getSelfParentSessionId(), 'explicit-parent');
-    });
-
-    it('ALS parent takes precedence over dynamic', () => {
-      setDynamicTeamContext({ agentId: 'dyn@t', agentName: 'dyn', teamName: 't', planModeRequired: false, parentSessionId: 'dyn-parent' });
-      const als = createTeammateContext({ agentId: 'als@t', agentName: 'als', teamName: 't', parentSessionId: 'als-parent' });
-      runWithTeammateContext(als, () => {
-        assert.equal(getSelfParentSessionId(), 'als-parent');
-      });
-    });
-  });
+          });
 
   // --- getSelfIdentity aggregate (parity: inspection aggregate) ----------------
   describe('getSelfIdentity', () => {
@@ -136,40 +92,7 @@ describe('U038-w69 team.ts resolved self-identity introspection surface', () => 
       assert.equal(id.isInProcess, false);
     });
 
-    it('resolves a bound non-lead member as a teammate with its full identity', async () => {
-      await teamCreateTool.execute({ team_name: 'gamma' }, ctx());
-      const team = getCurrentTeam()!;
-      setDynamicTeamContext({
-        agentId: formatAgentId('worker', team.name),
-        agentName: 'worker',
-        teamName: team.name,
-        color: 'cyan',
-        planModeRequired: true,
-        parentSessionId: 'lead-sess-3',
-      });
-      const id = getSelfIdentity();
-      assert.equal(id.isTeammate, true);
-      assert.equal(id.isLeader, false);
-      assert.equal(id.agentName, 'worker');
-      assert.equal(id.color, 'cyan');
-      assert.equal(id.planModeRequired, true);
-      assert.equal(id.parentSessionId, 'lead-sess-3');
-    });
-
-    it('reflects an in-process teammate ALS scope (isInProcess true)', () => {
-      const als = createTeammateContext({ agentId: 'ip@t', agentName: 'ip', teamName: 't', color: 'green', planModeRequired: true, parentSessionId: 'lead' });
-      runWithTeammateContext(als, () => {
-        const id = getSelfIdentity();
-        assert.equal(id.isInProcess, true);
-        assert.equal(id.isTeammate, true);
-        assert.equal(id.agentId, 'ip@t');
-        assert.equal(id.agentName, 'ip');
-        assert.equal(id.color, 'green');
-        assert.equal(id.planModeRequired, true);
-        assert.equal(id.parentSessionId, 'lead');
-      });
-    });
-  });
+          });
 
   // --- E2E: the aggregate is wired into team_create's output ------------------
   describe('team_create output surfaces the resolved identity', () => {

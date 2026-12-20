@@ -116,7 +116,7 @@ export const MCP_CHANNEL_CAPABILITY = 'claude/channel';
 
 export const MCP_CHANNEL_PERMISSION_CAPABILITY = 'claude/channel/permission';
 
-export const MIN_MCP_BUFFER = 1024;            // 1 KB
+            // 1 KB
 
 /** Fallback connection timeout (ms) when no explicit value and no env override are given. */
 export const DEFAULT_MCP_CONNECT_TIMEOUT_MS = 10000;

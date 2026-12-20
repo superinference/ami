@@ -11,14 +11,7 @@
 
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  AGENT_PERMISSION_MODES,
-  AGENT_DECLARABLE_PERMISSION_MODES,
-  BUBBLE_PERMISSION_MODE,
-  validateAgentDefinition,
-  type AgentDefinition,
-  type SkillManagerLike,
-} from '../src/skills';
+import { AGENT_PERMISSION_MODES, AGENT_DECLARABLE_PERMISSION_MODES, BUBBLE_PERMISSION_MODE, type AgentDefinition, type SkillManagerLike } from '../src/skills';
 import { taskTool, resetAgentRegistry } from '../src/tools/task';
 import type { ToolContext, ToolDefinition, EngineConfig } from '../src/types';
 import type { SubagentContext } from '../src/hooks';
@@ -39,31 +32,7 @@ describe('U023-w96 — bubble is a declarable (not an engine) permission mode', 
     assert.deepEqual([...AGENT_DECLARABLE_PERMISSION_MODES], ['auto-allow', 'ask', 'deny-all', 'plan', 'bubble']);
   });
 
-  it('validateAgentDefinition accepts permissionMode "bubble" with no warning', () => {
-    const r = validateAgentDefinition({
-      name: 'bg-worker',
-      systemPrompt: 'a background worker that bubbles permission prompts to the parent',
-      permissionMode: 'bubble',
     });
-    assert.equal(r.valid, true);
-    assert.equal(r.errors.length, 0);
-    assert.ok(
-      !r.warnings.some((w) => w.includes('permission mode')),
-      `no permission-mode warning expected, got: ${r.warnings.join(' | ')}`,
-    );
-  });
-
-  it('still warns on an unrecognized mode and lists bubble among the valid options', () => {
-    const r = validateAgentDefinition({
-      name: 'bad',
-      systemPrompt: 'a sufficiently long system prompt body',
-      // @ts-expect-error — exercise an invalid frontmatter value at runtime
-      permissionMode: 'yolo',
-    });
-    assert.ok(r.warnings.some((w) => w.includes('Unknown permission mode "yolo"')));
-    assert.ok(r.warnings.some((w) => w.includes('bubble')));
-  });
-});
 
 // ---------------------------------------------------------------------------
 // End-to-end: a named agent DEFINITION declaring permissionMode:'bubble' resolves

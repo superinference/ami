@@ -1,14 +1,9 @@
 /** Pure classification helpers; no command in this file is ever executed. */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  tildeExpandsInAssignmentValue, detectAssignmentTildeExpansion, expandOutsideQuotes, resolveCwdReentry,
-  resolveEscapingPathToCwdRelative, matchesResolvedGitInternal,
-} from '../src/tools/bash-security-detect-git-worktree-escape';
+import { tildeExpandsInAssignmentValue, detectAssignmentTildeExpansion, resolveCwdReentry, resolveEscapingPathToCwdRelative, matchesResolvedGitInternal } from '../src/tools/bash-security-detect-git-worktree-escape';
 import { stripHeredocBodies, extractSedExpressions } from '../src/tools/bash-security-strip-heredoc-bodies';
-import {
-  isReadOnlyPowerShellCommand, isAcceptEditsPowerShellWrite, extractPowerShellCommandPaths, powershellCommandIsSafe,
-} from '../src/tools/powershell-security';
+import { isReadOnlyPowerShellCommand, isAcceptEditsPowerShellWrite } from '../src/tools/powershell-security';
 
 describe('tilde expansion in assignments', () => {
   it('respects escapes and quotes', () => {
@@ -18,13 +13,6 @@ describe('tilde expansion in assignments', () => {
     assert.equal(tildeExpandsInAssignmentValue('a:~/x'), true);
     assert.equal(detectAssignmentTildeExpansion('export A=x\\ y B="q r" C=\'s t\' D=a:~/z cmd').blocked, true);
     assert.equal(detectAssignmentTildeExpansion('A=\\~ echo ~').blocked, false);
-  });
-});
-
-describe('unquoted replacement', () => {
-  it('accepts a pattern with or without the global flag', () => {
-    assert.equal(expandOutsideQuotes("a 'a' a", /a/, 'b'), "b 'a' b");
-    assert.equal(expandOutsideQuotes('a a', /a/g, 'b'), 'b b');
   });
 });
 
@@ -79,15 +67,4 @@ describe('PowerShell classification', () => {
     assert.equal(isAcceptEditsPowerShellWrite('   '), false);
   });
 
-  it('extracts paths without element type information and from sparse arguments', () => {
-    const result = extractPowerShellCommandPaths({ name: 'Set-Content', nameType: 'cmdlet', elementType: 'CommandAst', args: ['-Path', 'a.txt', undefined as never, 'value'], text: '' } as never);
-    assert.ok(result.paths.includes('a.txt'), JSON.stringify(result));
-  });
-
-  it('asks before casting to a type outside the allowlist', () => {
-    const parsed = { valid: true, errors: [], statements: [], variables: [], typeLiterals: [], hasStopParsing: false, hasScriptBlocks: false, hasSubExpressions: false, hasExpandableStrings: false, hasMemberInvocations: false, hasAssignments: false, originalCommand: '' };
-    const verdict = powershellCommandIsSafe('$x = [System.Net.Sockets.TcpClient]$y', parsed as never);
-    assert.match(JSON.stringify(verdict), /allowlisted .NET type/);
-    assert.equal(verdict.behavior, 'ask');
-  });
-});
+    });

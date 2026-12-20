@@ -17,12 +17,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  SessionManager,
-  resolveAgentModelOverride,
-  AGENT_MODEL_INHERIT,
-  type Session,
-} from '../src/session';
+import { SessionManager, type Session } from '../src/session';
 import type { Message } from '../src/types';
 import { asSessionId } from '../src/types';
 
@@ -62,14 +57,7 @@ describe('Session.agent round-trips through save/load', () => {
     });
   });
 
-  it('round-trips the inherit model sentinel', () => {
-    const dir = mkdir();
-    const sm = new SessionManager('/tmp/proj', dir);
-    sm.save(session('ag2', { messages: [user('hi')], agent: { setting: 'x', model: AGENT_MODEL_INHERIT } }));
-    assert.equal(sm.load('ag2')!.agent?.model, 'inherit');
-  });
-
-  it('a session with no agent block loads without one (back-compat)', () => {
+    it('a session with no agent block loads without one (back-compat)', () => {
     const dir = mkdir();
     const sm = new SessionManager('/tmp/proj', dir);
     sm.save(session('ag3', { messages: [user('hi')] }));
@@ -113,41 +101,3 @@ describe('list() surfaces agent identity', () => {
   });
 });
 
-describe('resolveAgentModelOverride precedence', () => {
-  it('a user-supplied --agent override wins: no saved model is applied', () => {
-    assert.equal(
-      resolveAgentModelOverride({ savedModel: 'claude-opus-4-8', userPassedAgentOverride: true }),
-      null,
-    );
-  });
-
-  it('an existing main-loop model override wins over the saved model', () => {
-    assert.equal(
-      resolveAgentModelOverride({ savedModel: 'claude-opus-4-8', existingModelOverride: true }),
-      null,
-    );
-  });
-
-  it("the 'inherit' sentinel means use the main-loop model (no override)", () => {
-    assert.equal(resolveAgentModelOverride({ savedModel: AGENT_MODEL_INHERIT }), null);
-    assert.equal(resolveAgentModelOverride({ savedModel: '  inherit  ' }), null);
-  });
-
-  it('an absent / empty saved model applies no override', () => {
-    assert.equal(resolveAgentModelOverride({}), null);
-    assert.equal(resolveAgentModelOverride({ savedModel: '' }), null);
-    assert.equal(resolveAgentModelOverride({ savedModel: '   ' }), null);
-  });
-
-  it('applies the saved agent model when nothing takes precedence', () => {
-    assert.equal(
-      resolveAgentModelOverride({ savedModel: 'claude-opus-4-8' }),
-      'claude-opus-4-8',
-    );
-    // trims surrounding whitespace on the applied value
-    assert.equal(
-      resolveAgentModelOverride({ savedModel: '  claude-sonnet-4-5  ' }),
-      'claude-sonnet-4-5',
-    );
-  });
-});

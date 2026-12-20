@@ -1,15 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  BLOCKED_RESOURCES,
-  isBlockedInSafeMode,
-  isPartiallyBlocked,
-  resourceTier,
-  describeBlocked,
-  RESOURCE_DESCRIPTIONS,
-  SAFE_MODE_GUIDANCE,
-  SafeModeGuard,
-} from '../src/safe-mode';
+import { BLOCKED_RESOURCES, isBlockedInSafeMode, isPartiallyBlocked, resourceTier, describeBlocked, RESOURCE_DESCRIPTIONS, SAFE_MODE_GUIDANCE } from '../src/safe-mode';
 import type { BlockedResource } from '../src/safe-mode';
 
 // Unit — U122 safe-mode disclosure/enforcement parity additions.
@@ -79,45 +70,3 @@ describe('safe-mode :: descriptions + guidance', () => {
   });
 });
 
-describe('safe-mode :: SafeModeGuard partial-tier enforcement', () => {
-  it('tierFor returns allowed for everything when disabled', () => {
-    const g = new SafeModeGuard({ enabled: false });
-    assert.equal(g.tierFor('hooks'), 'allowed');
-    assert.equal(g.tierFor('project_config'), 'allowed');
-  });
-
-  it('checkTier enforces the restricted tier distinctly from blocked', () => {
-    const g = new SafeModeGuard({ enabled: true });
-    assert.equal(g.checkTier('hooks', '/h'), 'blocked');
-    assert.equal(g.checkTier('project_config', '/c'), 'restricted');
-    assert.equal(g.getBlockedCount(), 1);
-    assert.equal(g.getRestrictedCount(), 1);
-    assert.equal(g.getBlocked()[0]!.resource, 'hooks');
-    assert.equal(g.getRestricted()[0]!.resource, 'project_config');
-    assert.equal(g.getRestricted()[0]!.path, '/c');
-  });
-
-  it('check() stays a boolean full-block gate backed by the same tier logic', () => {
-    const g = new SafeModeGuard({ enabled: true });
-    assert.equal(g.check('hooks'), false);           // fully blocked
-    assert.equal(g.check('project_config'), true);   // restricted still allowed via boolean gate
-    assert.equal(g.getBlockedCount(), 1);
-    assert.equal(g.getRestrictedCount(), 0);          // boolean check() does not record restricted
-  });
-
-  it('clear() resets both blocked and restricted logs', () => {
-    const g = new SafeModeGuard({ enabled: true });
-    g.checkTier('hooks');
-    g.checkTier('project_config');
-    g.clear();
-    assert.equal(g.getBlockedCount(), 0);
-    assert.equal(g.getRestrictedCount(), 0);
-  });
-
-  it('dangerous_env_vars is blocked by the guard when enabled', () => {
-    const g = new SafeModeGuard({ enabled: true });
-    const r: BlockedResource = 'dangerous_env_vars';
-    assert.equal(g.check(r), false);
-    assert.equal(g.checkTier(r), 'blocked');
-  });
-});

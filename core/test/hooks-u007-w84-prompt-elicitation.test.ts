@@ -23,15 +23,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  HookManager,
-  validatePromptRequest,
-  parsePromptRequestLine,
-  isValidPromptSelection,
-  buildPromptResponse,
-  serializePromptResponse,
-  createPromptLineScanner,
-} from '../src/index';
+import { HookManager, validatePromptRequest, parsePromptRequestLine, buildPromptResponse, serializePromptResponse, createPromptLineScanner } from '../src/index';
 import type { PromptRequest, HookConfigEntry } from '../src/hooks';
 
 const tmpDirs: string[] = [];
@@ -125,12 +117,7 @@ describe('parsePromptRequestLine', () => {
 // selection + response helpers
 // ---------------------------------------------------------------------------
 describe('prompt response helpers', () => {
-  it('isValidPromptSelection only accepts an offered key', () => {
-    assert.equal(isValidPromptSelection(REQ, 'go'), true);
-    assert.equal(isValidPromptSelection(REQ, 'stop'), true);
-    assert.equal(isValidPromptSelection(REQ, 'nope'), false);
-  });
-  it('buildPromptResponse echoes the request id and the chosen key', () => {
+    it('buildPromptResponse echoes the request id and the chosen key', () => {
     assert.deepEqual(buildPromptResponse(REQ, 'go'), { prompt_response: 'p1', selected: 'go' });
   });
   it('serializePromptResponse appends the trailing newline a line-reader needs', () => {

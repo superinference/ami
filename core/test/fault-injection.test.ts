@@ -9,17 +9,7 @@
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  FAULT_INJECTION_ENV,
-  FAULT_DEFAULT_STATUS,
-  parseFaultInjection,
-  resetFaultInjection,
-  faultInjectionActive,
-  injectFault,
-  consumeFault,
-  makeInjectedError,
-  maybeThrowFault,
-} from '../src/fault-injection';
+import { FAULT_INJECTION_ENV, FAULT_DEFAULT_STATUS, parseFaultInjection, resetFaultInjection, consumeFault, makeInjectedError, maybeThrowFault } from '../src/fault-injection';
 import { classifyError } from '../src/error-classifier';
 
 afterEach(() => {
@@ -77,49 +67,14 @@ describe('parseFaultInjection', () => {
 });
 
 describe('live queue — consume / inject / reset / active', () => {
-  it('is inactive and consumes nothing when the env is unset', () => {
-    assert.equal(faultInjectionActive(), false);
-    assert.equal(consumeFault('provider'), null);
-  });
-
-  it('seeds the queue lazily from the env on first use', () => {
-    process.env[FAULT_INJECTION_ENV] = 'provider:transient:503:2';
-    resetFaultInjection();
-    assert.equal(faultInjectionActive(), true);
-    const first = consumeFault('provider');
-    assert.deepEqual(first, { target: 'provider', kind: 'transient', status: 503, count: 1 });
-    // still queued (count was 2 → 1)
-    assert.equal(faultInjectionActive(), true);
-    const second = consumeFault('provider');
-    assert.equal(second!.count, 0);
-    // drained and removed
-    assert.equal(faultInjectionActive(), false);
-    assert.equal(consumeFault('provider'), null);
-  });
-
-  it('only consumes faults for the matching target', () => {
+      it('only consumes faults for the matching target', () => {
     process.env[FAULT_INJECTION_ENV] = 'mcp:fatal';
     resetFaultInjection();
     assert.equal(consumeFault('provider'), null);
     assert.equal(consumeFault('mcp')!.kind, 'fatal');
   });
 
-  it('supports programmatic injection, even with the env unset', () => {
-    assert.equal(faultInjectionActive(), false);
-    injectFault({ target: 'provider', kind: 'fatal', status: 403, count: 1 });
-    assert.equal(faultInjectionActive(), true);
-    const f = consumeFault('provider');
-    assert.equal(f!.kind, 'fatal');
-    assert.equal(faultInjectionActive(), false);
-  });
-
-  it('resetFaultInjection re-reads the env', () => {
-    injectFault({ target: 'provider', kind: 'fatal', status: 403, count: 1 });
-    assert.equal(faultInjectionActive(), true);
-    resetFaultInjection();
-    assert.equal(faultInjectionActive(), false);
-  });
-});
+    });
 
 describe('makeInjectedError — classified by the REAL classifyError', () => {
   it('a transient fault is RETRYABLE (parity: transient → retry/backoff)', () => {

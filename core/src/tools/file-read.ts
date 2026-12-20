@@ -108,36 +108,6 @@ export async function renderPdfPagesToImages(
 /** Maximum image file size allowed (128 MiB). */
 export const MAX_IMAGE_FILE_BYTES = 128 * 1024 * 1024;
 
-const ALL_IMAGE_EXTENSIONS = new Set([
-  '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp',
-  '.svg', '.ico', '.tiff', '.heic', '.heif', '.avif',
-]);
-
-/** Whether the file path has an image extension (broad set including non-viewable). */
-export function isImageExtension(filePath: string): boolean {
-  return ALL_IMAGE_EXTENSIONS.has(path.extname(filePath).toLowerCase());
-}
-
-/**
- * Validate an image file before loading it into memory.
- * Rejects non-regular files (pipes, devices, sockets) and files over 128 MiB.
- */
-export function validateImageFile(filePath: string): { valid: boolean; error?: string } {
-  let stat: fs.Stats;
-  try {
-    stat = fs.lstatSync(filePath);
-  } catch {
-    return { valid: false, error: 'File not found or not accessible' };
-  }
-  if (!stat.isFile()) {
-    return { valid: false, error: 'Not a regular file' };
-  }
-  if (stat.size > MAX_IMAGE_FILE_BYTES) {
-    return { valid: false, error: 'Image file too large (>128 MB)' };
-  }
-  return { valid: true };
-}
-
 // Binary-detection primitives live in the dependency-free `utils/binary` leaf so a
 // low-level util (git untracked-file capture) can reuse the SAME heuristic without
 // importing this heavy tool module. Re-exported here to preserve file-read's API.
@@ -303,21 +273,6 @@ export async function compressImageBuffer(
         : `Unable to compress image (${(imageBuffer.length / 1024 / 1024).toFixed(1)} MB raw, ${(base64Size / 1024 / 1024).toFixed(1)} MB base64) below the 5 MB API limit. Use a smaller image.`,
     );
   }
-}
-
-/**
- * Compress an image buffer to fit within a token budget. Converts the token limit
- * to a byte limit (base64 ≈ 0.125 tokens/char; raw ≈ 0.75·base64) and defers to
- * compressImageBuffer. Mirrors the reference's compressImageBufferWithTokenLimit.
- */
-export async function compressImageBufferWithTokenLimit(
-  imageBuffer: Buffer,
-  maxTokens: number,
-  originalMediaType?: string,
-): Promise<CompressedImage> {
-  const maxBase64Chars = Math.floor(maxTokens / 0.125);
-  const maxBytes = Math.floor(maxBase64Chars * 0.75);
-  return compressImageBuffer(imageBuffer, maxBytes, originalMediaType);
 }
 
 /**

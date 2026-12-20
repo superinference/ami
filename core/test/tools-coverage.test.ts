@@ -24,12 +24,7 @@ import {
   getCurrentTeam,
   resetTeam,
 } from '../src/tools/team';
-import {
-  sendMessageTool,
-  pollMailbox,
-  resetAllMailboxes,
-  getMailbox,
-} from '../src/tools/send-message';
+import { sendMessageTool, pollMailbox, resetAllMailboxes } from '../src/tools/send-message';
 import { exitWorktreeTool } from '../src/tools/exit-worktree';
 import { taskTool } from '../src/tools/task';
 import {
@@ -1055,26 +1050,7 @@ describe('sendMessageTool — uncovered paths', () => {
     assert.equal(msgs.length, 0);
   });
 
-  it('handles shutdown_request JSON content', async () => {
-    const shutdownReq = JSON.stringify({
-      type: 'shutdown_request',
-      requestId: 'req-123',
-      reason: 'done',
-    });
-
-    const r = await sendMessageTool.execute(
-      { to: 'agent-1', content: shutdownReq, from: 'orchestrator' },
-      ctx(),
-    );
-    assert.ok(!r.isError);
-    assert.ok(r.output.includes('Shutdown request sent'));
-    assert.ok(r.output.includes('req-123'));
-
-    const mbox = getMailbox('agent-1');
-    assert.equal(mbox.length, 1);
-  });
-
-  it('handles plan_approval_response JSON content', async () => {
+    it('handles plan_approval_response JSON content', async () => {
     const approval = JSON.stringify({
       type: 'plan_approval_response',
       approve: true,
@@ -1125,32 +1101,7 @@ describe('sendMessageTool — uncovered paths', () => {
     assert.ok(r.output.includes('Broadcast sent'));
   });
 
-  it('includes summary in message when provided', async () => {
-    const r = await sendMessageTool.execute(
-      { to: 'agent-sum', content: 'detailed content here', summary: 'short version' },
-      ctx(),
-    );
-    assert.ok(!r.isError);
-
-    const mbox = getMailbox('agent-sum');
-    assert.equal(mbox.length, 1);
-    assert.equal(mbox[0].summary, 'short version');
-  });
-
-  it('creates mailbox for new recipient', async () => {
-    const r = await sendMessageTool.execute(
-      { to: 'new-agent', content: 'first message' },
-      ctx(),
-    );
-    assert.ok(!r.isError);
-    assert.ok(r.output.includes('Message sent'));
-    assert.ok(r.output.includes('new-agent'));
-
-    const mbox = getMailbox('new-agent');
-    assert.equal(mbox.length, 1);
-  });
-
-  it('rejects whitespace-only "to"', async () => {
+      it('rejects whitespace-only "to"', async () => {
     const r = await sendMessageTool.execute(
       { to: '   ', content: 'hello' },
       ctx(),

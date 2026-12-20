@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  SessionManager, loadMessagesFromTranscriptPath, acquireSessionLock, isSessionLocked, checkSessionLock,
-  getSessionLockInfo, getAllLockInfo, cleanupStaleLocks, releaseAllSessionLocks, readResumePointer, RESUME_POINTER_FILE,
-} from '../src/session';
+import { SessionManager, loadMessagesFromTranscriptPath, acquireSessionLock, checkSessionLock, releaseAllSessionLocks, readResumePointer, RESUME_POINTER_FILE } from '../src/session';
 import { fsHooks } from '../src/utils/fs-atomic';
 
 let root = '';
@@ -33,45 +30,7 @@ const deps = (over: Record<string, unknown> = {}) => ({
 describe('session lock inspection', () => {
   const foreignPid = process.pid + 100_000;
 
-  it('treats a lock carrying our own pid as held, with or without identity data', () => {
-    for (const payload of [{ pid: process.pid, startedAt: 1 }, { pid: process.pid, startedAt: 1, spawnToken: 't' }]) {
-      const d = dir('own');
-      const probe = lockFile(d);
-      fs.mkdirSync(d, { recursive: true });
-      fs.writeFileSync(probe, JSON.stringify(payload));
-      assert.equal(isSessionLocked(d, deps()), true);
-    }
-  });
-
-  it('recognises a holder by the recorded executable name', () => {
-    const d = dir('exec');
-    fs.writeFileSync(lockFile(d), JSON.stringify({ pid: foreignPid, startedAt: 1, execPath: '/opt/bin/Runner' }));
-    assert.equal(isSessionLocked(d, deps({ getProcessCommand: () => '/opt/bin/runner --serve' })), true);
-    assert.equal(isSessionLocked(d, deps({ getProcessCommand: () => 'vim' })), false);
-    fs.writeFileSync(lockFile(d), JSON.stringify({ pid: foreignPid, startedAt: 1 }));
-    assert.equal(isSessionLocked(d, deps({ getProcessCommand: () => 'vim' })), false);
-  });
-
-  it('reports no information for a corrupt lock and skips directories that fail', () => {
-    const corrupt = dir('corrupt');
-    fs.writeFileSync(lockFile(corrupt), 'not json');
-    assert.equal(getSessionLockInfo(corrupt), null);
-    const live = dir('live');
-    fs.writeFileSync(lockFile(live), JSON.stringify({ pid: foreignPid, startedAt: 1 }));
-    const exploding = deps({ isPidAlive: () => { throw new Error('probe failed'); } });
-    assert.deepEqual(getAllLockInfo([live], exploding), []);
-    assert.equal(getAllLockInfo([live], deps()).length, 1);
-  });
-
-  it('tolerates a stale lock that disappears before it can be removed', () => {
-    const d = dir('raced');
-    fs.writeFileSync(lockFile(d), 'garbage');
-    mock.method(fsHooks, 'unlinkSync', () => { throw Object.assign(new Error('gone'), { code: 'ENOENT' }); });
-    assert.deepEqual(checkSessionLock(d, deps()), { kind: 'free' });
-    assert.equal(cleanupStaleLocks([d], deps({ isPidAlive: () => false })), 0);
-  });
-
-  it('keeps releasing other locks and tolerates an already removed file', () => {
+          it('keeps releasing other locks and tolerates an already removed file', () => {
     const a = acquireSessionLock(dir('a'), deps());
     const b = acquireSessionLock(dir('b'), deps());
     assert.ok(a.acquired && b.acquired);

@@ -1,18 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  type AgentAttentionRequest,
-  type AgentLivenessEvidence,
-  AGENT_LIVENESS_STATES,
-  AGENT_FINISH_DROP_CAUSES,
-  DEFAULT_AGENT_STALE_AFTER_MS,
-  isLivenessFresh,
-  resolveDecayedLiveness,
-  resolveAgentLiveness,
-  resolveAgentAttention,
-  isCoordinatorOnlyNews,
-  shouldAdmitTurnBoundary,
-} from '../src/attention-policy';
+import { type AgentAttentionRequest, type AgentLivenessEvidence, AGENT_LIVENESS_STATES, AGENT_FINISH_DROP_CAUSES, resolveAgentAttention, isCoordinatorOnlyNews, shouldAdmitTurnBoundary } from '../src/attention-policy';
 
 const base = (o: Partial<AgentAttentionRequest> = {}): AgentAttentionRequest => ({
   workspaceId: 'w1',
@@ -28,57 +16,6 @@ const base = (o: Partial<AgentAttentionRequest> = {}): AgentAttentionRequest => 
 
 test('liveness vocabulary is exactly the three honest values', () => {
   assert.deepEqual([...AGENT_LIVENESS_STATES], ['live', 'unverifiable', 'settled']);
-});
-
-test('isLivenessFresh compares against the stale window', () => {
-  assert.ok(isLivenessFresh(1000, 1000 + DEFAULT_AGENT_STALE_AFTER_MS - 1));
-  assert.ok(!isLivenessFresh(1000, 1000 + DEFAULT_AGENT_STALE_AFTER_MS));
-});
-
-test('a fresh live-claim stays live', () => {
-  const ev: AgentLivenessEvidence = { state: 'working', evidenceObservedAt: 1000, hasLiveSession: true };
-  assert.deepEqual(resolveAgentLiveness(ev, 1500), { liveness: 'live', status: 'working' });
-});
-
-test('a stale live-claim with a live session decays to unverifiable, never a lying spinner', () => {
-  const ev: AgentLivenessEvidence = { state: 'working', evidenceObservedAt: 0, hasLiveSession: true };
-  const v = resolveAgentLiveness(ev, DEFAULT_AGENT_STALE_AFTER_MS + 1);
-  assert.deepEqual(v, { liveness: 'unverifiable', status: 'unverifiable' });
-});
-
-test('a stale live-claim with no live session settles to idle', () => {
-  const ev: AgentLivenessEvidence = { state: 'blocked', evidenceObservedAt: 0, hasLiveSession: false };
-  const v = resolveAgentLiveness(ev, DEFAULT_AGENT_STALE_AFTER_MS + 1);
-  assert.deepEqual(v, { liveness: 'settled', status: 'idle' });
-});
-
-test('a restored seed never claims unverifiable (no silence to report)', () => {
-  const ev: AgentLivenessEvidence = {
-    state: 'working',
-    evidenceObservedAt: 0,
-    hasLiveSession: true,
-    restoredUnconfirmed: true,
-  };
-  assert.deepEqual(resolveAgentLiveness(ev, DEFAULT_AGENT_STALE_AFTER_MS + 1), {
-    liveness: 'settled',
-    status: 'idle',
-  });
-  assert.deepEqual(resolveDecayedLiveness({ state: 'working', restoredUnconfirmed: true }, true), {
-    liveness: 'settled',
-    status: 'idle',
-  });
-});
-
-test('terminal outcomes are settled regardless of age', () => {
-  for (const state of ['done', 'failed', 'interrupted'] as const) {
-    const ev: AgentLivenessEvidence = { state, evidenceObservedAt: 0, hasLiveSession: true };
-    assert.deepEqual(resolveAgentLiveness(ev, 10 ** 9), { liveness: 'settled', status: state });
-  }
-});
-
-test('an already-ambiguous status stays unverifiable; idle stays settled', () => {
-  assert.equal(resolveAgentLiveness({ state: 'unconfirmed', evidenceObservedAt: 0, hasLiveSession: false }, 1).liveness, 'unverifiable');
-  assert.equal(resolveAgentLiveness({ state: 'idle', evidenceObservedAt: 0, hasLiveSession: false }, 1).liveness, 'settled');
 });
 
 test('attention: muted workspace drops with muted-workspace', () => {

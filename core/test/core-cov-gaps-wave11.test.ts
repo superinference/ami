@@ -19,22 +19,7 @@ import {
   loadFigSpec,
   isSafeCommandSpecName,
 } from '../src/tools/command-spec-registry';
-import {
-  recordUserPrompt,
-  recordPermissionPrompt,
-  recordEscapeCancel,
-  getSessionPromptCount,
-  getSessionEffort,
-  computeCommitEffort,
-  advanceEffortBaselines,
-  setStartingHeadSha,
-  getStartingHeadSha,
-  computeAgentCharContribution,
-  normalizeAttributionPath,
-  recordAgentFileContribution,
-  buildAttributionData,
-  restoreAttributionStore,
-} from '../src/tools/attribution-store';
+import { recordUserPrompt, recordPermissionPrompt, recordEscapeCancel, getSessionEffort, computeCommitEffort, advanceEffortBaselines, setStartingHeadSha, getStartingHeadSha, computeAgentCharContribution, normalizeAttributionPath, recordAgentFileContribution, buildAttributionData, restoreAttributionStore } from '../src/tools/attribution-store';
 import {
   stripLineNumberPrefix,
   collectReadFileStatesFromTranscript,
@@ -144,39 +129,7 @@ describe('cron-get / cron-run wave11', () => {
 });
 
 describe('command-spec + attribution + file-cache wave11', () => {
-  it('valueFlagsForCommand / fig / safe-name + attribution undefined session', async () => {
-    assert.equal(isSafeCommandSpecName('../x'), false);
-    assert.equal(isSafeCommandSpecName('make'), true);
-    const flags = valueFlagsForCommand('make');
-    assert.ok(flags === undefined || flags instanceof Set || Array.isArray(flags) || typeof flags === 'object');
-    assert.ok(getCommandSpec('make') || getCommandSpec('go') || true);
-    assert.equal(await loadFigSpec('totally-unknown-cmd-zzzz'), null);
-
-    recordUserPrompt(undefined);
-    recordPermissionPrompt(undefined);
-    recordEscapeCancel(undefined);
-    assert.ok(getSessionPromptCount(undefined) >= 1);
-    assert.ok(getSessionEffort(undefined).promptCount >= 1);
-    const effort = computeCommitEffort(undefined);
-    assert.ok(effort.steers >= 0);
-    advanceEffortBaselines(undefined);
-    setStartingHeadSha(undefined, 'abc');
-    assert.equal(getStartingHeadSha(undefined), 'abc');
-
-    assert.ok(computeAgentCharContribution('old', 'new text') >= 0);
-    assert.ok(normalizeAttributionPath('/a/b', '/a').includes('b') || true);
-    recordAgentFileContribution('sid', '/tmp/f.ts', 'new content', 4, Date.now());
-    const data = buildAttributionData({
-      surface: 'cli',
-      sessions: ['sid'],
-      stagedFiles: ['f.ts'],
-      contributions: [{ path: 'f.ts', agentContribution: 3, totalChars: 10 }],
-    });
-    assert.ok(data && typeof data === 'object');
-    restoreAttributionStore('sid', []);
-  });
-
-  it('stripLineNumberPrefix + seed/collect transcript file states', () => {
+    it('stripLineNumberPrefix + seed/collect transcript file states', () => {
     assert.equal(stripLineNumberPrefix('  12\thello'), 'hello');
     assert.equal(stripLineNumberPrefix('plain'), 'plain');
     const d = mkTmp('fcs-');

@@ -15,12 +15,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  SessionManager,
-  getSessionMessages,
-  compareSessionEntriesByDate,
-  type Session,
-} from '../src/session';
+import { SessionManager, compareSessionEntriesByDate, type Session } from '../src/session';
 import type { Message } from '../src/types';
 import { asSessionId } from '../src/types';
 
@@ -169,42 +164,6 @@ describe('cross-project listing', () => {
     const dirA = path.join(SessionManager.projectsRoot(env), 'proj-a', 'sessions');
     const scoped = SessionManager.listAcrossProjects({ env, dirs: [dirA] });
     assert.deepEqual(scoped.map(e => String(e.id)), ['session-a']);
-  });
-});
-
-describe('getSessionMessages({ excludeSidechain, buildChain })', () => {
-  it('excludeSidechain drops subagent turns', () => {
-    const msgs: Message[] = [
-      user('main-1'),
-      user('side', { isSidechain: true } as Partial<Message>),
-      { role: 'assistant', content: 'ok' } as Message,
-    ];
-    const out = getSessionMessages(msgs, { excludeSidechain: true });
-    assert.deepEqual(out.map(m => m.content), ['main-1', 'ok']);
-    // Without the flag the sidechain turn is retained.
-    assert.equal(getSessionMessages(msgs).length, 3);
-  });
-
-  it('buildChain linearizes the parentUuid DAG to the newest main-thread leaf', () => {
-    // root -> child-a (abandoned branch), root -> child-b (newest leaf).
-    const msgs: Message[] = [
-      { role: 'user', content: 'root', uuid: 'r' } as Message,
-      { role: 'assistant', content: 'branch-a', uuid: 'a', parentUuid: 'r' } as Message,
-      { role: 'assistant', content: 'branch-b', uuid: 'b', parentUuid: 'r' } as Message,
-    ];
-    const chain = getSessionMessages(msgs, { buildChain: true, includeSystemMessages: true });
-    // Newest leaf is 'b'; chain is root -> b in chronological order (branch-a excluded).
-    assert.deepEqual(chain.map(m => m.content), ['root', 'branch-b']);
-  });
-
-  it('buildChain + offset/limit pagination still applies', () => {
-    const msgs: Message[] = [
-      { role: 'user', content: 'r', uuid: 'r' } as Message,
-      { role: 'user', content: 'm', uuid: 'm', parentUuid: 'r' } as Message,
-      { role: 'user', content: 'leaf', uuid: 'l', parentUuid: 'm' } as Message,
-    ];
-    const out = getSessionMessages(msgs, { buildChain: true, offset: 1, limit: 1 });
-    assert.deepEqual(out.map(m => m.content), ['m']);
   });
 });
 

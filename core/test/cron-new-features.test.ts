@@ -12,7 +12,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { CronScheduler, wrapPromptSafely, resetScheduler, matchField } from '../src/cron';
+import { CronScheduler, resetScheduler, matchField } from '../src/cron';
 
 let sched: CronScheduler;
 let tmpDir: string;
@@ -26,31 +26,6 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 // wrapPromptSafely — fence-wraps scheduled task prompts
 // ---------------------------------------------------------------------------
-
-describe('wrapPromptSafely', () => {
-  it('wraps prompts in backtick fences', () => {
-    const result = wrapPromptSafely('check the deploy');
-    assert.ok(result.includes('check the deploy'));
-    assert.ok(result.includes('Previously scheduled task'));
-    assert.ok(result.includes('`'));
-  });
-
-  it('contains the original prompt inside the fences', () => {
-    const result = wrapPromptSafely('run the smoke test');
-    const lines = result.split('\n');
-    assert.ok(lines.some(l => l === 'run the smoke test'));
-  });
-
-  it('handles empty prompts', () => {
-    const result = wrapPromptSafely('');
-    assert.ok(result.includes('Previously scheduled task'));
-  });
-
-  it('handles prompts with special characters', () => {
-    const result = wrapPromptSafely('deploy to $ENV && notify');
-    assert.ok(result.includes('deploy to $ENV && notify'));
-  });
-});
 
 // ---------------------------------------------------------------------------
 // CronScheduler — computeNextRun / OR semantics

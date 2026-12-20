@@ -1,20 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  AnalyticsTracker, extractToolInputForTelemetry, getFileExtensionsFromBashCommand, toOtlpMetricsPayload,
-  toOtlpTracePayload, shouldBypassProxy,
-} from '../src/analytics';
+import { AnalyticsTracker, extractToolInputForTelemetry, toOtlpMetricsPayload, toOtlpTracePayload, shouldBypassProxy } from '../src/analytics';
 
 describe('analytics helpers', () => {
   it('serialises an unserialisable tool input as null', () => {
     assert.equal(extractToolInputForTelemetry(undefined, { AMI_OTEL_LOG_TOOL_DETAILS: '1', OTEL_LOG_TOOL_DETAILS: '1' }), 'null');
   });
 
-  it('collects extensions across leading separators', () => {
-    assert.deepEqual(getFileExtensionsFromBashCommand('  cat   a.ts  '), ['ts']);
-  });
-
-  it('omits non-finite metrics', () => {
+    it('omits non-finite metrics', () => {
     const payload = JSON.stringify(toOtlpMetricsPayload({ gauges: { g: NaN, ok: 1 }, counters: { c: Infinity, yes: 2 } } as never));
     assert.ok(payload.includes('"ok"') && payload.includes('"yes"'));
     assert.ok(!payload.includes('"g"') && !payload.includes('"c"'));

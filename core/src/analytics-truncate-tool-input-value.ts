@@ -3,6 +3,19 @@ import * as crypto from 'crypto';
 import { redactCredentials, redactPaths } from './credential-guard';
 import { isEnvTruthy } from './privacy-level';
 
+/**
+ * Compile-time brand marking a metadata record that has passed the canonical
+ * analytics redaction / data-minimization pass — AMI's counterpart of the reference's
+ * `AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS` guard. The brand is
+ * produced ONLY by {@link sanitizeAnalyticsData} (the single redactor) or the
+ * explicit {@link markAnalyticsSafe} escape hatch, and the telemetry egress sink
+ * accepts ONLY branded data — so raw, unverified metadata containing code or file
+ * paths cannot reach the on-disk JSONL / OTLP export by construction (it is a type
+ * error), complementing the runtime stripping the pass already performs.
+ */
+export declare const ANALYTICS_SAFE: unique symbol;
+
+
 export interface AnalyticsEvent {
   timestamp: string;
   type: string;
@@ -121,19 +134,6 @@ export function getFileExtensionForAnalytics(filePath: string): string {
   return ext.length > MAX_FILE_EXTENSION_LENGTH ? 'other' : ext;
 }
 
-/** Shell operators/whitespace a bash command is split on when extracting file extensions. */
-export const BASH_TOKEN_SPLIT = /[\s;&|<>()]+/;
-
-/**
- * Collapse a user-defined agent/subagent name to the constant 'user-defined' before
- * it enters analytics (custom names can embed project names, paths, or identifiers).
- * A name present in `builtins` is a fixed vocabulary and passes through unchanged.
- */
-export function sanitizeAgentName(name: string, builtins: ReadonlySet<string>): string {
-  if (!name) return name;
-  return builtins.has(name) ? name : 'user-defined';
-}
-
 /** Length (hex chars) of a privacy-preserving file-path hash (matches the reference's 16). */
 export const FILE_PATH_HASH_LEN = 16;
 
@@ -187,18 +187,6 @@ export interface SanitizeOpts {
   logToolContent?: boolean;
   logToolDetails?: boolean;
 }
-
-/**
- * Compile-time brand marking a metadata record that has passed the canonical
- * analytics redaction / data-minimization pass — AMI's counterpart of the reference's
- * `AnalyticsMetadata_I_VERIFIED_THIS_IS_NOT_CODE_OR_FILEPATHS` guard. The brand is
- * produced ONLY by {@link sanitizeAnalyticsData} (the single redactor) or the
- * explicit {@link markAnalyticsSafe} escape hatch, and the telemetry egress sink
- * accepts ONLY branded data — so raw, unverified metadata containing code or file
- * paths cannot reach the on-disk JSONL / OTLP export by construction (it is a type
- * error), complementing the runtime stripping the pass already performs.
- */
-export declare const ANALYTICS_SAFE: unique symbol;
 
 export type AnalyticsSafeMetadata = Record<string, unknown> & { readonly [ANALYTICS_SAFE]: true };
 

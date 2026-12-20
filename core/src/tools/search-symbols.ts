@@ -3,12 +3,22 @@ import { WorkspaceIndexer, SymbolEntry } from '../workspace-indexer';
 import * as path from 'path';
 import { extractQuery, extractNonNegativeInt, plural } from './tool-utils';
 
+let _buildPromise: Promise<void> | null = null;
+
+
+export function _resetIndexer(): void {
+  _indexer = null;
+  _buildPromise = null;
+  _queryablePromise = null;
+  _buildFailed = false;
+}
+
+
 // ---------------------------------------------------------------------------
 // Module-level singleton
 // ---------------------------------------------------------------------------
 
 let _indexer: WorkspaceIndexer | null = null;
-let _buildPromise: Promise<void> | null = null;
 /** Resolves as soon as the background build has indexed its first chunk, so a
  *  tool call can search the partial index while the full build continues
  *  (progressive queryability — see WorkspaceIndexer.buildIndexAsync). */
@@ -101,13 +111,6 @@ async function ensureBuilt(cwd: string, abortSignal: AbortSignal): Promise<Works
 }
 
 // For testing: reset the singleton
-export function _resetIndexer(): void {
-  _indexer = null;
-  _buildPromise = null;
-  _queryablePromise = null;
-  _buildFailed = false;
-}
-
 // ---------------------------------------------------------------------------
 // Tool definition
 // ---------------------------------------------------------------------------

@@ -46,7 +46,7 @@ export type { MemorySource } from './memory-truncate-entrypoint-content';
 export { formatImportTree, matchesPaths, memoryAgeDays, memoryFreshnessReminder, normalizeFrontmatterPaths, parseFrontmatterList, parseInlineFlowSequence, stripHtmlComments, stripSurroundingQuotes } from './memory-strip-surrounding-quotes';
 export type { MemoryImportNode } from './memory-strip-surrounding-quotes';
 export { AGENT_REMOTE_MEMORY_DIR_ENV, MAX_INDEX_ENTRY_CHARS, clampIndexEntry, computeIndexAppend, indexEntryTarget, memoryFileSlug, parseFrontmatter } from './memory-parse-frontmatter';
-export { getAgentMemoryDir, getAgentMemoryEntrypoint, sanitizeAgentTypeForPath } from './memory-get-agent-memory-dir';
+export { getAgentMemoryDir, sanitizeAgentTypeForPath } from './memory-get-agent-memory-dir';
 export { buildAgentMemoryPrompt } from './memory-build-agent-memory-prompt';
 export { isTextImportPath } from './memory-is-text-import-path';
 

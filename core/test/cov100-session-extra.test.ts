@@ -1,6 +1,6 @@
 import { describe, it, mock, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { isPidAlive } from '../src/session';
+import { isPidAlive } from '../src/session-session-diff-tracker';
 
 /**
  * Targets the EPERM arm of isPidAlive():

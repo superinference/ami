@@ -105,21 +105,6 @@ export function isENOENT(err: unknown): boolean {
  */
 export const DEFAULT_MAX_ENTRIES = 4096;
 
-/**
- * Merge two file caches with timestamp-wins semantics, returning a NEW cache that
- * leaves both inputs untouched. Clones `first`, then overlays each of `second`'s
- * entries only where it is strictly newer (by `mtime`) than — or absent from —
- * `first`. The result inherits `first`'s size configuration. Mirrors the reference's
- * `mergeFileStateCaches(first, second)` — the primitive for reconciling two
- * independently-read read-file-state views (compaction/sub-agent branches) while
- * keeping the freshest entry per file.
- */
-export function mergeFileStateCaches(first: FileCache, second: FileCache): FileCache {
-  const merged = first.clone();
-  merged.mergeFrom(second);
-  return merged;
-}
-
 export function agentCacheKey(cwd: string, agentId: string): string {
   return `${cwd}\0${agentId}`;
 }

@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   RespawnThrottle,
-  CrashLoopError,
   DEFAULT_RESPAWN_MAX_ATTEMPTS,
   DEFAULT_RESPAWN_WINDOW_MS,
   type RespawnAdmission,
@@ -85,16 +84,3 @@ test('RespawnThrottle: rejects invalid options', () => {
   assert.throws(() => new RespawnThrottle({ windowMs: -1 }), RangeError);
 });
 
-test('CrashLoopError: carries code, counts, and a human message', () => {
-  const admission = { allowed: false as const, reason: 'crash_loop' as const, attemptsInWindow: 4, retryAfterMs: 2_500 };
-  const err = new CrashLoopError(admission, 'MCP server "foo"');
-  assert.equal(err.code, 'crash_loop');
-  assert.equal(err.name, 'CrashLoopError');
-  assert.equal(err.attemptsInWindow, 4);
-  assert.equal(err.retryAfterMs, 2_500);
-  assert.match(err.message, /MCP server "foo"/);
-  assert.match(err.message, /4 times/);
-  assert.match(err.message, /3s/); // ceil(2500/1000)
-  // default subject
-  assert.match(new CrashLoopError(admission).message, /The process has failed/);
-});

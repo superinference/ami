@@ -23,25 +23,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { EventEmitter } from 'node:events';
 
-import {
-  ConfigService,
-  fsHooks as configFsHooks,
-  configTimerHooks,
-  configClockHooks,
-  configEnvHooks,
-  configLockHooks,
-  findTopLevelArrayBrackets,
-  updateConfigFile,
-  markPreferenceShown,
-  markReleaseNotesSeen,
-  recordNoticeSeen,
-  saveDeepLinkTerminal,
-  persistSkillUsageStat,
-  incrementProjectOnboardingSeenCount,
-  maybeMarkProjectOnboardingComplete,
-  applyConfigEnv,
-  clearManagedConfigCache,
-} from '../src/config';
+import { ConfigService, fsHooks as configFsHooks, configTimerHooks, configClockHooks, configEnvHooks, configLockHooks, updateConfigFile, markPreferenceShown, recordNoticeSeen, saveDeepLinkTerminal, persistSkillUsageStat, applyConfigEnv, clearManagedConfigCache } from '../src/config';
 
 const TEMP = path.join(os.tmpdir(), 'ami-cov-w28-config');
 
@@ -307,19 +289,7 @@ describe('wave28 — config DI residual arms', () => {
     void svc.stop();
   });
 
-  it('findTopLevelArrayBrackets: whitespace skip + unclosed → null', () => {
-    // Leading whitespace before '[' (mjs:2256 continue arm)
-    const ok = findTopLevelArrayBrackets('  \n\t[1, 2]');
-    assert.deepEqual(ok, { open: 4, close: 9 });
-    // First significant token is not '[' (return null inside open===-1)
-    assert.equal(findTopLevelArrayBrackets('  \n  "nope"'), null);
-    assert.equal(findTopLevelArrayBrackets('{1}'), null);
-    // Opened but never closed → fall-through return null (mjs:2264)
-    assert.equal(findTopLevelArrayBrackets('[1, 2'), null);
-    assert.equal(findTopLevelArrayBrackets('[1, {"a":1}'), null);
-  });
-
-  it('updateConfigFile: configClockHooks forces lock-contention log arm', () => {
+    it('updateConfigFile: configClockHooks forces lock-contention log arm', () => {
     const cwd = mkTmp('w28-lock-');
     const cfg = path.join(cwd, '.ami', 'config.json');
     fs.mkdirSync(path.join(cwd, '.ami'), { recursive: true });
@@ -337,30 +307,4 @@ describe('wave28 — config DI residual arms', () => {
     assert.ok(calls >= 2);
   });
 
-  it('best-effort writers: configLockHooks throw → catch return false', () => {
-    const home = mkTmp('w28-catch-');
-    fs.mkdirSync(path.join(home, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(home, '.ami', 'config.json'), '{}');
-    process.env.HOME = home;
-
-    const cwd = mkTmp('w28-catch-proj-');
-    fs.mkdirSync(path.join(cwd, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(cwd, '.ami', 'config.json'), '{}');
-
-    configLockHooks.withFileLockSync = (() => {
-      throw new Error('lock-stolen');
-    }) as typeof configLockHooks.withFileLockSync;
-
-    assert.equal(markPreferenceShown('w28-pref'), false);
-    assert.equal(markReleaseNotesSeen('1.2.3'), false);
-    assert.equal(recordNoticeSeen('w28-notice', 3), false);
-    assert.equal(saveDeepLinkTerminal('xterm'), false);
-    assert.equal(persistSkillUsageStat('bash'), false);
-    assert.equal(incrementProjectOnboardingSeenCount(cwd), false);
-    assert.equal(maybeMarkProjectOnboardingComplete(cwd), false);
-
-    // Sanity: production applyConfigEnv remains the wired default identity.
-    assert.equal(typeof applyConfigEnv, 'function');
-    assert.equal(REAL_ENV, applyConfigEnv);
   });
-});

@@ -15,7 +15,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { THEMES, THEME_LABELS, describeTheme } from '../src/types';
+import { THEMES, THEME_LABELS } from '../src/types';
 import type { EngineEvent, Theme } from '../src/types';
 
 describe('THEME_LABELS / describeTheme (U006 w119)', () => {
@@ -40,17 +40,7 @@ describe('THEME_LABELS / describeTheme (U006 w119)', () => {
     assert.equal(THEME_LABELS['light-ansi'], 'Light mode (ANSI colors only)');
   });
 
-  it('describeTheme resolves a known theme to its label', () => {
-    assert.equal(describeTheme('auto'), 'Auto (match terminal)');
-    const t: Theme = 'dark-ansi';
-    assert.equal(describeTheme(t), 'Dark mode (ANSI colors only)');
-  });
-
-  it('describeTheme passes an unknown name through unchanged', () => {
-    assert.equal(describeTheme('neon-custom'), 'neon-custom');
-    assert.equal(describeTheme(''), '');
-  });
-});
+    });
 
 describe('memory_warning level tier (U006 w119)', () => {
   it('accepts each escalation tier on the event', () => {

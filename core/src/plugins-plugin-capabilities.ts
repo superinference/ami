@@ -363,11 +363,6 @@ export const PLUGIN_CAPABILITY_CONSENT: Record<PluginCapability, string> = {
   'mcp-connect': 'Connect to MCP servers',
 };
 
-/** Render the ordered consent lines for a granted capability set (empty when none). */
-export function describePluginConsent(capabilities: readonly PluginCapability[]): string[] {
-  return canonicalizePluginCapabilities([...capabilities]).map((c) => PLUGIN_CAPABILITY_CONSENT[c]);
-}
-
 /** Why a {@link gatePluginHostCall} refused a call. */
 export const PLUGIN_GATE_ERROR_CODES = ['unknown_method', 'capability_denied', 'consent_required'] as const;
 

@@ -8,12 +8,8 @@
  */
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  truncateContent, MAX_OTLP_ATTR_BYTES, shouldIncludeTelemetryAttr, buildTelemetryResourceAttrs,
-  parseOtelHeaders, parseOtelResourceAttrs, toOtlpLogsPayload, postOtlpBatch, AnalyticsTracker,
-  getFileExtensionForAnalytics, getFileExtensionsFromBashCommand, sanitizeAgentName,
-  type TelemetryBatch,
-} from '../src/analytics';
+import { truncateContent, MAX_OTLP_ATTR_BYTES, shouldIncludeTelemetryAttr, buildTelemetryResourceAttrs, parseOtelHeaders, parseOtelResourceAttrs, toOtlpLogsPayload, postOtlpBatch, AnalyticsTracker, getFileExtensionForAnalytics, type TelemetryBatch } from '../src/analytics';
+import { sanitizeAgentName } from '../src/tools/agent-name';
 
 function resourceAttrMap(payload: Record<string, unknown>): Record<string, string> {
   const rl = (payload.resourceLogs as Array<Record<string, unknown>>)[0];
@@ -216,26 +212,3 @@ describe('getFileExtensionForAnalytics', () => {
   });
 });
 
-describe('getFileExtensionsFromBashCommand', () => {
-  it('extracts extensions of file-command arguments', () => {
-    assert.deepEqual(getFileExtensionsFromBashCommand('cat a.ts && grep foo b.md'), ['md', 'ts']);
-  });
-  it('skips flags and non-file commands', () => {
-    assert.deepEqual(getFileExtensionsFromBashCommand('rm -rf dir.bak'), ['bak']);
-    assert.deepEqual(getFileExtensionsFromBashCommand('echo hello.txt'), []);
-    assert.deepEqual(getFileExtensionsFromBashCommand(''), []);
-  });
-});
-
-describe('sanitizeAgentName', () => {
-  const builtins = new Set(['general-purpose', 'code-reviewer']);
-  it('passes a built-in name through', () => {
-    assert.equal(sanitizeAgentName('code-reviewer', builtins), 'code-reviewer');
-  });
-  it("collapses a custom name to 'user-defined'", () => {
-    assert.equal(sanitizeAgentName('/home/me/secret-agent', builtins), 'user-defined');
-  });
-  it('passes empty through', () => {
-    assert.equal(sanitizeAgentName('', builtins), '');
-  });
-});

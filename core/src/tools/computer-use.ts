@@ -38,10 +38,6 @@ import { COMPUTER_USE_ENV, KEY_REPEAT_CADENCE_MS, MOVE_SETTLE_MS, computeTargetD
 import type { ComputerUseConfig, ComputerUseInputProvider, CoordinateMode } from './computer-use-plan-animated-move';
 import { COMPUTER_USE_ACTIONS, COMPUTER_USE_TOOL_NAME } from './computer-use-computer-use-executor';
 import type { ComputerUseExecutor, ComputerUseExecutorOptions, DisplayGeometry } from './computer-use-computer-use-executor';
-export { ANIMATION_FRAME_RATE, ANIMATION_MAX_DURATION_SEC, ANIMATION_MIN_DURATION_SEC, ANIMATION_PX_PER_SEC, API_RESIZE_PARAMS, APP_ENUM_TIMEOUT_MS, CLIPBOARD_PASTE_SETTLE_MS, COMPUTER_USE_ENV, COORDINATE_MODES, DEFAULT_COMPUTER_USE_CONFIG, KEY_REPEAT_CADENCE_MS, MOVE_SETTLE_MS, RUN_LOOP_TIMEOUT_MS, SCREENSHOT_JPEG_QUALITY, computeTargetDims, createPbClipboard, isBareEscape, isComputerUseEnabled, parseKeySequence, planAnimatedMove, readComputerUseConfig, releasePressed, runBounded, targetImageSize, typeViaClipboard, withModifiers, withoutTerminal } from './computer-use-plan-animated-move';
-export type { AnimationFrame, ClipboardProvider, ComputerUseConfig, ComputerUseInputProvider, ComputerUseSubGates, CoordinateMode, OsPermissionState, ResizeParams } from './computer-use-plan-animated-move';
-export { COMPUTER_USE_ACTIONS, COMPUTER_USE_TOOL_NAME, ensureOsPermissions, toUndefined, tryGetInstalledAppNames } from './computer-use-computer-use-executor';
-export type { ComputerUseExecutor, ComputerUseExecutorOptions, DisplayGeometry, OsPermissionProbe, ScreenshotResult } from './computer-use-computer-use-executor';
 
 /**
  * Frozen-at-first-read coordinate mode. Parity: gates.ts `getChicagoCoordinateMode`
@@ -50,10 +46,13 @@ export type { ComputerUseExecutor, ComputerUseExecutorOptions, DisplayGeometry, 
  * "pixels" while transforming clicks as normalized).
  */
 let frozenCoordinateMode: CoordinateMode | undefined;
-export function getComputerUseCoordinateMode(partial?: Partial<ComputerUseConfig>): CoordinateMode {
-  frozenCoordinateMode ??= readComputerUseConfig(partial).coordinateMode;
-  return frozenCoordinateMode;
-}
+
+
+export { ANIMATION_FRAME_RATE, ANIMATION_MAX_DURATION_SEC, ANIMATION_MIN_DURATION_SEC, ANIMATION_PX_PER_SEC, API_RESIZE_PARAMS, CLIPBOARD_PASTE_SETTLE_MS, COMPUTER_USE_ENV, COORDINATE_MODES, DEFAULT_COMPUTER_USE_CONFIG, KEY_REPEAT_CADENCE_MS, MOVE_SETTLE_MS, RUN_LOOP_TIMEOUT_MS, computeTargetDims, createPbClipboard, isBareEscape, isComputerUseEnabled, parseKeySequence, planAnimatedMove, readComputerUseConfig, releasePressed, runBounded, targetImageSize, typeViaClipboard, withModifiers } from './computer-use-plan-animated-move';
+export type { AnimationFrame, ClipboardProvider, ComputerUseConfig, ComputerUseInputProvider, ComputerUseSubGates, CoordinateMode, OsPermissionState, ResizeParams } from './computer-use-plan-animated-move';
+export { COMPUTER_USE_ACTIONS, COMPUTER_USE_TOOL_NAME } from './computer-use-computer-use-executor';
+export type { ComputerUseExecutor, ComputerUseExecutorOptions, DisplayGeometry, OsPermissionProbe, ScreenshotResult } from './computer-use-computer-use-executor';
+
 /** Test seam: clear the frozen coordinate mode. */
 export function resetComputerUseCoordinateMode(): void {
   frozenCoordinateMode = undefined;
@@ -62,14 +61,6 @@ export function resetComputerUseCoordinateMode(): void {
 let cachedInput: ComputerUseInputProvider | undefined;
 let injectedInputFactory: (() => ComputerUseInputProvider) | undefined;
 
-/**
- * Register the native input backend (a host that bundles one, or a test). Resets
- * the cache so the next {@link requireComputerUseInput} resolves the new factory.
- */
-export function setComputerUseInputProvider(factory: () => ComputerUseInputProvider): void {
-  injectedInputFactory = factory;
-  cachedInput = undefined;
-}
 /** Test seam: clear the registered backend and its cache. */
 export function resetComputerUseInput(): void {
   injectedInputFactory = undefined;

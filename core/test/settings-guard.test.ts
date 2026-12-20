@@ -1,27 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  MANAGED_ONLY_KEYS,
-  TIER_LOCKED_KEYS,
-  canOverride,
-  getEffectiveTier,
-  SettingsGuard,
-  DANGEROUS_SHELL_SETTINGS,
-  extractDangerousSettings,
-  hasDangerousSettings,
-  hasDangerousSettingsChanged,
-  formatDangerousSettingsList,
-  isBypassPermissionsModeDisabled,
-  isAllHooksDisabled,
-  isManagedHooksOnly,
-  SETTINGS_TIERS,
-  getSettingsTierShortName,
-  getSettingsTierDisplayName,
-  getSettingsTierDisplayNameLowercase,
-  getSettingsTierLabels,
-  getManagedSettingsSources,
-  filterManagedKeys,
-} from '../src/settings-guard';
+import { MANAGED_ONLY_KEYS, TIER_LOCKED_KEYS, canOverride, DANGEROUS_SHELL_SETTINGS, extractDangerousSettings, hasDangerousSettings, hasDangerousSettingsChanged, formatDangerousSettingsList, isBypassPermissionsModeDisabled, SETTINGS_TIERS, getSettingsTierShortName, getSettingsTierDisplayName, getSettingsTierDisplayNameLowercase, getSettingsTierLabels, getManagedSettingsSources, filterManagedKeys } from '../src/settings-guard';
 import { isDangerousSettingsEnvVar } from '../src/env-protection';
 
 describe('MANAGED_ONLY_KEYS', () => {
@@ -64,53 +43,6 @@ describe('MANAGED_ONLY_KEYS', () => {
   it('contains allowedChannelPlugins (org-owned channel trust allowlist)', () => {
     assert.ok(MANAGED_ONLY_KEYS.has('allowedChannelPlugins'));
   });
-});
-
-describe('managed-only policy lockdown keys are enforced end-to-end', () => {
-  // Each lockdown policy must be settable ONLY from the managed tier: a lower
-  // tier attempting it is rejected by filterManagedKeys and blocked by the guard.
-  for (const key of [
-    'allowManagedPermissionRulesOnly',
-    'strictPluginOnlyCustomization',
-    'channelsEnabled',
-    'allowedChannelPlugins',
-  ]) {
-    it(`${key}: non-managed override is denied and effective tier is managed-only`, () => {
-      // canOverride: a non-managed source cannot set it, managed can.
-      assert.equal(canOverride(key, 'project', 'managed'), false);
-      assert.equal(canOverride(key, 'managed', 'managed'), true);
-
-      // getEffectiveTier: resolves to managed when present, null otherwise.
-      assert.equal(
-        getEffectiveTier(key, [
-          { tier: 'managed' },
-          { tier: 'project' },
-        ]),
-        'managed',
-      );
-      assert.equal(getEffectiveTier(key, [{ tier: 'project' }]), null);
-
-      // SettingsGuard: records the managed-config block reason.
-      const guard = new SettingsGuard();
-      assert.equal(guard.checkOverride(key, 'local', 'managed'), false);
-      const [blocked] = guard.getBlockedOverrides();
-      assert.equal(
-        blocked.reason,
-        `"${key}" is managed by your organization and cannot be set here — contact your administrator.`,
-      );
-
-      // filterManagedKeys (the config-merge consumer): stripped from a lower tier,
-      // kept from the managed tier.
-      assert.deepEqual(filterManagedKeys({ [key]: true }, 'project'), {
-        filtered: {},
-        rejected: [key],
-      });
-      assert.deepEqual(filterManagedKeys({ [key]: true }, 'managed'), {
-        filtered: { [key]: true },
-        rejected: [],
-      });
-    });
-  }
 });
 
 describe('TIER_LOCKED_KEYS', () => {
@@ -170,146 +102,6 @@ describe('canOverride', () => {
   });
   it('allows same tier for tier-locked key', () => {
     assert.equal(canOverride('maxSessionMs', 'project', 'project'), true);
-  });
-});
-
-describe('getEffectiveTier', () => {
-  it('returns managed for managed-only key with managed source', () => {
-    assert.equal(
-      getEffectiveTier('allowManagedModsOnly', [
-        { tier: 'managed' },
-        { tier: 'project' },
-      ]),
-      'managed',
-    );
-  });
-  it('returns null for managed-only key without managed source', () => {
-    assert.equal(
-      getEffectiveTier('allowedMcpServers', [
-        { tier: 'global' },
-        { tier: 'project' },
-      ]),
-      null,
-    );
-  });
-  it('returns highest-priority for tier-locked key', () => {
-    assert.equal(
-      getEffectiveTier('permissionMode', [
-        { tier: 'project' },
-        { tier: 'managed' },
-        { tier: 'cli' },
-      ]),
-      'managed',
-    );
-  });
-  it('returns global over local for tier-locked key', () => {
-    assert.equal(
-      getEffectiveTier('maxTurns', [
-        { tier: 'local' },
-        { tier: 'global' },
-      ]),
-      'global',
-    );
-  });
-  it('returns lowest-priority (CLI) for normal key', () => {
-    assert.equal(
-      getEffectiveTier('customKey', [
-        { tier: 'managed' },
-        { tier: 'global' },
-        { tier: 'cli' },
-      ]),
-      'cli',
-    );
-  });
-  it('returns env over project for normal key', () => {
-    assert.equal(
-      getEffectiveTier('customKey', [
-        { tier: 'project' },
-        { tier: 'env' },
-      ]),
-      'env',
-    );
-  });
-  it('returns null for empty sources', () => {
-    assert.equal(getEffectiveTier('anyKey', []), null);
-  });
-  it('returns single source tier for single source', () => {
-    assert.equal(
-      getEffectiveTier('customKey', [{ tier: 'local' }]),
-      'local',
-    );
-  });
-});
-
-describe('SettingsGuard', () => {
-  it('checkOverride allows valid override', () => {
-    const guard = new SettingsGuard();
-    assert.equal(guard.checkOverride('customKey', 'local', 'global'), true);
-  });
-  it('checkOverride blocks managed-only key from project', () => {
-    const guard = new SettingsGuard();
-    assert.equal(guard.checkOverride('allowManagedModsOnly', 'project', 'managed'), false);
-  });
-  it('checkOverride blocks tier-locked key override', () => {
-    const guard = new SettingsGuard();
-    assert.equal(guard.checkOverride('permissionMode', 'cli', 'managed'), false);
-  });
-  it('getBlockedOverrides tracks blocked attempts', () => {
-    const guard = new SettingsGuard();
-    guard.checkOverride('allowedMcpServers', 'local', 'managed');
-    const blocked = guard.getBlockedOverrides();
-    assert.equal(blocked.length, 1);
-    assert.equal(blocked[0].key, 'allowedMcpServers');
-    assert.equal(blocked[0].source, 'local');
-    assert.ok(blocked[0].reason.includes('managed by your organization'));
-  });
-  it('getBlockedOverrides includes reason for tier-locked', () => {
-    const guard = new SettingsGuard();
-    guard.checkOverride('maxBudgetUsd', 'env', 'global');
-    const blocked = guard.getBlockedOverrides();
-    assert.equal(blocked.length, 1);
-    assert.ok(blocked[0].reason.includes('locked'));
-  });
-  it('managed-only block reason names the administrator remedy', () => {
-    // Parity: the block message must be ACTIONABLE — not just "refused" but what
-    // to do. Managed-only keys point the user at their administrator.
-    const guard = new SettingsGuard();
-    assert.equal(guard.checkOverride('allowedMcpServers', 'local', 'managed'), false);
-    const [blocked] = guard.getBlockedOverrides();
-    assert.equal(
-      blocked.reason,
-      '"allowedMcpServers" is managed by your organization and cannot be set here — contact your administrator.',
-    );
-    assert.ok(blocked.reason.includes('contact your administrator'));
-  });
-  it('tier-locked block reason names the tier to set it at instead', () => {
-    // Parity: the tier-locked remedy must name WHERE the write should go instead
-    // (the existing, higher-priority tier) rather than only reporting the refusal.
-    const guard = new SettingsGuard();
-    assert.equal(guard.checkOverride('permissionMode', 'local', 'global'), false);
-    const [blocked] = guard.getBlockedOverrides();
-    assert.equal(
-      blocked.reason,
-      '"permissionMode" is locked at tier "global" and cannot be overridden by "local" — set it at the "global" tier or higher.',
-    );
-  });
-  it('getBlockedCount returns correct count', () => {
-    const guard = new SettingsGuard();
-    guard.checkOverride('allowManagedModsOnly', 'local', 'managed');
-    guard.checkOverride('permissionMode', 'cli', 'managed');
-    assert.equal(guard.getBlockedCount(), 2);
-  });
-  it('getBlockedCount is 0 initially', () => {
-    const guard = new SettingsGuard();
-    assert.equal(guard.getBlockedCount(), 0);
-  });
-  it('clear resets blocked overrides', () => {
-    const guard = new SettingsGuard();
-    guard.checkOverride('allowManagedModsOnly', 'local', 'managed');
-    assert.equal(guard.getBlockedCount(), 1);
-    guard.clear();
-    assert.equal(guard.getBlockedCount(), 0);
-    assert.equal(guard.getBlockedOverrides().length, 0);
   });
 });
 
@@ -422,23 +214,7 @@ describe('isAllHooksDisabled / isManagedHooksOnly (managed hook kill-switches)',
     assert.equal(MANAGED_ONLY_KEYS.has('disableAllHooks'), true);
     assert.equal(MANAGED_ONLY_KEYS.has('allowManagedHooksOnly'), true);
   });
-  it('isAllHooksDisabled is true only for a literal true flag', () => {
-    assert.equal(isAllHooksDisabled({ disableAllHooks: true }), true);
-    assert.equal(isAllHooksDisabled({ disableAllHooks: false }), false);
-    assert.equal(isAllHooksDisabled({ disableAllHooks: 'yes' }), false);
-    assert.equal(isAllHooksDisabled({}), false);
-    assert.equal(isAllHooksDisabled(null), false);
-    assert.equal(isAllHooksDisabled(undefined), false);
-  });
-  it('isManagedHooksOnly is true only for a literal true flag', () => {
-    assert.equal(isManagedHooksOnly({ allowManagedHooksOnly: true }), true);
-    assert.equal(isManagedHooksOnly({ allowManagedHooksOnly: false }), false);
-    assert.equal(isManagedHooksOnly({ allowManagedHooksOnly: 1 }), false);
-    assert.equal(isManagedHooksOnly({}), false);
-    assert.equal(isManagedHooksOnly(null), false);
-    assert.equal(isManagedHooksOnly(undefined), false);
-  });
-});
+    });
 
 describe('formatDangerousSettingsList', () => {
   it('lists names only (shell + env + hooks), never values', () => {

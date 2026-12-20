@@ -4,7 +4,7 @@ import { parseMemoryScope } from './skills-validate-skill-args';
 import type { AgentMemoryScope, SkillKind } from './skills-validate-skill-args';
 import { REDACTED_SKILL_ARGS } from './skills-agent-definition';
 import type { AgentDefinition } from './skills-agent-definition';
-import { FRONTMATTER_SHELLS, PRELOADED_SKILLS_HEADING, isSkillEnabled } from './skills-skill-definition';
+import { PRELOADED_SKILLS_HEADING, isSkillEnabled } from './skills-skill-definition';
 import type { FrontmatterShell, PreloadedSkillsResult, SkillDefinition } from './skills-skill-definition';
 
 // ---------------------------------------------------------------------------
@@ -13,39 +13,6 @@ import type { FrontmatterShell, PreloadedSkillsResult, SkillDefinition } from '.
 // resource files, and advertise an in-progress affordance. Pure core helpers;
 // the SkillManager (common/) and the skill tool wire them into the content path.
 // ---------------------------------------------------------------------------
-
-/**
- * Resolve a skill's prompt/body for a given argument string (parity with the reference's
- * bundled-skill `getPromptForCommand(args)`). When the skill declares a
- * {@link SkillDefinition.getPromptForCommand} builder, it is invoked (awaited) with
- * the raw `args` string and its return value becomes the body — allowing per-call
- * validation, lazy content loading, or environment branching. A builder that
- * returns a non-string (malformed) yields `''`.
- *
- * GRACEFUL DEGRADATION (parity with the reference's bundled claude-api skill, whose
- * dynamic prompt builder wraps its project-environment detection in a try/catch and
- * falls back to the static reference when detection throws): when the builder THROWS
- * — e.g. its environment/feature detection fails — the static
- * {@link SkillDefinition.content} is returned instead of rejecting, so a broken
- * dynamic prompt degrades to the author's fallback body rather than crashing the
- * skill-content path. With no builder, the static content is returned unchanged.
- */
-export async function resolveSkillPrompt(
-  skill: Pick<SkillDefinition, 'content' | 'getPromptForCommand' | 'templateVars'>,
-  args: string = '',
-): Promise<string> {
-  if (typeof skill.getPromptForCommand === 'function') {
-    try {
-      const out = await skill.getPromptForCommand(args);
-      return applySkillTemplateVariables(typeof out === 'string' ? out : '', skill.templateVars);
-    } catch {
-      // Builder failed (e.g. environment detection threw) — fall back to the static
-      // body so the skill still resolves to its author-provided default.
-      return applySkillTemplateVariables(skill.content, skill.templateVars);
-    }
-  }
-  return applySkillTemplateVariables(skill.content, skill.templateVars);
-}
 
 /**
  * Display-safe form of a skill's raw argument string. When the skill declares
@@ -262,93 +229,6 @@ export function resolveSkillName(
 // ---------------------------------------------------------------------------
 
 /**
- * True when a skill/command declares {@link SkillDefinition.immediate} (parity
- * with the reference's command `immediate`): it should bypass the message queue and run
- * at once rather than waiting for the next stop point. Only an explicit `true`
- * counts — a truthy-but-not-`true` value never silently jumps the queue.
- */
-export function isSkillImmediate(skill: Pick<SkillDefinition, 'immediate'>): boolean {
-  return skill.immediate === true;
-}
-
-/** The shell used when a skill/command declares none (parity with the reference, which
- *  defaults `!`-block execution to bash). */
-export const DEFAULT_SHELL: FrontmatterShell = 'bash';
-
-/**
- * Parse + validate a raw frontmatter `shell:` value (parity with the reference's
- * `parseShellFrontmatter`). Absent/null/empty ⇒ `undefined` (the caller defaults
- * to bash via {@link shellForExecution}); a recognized value (case-insensitive,
- * trimmed) ⇒ that shell; an unrecognized value ⇒ `undefined` so a garbled shell
- * silently falls back to bash rather than failing the skill load.
- */
-export function parseShellFrontmatter(value: unknown): FrontmatterShell | undefined {
-  if (value === undefined || value === null) return undefined;
-  const normalized = String(value).trim().toLowerCase();
-  if (normalized === '') return undefined;
-  return (FRONTMATTER_SHELLS as readonly string[]).includes(normalized)
-    ? (normalized as FrontmatterShell)
-    : undefined;
-}
-
-/**
- * Resolve the shell a skill/command's `!`-blocks execute under, applying the
- * {@link DEFAULT_SHELL} fallback when none was declared (parity with the reference's
- * caller-side bash default).
- */
-export function shellForExecution(shell: FrontmatterShell | undefined): FrontmatterShell {
-  return shell ?? DEFAULT_SHELL;
-}
-
-/**
- * Format a tool-name list for human display (parity with the reference's
- * `getToolsDisplay`, ConfirmStep): `undefined` ⇒ `'All tools'` (unset means no
- * restriction), `[]` ⇒ `'None'`, one name ⇒ that name (or `'None'` when blank), a
- * pair ⇒ `'a and b'`, and three+ ⇒ an Oxford-comma list `'a, b, and c'`.
- */
-export function formatToolNameList(toolNames: readonly string[] | undefined): string {
-  if (toolNames === undefined) return 'All tools';
-  if (toolNames.length === 0) return 'None';
-  if (toolNames.length === 1) return toolNames[0] || 'None';
-  if (toolNames.length === 2) return toolNames.join(' and ');
-  return `${toolNames.slice(0, -1).join(', ')}, and ${toolNames[toolNames.length - 1]}`;
-}
-
-/**
- * Compute a progressive argument hint showing only the arg names NOT yet filled
- * (parity with the reference's `generateProgressiveArgumentHint`): for `argNames` and
- * the args typed so far, returns e.g. `'[arg2] [arg3]'`, or `undefined` once
- * every positional arg is filled (or over-filled) so the hint disappears.
- */
-export function progressiveArgumentHint(
-  argNames: readonly string[],
-  typedArgs: readonly string[],
-): string | undefined {
-  const remaining = argNames.slice(typedArgs.length);
-  if (remaining.length === 0) return undefined;
-  return remaining.map((name) => `[${name}]`).join(' ');
-}
-
-/**
- * Substitute author-defined `{{key}}` template variables into a skill body
- * (parity with the reference's bundled-skill `SKILL_MODEL_VARS` substitution). Every
- * `{{key}}` whose `key` is present in `vars` is replaced with its value (an
- * empty-string mapping is honored); an unknown token is left intact. With no
- * `vars` the content is returned unchanged. This is DISTINCT from the invocation
- * `$name`/`$ARGUMENTS` positional substitution (owned by the SkillManager): it is
- * a skill-owned, centrally-maintained wording map, not user-supplied args.
- */
-export function applySkillTemplateVariables(
-  content: string,
-  vars: Record<string, string> | undefined,
-): string {
-  if (!vars || typeof content !== 'string') return content;
-  return content.replace(/\{\{(\w+)\}\}/g, (match, key: string) =>
-    Object.prototype.hasOwnProperty.call(vars, key) ? vars[key] : match,
-  );
-}
-
-/**
  * True when an agent definition is a BUILT-IN agent (parity with the reference's
  * `isBuiltIn = source === 'built-in'`). The discriminator that gates built-in
  * vs. custom treatment — e.g. editability of the definition and the extra
@@ -358,27 +238,6 @@ export function isBuiltInAgent(agent: Pick<AgentDefinition, 'source'>): boolean 
   return agent.source === 'built-in';
 }
 
-/**
- * Detect a mismatch between an agent's on-disk {@link AgentDefinition.fileName} and
- * its resolved canonical {@link AgentDefinition.name} (parity with the reference's
- * agentFileUtils filename-vs-agentType handling). The extension is stripped from the
- * filename before comparison. Returns the filename-derived type (the base name) when
- * it differs from `name`, so the loader can surface an actionable "file X declares
- * agent Y" warning instead of silently masking the divergence; returns `null` when
- * there is no filename, the filename has no base, or the two already agree. Never
- * throws.
- */
-export function agentFileNameMismatch(
-  agent: Pick<AgentDefinition, 'name' | 'fileName'>,
-): string | null {
-  const fn = agent.fileName;
-  if (typeof fn !== 'string' || fn.trim().length === 0) return null;
-  // Strip a single trailing extension (`.md`), keeping the base name's casing.
-  const base = fn.replace(/\.[^./\\]+$/, '').trim();
-  if (base.length === 0 || base === agent.name) return null;
-  return base;
-}
-
 // ---------------------------------------------------------------------------
 // Agent-listing display affordances — surface a sub-agent's persistent-memory
 // scope and its scoped skill allowlist in the `/agents` listing (parity with
@@ -386,21 +245,6 @@ export function agentFileNameMismatch(
 // / skills-list collapse). Pure core formatters; the `/agents` slash-command data
 // already carries `memory` + `skills`, and the CLI listing renderer wires these in.
 // ---------------------------------------------------------------------------
-
-/**
- * Human-readable label for an agent's persistent-memory {@link AgentMemoryScope}
- * (parity with the reference's `getMemoryScopeDisplay`): `user` / `project` / `local`
- * each map to a descriptive, location-aware phrase. Returns `undefined` for an
- * unset/unknown scope so a memory-less agent surfaces no memory affordance.
- */
-export function agentMemoryScopeDisplay(scope: AgentMemoryScope | undefined): string | undefined {
-  switch (scope) {
-    case 'user': return 'User (shared across all projects)';
-    case 'project': return 'Project (shared with your team)';
-    case 'local': return 'Local (this project only, not shared)';
-    default: return undefined;
-  }
-}
 
 /**
  * The short memory dimension appended to an agent's listing line (parity with

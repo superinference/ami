@@ -17,19 +17,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  SessionManager,
-  selectNewestLeaf,
-  buildConversationChain,
-  getSessionMessages,
-  appendResumeSentinel,
-  NO_RESPONSE_REQUESTED,
-  getSessionDisplayTitle,
-  getSessionLockInfo,
-  getAllLockInfo,
-  acquireSessionLock,
-  type Session,
-} from '../src/session';
+import { SessionManager, selectNewestLeaf, buildConversationChain, acquireSessionLock, type Session } from '../src/session';
 import type { Message } from '../src/types';
 import { asSessionId } from '../src/types';
 
@@ -99,108 +87,6 @@ describe('buildConversationChain', () => {
   });
 });
 
-describe('getSessionMessages', () => {
-  const msgs: Message[] = [
-    { role: 'system', content: 'sys' } as Message,
-    { role: 'user', content: 'q1' } as Message,
-    { role: 'assistant', content: 'a1' } as Message,
-    { role: 'user', content: 'q2' } as Message,
-  ];
-
-  it('excludes system messages by default', () => {
-    assert.deepEqual(getSessionMessages(msgs).map(m => m.role), ['user', 'assistant', 'user']);
-  });
-
-  it('includes system messages when asked', () => {
-    assert.equal(getSessionMessages(msgs, { includeSystemMessages: true }).length, 4);
-  });
-
-  it('applies offset then limit (over the filtered set)', () => {
-    const page = getSessionMessages(msgs, { offset: 1, limit: 1 });
-    assert.equal(page.length, 1);
-    assert.equal(page[0].content, 'a1');
-  });
-
-  it('treats a non-positive offset as zero and a zero limit as empty', () => {
-    assert.equal(getSessionMessages(msgs, { offset: -5 }).length, 3);
-    assert.equal(getSessionMessages(msgs, { limit: 0 }).length, 0);
-  });
-});
-
-describe('appendResumeSentinel', () => {
-  it('appends NO_RESPONSE_REQUESTED after a trailing user prompt', () => {
-    const out = appendResumeSentinel([
-      { role: 'user', content: 'hi' } as Message,
-    ]);
-    assert.equal(out.length, 2);
-    assert.equal(out[1].role, 'assistant');
-    assert.equal(out[1].content, NO_RESPONSE_REQUESTED);
-  });
-
-  it('skips trailing system messages when locating the last turn', () => {
-    const out = appendResumeSentinel([
-      { role: 'user', content: 'hi' } as Message,
-      { role: 'system', content: 'note' } as Message,
-    ]);
-    assert.equal(out.length, 3);
-    assert.equal(out[1].role, 'assistant'); // inserted right after the user turn
-    assert.equal(out[1].content, NO_RESPONSE_REQUESTED);
-    assert.equal(out[2].role, 'system');
-  });
-
-  it('does not append when the last turn is assistant or tool', () => {
-    const asst = [{ role: 'user', content: 'hi' } as Message, { role: 'assistant', content: 'yo' } as Message];
-    assert.deepEqual(appendResumeSentinel(asst), asst);
-  });
-
-  it('does not append for a meta or compaction-summary trailing user turn', () => {
-    const meta = [{ role: 'user', content: 'ctrl', isMeta: true } as Message];
-    assert.deepEqual(appendResumeSentinel(meta), meta);
-    const summary = [{ role: 'user', content: '[Previous conversation summary] …' } as Message];
-    assert.deepEqual(appendResumeSentinel(summary), summary);
-  });
-
-  it('returns the input unchanged for an empty transcript and does not mutate input', () => {
-    assert.deepEqual(appendResumeSentinel([]), []);
-    const input = [{ role: 'user', content: 'hi' } as Message];
-    appendResumeSentinel(input);
-    assert.equal(input.length, 1); // original untouched
-  });
-});
-
-describe('getSessionDisplayTitle', () => {
-  it('prefers the resolved summary (customTitle wins)', () => {
-    assert.equal(
-      getSessionDisplayTitle({ id: 'session-x', customTitle: 'My work', aiTitle: 'ai' }),
-      'My work',
-    );
-  });
-
-  it('falls back to lastPrompt/firstPrompt via the summary chain', () => {
-    assert.equal(
-      getSessionDisplayTitle({ id: 'session-x' }, { firstPrompt: 'do a thing' }),
-      'do a thing',
-    );
-  });
-
-  it('uses defaultTitle when no summary resolves', () => {
-    assert.equal(getSessionDisplayTitle({ id: 'session-x' }, {}, 'Default'), 'Default');
-  });
-
-  it('labels a detached session with no summary as Autonomous session', () => {
-    assert.equal(getSessionDisplayTitle({ id: 'session-x', entrypoint: 'detached' }), 'Autonomous session');
-  });
-
-  it('falls back to the first 8 chars of the session id', () => {
-    assert.equal(getSessionDisplayTitle({ id: 'session-abcdef-123' }), 'session-');
-  });
-
-  it('strips display tags from the summary', () => {
-    const out = getSessionDisplayTitle({ id: 'session-x', customTitle: '<ide_opened_file>a.ts</ide_opened_file>real' });
-    assert.ok(!out.includes('<ide_opened_file>'));
-  });
-});
-
 describe('SessionManager.regenerateSessionId + parentSessionId lineage', () => {
   it('records the current session as parent when requested', () => {
     const current = asSessionId('session-parent-1');
@@ -234,53 +120,3 @@ describe('SessionManager.regenerateSessionId + parentSessionId lineage', () => {
   });
 });
 
-describe('session lock diagnostics (getSessionLockInfo / getAllLockInfo)', () => {
-  it('returns null when there is no lock', () => {
-    const dir = mkdir();
-    assert.equal(getSessionLockInfo(dir), null);
-  });
-
-  it('reports an active self-held lock and clears on release', () => {
-    const dir = mkdir();
-    const handle = acquireSessionLock(dir);
-    assert.ok(handle.acquired);
-    const info = getSessionLockInfo(dir);
-    assert.ok(info);
-    assert.equal(info!.pid, process.pid);
-    assert.equal(info!.self, true);
-    assert.equal(info!.active, true);
-    assert.ok(info!.ageMs >= 0);
-    handle.release();
-    assert.equal(getSessionLockInfo(dir), null);
-  });
-
-  it('reports a dead holder as inactive (reclaimable)', () => {
-    const dir = mkdir();
-    // Reuse-aware contract: a self-held PID is always live, so simulate a DEAD,
-    // non-self holder. Identity present (processStartTimeMs) engages the
-    // fail-closed probe; an absent PID (isPidAlive -> false) resolves to 'exited'
-    // => provably gone => reclaimable => active:false.
-    fs.writeFileSync(
-      path.join(dir, '.session.lock'),
-      JSON.stringify({
-        pid: process.pid + 1,
-        startedAt: Date.now(),
-        execPath: process.execPath,
-        processStartTimeMs: 1,
-      }),
-    );
-    const info = getSessionLockInfo(dir, { isPidAlive: () => false });
-    assert.ok(info);
-    assert.equal(info!.active, false);
-  });
-
-  it('aggregates across dirs and isolates per-dir errors', () => {
-    const d1 = mkdir();
-    const d2 = mkdir();
-    const h1 = acquireSessionLock(d1);
-    const all = getAllLockInfo([d1, d2, path.join(d2, 'does-not-exist')]);
-    assert.equal(all.length, 1);
-    assert.equal(all[0].path, path.join(d1, '.session.lock'));
-    h1.release();
-  });
-});

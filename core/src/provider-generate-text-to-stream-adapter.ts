@@ -406,31 +406,7 @@ export function sanitizeErrorMessage(error: Error | string): string {
 // Retry-After header parsing
 // ---------------------------------------------------------------------------
 
-export const MAX_RETRY_AFTER_MS = 3_600_000;
-
-export const DEFAULT_RETRY_AFTER_MS = 60_000;
-
-export const MIN_RETRY_AFTER_MS = 1_000;
-
-export function parseRetryAfterHeader(header: string | null | undefined): number {
-  if (!header || !header.trim()) return DEFAULT_RETRY_AFTER_MS;
-  const trimmed = header.trim();
-  const numeric = Number(trimmed);
-  if (!isNaN(numeric) && isFinite(numeric)) {
-    const ms = numeric * 1000;
-    return Math.max(MIN_RETRY_AFTER_MS, Math.min(ms, MAX_RETRY_AFTER_MS));
-  }
-  const date = Date.parse(trimmed);
-  if (!isNaN(date)) {
-    const delayMs = date - Date.now();
-    if (delayMs <= 0) return MIN_RETRY_AFTER_MS;
-    return Math.max(MIN_RETRY_AFTER_MS, Math.min(delayMs, MAX_RETRY_AFTER_MS));
-  }
-  return DEFAULT_RETRY_AFTER_MS;
-}
-
 // ---------------------------------------------------------------------------
 // Prompt cache tracking — detect cache thrashing from mid-session tool loads
 // ---------------------------------------------------------------------------
 
-export const CACHE_MISS_WARN_THRESHOLD = 3;

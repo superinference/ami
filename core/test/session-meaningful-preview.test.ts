@@ -23,7 +23,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import { SessionManager, extractMeaningfulPreview, contentToTexts } from '../src/session';
+import { SessionManager, contentToTexts } from '../src/session';
 import type { Session } from '../src/session';
 import type { Message } from '../src/types';
 
@@ -60,100 +60,6 @@ describe('contentToTexts', () => {
     assert.deepEqual(contentToTexts({ __siSessionBlob: 'x', preview: 'p', length: 9 }), ['p']);
     assert.deepEqual(contentToTexts(undefined), []);
     assert.deepEqual(contentToTexts(42), []);
-  });
-});
-
-describe('extractMeaningfulPreview', () => {
-  it('returns "(no messages)" when there is no user turn', () => {
-    assert.equal(extractMeaningfulPreview([]), '(no messages)');
-    assert.equal(
-      extractMeaningfulPreview([{ role: 'assistant', content: 'hi' } as Message]),
-      '(no messages)',
-    );
-  });
-
-  it('skips an isMeta user turn and returns the next real prompt', () => {
-    const preview = extractMeaningfulPreview([
-      { role: 'user', content: 'ephemeral nudge', isMeta: true } as Message,
-      { role: 'user', content: 'the real question' } as Message,
-    ]);
-    assert.equal(preview, 'the real question');
-  });
-
-  it('skips a sidechain (subagent) user turn', () => {
-    const preview = extractMeaningfulPreview([
-      { role: 'user', content: 'subagent instruction', isSidechain: true } as Message,
-      { role: 'user', content: 'main thread prompt' } as Message,
-    ]);
-    assert.equal(preview, 'main thread prompt');
-  });
-
-  it('skips a transcript-only user turn', () => {
-    const preview = extractMeaningfulPreview([
-      { role: 'user', content: 'verbose-only', isVisibleInTranscriptOnly: true } as Message,
-      { role: 'user', content: 'actual prompt' } as Message,
-    ]);
-    assert.equal(preview, 'actual prompt');
-  });
-
-  it('skips a compaction-summary turn', () => {
-    const preview = extractMeaningfulPreview([
-      { role: 'user', content: '[Previous conversation summary] blah blah' } as Message,
-      { role: 'user', content: 'post-compaction prompt' } as Message,
-    ]);
-    assert.equal(preview, 'post-compaction prompt');
-  });
-
-  it('iterates array text blocks to find the real prompt behind IDE metadata', () => {
-    const preview = extractMeaningfulPreview([
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: '<ide_opened_file>src/a.ts</ide_opened_file>' },
-          { type: 'text', text: 'please fix the parser' },
-        ],
-      } as Message,
-    ]);
-    assert.equal(preview, 'please fix the parser');
-  });
-
-  it('formats a bash-input turn as "! cmd"', () => {
-    const preview = extractMeaningfulPreview([
-      { role: 'user', content: '<bash-input>git status</bash-input>' } as Message,
-    ]);
-    assert.equal(preview, '! git status');
-  });
-
-  it('uses a slash-command name as fallback only when no real prompt follows', () => {
-    const onlyCmd = extractMeaningfulPreview([
-      { role: 'user', content: '<command-name>/clear</command-name>' } as Message,
-    ]);
-    assert.equal(onlyCmd, '/clear');
-
-    const cmdThenPrompt = extractMeaningfulPreview([
-      { role: 'user', content: '<command-name>/model</command-name>' } as Message,
-      { role: 'user', content: 'now do the work' } as Message,
-    ]);
-    assert.equal(cmdThenPrompt, 'now do the work');
-  });
-
-  it('drops a turn starting with a lowercase XML tag or interrupt marker', () => {
-    const preview = extractMeaningfulPreview([
-      { role: 'user', content: '<task-notification>bg done</task-notification>' } as Message,
-      { role: 'user', content: '[Request interrupted by user]' } as Message,
-      { role: 'user', content: 'resumed instruction' } as Message,
-    ]);
-    assert.equal(preview, 'resumed instruction');
-  });
-
-  it('collapses whitespace and caps at 100 chars with an ellipsis', () => {
-    const long = 'word '.repeat(60); // >100 chars, multiple spaces + implicit len
-    const preview = extractMeaningfulPreview([
-      { role: 'user', content: `line one\nline two ${long}` } as Message,
-    ]);
-    assert.ok(!preview.includes('\n'));
-    assert.ok(preview.length <= 103);
-    assert.ok(preview.endsWith('...'));
   });
 });
 

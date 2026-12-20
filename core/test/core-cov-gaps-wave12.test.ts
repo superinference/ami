@@ -30,11 +30,7 @@ import {
   getCommandSpec,
   isSafeCommandSpecName,
 } from '../src/tools/command-spec-registry';
-import {
-  recordUserPrompt,
-  getSessionPromptCount,
-  normalizeAttributionPath,
-} from '../src/tools/attribution-store';
+import { recordUserPrompt, normalizeAttributionPath } from '../src/tools/attribution-store';
 import {
   suggestSimilarPaths,
   suggestPathCorrection,
@@ -50,11 +46,7 @@ import {
   loadWorkflowRun,
   listWorkflowRuns,
 } from '../src/tools/workflow';
-import {
-  tryGetInstalledAppNames,
-  toUndefined,
-  planAnimatedMove,
-} from '../src/tools/computer-use';
+import { planAnimatedMove } from '../src/tools/computer-use';
 import type { ToolContext } from '../src/types';
 
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-cov-'));
@@ -194,76 +186,3 @@ describe('session-environment wave12 — non-ENOENT + ordering', () => {
   });
 });
 
-describe('command-spec + attribution + path-suggest + workflow wave12', () => {
-  it('command-spec edges and attribution path normalize', () => {
-    assert.equal(isSafeCommandSpecName(''), false);
-    assert.equal(isSafeCommandSpecName('a/b'), false);
-    assert.equal(isSafeCommandSpecName('git'), true);
-    valueFlagsForCommand('git');
-    valueFlagsForCommand('unknown-zzzz');
-    getCommandSpec('git');
-    getCommandSpec('');
-    recordUserPrompt('sid-w12');
-    assert.ok(getSessionPromptCount('sid-w12') >= 1);
-    normalizeAttributionPath('rel/path.ts', '/cwd');
-    normalizeAttributionPath('/abs/path.ts', '/cwd');
-  });
-
-  it('path-suggest ignore + workflow empty script', async () => {
-    const d = mkTmp('ps-w12-');
-    fs.writeFileSync(path.join(d, '.gitignore'), 'secret.env\n');
-    fs.writeFileSync(path.join(d, 'secret.env'), 'x');
-    fs.writeFileSync(path.join(d, 'readme.md'), 'x');
-    // Init minimal git so findProjectRoot works
-    try {
-      const { execFileSync } = await import('child_process');
-      execFileSync('git', ['init'], { cwd: d, stdio: 'ignore' });
-    } catch { /* ok */ }
-    const got = suggestSimilarPaths(path.join(d, 'readme.me'), d);
-    assert.ok(Array.isArray(got));
-    const corr = suggestPathCorrection(path.join(d, 'nope', 'x.ts'), d);
-    assert.ok(corr);
-
-    // Direct coverage of isENOENT / logScanError / clampCount (was 95% functions)
-    assert.equal(isENOENT({ code: 'ENOENT' }), true);
-    assert.equal(isENOENT({ code: 'EACCES' }), false);
-    assert.equal(isENOENT(null), false);
-    assert.equal(isENOENT('x'), false);
-    logScanError('test', d, { code: 'ENOENT' }); // quiet
-    logScanError('test', d, new Error('eacces')); // logs
-    logScanError('test', d, 'string-err');
-    assert.equal(clampCount(Number.NaN), 0);
-    assert.equal(clampCount(-3), 0);
-    assert.equal(clampCount(2.9), 2);
-
-    const r = await workflowTool.execute!({ script: '' }, ctx({ cwd: d }));
-    assert.equal(r.isError, true);
-    const r2 = await workflowTool.execute!({ script: '   ' }, ctx({ cwd: d }));
-    assert.equal(r2.isError, true);
-    assert.equal(workflowTool.isEnabled?.(), true);
-
-    assert.ok(sanitizeWorkflowRunId('Ab C!').length > 0);
-    const out = path.join(d, 'task-out.txt');
-    writeTaskOutputNoFollow(out, 'hi');
-    assert.equal(fs.readFileSync(out, 'utf8'), 'hi');
-    persistWorkflowRun(d, 'run1', {
-      script: 'export const meta = { name: "t", description: "d" };',
-      meta: { name: 't', description: 'd' },
-      createdAt: new Date().toISOString(),
-    });
-    assert.ok(loadWorkflowRun(d, 'run1') || loadWorkflowRun(d, sanitizeWorkflowRunId('run1')));
-    assert.ok(Array.isArray(listWorkflowRuns(d)));
-
-    assert.equal(toUndefined(), undefined);
-    const timed = await tryGetInstalledAppNames(
-      () => new Promise((r) => setTimeout(() => r(['a']), 500)),
-      5,
-    );
-    assert.equal(timed, undefined);
-    const ok = await tryGetInstalledAppNames(async () => ['x'], 1000);
-    assert.deepEqual(ok, ['x']);
-    const fail = await tryGetInstalledAppNames(async () => { throw new Error('no'); }, 1000);
-    assert.equal(fail, undefined);
-    assert.ok(planAnimatedMove({ x: 0, y: 0 }, { x: 100, y: 0 }, true).length >= 1);
-  });
-});

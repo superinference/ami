@@ -1,52 +1,11 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { ManagedModsEnforcer, isModAllowed, validateModId } from '../src/managed-mods';
+import { ManagedModsEnforcer, isModAllowed } from '../src/managed-mods';
 import type { ModInfo, ManagedModsPolicy } from '../src/managed-mods';
 
 // ---------------------------------------------------------------------------
 // Gap 3: Managed-mods convenience guard + validateModId
 // ---------------------------------------------------------------------------
-
-describe('validateModId', () => {
-  it('rejects __proto__', () => {
-    assert.equal(validateModId('__proto__'), false);
-    assert.equal(validateModId('@evil/__proto__'), false);
-    assert.equal(validateModId('pkg/__proto__/hack'), false);
-  });
-
-  it('rejects constructor', () => {
-    assert.equal(validateModId('constructor'), false);
-    assert.equal(validateModId('@scope/constructor'), false);
-  });
-
-  it('rejects prototype', () => {
-    assert.equal(validateModId('prototype'), false);
-  });
-
-  it('rejects toString', () => {
-    assert.equal(validateModId('toString'), false);
-  });
-
-  it('rejects valueOf', () => {
-    assert.equal(validateModId('valueOf'), false);
-  });
-
-  it('rejects hasOwnProperty', () => {
-    assert.equal(validateModId('hasOwnProperty'), false);
-  });
-
-  it('allows normal mod IDs', () => {
-    assert.equal(validateModId('my-mod'), true);
-    assert.equal(validateModId('@org/my-mod'), true);
-    assert.equal(validateModId('cool-plugin-v2'), true);
-    assert.equal(validateModId('@superinference/dark-theme'), true);
-  });
-
-  it('allows IDs with dots and numbers', () => {
-    assert.equal(validateModId('mod-1.2.3'), true);
-    assert.equal(validateModId('@scope/mod.v2'), true);
-  });
-});
 
 describe('isModAllowed', () => {
   it('allows all mods when allowManagedModsOnly is false', () => {

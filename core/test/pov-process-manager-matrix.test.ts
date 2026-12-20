@@ -3,15 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  ProcessManager,
-  validateBackgroundCommand,
-  isProcessAlive,
-  forceKillAfterTimeout,
-  procHooks,
-  GRACEFUL_SHUTDOWN_MS,
-  MAX_BACKGROUND_PROCESSES,
-} from '../src/process-manager';
+import { ProcessManager, isProcessAlive, procHooks, MAX_BACKGROUND_PROCESSES } from '../src/process-manager';
 
 // ---------------------------------------------------------------------------
 // POV: core/process-manager.ts — spawn real trivial commands, observe the
@@ -349,102 +341,10 @@ describe('POV pm — registered agents', () => {
 // 5. pure helpers: validateBackgroundCommand / isProcessAlive / forceKill
 // ===========================================================================
 
-describe('POV pm — validateBackgroundCommand', () => {
-  it('rejects empty / whitespace-only commands', () => {
-    assert.equal(validateBackgroundCommand('').allowed, false);
-    assert.equal(validateBackgroundCommand('   ').allowed, false);
-  });
-
-  it('rejects infinite-loop shapes', () => {
-    for (const cmd of ['while true; do echo x; done', 'while(true){}', 'yes | head', 'cat /dev/urandom', 'tail -f /dev/null', 'for(;;){}', 'while : ; do :; done']) {
-      const r = validateBackgroundCommand(cmd);
-      assert.equal(r.allowed, false, `expected blocked: ${cmd}`);
-      assert.match(r.reason!, /infinite loop/);
-    }
-  });
-
-  it('rejects commands that discard all output to /dev/null', () => {
-    assert.equal(validateBackgroundCommand('run.sh > /dev/null 2>&1').allowed, false);
-    assert.equal(validateBackgroundCommand('run.sh &> /dev/null').allowed, false);
-  });
-
-  it('allows an ordinary command', () => {
-    const r = validateBackgroundCommand('npm run build');
-    assert.equal(r.allowed, true);
-    assert.equal(r.reason, undefined);
-  });
-});
-
 describe('POV pm — isProcessAlive / forceKillAfterTimeout', () => {
   it('isProcessAlive is true for the current process, false for a dead pid', () => {
     assert.equal(isProcessAlive(process.pid), true);
     assert.equal(isProcessAlive(2_147_483_600), false);
   });
 
-  it('forceKillAfterTimeout returns false immediately when the pid is already dead', async () => {
-    const saved = { isAlive: procHooks.isAlive, kill: procHooks.kill };
-    procHooks.isAlive = () => false;
-    let killed = false;
-    procHooks.kill = () => { killed = true; };
-    try {
-      const r = await forceKillAfterTimeout(1234, 50);
-      assert.equal(r, false);
-      assert.equal(killed, false);
-    } finally {
-      procHooks.isAlive = saved.isAlive;
-      procHooks.kill = saved.kill;
-    }
-  });
-
-  it('forceKillAfterTimeout resolves true once SIGTERM makes the process die', async () => {
-    const saved = { isAlive: procHooks.isAlive, kill: procHooks.kill };
-    let alive = true;
-    const signals: Array<NodeJS.Signals | number> = [];
-    procHooks.isAlive = () => alive;
-    procHooks.kill = (_pid, sig) => { signals.push(sig); if (sig === 'SIGTERM') alive = false; };
-    try {
-      const r = await forceKillAfterTimeout(4321, 500);
-      assert.equal(r, true);
-      assert.ok(signals.includes('SIGTERM'));
-      assert.ok(!signals.includes('SIGKILL'));
-    } finally {
-      procHooks.isAlive = saved.isAlive;
-      procHooks.kill = saved.kill;
-    }
-  });
-
-  it('forceKillAfterTimeout escalates to SIGKILL when SIGTERM does not kill in time', async () => {
-    const saved = { isAlive: procHooks.isAlive, kill: procHooks.kill };
-    const signals: Array<NodeJS.Signals | number> = [];
-    procHooks.isAlive = () => true; // never dies within the window
-    procHooks.kill = (_pid, sig) => { signals.push(sig); };
-    try {
-      const r = await forceKillAfterTimeout(5555, 60);
-      assert.equal(r, true);
-      assert.ok(signals.includes('SIGTERM'));
-      assert.ok(signals.includes('SIGKILL'));
-    } finally {
-      procHooks.isAlive = saved.isAlive;
-      procHooks.kill = saved.kill;
-    }
-  });
-
-  it('forceKillAfterTimeout returns false when SIGTERM throws', async () => {
-    const saved = { isAlive: procHooks.isAlive, kill: procHooks.kill };
-    procHooks.isAlive = () => true;
-    procHooks.kill = () => { throw new Error('EPERM'); };
-    try {
-      const r = await forceKillAfterTimeout(6666, 50);
-      assert.equal(r, false);
-    } finally {
-      procHooks.isAlive = saved.isAlive;
-      procHooks.kill = saved.kill;
-    }
-  });
-
-  it('exposes stable module constants', () => {
-    assert.equal(typeof GRACEFUL_SHUTDOWN_MS, 'number');
-    assert.ok(GRACEFUL_SHUTDOWN_MS > 0);
-    assert.equal(MAX_BACKGROUND_PROCESSES, 20);
-  });
-});
+          });

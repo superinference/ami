@@ -5,17 +5,7 @@
 
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  AGENT_COLORS,
-  parseAgentColor,
-  AGENT_MEMORY_SCOPES,
-  parseMemoryScope,
-  AGENT_ISOLATION_MODES,
-  parseIsolationMode,
-  parseBackgroundFlag,
-  validateAgentDefinition,
-  type AgentDefinition,
-} from '../src/skills';
+import { AGENT_COLORS, parseAgentColor, AGENT_MEMORY_SCOPES, parseMemoryScope, AGENT_ISOLATION_MODES, parseIsolationMode, parseBackgroundFlag, type AgentDefinition } from '../src/skills';
 
 describe('parseAgentColor', () => {
   it('accepts every named palette color (case-insensitive, trimmed)', () => {
@@ -95,30 +85,3 @@ describe('parseBackgroundFlag', () => {
   });
 });
 
-describe('validateAgentDefinition — new field warnings', () => {
-  // name must satisfy validateAgentType (3–50 chars, alnum/hyphen) so these cases
-  // isolate the color/memory/isolation warnings from the name-format warning.
-  const base: Partial<AgentDefinition> = { name: 'agent-a', systemPrompt: 'do things' };
-
-  it('does not warn on valid color / memory / isolation', () => {
-    const r = validateAgentDefinition({ ...base, color: 'blue', memory: 'project', isolation: 'worktree' });
-    assert.equal(r.valid, true);
-    assert.deepEqual(r.warnings, []);
-  });
-
-  it('warns on an invalid color', () => {
-    const r = validateAgentDefinition({ ...base, color: 'mauve' as AgentDefinition['color'] });
-    assert.equal(r.valid, true);
-    assert.ok(r.warnings.some(w => /Unknown color "mauve"/.test(w)), r.warnings.join('|'));
-  });
-
-  it('warns on an invalid memory scope', () => {
-    const r = validateAgentDefinition({ ...base, memory: 'session' as AgentDefinition['memory'] });
-    assert.ok(r.warnings.some(w => /Unknown memory scope "session"/.test(w)), r.warnings.join('|'));
-  });
-
-  it('warns on an invalid isolation mode', () => {
-    const r = validateAgentDefinition({ ...base, isolation: 'remote' as AgentDefinition['isolation'] });
-    assert.ok(r.warnings.some(w => /Unknown isolation mode "remote"/.test(w)), r.warnings.join('|'));
-  });
-});

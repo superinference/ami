@@ -34,40 +34,18 @@ import {
 import type { ResumePointer } from './session-safe-append-transcript';
 import { acquireSessionLock, checkSessionLock } from './session-session-lock-acquire';
 import { SKIP_PRECOMPACT_THRESHOLD } from './session-transcript-load';
-export { INITIAL_ENRICH_COUNT, SAVE_HOOK_ADDITIONAL_CONTEXT_ENV, contentToText, contentToTexts, deriveFirstPrompt, extractJsonStringField, extractLastJsonStringField, extractLastPrompt, extractMeaningfulPreview, isHookAdditionalContextMessage, isLoggableMessage, isResumeAllProjectsEnabled, isSaveHookAdditionalContextEnabled, isSessionPersistenceDisabled, unescapeJsonString } from './session-unescape-json-string';
-export { AGENT_MODEL_INHERIT, SESSION_KINDS, SESSION_SKIP_REASONS, compareSessionEntriesByDate, envSessionKind, filterSessionsByPr, getSessionDisplayTitle, isBgSession, parsePrIdentifier, resolveAgentModelOverride, resolveSessionSummary, resolveSessionTitle, toListEntryAgent } from './session-session-list-entry';
+export { INITIAL_ENRICH_COUNT, SAVE_HOOK_ADDITIONAL_CONTEXT_ENV, contentToText, contentToTexts, deriveFirstPrompt, extractJsonStringField, extractLastJsonStringField, isHookAdditionalContextMessage, isLoggableMessage, isResumeAllProjectsEnabled, isSaveHookAdditionalContextEnabled, isSessionPersistenceDisabled, unescapeJsonString } from './session-unescape-json-string';
+export { SESSION_KINDS, SESSION_SKIP_REASONS, compareSessionEntriesByDate, envSessionKind, filterSessionsByPr, isBgSession, parsePrIdentifier, resolveSessionSummary, resolveSessionTitle, toListEntryAgent } from './session-session-list-entry';
 export type { CrossProjectResumeResult, PrFilter, SessionAgentIdentity, SessionKind, SessionListDiagnostics, SessionListEntry, SessionMetaLite, SessionSkipReason } from './session-session-list-entry';
-export { BLOBS_SUBDIR, HOUSEKEEPING_LOCK_SUBDIR, HOUSEKEEPING_MARKER_FILE, NO_RESPONSE_REQUESTED, buildConversationChain, checkCrossProjectResume, collectOrphanedCacheDirs, detectTurnInterruption, isSessionCleanupEnabled, isValidSessionId, matchWorktreeForProjectDir, normalizeSessionTag, safeCharSlice, selectNewestLeaf } from './session-build-conversation-chain';
+export { BLOBS_SUBDIR, HOUSEKEEPING_LOCK_SUBDIR, HOUSEKEEPING_MARKER_FILE, buildConversationChain, checkCrossProjectResume, collectOrphanedCacheDirs, isSessionCleanupEnabled, isValidSessionId, matchWorktreeForProjectDir, normalizeSessionTag, safeCharSlice, selectNewestLeaf } from './session-build-conversation-chain';
 export type { HousekeepingDeps, ParsedSessionIdentifier, TagToggleResult, TranscriptLoadResult, TurnInterruption, WorktreeResumeResolution } from './session-build-conversation-chain';
-export { appendResumeSentinel, collectContentReplacements, forkContentReplacements, getSessionMessages, resolveWorktreeStateForResume, sha256Hex } from './session-session';
+export { collectContentReplacements, forkContentReplacements, resolveWorktreeStateForResume, sha256Hex } from './session-session';
 export type { AttributionSnapshot, ContentReplacementEntry, ContentReplacementRecord, FileAttributionState, GetSessionMessagesOptions, Session } from './session-session';
-export { LOCK_RETRY_DEFAULT_DELAY_MS, LOCK_RETRY_MAX_DELAY_MS, SESSION_LOCK_FILE, SessionDiffTracker, SessionFenceError, agentContributionRatio, applyFileContribution, assertSessionFence, formatSessionLockConflict, getProcessCommand, isPidAlive, isSessionFenceCurrent, isSessionLockingDisabled, readSessionFence, recordFileContribution } from './session-session-diff-tracker';
+export { LOCK_RETRY_DEFAULT_DELAY_MS, LOCK_RETRY_MAX_DELAY_MS, SESSION_LOCK_FILE, SessionFenceError, agentContributionRatio, applyFileContribution, assertSessionFence, formatSessionLockConflict, isSessionLockingDisabled, readSessionFence } from './session-session-diff-tracker';
 export type { FileChange, SessionLockCheck, SessionLockDeps, SessionLockOptions, SessionLockPayload } from './session-session-diff-tracker';
-export {
-  MAX_SESSION_READ_BYTES,
-  RESUME_POINTER_FILE,
-  RESUME_POINTER_TTL_MS,
-  TRANSCRIPT_FILE_EXTENSION,
-  clearResumePointer,
-  evaluateSessionAcquisition,
-  readResumePointer,
-  repairTranscriptFile,
-  safeAppendTranscript,
-  validateTranscriptLine,
-  writeResumePointer,
-} from './session-safe-append-transcript';
+export { MAX_SESSION_READ_BYTES, RESUME_POINTER_FILE, RESUME_POINTER_TTL_MS, TRANSCRIPT_FILE_EXTENSION, clearResumePointer, readResumePointer, writeResumePointer } from './session-safe-append-transcript';
 export type { LockInfo, ResumePointer, SessionAcquisitionDecision } from './session-safe-append-transcript';
-export {
-  LOCK_FALLBACK_STALE_MS,
-  acquireSessionLock,
-  checkSessionLock,
-  cleanupStaleLocks,
-  getAllLockInfo,
-  getSessionLockInfo,
-  isSessionLockHeldLocally,
-  isSessionLocked,
-  releaseAllSessionLocks,
-} from './session-session-lock-acquire';
+export { LOCK_FALLBACK_STALE_MS, acquireSessionLock, checkSessionLock, isSessionLockHeldLocally, releaseAllSessionLocks } from './session-session-lock-acquire';
 export { SKIP_PRECOMPACT_THRESHOLD, TRANSCRIPT_READ_CHUNK_SIZE, loadMessagesFromTranscriptPath, readTranscriptForLoad } from './session-transcript-load';
 export { assertPathWithin } from './path-safety';
 
@@ -1566,3 +1544,4 @@ export class SessionManager {
     };
   }
 }
+export { getProcessCommand } from './session-session-diff-tracker';

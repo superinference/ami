@@ -222,8 +222,3 @@ export function compactTestLog(output: string): string {
   return capSuite(`${header}\n` + interesting.slice(0, bodyLines()).join('\n'));
 }
 
-/** Text that may be stored for the next prompt. A suite log never is. */
-export function foldToolOutputForPrompt(output: string): string {
-  if (!looksLikeSuiteLog(output)) return output;
-  return compactTestLog(output);
-}

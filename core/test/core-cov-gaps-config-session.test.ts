@@ -33,7 +33,7 @@ import {
   type ProjectConfig,
   type ConfigValueIssue,
 } from '../src/config';
-import { isPidAlive } from '../src/session';
+import { isPidAlive } from '../src/session-session-diff-tracker';
 import { treeify } from '../src/utils/treeify';
 
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-cov-'));

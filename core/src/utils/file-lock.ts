@@ -153,13 +153,6 @@ function readFenceInLockDir(lockDir: string): number | null {
   }
 }
 
-/** Read the monotonic single-writer fence currently held on `target`'s lock, or
- *  null when no lock (or no fence) is present. Advances by 1 on every reclaim, so
- *  a caller can detect a takeover by comparing the fence it holds against this. */
-export function readLockFence(target: string): number | null {
-  return readFenceInLockDir(`${target}.lock`);
-}
-
 /** Read the holder PID recorded in the lock directory, or null if absent/unreadable. */
 function readLockPid(lockDir: string): number | null {
   try {

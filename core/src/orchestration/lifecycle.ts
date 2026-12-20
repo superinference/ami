@@ -49,11 +49,6 @@ export function isTerminalState(state: AgentLifecycleState): boolean {
   return LEGAL_TRANSITIONS[state].length === 0;
 }
 
-/** Whether `to` is a legal successor of `from` per the declarative graph. */
-export function canTransition(from: AgentLifecycleState, to: AgentLifecycleState): boolean {
-  return LEGAL_TRANSITIONS[from].includes(to);
-}
-
 /**
  * Pure guarded transition over a known current state (DB-free analogue of Orca's
  * `transitionLifecycleWithDb`): assert `current` ∈ `from` (optimistic CAS), then

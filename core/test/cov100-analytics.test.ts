@@ -2,11 +2,7 @@ import { describe, it, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
-import {
-  TelemetryBatchSender,
-  sendOtlpBatch,
-  type TelemetryBatch,
-} from '../src/analytics';
+import { TelemetryBatchSender, type TelemetryBatch } from '../src/analytics';
 
 // Keep the process from lingering on any stray unref'd timers / open sockets.
 after(() => { setTimeout(() => process.exit(0), 200); });
@@ -57,34 +53,3 @@ describe('TelemetryBatchSender auto-flush timer callback', () => {
 // abort path triggers when the endpoint hangs past timeoutMs, and the aborted
 // fetch is caught and reported as a best-effort failure (false, never throws).
 // ---------------------------------------------------------------------------
-describe('sendOtlpBatch timeout/abort callback', () => {
-  const sockets: import('net').Socket[] = [];
-  // Server accepts the connection but never responds, forcing the abort timer.
-  const server = http.createServer((_req, _res) => { /* intentionally hang */ });
-  server.on('connection', s => { sockets.push(s); });
-
-  after(() => {
-    for (const s of sockets) s.destroy();
-    server.close();
-  });
-
-  it('aborts a hung request after timeoutMs and returns false', async () => {
-    await new Promise<void>(res => server.listen(0, '127.0.0.1', res));
-    const addr = server.address() as import('net').AddressInfo;
-    const endpoint = `http://127.0.0.1:${addr.port}`;
-
-    const batch: TelemetryBatch = {
-      events: [{ type: 'tool_use', timestamp: 1_700_000_000_000, data: { tool: 'bash' } }],
-      sessionId: 'abort-sess',
-      batchId: 1,
-    };
-
-    const started = Date.now();
-    const ok = await sendOtlpBatch(endpoint, batch, { timeoutMs: 30 });
-    const elapsed = Date.now() - started;
-
-    assert.equal(ok, false, 'hung request resolves to a best-effort failure');
-    // It must have returned via the abort timer, not hung indefinitely.
-    assert.ok(elapsed < 2000, 'aborted promptly rather than waiting for a real response');
-  });
-});

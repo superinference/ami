@@ -4,11 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  SessionManager,
-  SessionDiffTracker,
-  assertPathWithin,
-} from '../src/session';
+import { SessionManager, assertPathWithin } from '../src/session';
 import type { Session, SessionListEntry, FileChange } from '../src/session';
 
 // --------------------------------------------------------------------------
@@ -362,97 +358,6 @@ describe('SessionManager — missing / corrupt handling', () => {
 function change(partial: Partial<FileChange> & Pick<FileChange, 'path' | 'type'>): FileChange {
   return { timestamp: 1000, ...partial };
 }
-
-describe('SessionDiffTracker', () => {
-  let t: SessionDiffTracker;
-
-  beforeEach(() => {
-    t = new SessionDiffTracker();
-  });
-
-  it('starts empty', () => {
-    assert.equal(t.hasChanges(), false);
-    assert.equal(t.getChangeCount(), 0);
-    assert.deepEqual(t.getChanges(), []);
-    assert.deepEqual(t.getModifiedPaths(), []);
-    assert.deepEqual(t.getSummary(), { creates: 0, modifies: 0, deletes: 0, renames: 0, uniquePaths: 0 });
-  });
-
-  it('records create/modify/delete/rename and aggregates a summary', () => {
-    assert.equal(t.recordChange(change({ path: 'a.ts', type: 'create' })), true);
-    t.recordChange(change({ path: 'a.ts', type: 'modify' }));
-    t.recordChange(change({ path: 'b.ts', type: 'modify' }));
-    t.recordChange(change({ path: 'c.ts', type: 'delete' }));
-    t.recordChange(change({ path: 'd.ts', type: 'rename' }));
-
-    assert.equal(t.hasChanges(), true);
-    assert.equal(t.getChangeCount(), 5);
-    assert.deepEqual(t.getSummary(), {
-      creates: 1, modifies: 2, deletes: 1, renames: 1, uniquePaths: 4,
-    });
-  });
-
-  it('getModifiedPaths returns unique paths only', () => {
-    t.recordChange(change({ path: 'x.ts', type: 'create' }));
-    t.recordChange(change({ path: 'x.ts', type: 'modify' }));
-    t.recordChange(change({ path: 'y.ts', type: 'modify' }));
-    assert.deepEqual(t.getModifiedPaths().sort(), ['x.ts', 'y.ts']);
-  });
-
-  it('getChangesForPath filters by exact path', () => {
-    t.recordChange(change({ path: 'x.ts', type: 'create' }));
-    t.recordChange(change({ path: 'x.ts', type: 'modify' }));
-    t.recordChange(change({ path: 'y.ts', type: 'modify' }));
-    const forX = t.getChangesForPath('x.ts');
-    assert.equal(forX.length, 2);
-    assert.ok(forX.every(c => c.path === 'x.ts'));
-    assert.deepEqual(t.getChangesForPath('absent.ts'), []);
-  });
-
-  it('getChangesByType filters by type', () => {
-    t.recordChange(change({ path: 'a', type: 'create' }));
-    t.recordChange(change({ path: 'b', type: 'create' }));
-    t.recordChange(change({ path: 'c', type: 'delete' }));
-    assert.equal(t.getChangesByType('create').length, 2);
-    assert.equal(t.getChangesByType('delete').length, 1);
-    assert.deepEqual(t.getChangesByType('rename'), []);
-  });
-
-  it('getChangesSince is inclusive of the timestamp boundary', () => {
-    t.recordChange(change({ path: 'old', type: 'modify', timestamp: 100 }));
-    t.recordChange(change({ path: 'edge', type: 'modify', timestamp: 200 }));
-    t.recordChange(change({ path: 'new', type: 'modify', timestamp: 300 }));
-    const since = t.getChangesSince(200);
-    assert.deepEqual(since.map(c => c.path), ['edge', 'new']);
-  });
-
-  it('preserves optional FileChange fields (toolCallId, originalContent, size)', () => {
-    t.recordChange(change({
-      path: 'z.ts', type: 'modify', toolCallId: 'call-9', originalContent: 'before', size: 42,
-    }));
-    const [c] = t.getChanges();
-    assert.equal(c.toolCallId, 'call-9');
-    assert.equal(c.originalContent, 'before');
-    assert.equal(c.size, 42);
-  });
-
-  it('enforces maxChanges — further records are rejected', () => {
-    const capped = new SessionDiffTracker(2);
-    assert.equal(capped.recordChange(change({ path: '1', type: 'create' })), true);
-    assert.equal(capped.recordChange(change({ path: '2', type: 'create' })), true);
-    assert.equal(capped.recordChange(change({ path: '3', type: 'create' })), false);
-    assert.equal(capped.getChangeCount(), 2);
-  });
-
-  it('clear resets changes and seen paths', () => {
-    t.recordChange(change({ path: 'a', type: 'create' }));
-    t.clear();
-    assert.equal(t.hasChanges(), false);
-    assert.equal(t.getChangeCount(), 0);
-    assert.deepEqual(t.getModifiedPaths(), []);
-    assert.equal(t.getSummary().uniquePaths, 0);
-  });
-});
 
 // ==========================================================================
 // assertPathWithin containment

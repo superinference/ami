@@ -98,21 +98,6 @@ export function getSkillScopeRule(
  */
 export const PROMPT_RULE_PREFIX = 'prompt:';
 
-/**
- * Encode a free-text description as prompt-rule content (`prompt: <description>`).
- * This is the canonical rule body saved when a user approves a bash command via
- * the "yes, and don't ask again — described as …" classifier path, so the grant
- * is remembered as a reusable natural-language rule rather than a one-off glob.
- * Parity: the reference's `createPromptRuleContent(description)`.
- *
- * DISTINCT from {@link validateAllowedPromptRule}, which guards plan-mode
- * `allowedPrompts` that AMI stores directly AS glob patterns — this codec names
- * the separate `prompt:`-prefixed classifier-rule format and never produces a glob.
- */
-export function createPromptRuleContent(description: string): string {
-  return `${PROMPT_RULE_PREFIX} ${description.trim()}`;
-}
-
 /** Whether a rule's content string is prompt-rule content (carries the
  *  {@link PROMPT_RULE_PREFIX}); tolerant of leading whitespace. */
 export function isPromptRuleContent(content: string | undefined): boolean {

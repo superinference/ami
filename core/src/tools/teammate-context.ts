@@ -43,16 +43,6 @@ export function getTeammateContext(): TeammateContext | undefined {
 }
 
 /**
- * Run `fn` with `context` installed as the ambient in-process teammate context
- * (parity: runWithTeammateContext). Every async operation launched inside `fn`
- * sees `context` via {@link getTeammateContext} without it being passed down
- * explicitly, and two concurrent `run` scopes do not see each other's context.
- */
-export function runWithTeammateContext<T>(context: TeammateContext, fn: () => T): T {
-  return teammateContextStorage.run(context, fn);
-}
-
-/**
  * Whether the running code is inside an in-process teammate scope (parity:
  * isInProcessTeammate) — a cheaper check than comparing {@link getTeammateContext}
  * to undefined when only the boolean is needed.
@@ -61,28 +51,3 @@ export function isInProcessTeammate(): boolean {
   return teammateContextStorage.getStore() !== undefined;
 }
 
-/**
- * Build a {@link TeammateContext} from spawn configuration (parity:
- * createTeammateContext). Normalizes the discriminator (`isInProcess: true`) so a
- * caller only supplies the identity fields and lifecycle controller.
- */
-export function createTeammateContext(cfg: {
-  agentId: string;
-  agentName: string;
-  teamName: string;
-  color?: AgentColorName;
-  planModeRequired?: boolean;
-  parentSessionId: string;
-  abortController?: AbortController;
-}): TeammateContext {
-  return {
-    agentId: cfg.agentId,
-    agentName: cfg.agentName,
-    teamName: cfg.teamName,
-    color: cfg.color,
-    planModeRequired: cfg.planModeRequired ?? false,
-    parentSessionId: cfg.parentSessionId,
-    isInProcess: true,
-    abortController: cfg.abortController ?? new AbortController(),
-  };
-}

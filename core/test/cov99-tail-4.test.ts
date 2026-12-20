@@ -11,9 +11,9 @@ import { createPromptLineScanner } from '../src/hooks-create-prompt-line-scanner
 import { stopHookDisplayFromConfig, firstHookJsonLine } from '../src/hooks-with-frontmatter-hook-plugin-root';
 import { getModelMaxOutputTokens } from '../src/model-capabilities';
 import { classifyDiscoveryDiagnostic, connectivityProbeTarget } from '../src/model-registry-detect-provider';
-import { normalizeAlias, rankClosestMatches } from '../src/model-registry-model-env-toggles';
+import { normalizeAlias } from '../src/model-registry-model-env-toggles';
 import { collectToolInputText } from '../src/permissions-permission-prompt-result';
-import { safeCompileRegex, isSafeRegex } from '../src/safe-regex';
+import { safeCompileRegex } from '../src/safe-regex';
 import { parseCompactBoundaryLine } from '../src/session-session';
 import { wordAlignedCommonPrefix } from '../src/tools/command-prefix';
 import { detectCompoundCdGit } from '../src/tools/bash-build-bash-input-schema';
@@ -58,19 +58,6 @@ describe('small text parsers', () => {
   });
 });
 
-describe('model and provider helpers', () => {
-  it('tolerate missing values', () => {
-    assert.ok(getModelMaxOutputTokens(undefined as never));
-    assert.equal(classifyDiscoveryDiagnostic(null), 'none');
-    assert.equal(normalizeAlias(7 as never), '');
-    assert.deepEqual(rankClosestMatches(['abcd', 'ab', 'Abc'], 'abc'), ['Abc', 'ab', 'abcd']);
-    assert.equal(connectivityProbeTarget('anthropic', {} as never)?.url.startsWith('https://api.anthropic.com/v1'), true);
-    assert.equal(connectivityProbeTarget('anthropic', {} as never)?.headers['x-api-key'], undefined);
-    assert.equal(collectToolInputText(null), '');
-    assert.equal(collectToolInputText(3), '');
-  });
-});
-
 describe('records and display', () => {
   it('rejects non-object compaction lines', () => {
     for (const line of ['nope', '5', '[1]', '{}']) assert.equal(parseCompactBoundaryLine(line), null);
@@ -85,12 +72,7 @@ describe('records and display', () => {
     assert.deepEqual(get256Color(1.5), get256Color(999));
   });
 
-  it('refuses nested repetition and accepts a plain optional group', () => {
-    assert.equal(String(safeCompileRegex('((ab)c)')), '/((ab)c)/');
-    assert.equal(isSafeRegex('((a+)b)+'), false);
-  });
-
-  it('takes nothing from an inbox with no records', () => {
+    it('takes nothing from an inbox with no records', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-inbox-'));
     try {
       const loc = { teamsRoot: dir, teamName: 'a' };

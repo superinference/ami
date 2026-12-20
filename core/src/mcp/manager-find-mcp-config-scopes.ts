@@ -195,10 +195,6 @@ export function findMcpConfigScopes(cwd: string): Array<{ path: string; scope: M
   return entries;
 }
 
-export function findMcpConfigPaths(cwd: string): string[] {
-  return findMcpConfigScopes(cwd).map((e) => e.path);
-}
-
 /**
  * Env var (and its value) injected into a spawned stdio MCP server's child process
  * when the host session runs in a bypass / auto-allow permission mode, so a server

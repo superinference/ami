@@ -14,15 +14,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  SessionManager,
-  SESSION_KINDS,
-  envSessionKind,
-  isBgSession,
-  safeAppendTranscript,
-  type Session,
-  type SessionKind,
-} from '../src/session';
+import { SessionManager, SESSION_KINDS, envSessionKind, isBgSession, type Session, type SessionKind } from '../src/session';
 import { fsHooks } from '../src/utils/fs-atomic';
 import { asSessionId } from '../src/types';
 
@@ -153,56 +145,3 @@ describe('loadLatest({ skipBackground })', () => {
   });
 });
 
-describe('safeAppendTranscript — recreate-parent-dir-and-retry', () => {
-  it('still lands the entry when the first append throws transiently', () => {
-    const dir = mkdir();
-    const file = path.join(dir, 'sub', 'transcript.jsonl');
-    const realOpen = fsHooks.openSync;
-    let calls = 0;
-    const m = mock.method(fsHooks, 'openSync', ((...args: Parameters<typeof fs.openSync>) => {
-      calls++;
-      if (calls === 1) {
-        const err: NodeJS.ErrnoException = new Error('transient ENOENT');
-        err.code = 'ENOENT';
-        throw err;
-      }
-      return (realOpen as (...a: unknown[]) => number)(...args);
-    }) as typeof fs.openSync);
-    try {
-      // RED on revert: the single-attempt version drops the entry (file never created).
-      safeAppendTranscript(file, { type: 'x', timestamp: 1 });
-    } finally {
-      m.mock.restore();
-    }
-    assert.ok(calls >= 2, 'the fallback must retry openSync after the first failure');
-    const content = fs.readFileSync(file, 'utf-8').trim();
-    assert.deepEqual(JSON.parse(content), { type: 'x', timestamp: 1 });
-  });
-
-  it('swallows (never throws, no file) when both the append and its retry fail', () => {
-    const dir = mkdir();
-    const file = path.join(dir, 'always-fail.jsonl');
-    const m = mock.method(fsHooks, 'openSync', (() => {
-      const err: NodeJS.ErrnoException = new Error('persistent EIO');
-      err.code = 'EIO';
-      throw err;
-    }) as typeof fs.openSync);
-    try {
-      assert.doesNotThrow(() => safeAppendTranscript(file, { type: 'x', timestamp: 1 }));
-    } finally {
-      m.mock.restore();
-    }
-    assert.equal(fs.existsSync(file), false);
-  });
-
-  it('writes normally when the first append succeeds (no retry)', () => {
-    const dir = mkdir();
-    const file = path.join(dir, 'ok.jsonl');
-    safeAppendTranscript(file, { type: 'a', timestamp: 1 });
-    safeAppendTranscript(file, { type: 'b', timestamp: 2 });
-    const lines = fs.readFileSync(file, 'utf-8').trim().split('\n');
-    assert.equal(lines.length, 2);
-    assert.deepEqual(JSON.parse(lines[0]), { type: 'a', timestamp: 1 });
-    assert.deepEqual(JSON.parse(lines[1]), { type: 'b', timestamp: 2 });
-  });
-});

@@ -4,12 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  suggestSimilarPaths,
-  suggestPathCorrection,
-  suggestByBasename,
-  levenshteinDistance,
-} from '../src/tools/path-suggest';
+import { suggestSimilarPaths, suggestPathCorrection, levenshteinDistance } from '../src/tools/path-suggest';
 
 // ---------------------------------------------------------------------------
 // Parity superset vs the reference path correction. Each describe block maps to a
@@ -126,55 +121,6 @@ describe('path-suggest parity: structured did-you-mean (Fix B)', () => {
       tmp,
     );
     assert.deepEqual(r, { kind: 'none', suggestions: [] });
-  });
-});
-
-describe('path-suggest parity: basename-wide search (Fix C)', () => {
-  let tmp: string;
-
-  before(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'psug-basename-'));
-    fs.mkdirSync(path.join(tmp, 'a', 'b'), { recursive: true });
-    fs.mkdirSync(path.join(tmp, 'node_modules', 'pkg'), { recursive: true });
-    fs.writeFileSync(path.join(tmp, 'a', 'b', 'helper.ts'), '');
-    fs.writeFileSync(path.join(tmp, 'node_modules', 'pkg', 'helper.ts'), '');
-  });
-  after(() => fs.rmSync(tmp, { recursive: true, force: true }));
-
-  it('finds a file by basename elsewhere in the tree', () => {
-    // Caller guessed the wrong directory; the real file lives under a/b/.
-    const got = suggestByBasename(path.join(tmp, 'wrong', 'helper.ts'), tmp);
-    assert.ok(
-      got.some(s => s === path.join(tmp, 'a', 'b', 'helper.ts')),
-      JSON.stringify(got),
-    );
-  });
-
-  it('skips node_modules/.git when searching', () => {
-    const got = suggestByBasename(path.join(tmp, 'helper.ts'), tmp);
-    assert.ok(!got.some(s => s.includes(`${path.sep}node_modules${path.sep}`)));
-  });
-
-  it('matches near basenames within the distance budget', () => {
-    const got = suggestByBasename(path.join(tmp, 'helpr.ts'), tmp, { maxDistance: 2 });
-    assert.ok(got.some(s => path.basename(s) === 'helper.ts'), JSON.stringify(got));
-  });
-
-  it('respects maxDepth', () => {
-    // helper.ts is at depth 2 (a/b/helper.ts); depth 1 must not find it.
-    const got = suggestByBasename(path.join(tmp, 'helper.ts'), tmp, { maxDepth: 1 });
-    assert.ok(!got.some(s => s === path.join(tmp, 'a', 'b', 'helper.ts')));
-  });
-
-  it('respects maxResults and returns ranked, de-duplicated paths', () => {
-    const got = suggestByBasename(path.join(tmp, 'helper.ts'), tmp, { maxResults: 1 });
-    assert.ok(got.length <= 1);
-    assert.equal(new Set(got).size, got.length);
-  });
-
-  it('returns [] when the search root is unreadable', () => {
-    const got = suggestByBasename('helper.ts', path.join(tmp, 'does-not-exist'));
-    assert.deepEqual(got, []);
   });
 });
 

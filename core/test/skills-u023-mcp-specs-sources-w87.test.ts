@@ -9,16 +9,7 @@
 
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  classifyAgentMcpServerSpecs,
-  type RawAgentMcpServers,
-  AGENT_SOURCES,
-  getAgentSourceDisplayName,
-  AGENT_NONEDITABLE_SOURCES,
-  isAgentEditable,
-  recommendedAgentMemoryScope,
-  agentMemoryScopeOptions,
-} from '../src/skills';
+import { classifyAgentMcpServerSpecs, type RawAgentMcpServers, AGENT_SOURCES, getAgentSourceDisplayName, recommendedAgentMemoryScope } from '../src/skills';
 
 describe('classifyAgentMcpServerSpecs (U023 w87)', () => {
   it('classifies the inline-MAP form as inline servers in key order', () => {
@@ -129,25 +120,11 @@ describe('expanded agent source tiers (U023 w87)', () => {
     }
   });
 
-  it('treats managed + flag as read-only; local as editable', () => {
-    assert.ok(AGENT_NONEDITABLE_SOURCES.has('managed'));
-    assert.ok(AGENT_NONEDITABLE_SOURCES.has('flag'));
-    assert.equal(isAgentEditable({ source: 'managed' }), false);
-    assert.equal(isAgentEditable({ source: 'flag' }), false);
-    assert.equal(isAgentEditable({ source: 'local' }), true);
-  });
-
-  it('recommends location-matched memory scope for local (parity: MemoryStep)', () => {
+    it('recommends location-matched memory scope for local (parity: MemoryStep)', () => {
     assert.equal(recommendedAgentMemoryScope('local'), 'local');
     assert.equal(recommendedAgentMemoryScope('user'), 'user');
     assert.equal(recommendedAgentMemoryScope('managed'), 'project');
     assert.equal(recommendedAgentMemoryScope('flag'), 'project');
   });
 
-  it('puts the location-matched local scope first in the wizard options', () => {
-    const opts = agentMemoryScopeOptions('local');
-    assert.equal(opts[0].value, 'local');
-    assert.ok(opts[0].recommended);
-    assert.match(opts[0].label, /Recommended/);
   });
-});

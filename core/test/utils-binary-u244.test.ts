@@ -3,14 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  BINARY_CHECK_BYTES,
-  KNOWN_BINARY_EXTENSIONS,
-  isBinaryByExtension,
-  hasBinaryExtension,
-  isBinaryContent,
-  checkBinaryContent,
-} from '../src/utils/binary';
+import { BINARY_CHECK_BYTES, KNOWN_BINARY_EXTENSIONS, isBinaryByExtension, isBinaryContent, checkBinaryContent } from '../src/utils/binary';
 
 test('BINARY_CHECK_BYTES is the 8KB sniff window', () => {
   assert.equal(BINARY_CHECK_BYTES, 8192);
@@ -24,12 +17,6 @@ test('isBinaryByExtension normalizes case and leading dot membership', () => {
   // Viewable images are deliberately NOT in this set (handled by the image path);
   // their real binary content is still caught by the content sniff.
   assert.equal(isBinaryByExtension('.png'), false);
-});
-
-test('hasBinaryExtension derives the extension from a path', () => {
-  assert.equal(hasBinaryExtension('/a/b/c.ZIP'), true);
-  assert.equal(hasBinaryExtension('src/index.ts'), false);
-  assert.equal(hasBinaryExtension('no-extension'), false);
 });
 
 test('isBinaryContent: empty buffer is text', () => {

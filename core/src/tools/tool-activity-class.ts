@@ -130,19 +130,6 @@ export function classifyToolAccess(
   return NONE;
 }
 
-/**
- * Classify a tool call by name as a search / read op for live-progress collapsing
- * (legacy two-flag view — a LIST op reports as neither here). Thin adapter over
- * {@link classifyToolAccess} so there is ONE classification implementation.
- */
-export function getToolSearchOrReadInfo(toolName: string): ToolSearchOrReadInfo {
-  const { isSearch, isRead, isList } = classifyToolAccess(toolName);
-  // The legacy two-flag view folds a LIST op into READ (a directory enumeration is
-  // a kind of read for collapse purposes); {@link classifyToolAccess} keeps the
-  // finer isList distinction for callers that want it.
-  return { isSearch, isRead: isRead || isList };
-}
-
 /** Whether a tool call is a collapsible read/search/list op (any flag set). */
 export function isReadOrSearchActivity(
   toolName: string,
@@ -168,16 +155,6 @@ export function collapseActivityRun(collapsible: readonly boolean[]): string | u
   }
   if (run < 2) return undefined;
   return `Reading/searching (${run} ops)`;
-}
-
-/**
- * Collapse the trailing run of consecutive read/search operations in a recorded
- * tool-NAME list into a single compact progress label. Mirrors the reference's
- * collapseReadSearch. Prefer {@link collapseActivityRun} with input-aware flags
- * (so a read-only bash command collapses too) where the inputs are available.
- */
-export function collapseReadSearchRun(toolNames: readonly string[]): string | undefined {
-  return collapseActivityRun(toolNames.map((n) => isReadOrSearchActivity(n)));
 }
 
 /** Resolves a human-readable activity phrase for a tool call (parity: the reference's

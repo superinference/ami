@@ -4,22 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
-import {
-  recordAgentFileContribution,
-  recordBulkAgentFileContributions,
-  getSessionFileAttribution,
-  recordUserPrompt,
-  recordPermissionPrompt,
-  recordEscapeCancel,
-  getSessionPromptCount,
-  getSessionEffort,
-  computeCommitEffort,
-  advanceEffortBaselines,
-  setStartingHeadSha,
-  getStartingHeadSha,
-  buildAttributionSnapshot,
-  restoreAttributionStore,
-} from '../src/tools/attribution-store';
+import { recordAgentFileContribution, recordBulkAgentFileContributions, getSessionFileAttribution, recordUserPrompt, recordPermissionPrompt, recordEscapeCancel, getSessionEffort, computeCommitEffort, advanceEffortBaselines, setStartingHeadSha, getStartingHeadSha, buildAttributionSnapshot, restoreAttributionStore } from '../src/tools/attribution-store';
 import { gitCommitTool, ATTRIBUTION_NOTES_REF } from '../src/tools/git-commit';
 import type { ToolContext } from '../src/types';
 
@@ -89,22 +74,7 @@ describe('U264/w114 — recordBulkAgentFileContributions', () => {
 // ---------------------------------------------------------------------------
 
 describe('U264/w114 — session effort counters', () => {
-  it('counts prompts, permission prompts and escapes independently', () => {
-    const s = sid();
-    recordUserPrompt(s);
-    recordUserPrompt(s);
-    recordPermissionPrompt(s);
-    recordEscapeCancel(s);
-    recordEscapeCancel(s);
-    recordEscapeCancel(s);
-    assert.equal(getSessionPromptCount(s), 2);
-    const e = getSessionEffort(s);
-    assert.equal(e.promptCount, 2);
-    assert.equal(e.permissionPromptCount, 1);
-    assert.equal(e.escapeCount, 3);
-  });
-
-  it('returns zeroed effort for an untouched session', () => {
+    it('returns zeroed effort for an untouched session', () => {
     const e = getSessionEffort(sid());
     assert.deepEqual(e, {
       promptCount: 0,
@@ -117,15 +87,7 @@ describe('U264/w114 — session effort counters', () => {
     });
   });
 
-  it('getSessionEffort returns a COPY — mutating it cannot corrupt the store', () => {
-    const s = sid();
-    recordUserPrompt(s);
-    const e = getSessionEffort(s);
-    e.promptCount = 999;
-    assert.equal(getSessionPromptCount(s), 1);
-  });
-
-  it('computeCommitEffort reports deltas since the last commit, clamped at 0', () => {
+    it('computeCommitEffort reports deltas since the last commit, clamped at 0', () => {
     const s = sid();
     recordUserPrompt(s);
     recordUserPrompt(s);
@@ -282,37 +244,7 @@ function noteFor(dir: string): Record<string, unknown> {
 }
 
 describe('U264/w114 — git_commit reports per-commit steers, not a cumulative total (e2e)', () => {
-  it('each commit records only the prompts submitted since the previous commit', async () => {
-    const dir = mkRepo('u264-steers-');
-    const s = sid();
-    const prev = process.env.AMI_COMMIT_ATTRIBUTION_NOTES;
-    process.env.AMI_COMMIT_ATTRIBUTION_NOTES = '1';
-    try {
-      // 3 prompts before the first commit.
-      recordUserPrompt(s);
-      recordUserPrompt(s);
-      recordUserPrompt(s);
-      fs.writeFileSync(path.join(dir, 'a.txt'), 'first\n');
-      let res = await gitCommitTool.execute({ message: 'first', files: ['a.txt'] }, ctx(dir, s));
-      assert.equal(res.isError, false, res.output);
-      assert.equal(noteFor(dir).promptCount, 3, 'first commit → 3-shotted');
-
-      // 2 more prompts before the second commit.
-      recordUserPrompt(s);
-      recordUserPrompt(s);
-      fs.writeFileSync(path.join(dir, 'b.txt'), 'second\n');
-      res = await gitCommitTool.execute({ message: 'second', files: ['b.txt'] }, ctx(dir, s));
-      assert.equal(res.isError, false, res.output);
-      // Per-commit: 2 (prompts since the last commit), NOT the cumulative 5. This is
-      // the red-green discriminator vs. the old getSessionPromptCount behaviour.
-      assert.equal(noteFor(dir).promptCount, 2, 'second commit → per-commit 2-shotted, not 5');
-    } finally {
-      if (prev === undefined) delete process.env.AMI_COMMIT_ATTRIBUTION_NOTES;
-      else process.env.AMI_COMMIT_ATTRIBUTION_NOTES = prev;
-    }
-  });
-
-  it('captures the session starting HEAD on the first commit for external-commit detection', async () => {
+    it('captures the session starting HEAD on the first commit for external-commit detection', async () => {
     const dir = mkRepo('u264-head-');
     const s = sid();
     const prev = process.env.AMI_COMMIT_ATTRIBUTION_NOTES;

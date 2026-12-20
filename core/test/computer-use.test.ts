@@ -1,42 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  DEFAULT_COMPUTER_USE_CONFIG,
-  readComputerUseConfig,
-  getComputerUseCoordinateMode,
-  resetComputerUseCoordinateMode,
-  COMPUTER_USE_ENV,
-  isComputerUseEnabled,
-  SCREENSHOT_JPEG_QUALITY,
-  MOVE_SETTLE_MS,
-  API_RESIZE_PARAMS,
-  targetImageSize,
-  computeTargetDims,
-  parseKeySequence,
-  isBareEscape,
-  planAnimatedMove,
-  withoutTerminal,
-  runBounded,
-  requireComputerUseInput,
-  setComputerUseInputProvider,
-  resetComputerUseInput,
-  createPbClipboard,
-  typeViaClipboard,
-  withModifiers,
-  releasePressed,
-  ensureOsPermissions,
-  tryGetInstalledAppNames,
-  createComputerUseExecutor,
-  getComputerUseExecutor,
-  resetComputerUseExecutor,
-  dispatchComputerUseAction,
-  computerUseTool,
-  COMPUTER_USE_ACTIONS,
-  type ComputerUseInputProvider,
-  type ClipboardProvider,
-  type ComputerUseExecutor,
-} from '../src/tools/computer-use';
+import { DEFAULT_COMPUTER_USE_CONFIG, readComputerUseConfig, resetComputerUseCoordinateMode, COMPUTER_USE_ENV, isComputerUseEnabled, MOVE_SETTLE_MS, API_RESIZE_PARAMS, targetImageSize, computeTargetDims, parseKeySequence, isBareEscape, planAnimatedMove, runBounded, requireComputerUseInput, resetComputerUseInput, createPbClipboard, typeViaClipboard, withModifiers, releasePressed, createComputerUseExecutor, getComputerUseExecutor, resetComputerUseExecutor, dispatchComputerUseAction, computerUseTool, COMPUTER_USE_ACTIONS, type ComputerUseInputProvider, type ClipboardProvider, type ComputerUseExecutor } from '../src/tools/computer-use';
 import type { ToolContext } from '../src/types';
 
 // ── Fakes ────────────────────────────────────────────────────────────────────
@@ -110,15 +75,6 @@ test('readComputerUseConfig spreads a partial over defaults (partial inherits th
   assert.equal(readComputerUseConfig({ coordinateMode: 'normalized' }).coordinateMode, 'normalized');
 });
 
-test('getComputerUseCoordinateMode freezes at first read', () => {
-  resetComputerUseCoordinateMode();
-  assert.equal(getComputerUseCoordinateMode({ coordinateMode: 'normalized' }), 'normalized');
-  // A later flip does not change the frozen value.
-  assert.equal(getComputerUseCoordinateMode({ coordinateMode: 'pixels' }), 'normalized');
-  resetComputerUseCoordinateMode();
-  assert.equal(getComputerUseCoordinateMode({ coordinateMode: 'pixels' }), 'pixels');
-});
-
 test('isComputerUseEnabled honors the opt-in env var', () => {
   assert.equal(isComputerUseEnabled({}), false);
   assert.equal(isComputerUseEnabled({ [COMPUTER_USE_ENV]: '1' }), true);
@@ -128,10 +84,6 @@ test('isComputerUseEnabled honors the opt-in env var', () => {
 });
 
 // ── Screenshot quality + target dims ─────────────────────────────────────────
-
-test('SCREENSHOT_JPEG_QUALITY default is 0.75', () => {
-  assert.equal(SCREENSHOT_JPEG_QUALITY, 0.75);
-});
 
 test('targetImageSize bounds by long-edge and pixel budget, never upscales', () => {
   // Small image: unchanged (no upscale).
@@ -205,11 +157,6 @@ test('planAnimatedMove: long distance → eased frames, last frame gets settle',
 
 // ── withoutTerminal ──────────────────────────────────────────────────────────
 
-test('withoutTerminal strips the terminal bundle id from the allow-list', () => {
-  assert.deepEqual(withoutTerminal(['a', 'term', 'b'], 'term'), ['a', 'b']);
-  assert.deepEqual(withoutTerminal(['a', 'b'], null), ['a', 'b']);
-});
-
 // ── runBounded ───────────────────────────────────────────────────────────────
 
 test('runBounded resolves the inner result', async () => {
@@ -237,27 +184,6 @@ test('requireComputerUseInput throws a clear platform-unavailability message whe
     () => requireComputerUseInput(),
     new RegExp(`unavailable on ${process.platform}`),
   );
-});
-
-test('requireComputerUseInput narrows on isSupported and caches the resolved backend', () => {
-  resetComputerUseInput();
-  const { input } = makeFakeInput();
-  let built = 0;
-  setComputerUseInputProvider(() => {
-    built++;
-    return input;
-  });
-  assert.equal(requireComputerUseInput(), input);
-  assert.equal(requireComputerUseInput(), input);
-  assert.equal(built, 1, 'cached — factory invoked once');
-  resetComputerUseInput();
-});
-
-test('requireComputerUseInput throws when the backend reports unsupported', () => {
-  resetComputerUseInput();
-  setComputerUseInputProvider(() => makeFakeInput({ isSupported: false }).input);
-  assert.throws(() => requireComputerUseInput(), /not supported on/);
-  resetComputerUseInput();
 });
 
 // ── pbcopy/pbpaste clipboard ─────────────────────────────────────────────────
@@ -364,44 +290,7 @@ test('withModifiers only releases presses that landed when a mid-press throws', 
 
 // ── OS permission preflight ──────────────────────────────────────────────────
 
-test('ensureOsPermissions returns granted when both grants present, else per-flag state', () => {
-  assert.deepEqual(
-    ensureOsPermissions({ checkAccessibility: () => true, checkScreenRecording: () => true }),
-    { granted: true },
-  );
-  assert.deepEqual(
-    ensureOsPermissions({ checkAccessibility: () => true, checkScreenRecording: () => false }),
-    { granted: false, accessibility: true, screenRecording: false },
-  );
-});
-
 // ── Fail-soft timed app enumeration ──────────────────────────────────────────
-
-test('tryGetInstalledAppNames returns the list when it resolves in time', async () => {
-  assert.deepEqual(await tryGetInstalledAppNames(async () => ['App A', 'App B'], 1000), ['App A', 'App B']);
-});
-
-test('tryGetInstalledAppNames fails soft to undefined on timeout and swallows the late rejection', async () => {
-  let settled = false;
-  const result = await tryGetInstalledAppNames(
-    () =>
-      new Promise<string[]>((_, reject) => {
-        setTimeout(() => {
-          settled = true;
-          reject(new Error('late failure'));
-        }, 30);
-      }),
-    5,
-  );
-  assert.equal(result, undefined);
-  // Give the background promise time to reject; must not crash the process.
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal(settled, true);
-});
-
-test('tryGetInstalledAppNames fails soft to undefined when enumeration throws immediately', async () => {
-  assert.equal(await tryGetInstalledAppNames(async () => { throw new Error('boom'); }, 1000), undefined);
-});
 
 // ── Executor dispatch (integration over a fake backend) ──────────────────────
 
@@ -673,42 +562,3 @@ test('computerUseTool.execute surfaces the platform-unavailability message with 
   resetComputerUseInput();
 });
 
-test('computerUseTool.execute drives a real action through an injected backend (e2e)', async () => {
-  resetComputerUseInput();
-  resetComputerUseExecutor();
-  const { input, calls } = makeFakeInput({ mouseLocation: async () => ({ x: 11, y: 22 }) });
-  setComputerUseInputProvider(() => input);
-  const res = await computerUseTool.execute({ action: 'cursor_position' }, ctx());
-  assert.equal(res.isError, undefined);
-  assert.match(res.output, /\(11, 22\)/);
-
-  const moved = await computerUseTool.execute({ action: 'mouse_move', coordinate: [30, 40] }, ctx());
-  assert.equal(moved.isError, undefined);
-  assert.ok(calls.some((c) => c.method === 'moveMouse' && c.args[0] === 30 && c.args[1] === 40));
-  resetComputerUseInput();
-  resetComputerUseExecutor();
-});
-
-test('computerUseTool.execute reports a backend action failure as isError', async () => {
-  resetComputerUseInput();
-  resetComputerUseExecutor();
-  setComputerUseInputProvider(() => makeFakeInput({ moveMouse: async () => { throw new Error('HID fault'); } }).input);
-  const res = await computerUseTool.execute({ action: 'mouse_move', coordinate: [1, 1] }, ctx());
-  assert.equal(res.isError, true);
-  assert.match(res.output, /mouse_move failed: HID fault/);
-  resetComputerUseInput();
-  resetComputerUseExecutor();
-});
-
-test('getComputerUseExecutor caches without a signal and rebuilds with one', () => {
-  resetComputerUseInput();
-  resetComputerUseExecutor();
-  setComputerUseInputProvider(() => makeFakeInput().input);
-  const a = getComputerUseExecutor();
-  const b = getComputerUseExecutor();
-  assert.equal(a, b, 'cached singleton');
-  const withSignal = getComputerUseExecutor({ signal: new AbortController().signal });
-  assert.notEqual(withSignal, a, 'per-call signal rebuilds');
-  resetComputerUseInput();
-  resetComputerUseExecutor();
-});

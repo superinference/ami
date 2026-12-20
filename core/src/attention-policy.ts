@@ -17,6 +17,61 @@
 import type { AgentStatus } from './agent-status';
 
 /**
+ * The replay-guard predicate: a resumed-then-redone turn must not double-notify. A turn is
+ * admitted only when its boundary marker (a stable per-turn id) has not already been seen.
+ * Pure — the caller owns the `seen` set (the stateful guard wrapping this lives in common).
+ */
+export function shouldAdmitTurnBoundary(marker: string, seen: ReadonlySet<string>): boolean {
+  return marker.length > 0 && !seen.has(marker);
+}
+
+
+/**
+ * The coordinator-only-news rule: a dispatched worker (dispatch depth > 0) finishing is NOT
+ * the operator's news — its coordinator receives the result, and only the top-level agent the
+ * human converses with raises attention. This is what stops N subagents from flooding the
+ * operator. Parity: Orca's `isCoordinatorOnlyChatNews` / `coordinatorOnlyNews`. Pure.
+ */
+export function isCoordinatorOnlyNews(dispatchDepth: number): boolean {
+  return dispatchDepth > 0;
+}
+
+
+/**
+ * Decide whether an agent event earns attention, separating ADMISSION from UNREAD-MARKING from
+ * DELIVERY. A muted workspace, a coordinator-only worker, and an agent with no live session and
+ * no fresh evidence are all dropped with a typed cause. An admitted, turn-settling, UNVIEWED
+ * surface earns an unread marker; a viewed one may still deliver but writes none. Parity: Orca
+ * `resolveAgentAttention`. Pure.
+ */
+export function resolveAgentAttention(req: AgentAttentionRequest): AgentAttentionDecision {
+  if (req.isMuted) {
+    return { admitted: false, cause: 'muted-workspace' };
+  }
+  if (req.coordinatorOnlyNews) {
+    return { admitted: false, cause: 'coordinator-only-news' };
+  }
+  if (!req.hasLiveSession && !req.hasFreshActivityEvidence) {
+    return { admitted: false, cause: 'no-live-session' };
+  }
+  const delivery: AgentAttentionDelivery = {
+    workspaceId: req.workspaceId,
+    subjectKey: req.subjectKey,
+  };
+  // A bare bell signal (not a turn-settle) delivers but never marks unread.
+  if (!req.settlesTurn) {
+    return { admitted: true, unread: null, delivery };
+  }
+  // Unread is written before delivery so a suppressed banner still leaves the marker behind;
+  // a viewed surface earns none.
+  const unread: AgentAttentionUnread | null = req.isViewed
+    ? null
+    : { workspaceId: req.workspaceId, subjectKey: req.subjectKey, reason: req.reason };
+  return { admitted: true, unread, delivery };
+}
+
+
+/**
  * The three honest liveness values. The middle value — `unverifiable` — is the point of the
  * whole model: a live session with stale reporting proves only MISSING evidence, not idle,
  * work, or completion, so it must never be shown as a confident spinner or a false 'done'.
@@ -26,25 +81,6 @@ export type AgentLiveness = (typeof AGENT_LIVENESS)[number];
 
 /** Iteration order (loudest/most-certain-live first). */
 export const AGENT_LIVENESS_STATES: readonly AgentLiveness[] = ['live', 'unverifiable', 'settled'];
-
-/** Default silence window after which a claimed live state is no longer trusted as fresh. */
-export const DEFAULT_AGENT_STALE_AFTER_MS = 60_000;
-
-/** States that assert the agent is actively doing (or waiting on) something RIGHT NOW. */
-const LIVE_CLAIM_STATES: ReadonlySet<AgentStatus> = new Set<AgentStatus>([
-  'working',
-  'monitoring',
-  'waiting',
-  'blocked',
-  'permission',
-]);
-
-/** Terminal outcomes — already settled; evidence age is irrelevant. */
-const SETTLED_OUTCOME_STATES: ReadonlySet<AgentStatus> = new Set<AgentStatus>([
-  'done',
-  'failed',
-  'interrupted',
-]);
 
 /** Evidence about one agent used to settle its liveness. */
 export interface AgentLivenessEvidence {
@@ -63,61 +99,6 @@ export interface AgentLivenessVerdict {
   liveness: AgentLiveness;
   /** The status a surface shows — a decayed live-claim becomes `unverifiable` or `idle`. */
   status: AgentStatus;
-}
-
-/** Whether a claimed-live status's evidence is still within the trust window. Pure. */
-export function isLivenessFresh(
-  evidenceObservedAt: number,
-  now: number,
-  staleAfterMs: number = DEFAULT_AGENT_STALE_AFTER_MS,
-): boolean {
-  return now - evidenceObservedAt < staleAfterMs;
-}
-
-/**
- * Decay a STALE live-claim: a live session proves only missing evidence (-> `unverifiable`),
- * an absent session with nothing live left is simply `idle`. A restored seed predates this
- * process, so it has no silence duration to report and settles to `idle`. Parity: Orca
- * `resolveDecayedAgentRowState`. Pure.
- */
-export function resolveDecayedLiveness(
-  evidence: Pick<AgentLivenessEvidence, 'state' | 'restoredUnconfirmed'>,
-  hasLiveSession: boolean,
-): AgentLivenessVerdict {
-  const unverifiable =
-    hasLiveSession && evidence.state !== 'done' && evidence.restoredUnconfirmed !== true;
-  return unverifiable
-    ? { liveness: 'unverifiable', status: 'unverifiable' }
-    : { liveness: 'settled', status: 'idle' };
-}
-
-/**
- * The honest liveness verdict for one agent from its evidence + the clock:
- *   - a terminal outcome (done/failed/interrupted) is `settled` as-is;
- *   - a fresh live-claim (working/monitoring/waiting/blocked/permission) is `live` as-is;
- *   - a STALE live-claim decays via {@link resolveDecayedLiveness} (never a lying spinner);
- *   - an already-ambiguous status (unconfirmed/unverifiable) stays `unverifiable`;
- *   - anything else (idle) is `settled`.
- * Parity: Orca `resolveAgentRowState`. Pure — `now` is caller-supplied (no local clock).
- */
-export function resolveAgentLiveness(
-  evidence: AgentLivenessEvidence,
-  now: number,
-  staleAfterMs: number = DEFAULT_AGENT_STALE_AFTER_MS,
-): AgentLivenessVerdict {
-  const { state } = evidence;
-  if (SETTLED_OUTCOME_STATES.has(state)) {
-    return { liveness: 'settled', status: state };
-  }
-  if (LIVE_CLAIM_STATES.has(state)) {
-    return isLivenessFresh(evidence.evidenceObservedAt, now, staleAfterMs)
-      ? { liveness: 'live', status: state }
-      : resolveDecayedLiveness(evidence, evidence.hasLiveSession);
-  }
-  if (state === 'unconfirmed' || state === 'unverifiable') {
-    return { liveness: 'unverifiable', status: state };
-  }
-  return { liveness: 'settled', status: 'idle' };
 }
 
 /**
@@ -189,54 +170,3 @@ export type AgentAttentionDecision =
   | { admitted: false; cause: AgentFinishDropCause }
   | { admitted: true; unread: AgentAttentionUnread | null; delivery: AgentAttentionDelivery };
 
-/**
- * Decide whether an agent event earns attention, separating ADMISSION from UNREAD-MARKING from
- * DELIVERY. A muted workspace, a coordinator-only worker, and an agent with no live session and
- * no fresh evidence are all dropped with a typed cause. An admitted, turn-settling, UNVIEWED
- * surface earns an unread marker; a viewed one may still deliver but writes none. Parity: Orca
- * `resolveAgentAttention`. Pure.
- */
-export function resolveAgentAttention(req: AgentAttentionRequest): AgentAttentionDecision {
-  if (req.isMuted) {
-    return { admitted: false, cause: 'muted-workspace' };
-  }
-  if (req.coordinatorOnlyNews) {
-    return { admitted: false, cause: 'coordinator-only-news' };
-  }
-  if (!req.hasLiveSession && !req.hasFreshActivityEvidence) {
-    return { admitted: false, cause: 'no-live-session' };
-  }
-  const delivery: AgentAttentionDelivery = {
-    workspaceId: req.workspaceId,
-    subjectKey: req.subjectKey,
-  };
-  // A bare bell signal (not a turn-settle) delivers but never marks unread.
-  if (!req.settlesTurn) {
-    return { admitted: true, unread: null, delivery };
-  }
-  // Unread is written before delivery so a suppressed banner still leaves the marker behind;
-  // a viewed surface earns none.
-  const unread: AgentAttentionUnread | null = req.isViewed
-    ? null
-    : { workspaceId: req.workspaceId, subjectKey: req.subjectKey, reason: req.reason };
-  return { admitted: true, unread, delivery };
-}
-
-/**
- * The coordinator-only-news rule: a dispatched worker (dispatch depth > 0) finishing is NOT
- * the operator's news — its coordinator receives the result, and only the top-level agent the
- * human converses with raises attention. This is what stops N subagents from flooding the
- * operator. Parity: Orca's `isCoordinatorOnlyChatNews` / `coordinatorOnlyNews`. Pure.
- */
-export function isCoordinatorOnlyNews(dispatchDepth: number): boolean {
-  return dispatchDepth > 0;
-}
-
-/**
- * The replay-guard predicate: a resumed-then-redone turn must not double-notify. A turn is
- * admitted only when its boundary marker (a stable per-turn id) has not already been seen.
- * Pure — the caller owns the `seen` set (the stateful guard wrapping this lives in common).
- */
-export function shouldAdmitTurnBoundary(marker: string, seen: ReadonlySet<string>): boolean {
-  return marker.length > 0 && !seen.has(marker);
-}

@@ -167,8 +167,6 @@ export const DEFAULT_HOOK_TIMEOUT_MS = 60_000; // CC default when a hook sets no
  *  milliseconds (clamped via validateHookTimeout). */
 export const DEFAULT_ASYNC_HOOK_TIMEOUT_MS = 15_000;
 
-export const MAX_HOOKS_PER_EVENT = 10;
-
 /** Default execution budget for SessionEnd hooks (the reference's
  *  SESSION_END_HOOK_TIMEOUT_MS_DEFAULT). SessionEnd hooks run during
  *  shutdown/clear and must NOT block teardown, so they get a deliberately tight
@@ -242,12 +240,6 @@ export function boundedHookAppend(
   const slice = Buffer.from(chunk, 'utf-8').subarray(0, remaining).toString('utf-8');
   return { text: current + slice, truncated: true, bytes: curBytes + Buffer.byteLength(slice, 'utf-8') };
 }
-
-export const DEVICE_WRITE_RE = />\s*\/dev\/[a-z]/;
-
-export const SYSTEM_CHMOD_RE = /chmod\s+777\s+\/(etc|usr|bin|sbin)/;
-
-export const MAX_HOOK_COMMAND_LENGTH = 4096;
 
 export function validateHookTimeout(timeoutMs: number): number {
   return Math.max(100, Math.min(timeoutMs, MAX_HOOK_TIMEOUT_MS));

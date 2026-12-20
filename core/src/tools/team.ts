@@ -69,16 +69,6 @@ let currentTeamDir: string | null = null;
  */
 const inFlightTeamPersists = new Set<Promise<void>>();
 
-/**
- * Resolve once every currently in-flight {@link persistTeam} write has settled
- * (committed, or fallen back on a lock failure). Because the locked save is
- * otherwise fire-and-forget, a caller that must OBSERVE the persisted team on disk
- * — reading the team file back, or flushing before process exit — awaits this
- * rather than a fixed delay. A no-op (already resolved) when nothing is pending.
- */
-export function flushTeamPersists(): Promise<void> {
-  return Promise.allSettled([...inFlightTeamPersists]).then(() => undefined);
-}
 let dynamicTeamContext: DynamicTeamContext | null = null;
 
 /**
@@ -96,30 +86,6 @@ export function setSelfIdentity(agentId: string, agentName: string): void {
     planModeRequired: dynamicTeamContext?.planModeRequired ?? false,
     parentSessionId: dynamicTeamContext?.parentSessionId,
   };
-}
-
-/**
- * Install the FULL runtime team-join context (parity: setDynamicTeamContext),
- * replacing any existing one. Passing null clears it (equivalent to
- * {@link clearDynamicTeamContext}).
- */
-export function setDynamicTeamContext(ctx: DynamicTeamContext | null): void {
-  dynamicTeamContext = ctx;
-}
-
-/** Tear down the runtime team-join context (parity: clearDynamicTeamContext). */
-export function clearDynamicTeamContext(): void {
-  dynamicTeamContext = null;
-}
-
-/**
- * Inspect the current runtime team-join context (parity: getDynamicTeamContext —
- * "for inspection/debugging"). Returns null when this session has not joined a
- * team at runtime; the ALS/env layers are NOT folded in here (use the per-field
- * accessors for the resolved value).
- */
-export function getDynamicTeamContext(): DynamicTeamContext | null {
-  return dynamicTeamContext;
 }
 
 /**
@@ -362,50 +328,6 @@ export function restoreTeam(team: TeamFile, dir: string): void {
 }
 
 /**
- * Rebuild this session's team context from a resumed session (parity: the reference
- * Code's `initializeTeammateContextFromSession` / `computeInitialTeamContext` in
- * swarm/reconnection.ts). Given the `teamName` + `agentName` persisted in the
- * transcript, it reads the team file off disk, rehydrates the in-memory singleton
- * ({@link restoreTeam}), resolves this agent's deterministic id from the roster,
- * rebinds the team-scoped task list, and installs the runtime
- * {@link DynamicTeamContext} with the resolved self identity + leader flag. Emits an
- * observable `[Reconnection] …` diagnostic for success, a missing-team-file
- * failure, and the removed-member edge, so a resumed team session is never silently
- * lost. Returns the installed context, or null when the team file is missing/corrupt.
- */
-export function loadTeamFromSession(cwd: string, teamName: string, agentName: string): DynamicTeamContext | null {
-  const loaded = loadTeamFromDisk(cwd, teamName);
-  if (!loaded) {
-    teamDebug(`[Reconnection] Could not read team file for ${teamName} (agent: ${agentName})`);
-    return null;
-  }
-  restoreTeam(loaded.team, loaded.dir);
-  const member = findTeamMemberByName(loaded.team, agentName);
-  if (!member) {
-    teamDebug(`[Reconnection] Member ${agentName} not found in team ${teamName} - may have been removed`);
-  }
-  const agentId = member?.agentId ?? formatAgentId(agentName, loaded.team.name);
-  const isLead = agentName === TEAM_LEAD_NAME || agentId === loaded.team.leadAgentId;
-  const ctx: DynamicTeamContext = {
-    agentId,
-    agentName,
-    teamName: loaded.team.name,
-    color: member?.color,
-    planModeRequired: false,
-    parentSessionId: loaded.team.leadSessionId,
-  };
-  setDynamicTeamContext(ctx);
-  // Rebind the shared, team-scoped task list (Team = Project = TaskList) so
-  // task_tracker resolves to this team after the restart.
-  setTaskPersistPath(cwd, loaded.team.name);
-  teamDebug(
-    `[Reconnection] Initialized agent context from session for ` +
-    `${isLead ? `leader ${agentName}` : `teammate ${agentName}`} in team ${loaded.team.name}`,
-  );
-  return ctx;
-}
-
-/**
  * Teams created THIS session that were not explicitly disbanded (parity: the reference
  * Code's `sessionCreatedTeams` Set + registerTeamForSessionCleanup). On an abnormal
  * exit (SIGINT/SIGTERM/crash) these are swept by {@link cleanupSessionTeams} so a
@@ -423,11 +345,6 @@ export function registerTeamForSessionCleanup(name: string): void {
 /** Drop a team from session-cleanup tracking (already cleaned via team_delete). */
 export function unregisterTeamForSessionCleanup(name: string): void {
   sessionCreatedTeams.delete(name);
-}
-
-/** The teams currently registered for session cleanup (introspection/tests). */
-export function getSessionCreatedTeams(): string[] {
-  return Array.from(sessionCreatedTeams);
 }
 
 /**
@@ -1015,56 +932,6 @@ export function setTeamMemberActive(nameOrId: string, active: boolean): void {
 }
 
 /**
- * Set a single teammate's permission mode (by name or agentId), persisting the
- * change to the team file (mirrors the reference's setMemberMode). Returns the
- * applied mode, or null when there is no active team, no such member, or the mode
- * string is invalid.
- */
-export function setMemberMode(nameOrId: string, mode: string): PermissionMode | null {
-  if (!currentTeam) return null;
-  const valid = normalizePermissionMode(mode);
-  if (!valid) return null;
-  const m = findMember(currentTeam, nameOrId);
-  if (!m) return null;
-  // Write-if-changed: a no-op mode set does not touch disk (mirrors the reference's
-  // `if (member.mode === mode) return true`).
-  if (m.permissionMode === valid) return valid;
-  m.permissionMode = valid;
-  persistTeam();
-  teamDebug(`Set member ${m.name} in team ${currentTeam.name} to mode: ${valid}`);
-  return valid;
-}
-
-/**
- * Sync THIS teammate's own permission mode into the shared team file so the lead
- * sees it (parity: the reference's `syncTeammateMode`). A no-op unless this session
- * is running as a (non-lead) teammate with a resolvable self name and an active
- * team. Delegates to {@link setMemberMode} (write-if-changed + persist). Returns
- * the applied mode, or null when it was a no-op or the mode string was invalid.
- */
-export function syncTeammateMode(mode: string): PermissionMode | null {
-  if (!isTeammate()) return null;
-  const selfName = getSelfAgentName();
-  if (!selfName || !currentTeam) return null;
-  return setMemberMode(selfName, mode);
-}
-
-/**
- * Advance a single teammate's permission mode to the next in the cycle and
- * persist. Returns the new mode, or null when there is no active team / member.
- */
-export function cycleMemberMode(nameOrId: string): PermissionMode | null {
-  if (!currentTeam) return null;
-  const m = findMember(currentTeam, nameOrId);
-  if (!m) return null;
-  const next = getNextPermissionMode(m.permissionMode);
-  m.permissionMode = next;
-  persistTeam();
-  teamDebug(`Cycled member ${m.name} in team ${currentTeam.name} to mode: ${next}`);
-  return next;
-}
-
-/**
  * Apply many per-teammate permission-mode changes in ONE atomic read-modify-write
  * (mirrors the reference's `setMultipleMemberModes`). Updates are keyed by member
  * name or agentId via a Map for O(1) lookup, and the team file is persisted only
@@ -1122,112 +989,6 @@ export function cycleAllMemberModes(): PermissionMode | null {
 }
 
 /**
- * Remove a teammate from the active team by name OR agentId (mirrors the reference's
- * `removeTeammateFromTeamFile`, which filters by either identifier). Keying on the
- * stable per-member agentId disambiguates when several in-process teammates would
- * otherwise collide on a shared value. The lead is never removable. Returns the
- * removed {@link TeamMember} (persisting the change), or null when there is no
- * active team, no matching member, or the target is the lead.
- */
-export function removeTeamMember(nameOrId: string): TeamMember | null {
-  if (!currentTeam) return null;
-  const m = findMember(currentTeam, nameOrId);
-  if (!m) return null;
-  if (m.name === TEAM_LEAD_NAME) return null;
-  const idx = currentTeam.members.indexOf(m);
-  const [removed] = currentTeam.members.splice(idx, 1);
-  if (removed.tmuxPaneId) scrubHiddenPane(removed.tmuxPaneId);
-  persistTeam();
-  teamDebug(`Removed member ${removed.name} (${removed.agentId}) from team ${currentTeam.name}`);
-  return removed;
-}
-
-/**
- * Drop a pane id from the active team's {@link TeamFile.hiddenPaneIds} set, so a
- * disband/remove of the member owning that pane never leaves a dangling hidden-pane
- * entry (parity: the reference's `removeMemberFromTeam` scrubs the pane from
- * hiddenPaneIds). In-memory mutation only — the caller persists. Returns true when
- * the set actually changed.
- */
-function scrubHiddenPane(paneId: string): boolean {
-  if (!currentTeam?.hiddenPaneIds) return false;
-  const next = currentTeam.hiddenPaneIds.filter(p => p !== paneId);
-  if (next.length === currentTeam.hiddenPaneIds.length) return false;
-  currentTeam.hiddenPaneIds = next.length > 0 ? next : undefined;
-  return true;
-}
-
-/**
- * Remove a teammate from the active team keyed by its terminal pane id (parity:
- * the reference's `removeMemberFromTeam(tmuxPaneId)`), ALSO scrubbing that pane from
- * the team's {@link TeamFile.hiddenPaneIds} set so no dangling hidden entry remains.
- * Unlike {@link removeTeamMember} (name/agentId keyed), this is the pane-keyed path
- * the roster uses when a user closes a pane. The lead is never removable. Returns
- * the removed {@link TeamMember} (persisting the change), or null when there is no
- * active team or no member owns that pane.
- */
-export function removeMemberByPaneId(paneId: string): TeamMember | null {
-  if (!currentTeam || !paneId) return null;
-  const m = currentTeam.members.find(mm => mm.tmuxPaneId === paneId);
-  if (!m || m.name === TEAM_LEAD_NAME) return null;
-  const idx = currentTeam.members.indexOf(m);
-  const [removed] = currentTeam.members.splice(idx, 1);
-  scrubHiddenPane(paneId);
-  persistTeam();
-  teamDebug(`Removed member ${removed.name} by pane ${paneId} from team ${currentTeam.name}`);
-  return removed;
-}
-
-/**
- * Set (or clear) the hidden state of a teammate's pane in the active team (parity:
- * the reference's team-file `hiddenPaneIds` toggle driven from the roster view).
- * Adding is idempotent (a pane already hidden is not duplicated) and removing a pane
- * that is not hidden is a no-op. Persists only when the set actually changed.
- * Returns true when the hidden set changed, false otherwise (including no active
- * team or an empty pane id).
- */
-export function setMemberPaneHidden(paneId: string, hidden: boolean): boolean {
-  if (!currentTeam || !paneId) return false;
-  const current = currentTeam.hiddenPaneIds ?? [];
-  const isHidden = current.includes(paneId);
-  if (hidden) {
-    if (isHidden) return false;
-    currentTeam.hiddenPaneIds = [...current, paneId];
-  } else {
-    if (!isHidden) return false;
-    const next = current.filter(p => p !== paneId);
-    currentTeam.hiddenPaneIds = next.length > 0 ? next : undefined;
-  }
-  persistTeam();
-  teamDebug(`${hidden ? 'Hid' : 'Unhid'} pane ${paneId} in team ${currentTeam.name}`);
-  return true;
-}
-
-/**
- * Remove every idle (non-lead) teammate from the active team in one atomic batch
- * (parity: the reference's TeamsDialog "p prune idle" action, which kills all
- * teammates whose status is `idle`). A member is idle when its run-state projects
- * to `'idle'` — i.e. `isActive === false` (same default-to-active rule as
- * {@link getTeammateStatuses}). The lead is never pruned. The team file is
- * persisted only when at least one member was removed. Returns the removed
- * members (empty when there is no active team or nothing is idle).
- */
-export function pruneIdleMembers(): TeamMember[] {
-  if (!currentTeam) return [];
-  const removed: TeamMember[] = [];
-  currentTeam.members = currentTeam.members.filter(m => {
-    const idle = m.name !== TEAM_LEAD_NAME && m.isActive === false;
-    if (idle) removed.push(m);
-    return !idle;
-  });
-  if (removed.length > 0) {
-    persistTeam();
-    teamDebug(`Pruned ${removed.length} idle member(s) from team ${currentTeam.name}`);
-  }
-  return removed;
-}
-
-/**
  * Project each non-lead member of a team into a {@link TeammateStatus} record
  * (mirrors the reference's `getTeammateStatuses`). The lead is excluded. A member's
  * run-state is derived with the default-to-active rule: `isActive !== false` maps
@@ -1269,20 +1030,8 @@ export function getTeammateStatuses(team: TeamFile | null = currentTeam): Teamma
   return out;
 }
 
-/**
- * Aggregate a team's worker roster into a {@link TeamSummary} (mirrors the reference
- * Code's team summary used by the footer UI): the lead is excluded from every
- * count, and running/idle are derived with the same default-to-active rule as
- * {@link getTeammateStatuses}. Returns null when there is no team.
- */
-export function getTeamSummary(team: TeamFile | null = currentTeam): TeamSummary | null {
-  if (!team) return null;
-  const statuses = getTeammateStatuses(team);
-  const runningCount = statuses.filter(s => s.status === 'running').length;
-  return {
-    name: team.name,
-    memberCount: statuses.length,
-    runningCount,
-    idleCount: statuses.length - runningCount,
-  };
+
+/** Tear down the runtime team-join context (parity: resetDynamicTeamContext). */
+export function resetDynamicTeamContext(): void {
+  dynamicTeamContext = null;
 }

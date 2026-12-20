@@ -1,19 +1,8 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  estimateTokens,
-  estimateToolCallTokens,
-  estimateMessageTokens,
-  estimateConversationTokens,
-  estimateTokensForFileType,
-  IMAGE_DOCUMENT_TOKEN_ESTIMATE,
-} from '../src/token-estimator';
-import {
-  estimateTokens as estimateTokensUtil,
-  estimateToolSchemaTokens,
-  truncateToTokenLimit,
-} from '../src/utils/tokens';
+import { estimateTokens, estimateMessageTokens, estimateConversationTokens, estimateTokensForFileType, IMAGE_DOCUMENT_TOKEN_ESTIMATE } from '../src/token-estimator';
+import { estimateTokens as estimateTokensUtil, estimateToolSchemaTokens } from '../src/utils/tokens';
 import type { Message } from '../src/types';
 
 // The contract under test is the ~4-chars/token heuristic. We recompute the
@@ -222,43 +211,6 @@ describe('pov/token-estimator matrix: estimateConversationTokens', () => {
   });
 });
 
-describe('pov/token-estimator matrix: estimateToolCallTokens', () => {
-  it('= tokens(name) + json-tokens(JSON(input)) + framing(10)', () => {
-    const name = 'bash';
-    const input = { command: 'ls -la', timeout: 5000 };
-    const expected =
-      estimateTokens(name) + estimateTokensForFileType(JSON.stringify(input), 'json') + 10;
-    assert.equal(estimateToolCallTokens(name, input), expected);
-  });
-
-  it('empty input object still charges name + json-tokens("{}") + framing', () => {
-    const expected = estimateTokens('x') + estimateTokensForFileType('{}', 'json') + 10;
-    assert.equal(estimateToolCallTokens('x', {}), expected);
-  });
-
-  it('empty name + empty input is exactly the framing constant', () => {
-    assert.equal(estimateToolCallTokens('', {}), 0 + estimateTokensForFileType('{}', 'json') + 10);
-  });
-
-  it('larger inputs produce strictly more tokens (monotone in payload)', () => {
-    const small = estimateToolCallTokens('tool', { a: 1 });
-    const large = estimateToolCallTokens('tool', { a: 'x'.repeat(400) });
-    assert.ok(large > small);
-  });
-
-  it('is always at least the framing floor of 10', () => {
-    assert.ok(estimateToolCallTokens('', {}) >= 10);
-  });
-
-  it('handles nested/unicode input via JSON serialization', () => {
-    const input = { nested: { deep: ['😀', 'café'] } };
-    assert.equal(
-      estimateToolCallTokens('t', input),
-      estimateTokens('t') + estimateTokensForFileType(JSON.stringify(input), 'json') + 10,
-    );
-  });
-});
-
 describe('pov/token-estimator matrix: estimateToolSchemaTokens', () => {
   it('empty tool list estimates to 0', () => {
     assert.equal(estimateToolSchemaTokens([]), 0);
@@ -324,35 +276,3 @@ describe('pov/token-estimator matrix: estimateToolSchemaTokens', () => {
   });
 });
 
-describe('pov/token-estimator matrix: truncateToTokenLimit (companion of tokens.ts)', () => {
-  it('returns text unchanged when already within limit', () => {
-    const text = 'short text';
-    assert.equal(truncateToTokenLimit(text, 1000), text);
-  });
-
-  it('maxTokens <= 0 returns a quantified marker for the whole input', () => {
-    for (const budget of [0, -5]) {
-      const out = truncateToTokenLimit('anything', budget);
-      assert.ok(!out.startsWith('\n'));
-      assert.match(out, /tokens omitted/);
-      assert.match(out, /request the specific section to see the rest/);
-    }
-  });
-
-  it('truncates long text and appends the quantified recovery marker', () => {
-    const text = 'a'.repeat(1000);
-    // Budget large enough to exceed the informative marker's own cost, so the
-    // reserve-space invariant (content + marker fits the budget) holds.
-    const out = truncateToTokenLimit(text, 100);
-    assert.match(out, /\n\[truncated — ~\d+ tokens omitted; request the specific section to see the rest\]$/);
-    assert.ok(out.length < text.length);
-    // Result fits within the requested budget, marker included.
-    assert.ok(estimateTokens(out) <= 100);
-  });
-
-  it('text exactly at the limit is returned unchanged', () => {
-    const text = 'abcd'.repeat(10); // 40 chars => 10 tokens
-    assert.equal(estimateTokens(text), 10);
-    assert.equal(truncateToTokenLimit(text, 10), text);
-  });
-});

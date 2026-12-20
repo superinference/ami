@@ -357,11 +357,6 @@ export function parseEffort(value: unknown): string | undefined {
   return undefined;
 }
 
-/** True when `value` is an accepted effort level or non-negative integer. */
-export function isValidEffort(value: unknown): boolean {
-  return parseEffort(value) !== undefined;
-}
-
 /**
  * The ways a spawned agent's system prompt combines with the base subagent stance
  * (parity with the reference's swarm teammate `systemPromptMode`). `'append'` extends the

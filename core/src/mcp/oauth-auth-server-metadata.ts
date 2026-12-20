@@ -1,7 +1,5 @@
 // Split from oauth.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { createHash } from 'crypto';
-import * as fs from 'fs';
-import * as path from 'path';
 
 export type FetchLike = (url: string, init?: {
   method?: string;
@@ -341,47 +339,3 @@ export interface DiscoveryStateStore {
   clear(): void;
 }
 
-/**
- * File-backed {@link DiscoveryStateStore}. Discovery metadata is NOT secret (it is
- * public well-known data), but it is written 0600 under a 0700 dir for consistency
- * with the token file it sits beside. All disk I/O is best-effort: a failed
- * read/write degrades to live re-discovery rather than throwing.
- */
-export class FileDiscoveryStateStore implements DiscoveryStateStore {
-  constructor(private readonly filePath: string) {}
-
-  load(): DiscoveryState | null {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf-8')) as DiscoveryState;
-      if (parsed && typeof parsed.resource === 'string' && parsed.authServer
-        && typeof parsed.authServer.issuer === 'string'
-        && typeof parsed.authServer.authorizationEndpoint === 'string'
-        && typeof parsed.authServer.tokenEndpoint === 'string') {
-        return parsed;
-      }
-    } catch { /* no cached discovery (or unreadable) — fall back to live discovery */ }
-    return null;
-  }
-
-  save(state: DiscoveryState): void {
-    try {
-      fs.mkdirSync(path.dirname(this.filePath), { recursive: true, mode: 0o700 });
-      fs.writeFileSync(this.filePath, JSON.stringify(state), { mode: 0o600 });
-    } catch { /* best-effort — in-memory discovery is still live for this session */ }
-  }
-
-  clear(): void {
-    try { fs.rmSync(this.filePath, { force: true }); } catch { /* ignore */ }
-  }
-}
-
-/**
- * Filesystem-safe discovery-state filename for a credential-store key, co-located
- * with the token file ({@link mcpTokenFileName}) but suffixed so the two never
- * collide. Pass a {@link mcpCredentialKey}.
- */
-export function mcpDiscoveryFileName(credentialKey: string): string {
-  const safe = credentialKey.replace(/[^a-zA-Z0-9_.-]/g, '_');
-  const hash = createHash('sha256').update(credentialKey).digest('hex').slice(0, 8);
-  return `${safe}.${hash}.discovery.json`;
-}

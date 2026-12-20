@@ -4,13 +4,7 @@ import { deflateRawSync } from 'node:zlib';
 import { Buffer } from 'node:buffer';
 import { crc32 } from 'node:zlib';
 
-import {
-  parseZipModes,
-  extractZip,
-  isArchivePathSafe,
-  ArchiveSafetyError,
-  ARCHIVE_LIMITS,
-} from '../src/archive-safety';
+import { extractZip, isArchivePathSafe, ArchiveSafetyError, ARCHIVE_LIMITS } from '../src/archive-safety';
 
 // ---------------------------------------------------------------------------
 // Minimal PKZIP writer — enough to exercise parseZipModes / extractZip.
@@ -151,52 +145,6 @@ describe('isArchivePathSafe', () => {
 // ---------------------------------------------------------------------------
 // parseZipModes — THE confirmed parity gap
 // ---------------------------------------------------------------------------
-
-describe('parseZipModes', () => {
-  it('recovers Unix exec bits for a Unix-host entry', () => {
-    const zip = buildZip([
-      { name: 'run.sh', content: Buffer.from('#!/bin/sh\n'), mode: 0o100755 },
-      { name: 'readme.md', content: Buffer.from('hi'), mode: 0o100644 },
-    ]);
-    const modes = parseZipModes(new Uint8Array(zip));
-    assert.equal(modes['run.sh'], 0o100755);
-    assert.equal(modes['readme.md'], 0o100644);
-  });
-
-  it('omits entries authored on a non-Unix host (versionMadeBy high byte !== 3)', () => {
-    const zip = buildZip([
-      { name: 'dos.txt', content: Buffer.from('x'), mode: 0o100755, hostOs: 0 },
-    ]);
-    const modes = parseZipModes(new Uint8Array(zip));
-    assert.equal('dos.txt' in modes, false);
-  });
-
-  it('omits entries whose mode bits are zero', () => {
-    const zip = buildZip([{ name: 'nomode.txt', content: Buffer.from('x'), mode: 0 }]);
-    const modes = parseZipModes(new Uint8Array(zip));
-    assert.deepEqual(modes, {});
-  });
-
-  it('returns {} for a buffer with no EOCD signature', () => {
-    assert.deepEqual(parseZipModes(new Uint8Array(Buffer.from('not a zip at all'))), {});
-    assert.deepEqual(parseZipModes(new Uint8Array(Buffer.alloc(4))), {});
-  });
-
-  it('returns {} for a ZIP64 archive (entryCount sentinel 0xffff)', () => {
-    const zip = buildZip([{ name: 'a.txt', content: Buffer.from('x'), mode: 0o100644 }]);
-    // Overwrite the EOCD total-entries field with the ZIP64 sentinel.
-    const eocd = zip.length - 22;
-    zip.writeUInt16LE(0xffff, eocd + 10);
-    assert.deepEqual(parseZipModes(new Uint8Array(zip)), {});
-  });
-
-  it('respects a non-zero byteOffset on the input view', () => {
-    const zip = buildZip([{ name: 'run.sh', content: Buffer.from('x'), mode: 0o100755 }]);
-    const padded = Buffer.concat([Buffer.alloc(7, 0xaa), zip]);
-    const view = new Uint8Array(padded.buffer, padded.byteOffset + 7, zip.length);
-    assert.equal(parseZipModes(view)['run.sh'], 0o100755);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // extractZip

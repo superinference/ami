@@ -8,12 +8,7 @@ import {
   isReadOnlyBashCommand,
   BashResultCache,
 } from '../src/tools/bash-cache';
-import {
-  isTestRunnerCommand,
-  looksLikeSuiteLog,
-  compactTestLog,
-  foldToolOutputForPrompt,
-} from '../src/tools/test-log';
+import { isTestRunnerCommand, looksLikeSuiteLog, compactTestLog } from '../src/tools/test-log';
 import {
   setSearchableTools,
   toolSearchTool,
@@ -23,15 +18,7 @@ import {
   resetTodos,
   getTodos,
 } from '../src/tools/todo-write';
-import {
-  isSensitivePath,
-  safeReadFile,
-  safeLstat,
-  detectEncoding,
-  decodeBuffer,
-  encodeText,
-  isNonUtfEncoding,
-} from '../src/tools/tool-utils';
+import { isSensitivePath, detectEncoding, decodeBuffer, encodeText, isNonUtfEncoding } from '../src/tools/tool-utils';
 import type { ToolDefinition, ToolContext } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -218,13 +205,7 @@ describe('test-log', () => {
     assert.equal(compactTestLog('tiny output'), 'tiny output');
   });
 
-  test('foldToolOutputForPrompt: non-suite passes through, suite compacts', () => {
-    assert.equal(foldToolOutputForPrompt('hello'), 'hello');
-    const verbose = Array.from({ length: 9 }, (_, i) => `--- PASS: Test${i} (0.01s)`).join('\n') + '\n[x] FAIL something';
-    const folded = foldToolOutputForPrompt(verbose);
-    assert.match(folded, /Showing failing output only/);
   });
-});
 
 // ===========================================================================
 // tool-search.ts
@@ -396,72 +377,6 @@ describe('tool-utils: isSensitivePath', () => {
       if (savedHome !== undefined) process.env.HOME = savedHome;
       if (savedProfile !== undefined) process.env.USERPROFILE = savedProfile;
     }
-  });
-});
-
-describe('tool-utils: safeReadFile symlink handling', () => {
-  test('rejects a symlink targeting a credential file', () => {
-    const cwd = mkTmp();
-    const sshDir = path.join(cwd, '.ssh');
-    fs.mkdirSync(sshDir);
-    const cred = path.join(sshDir, 'id_rsa');
-    fs.writeFileSync(cred, 'PRIVATE');
-    const link = path.join(cwd, 'innocent.txt');
-    fs.symlinkSync(cred, link);
-    const r = safeReadFile('innocent.txt', cwd);
-    assert.ok(r.error);
-    assert.match(r.error.output, /symlink targeting a sensitive file/);
-  });
-
-  test('reads through a symlink that stays inside the workspace', () => {
-    const cwd = mkTmp();
-    const real = path.join(cwd, 'real.txt');
-    fs.writeFileSync(real, 'hello symlink');
-    const link = path.join(cwd, 'link.txt');
-    fs.symlinkSync(real, link);
-    const r = safeReadFile('link.txt', cwd);
-    assert.equal(r.error, undefined);
-    assert.equal(r.content, 'hello symlink');
-  });
-
-  test('reads a plain file and reports an error for a missing file', () => {
-    const cwd = mkTmp();
-    fs.writeFileSync(path.join(cwd, 'a.txt'), 'data');
-    const ok = safeReadFile('a.txt', cwd);
-    assert.equal(ok.content, 'data');
-    const miss = safeReadFile('missing.txt', cwd);
-    assert.ok(miss.error);
-    assert.match(miss.error.output, /cannot read/);
-  });
-
-  test('propagates resolveFilePath error for out-of-workspace path', () => {
-    const cwd = mkTmp();
-    const r = safeReadFile('/etc/passwd', cwd);
-    assert.ok(r.error);
-  });
-});
-
-describe('tool-utils: safeLstat', () => {
-  test('rejects a path outside the workspace', () => {
-    const cwd = mkTmp();
-    const r = safeLstat('/etc/hosts', cwd);
-    assert.ok(r.error);
-    assert.match(r.error.output, /outside the workspace/);
-  });
-
-  test('returns stats for a regular file', () => {
-    const cwd = mkTmp();
-    fs.writeFileSync(path.join(cwd, 'f.txt'), 'x');
-    const r = safeLstat('f.txt', cwd);
-    assert.equal(r.error, undefined);
-    assert.ok(r.stat?.isFile());
-  });
-
-  test('reports an error when the file is missing', () => {
-    const cwd = mkTmp();
-    const r = safeLstat('nope.txt', cwd);
-    assert.ok(r.error);
-    assert.match(r.error.output, /cannot stat/);
   });
 });
 

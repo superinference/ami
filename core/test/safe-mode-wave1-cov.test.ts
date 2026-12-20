@@ -1,9 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  shouldEnableSafeMode,
-  SafeModeGuard,
-} from '../src/safe-mode';
+import { shouldEnableSafeMode } from '../src/safe-mode';
 
 // Wave 1 coverage: pin remaining uncovered branches in safe-mode.ts.
 // Each test asserts real guard behavior so a deleted/weakened guard would fail it.
@@ -53,47 +50,3 @@ describe('shouldEnableSafeMode — branch variants', () => {
   });
 });
 
-describe('SafeModeGuard — reason nullish branches', () => {
-  // config.reason present-but-empty-string is NOT nullish → kept as ''.
-  it('empty-string reason is preserved (not replaced by default)', () => {
-    const guard = new SafeModeGuard({ enabled: true, reason: '' });
-    assert.equal(guard.getReason(), '');
-  });
-
-  // config.reason null → nullish → default applies.
-  it('null reason falls back to default', () => {
-    const guard = new SafeModeGuard({ enabled: true, reason: null as unknown as undefined });
-    assert.equal(guard.getReason(), 'safe mode active');
-  });
-});
-
-describe('SafeModeGuard — check guard integrity', () => {
-  // Disabled guard records nothing even for a would-be-blocked resource.
-  it('disabled guard does not record blocked attempts', () => {
-    const guard = new SafeModeGuard({ enabled: false });
-    assert.equal(guard.check('plugins'), true);
-    assert.equal(guard.getBlockedCount(), 0);
-  });
-
-  // Enabled guard allows partially-blocked project_config without recording it.
-  it('enabled guard allows project_config and records nothing', () => {
-    const guard = new SafeModeGuard({ enabled: true });
-    assert.equal(guard.check('project_config', '/p/.ami/config.yaml'), true);
-    assert.equal(guard.getBlockedCount(), 0);
-  });
-
-  // Every fully-blocked resource is actually blocked + recorded with its path.
-  it('blocks and records every fully-blocked resource with path', () => {
-    const guard = new SafeModeGuard({ enabled: true });
-    const resources = guard.getBlockedResources();
-    for (const r of resources) {
-      assert.equal(guard.check(r, `/p/${r}`), false);
-    }
-    assert.equal(guard.getBlockedCount(), resources.length);
-    const blocked = guard.getBlocked();
-    for (let i = 0; i < resources.length; i++) {
-      assert.equal(blocked[i].resource, resources[i]);
-      assert.equal(blocked[i].path, `/p/${resources[i]}`);
-    }
-  });
-});

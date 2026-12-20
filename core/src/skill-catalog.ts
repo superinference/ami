@@ -406,38 +406,3 @@ export interface SkillSourcePolicy {
   deny?: string[];
 }
 
-/** Whether `host` matches a single policy pattern (exact host or `*.suffix`). */
-function hostMatchesPattern(host: string, pattern: string): boolean {
-  const p = pattern.trim().toLowerCase();
-  if (!p) return false;
-  if (p.startsWith('*.')) {
-    const bare = p.slice(2);
-    return host === bare || host.endsWith(`.${bare}`);
-  }
-  return host === p;
-}
-
-/**
- * Whether a catalog/source URL is permitted under `policy`. Returns true when
- * no policy (or an empty one) is supplied. An unparseable URL fails closed
- * (blocked) whenever any policy is in force. The canonical lowercased hostname
- * is matched against the deny list first (takes precedence), then the allow
- * list (an empty allow list imposes no positive requirement).
- */
-export function isSkillSourceAllowed(url: string, policy?: SkillSourcePolicy): boolean {
-  const deny = policy?.deny ?? [];
-  const allow = policy?.allow ?? [];
-  if (deny.length === 0 && allow.length === 0) return true;
-
-  let host: string;
-  try {
-    host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  } catch {
-    return false; // fail closed under an active policy
-  }
-  if (!host) return false;
-
-  if (deny.some(p => hostMatchesPattern(host, p))) return false;
-  if (allow.length === 0) return true;
-  return allow.some(p => hostMatchesPattern(host, p));
-}

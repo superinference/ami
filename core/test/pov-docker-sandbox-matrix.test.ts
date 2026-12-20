@@ -23,12 +23,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  wrapWithDocker,
-  isDockerAvailable,
-  _resetDockerAvailableCache,
-  DEFAULT_DOCKER_IMAGE,
-} from '../src/tools/docker-sandbox';
+import { wrapWithDocker, _resetDockerAvailableCache, DEFAULT_DOCKER_IMAGE } from '../src/tools/docker-sandbox';
 import { detectContainerEscape } from '../src/tools/bash-security';
 import { shellHooks } from '../src/utils/shell';
 
@@ -216,34 +211,6 @@ describe('wrapWithDocker — single-quote escaping', () => {
   it('leaves a quote-free command as a plain single-quoted arg', () => {
     const out = wrapWithDocker('echo plain', tmpProject, cfg());
     assert.ok(out.endsWith(`-c 'echo plain'`), out);
-  });
-});
-
-describe('_resetDockerAvailableCache — idempotence + re-probe', () => {
-  it('is safe to call repeatedly and forces a fresh probe each cycle', () => {
-    let calls = 0;
-    mock.method(shellHooks, 'execSync', () => { calls++; return Buffer.from('1.2.3'); });
-
-    assert.equal(isDockerAvailable(), true);
-    assert.equal(isDockerAvailable(), true); // cached, no new probe
-    assert.equal(calls, 1);
-
-    // reset twice in a row — idempotent, returns undefined
-    assert.equal(_resetDockerAvailableCache(), undefined);
-    assert.equal(_resetDockerAvailableCache(), undefined);
-
-    assert.equal(isDockerAvailable(), true);
-    assert.equal(calls, 2, 'reset must force exactly one new probe');
-  });
-
-  it('a reset lets a now-failing daemon flip the cached result', () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('ok'));
-    assert.equal(isDockerAvailable(), true);
-
-    _resetDockerAvailableCache();
-    mock.restoreAll();
-    mock.method(shellHooks, 'execSync', () => { throw new Error('daemon gone'); });
-    assert.equal(isDockerAvailable(), false);
   });
 });
 

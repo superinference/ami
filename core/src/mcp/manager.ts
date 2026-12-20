@@ -55,11 +55,11 @@ import { deriveMcpToolAnnotationHints } from './manager-mcp-tool-annotation-hint
 import type { DesktopImportEnv, PluginMcpVars } from './manager-find-mcp-config-scopes';
 export { MCP_CONFIG_SEVERITYS, MCP_SCOPE_ORDER, getConfiguredOAuthCallbackPort, getMcpConnectionBatchSize, getMcpRemoteConnectionBatchSize, handshakeError, isAuthRequiredError, isValidCallbackPort, matchMcpAutoAllow, mcpScopeLabel, resolveDisabledMcpServers, resolveMcpOAuthRedirect, runBoundedPool, wildcardToRegExp } from './manager-resolve-disabled-mcp-servers';
 export type { McpConfigDiagnostic, McpConfigError, McpConfigSeverity, McpPolicyEntry, McpServerScope } from './manager-resolve-disabled-mcp-servers';
-export { MAX_MCP_RECONNECT_ATTEMPTS, MAX_MCP_RECONNECT_DELAY_MS, MAX_MCP_TOOLS_PER_SERVER, MAX_MCP_TOOL_NAME_LENGTH, MCP_RECONNECT_BASE_DELAY_MS, MCP_SERVER_STATES, MCP_SUSPENSION_TICK_FACTOR, formatMcpConnectivitySummary, groupMcpServersBySourceAgent } from './manager-mcp-server-config';
+export { MAX_MCP_RECONNECT_ATTEMPTS, MAX_MCP_RECONNECT_DELAY_MS, MAX_MCP_TOOLS_PER_SERVER, MCP_RECONNECT_BASE_DELAY_MS, MCP_SERVER_STATES, MCP_SUSPENSION_TICK_FACTOR, formatMcpConnectivitySummary } from './manager-mcp-server-config';
 export type { HeadersHelperLogHooks, HeadersHelperRunner, McpClientFactory, McpConnectivityNotification, McpConnectivitySummary, McpOAuthCredentialState, McpServerConfig, McpServerState, McpServerStateSummary, McpServerStatus, McpStateSummaryPart, PendingServerInfo } from './manager-mcp-server-config';
-export { IDE_CONNECTION_TIMEOUT_MS, IDE_MCP_SERVER_NAME, MCP_IDE_AUTOCONNECT_ENV, MCP_IDE_SSE_PORT_ENV, canonicalMcpTransport, detectWindowsNpxWrapperWarning, expandEnvVars, expandEnvVarsTracked, formatMcpStateSummary, getMcpIdeName, ideStatusFromServerState, ideTransportForUrl, isRemoteMcpTransport, normalizeMcpServerEntry, normalizeMcpToolName, resolveIdeMcpEndpoint, resolveMcpServerHeaders, validateMcpServerName, validateMcpToolSchema } from './manager-resolve-mcp-server-headers';
+export { IDE_CONNECTION_TIMEOUT_MS, IDE_MCP_SERVER_NAME, MCP_IDE_AUTOCONNECT_ENV, MCP_IDE_SSE_PORT_ENV, canonicalMcpTransport, detectWindowsNpxWrapperWarning, expandEnvVars, expandEnvVarsTracked, formatMcpStateSummary, getMcpIdeName, ideStatusFromServerState, ideTransportForUrl, isRemoteMcpTransport, normalizeMcpServerEntry, normalizeMcpToolName, resolveIdeMcpEndpoint, resolveMcpServerHeaders, validateMcpServerName } from './manager-resolve-mcp-server-headers';
 export type { DetectedIdeInfo, IdeAutoConnectOptions, IdeConnectOptions, IdeConnectResult, IdeStatus } from './manager-resolve-mcp-server-headers';
-export { MCP_BYPASS_PERMISSION_ENV, MCP_BYPASS_PERMISSION_VALUE, findMcpConfigPaths, findMcpConfigScopes, remapMcpAutoAllowPatterns, resolveMcpServerNameCollision, scopePluginMcpServers, stripJsonBom, substitutePluginMcpVars } from './manager-find-mcp-config-scopes';
+export { MCP_BYPASS_PERMISSION_ENV, MCP_BYPASS_PERMISSION_VALUE, findMcpConfigScopes, remapMcpAutoAllowPatterns, resolveMcpServerNameCollision, scopePluginMcpServers, stripJsonBom, substitutePluginMcpVars } from './manager-find-mcp-config-scopes';
 export type { DesktopImportEnv, PluginMcpVars } from './manager-find-mcp-config-scopes';
 
 export {
@@ -68,17 +68,7 @@ export {
   isTransientConnectError,
   normalizeMcpUrl,
 } from './manager-mcp-policy-compile';
-export {
-  inferMcpTransportFromUrl,
-  isEnvDefinedFalsy,
-  isSupportedIdeTerminal,
-  isValidMcpUrl,
-  readDesktopMcpServers,
-  resolveDesktopMcpConfigPath,
-  sanitizeMcpToolSchema,
-  shouldAutoConnectIde,
-  validateMcpServerConfigShape,
-} from './manager-mcp-server-validation';
+export { inferMcpTransportFromUrl, isEnvDefinedFalsy, isSupportedIdeTerminal, isValidMcpUrl, readDesktopMcpServers, resolveDesktopMcpConfigPath, shouldAutoConnectIde, validateMcpServerConfigShape } from './manager-mcp-server-validation';
 
 export class McpManager extends EventEmitter {
   private clients = new Map<string, McpClient>();

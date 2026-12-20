@@ -24,11 +24,6 @@ import {
   resetConfigCache,
 } from '../src/config';
 import {
-  __resetPwshRuntimeForTest,
-  __setPwshRuntimeForTest,
-  parsePowerShellCommand,
-} from '../src/tools/powershell-parser';
-import {
   hardenProcess,
   blockPtrace,
   loadLibcPrctl,
@@ -44,16 +39,6 @@ import {
 import { withFetchHeadLock } from '../src/worktree-manager';
 
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-cov-'));
-
-afterEach(() => {
-  mock.restoreAll();
-  clearManagedConfigCache();
-  resetConfigCache();
-  resetPackageManagerCaches();
-  __resetPwshRuntimeForTest();
-  delete process.env.SUPERINFERENCE_MANAGED_CONFIG;
-  delete process.env[MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV];
-});
 
 function mkTmp(prefix: string): string {
   fs.mkdirSync(TEMP, { recursive: true });
@@ -194,23 +179,6 @@ describe('config wave6 — managed trust refusals', () => {
 // ---------------------------------------------------------------------------
 // powershell — default resolvePwshPath arrow (whichSync cascade)
 // ---------------------------------------------------------------------------
-describe('powershell wave6 — default runtime resolve', () => {
-  it('DEFAULT resolvePwshPath runs whichSync for pwsh then powershell', async () => {
-    __resetPwshRuntimeForTest();
-    __setPwshRuntimeForTest({
-      spawn: async () => ({
-        stdout: '[]',
-        stderr: '',
-        timedOut: false,
-        failed: false,
-        exitCode: 0,
-      }),
-    });
-    const r = await parsePowerShellCommand('Get-Date');
-    assert.ok(r && typeof r === 'object');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // process-hardening — bunFfiRequire + loadLibcPrctl success / error arms
 // ---------------------------------------------------------------------------

@@ -1,14 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  webFetchTool,
-  makeSecondaryModelPrompt,
-  httpStatusText,
-  clearWebFetchCache,
-  getCached,
-  setCache,
-  MAX_MARKDOWN_LENGTH,
-} from '../src/tools/web-fetch';
+import { webFetchTool, makeSecondaryModelPrompt, httpStatusText, getCached, setCache, MAX_MARKDOWN_LENGTH } from '../src/tools/web-fetch';
 import { isPreapprovedHost, PREAPPROVED_HOSTS } from '../src/tools/web-preapproved';
 import type { ToolContext } from '../src/types';
 
@@ -299,12 +291,3 @@ describe('web_fetch preapproved raw-markdown passthrough', () => {
 // U072 — clearWebFetchCache evicts cached fetched pages (/clear parity)
 // ---------------------------------------------------------------------------
 
-describe('clearWebFetchCache', () => {
-  it('evicts all cached entries', () => {
-    const key = 'https://cache.example/x\u0000prompt\u00000';
-    setCache(key, 'cached-body');
-    assert.equal(getCached(key), 'cached-body');
-    clearWebFetchCache();
-    assert.equal(getCached(key), null);
-  });
-});

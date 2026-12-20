@@ -3,16 +3,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  eventSupportsMatcher,
-  getHookEventMetadata,
-  matchesHookIf,
-  normalizeMapKeyedHooks,
-  parseFrontmatterHooks,
-  resolveHookShell,
-  translateHookMatcher,
-  validateHookCommand,
-} from '../src/hooks-hook-event-catalog';
+import { eventSupportsMatcher, getHookEventMetadata, matchesHookIf, normalizeMapKeyedHooks, parseFrontmatterHooks, resolveHookShell, translateHookMatcher } from '../src/hooks-hook-event-catalog';
 
 describe('hooks-hook-event-catalog', () => {
   it('getHookEventMetadata documents preToolUse with exit-code semantics', () => {
@@ -51,13 +42,7 @@ describe('hooks-hook-event-catalog', () => {
     assert.equal(out[0]!.event, 'stop');
   });
 
-  it('validateHookCommand rejects blocked patterns and device writes', () => {
-    assert.equal(validateHookCommand('echo hi').valid, true);
-    assert.equal(validateHookCommand('rm -rf /tmp').valid, false);
-    assert.equal(validateHookCommand('dd if=/dev/zero of=/dev/sda').valid, false);
-  });
-
-  it('resolveHookShell honors pwsh for powershell hooks', () => {
+    it('resolveHookShell honors pwsh for powershell hooks', () => {
     const desc = resolveHookShell('Get-ChildItem', 'powershell');
     assert.equal(desc.file, 'pwsh');
     assert.deepEqual(desc.args.slice(0, 3), ['-NoProfile', '-NonInteractive', '-Command']);

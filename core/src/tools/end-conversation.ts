@@ -26,16 +26,6 @@ export function resetEndedConversations(): void {
 }
 
 /**
- * Whether the conversation for the given context has already been ended.
- * Returns false for contexts without a sessionId (never tracked).
- * (parity: shutdown-state introspection)
- */
-export function isConversationEnded(context: ToolContext): boolean {
-  const key = sessionKey(context);
-  return key !== undefined && endedSessions.has(key);
-}
-
-/**
  * Count outstanding work that should block a graceful end: caller-declared
  * `pendingWork` units plus any still-running background processes known to the
  * ProcessManager. Ending with active work risks losing in-flight output, so the

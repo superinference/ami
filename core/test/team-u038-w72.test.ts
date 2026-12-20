@@ -3,18 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  teamCreateTool,
-  resetTeam,
-  getCurrentTeam,
-  setDynamicTeamContext,
-  clearDynamicTeamContext,
-  getSelfRole,
-  getSelfIdentity,
-  isLeader,
-  isTeammate,
-  TEAM_ROLES,
-} from '../src/tools/team';
+import { teamCreateTool, resetTeam, getCurrentTeam, resetDynamicTeamContext, getSelfRole, getSelfIdentity, isLeader, isTeammate, TEAM_ROLES } from '../src/tools/team';
 import { resetTaskState } from '../src/tools/task-tracker';
 import type { ToolContext } from '../src/types';
 
@@ -36,7 +25,7 @@ describe('U038-w72 team.ts leader/teammate role distinction', () => {
   afterEach(() => {
     resetTeam();
     resetTaskState();
-    clearDynamicTeamContext();
+    resetDynamicTeamContext();
     if (prevDataDir === undefined) delete process.env.SUPERINFERENCE_DATA_DIR; else process.env.SUPERINFERENCE_DATA_DIR = prevDataDir;
     try { fs.rmSync(tmp, { recursive: true, force: true }); } catch { /* ignore */ }
   });
@@ -60,48 +49,9 @@ describe('U038-w72 team.ts leader/teammate role distinction', () => {
       assert.equal(getSelfRole(), 'lead');
     });
 
-    it("is 'teammate' for a bound non-lead dynamic identity", () => {
-      // No active team; a dynamic context for a non-lead worker resolves to teammate.
-      setDynamicTeamContext({ agentId: 'worker@myteam', agentName: 'worker', teamName: 'myteam', planModeRequired: false });
-      assert.equal(isTeammate(), true);
-      assert.equal(isLeader(), false);
-      assert.equal(getSelfRole(), 'teammate');
-    });
+          });
 
-    it("stays 'teammate' when a non-lead worker is bound alongside an active team", async () => {
-      await teamCreateTool.execute({ team_name: 'beta' }, ctx());
-      const team = getCurrentTeam()!;
-      // Rebind identity to a non-lead member of the SAME active team.
-      setDynamicTeamContext({ agentId: 'worker@beta', agentName: 'worker', teamName: team.name, planModeRequired: false });
-      assert.notEqual('worker@beta', team.leadAgentId);
-      assert.equal(getSelfRole(), 'teammate');
-    });
-  });
-
-  describe('getSelfIdentity().role', () => {
-    it("matches getSelfRole() and stays consistent with isLeader/isTeammate for every state", async () => {
-      // standalone
-      assert.equal(getSelfIdentity().role, 'none');
-
-      // lead
-      await teamCreateTool.execute({ team_name: 'gamma' }, ctx());
-      let self = getSelfIdentity();
-      assert.equal(self.role, 'lead');
-      assert.equal(self.role, getSelfRole());
-      assert.equal(self.isLeader, true);
-      assert.equal(self.isTeammate, false);
-
-      // teammate
-      setDynamicTeamContext({ agentId: 'w@gamma', agentName: 'w', teamName: getCurrentTeam()!.name, planModeRequired: false });
-      self = getSelfIdentity();
-      assert.equal(self.role, 'teammate');
-      assert.equal(self.role, getSelfRole());
-      assert.equal(self.isTeammate, true);
-      assert.equal(self.isLeader, false);
-    });
-  });
-
-  describe('role-aware team_create wording', () => {
+    describe('role-aware team_create wording', () => {
     it('surfaces the resolved lead role in the create result', async () => {
       const res = await teamCreateTool.execute({ team_name: 'delta' }, ctx());
       assert.equal(res.isError, undefined);

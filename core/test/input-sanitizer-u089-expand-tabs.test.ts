@@ -5,11 +5,7 @@
 
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  expandTabs,
-  DEFAULT_TAB_INTERVAL,
-  normalizeCommandForDisplay,
-} from '../src/tools/input-sanitizer';
+import { expandTabs, DEFAULT_TAB_INTERVAL } from '../src/tools/input-sanitizer';
 
 describe('expandTabs (column-aware)', () => {
   it('defaults to the POSIX 8-column interval', () => {
@@ -52,8 +48,4 @@ describe('expandTabs (column-aware)', () => {
     assert.equal(expandTabs(s), s);
   });
 
-  it('is the engine behind normalizeCommandForDisplay (column-aware)', () => {
-    // 'rm' is column 2 → 8 - (2 % 8) = 6 spaces.
-    assert.equal(normalizeCommandForDisplay('rm\t-rf'), 'rm      -rf');
   });
-});

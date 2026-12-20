@@ -3,7 +3,7 @@
 // does not depend on the developer's shell.
 import { after, afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearProxyAgentCache, proxyAgentCacheSize, resolveModel, withFreshConnection, withProxyDispatcher } from '../src/provider-resolve-model';
+import { clearProxyAgentCache, resolveModel, withFreshConnection, withProxyDispatcher } from '../src/provider-resolve-model';
 import { proxyTransportHooks } from '../src/provider-record-network-trust-diagnostics';
 import { MTLS_ENV } from '../src/utils/mtls';
 
@@ -79,21 +79,7 @@ describe('transport dispatchers', () => {
 
   beforeEach(() => { seen.length = 0; });
 
-  it('reuses one proxy agent and keeps a caller dispatcher', async () => {
-    proxyTransportHooks.ProxyAgent = Agent;
-    const fetchVia = withProxyDispatcher(base, { HTTPS_PROXY: 'http://proxy.example:3128' })!;
-    await fetchVia('https://api.example/x');
-    await fetchVia('https://api.example/y');
-    assert.ok(seen[0]!.dispatcher instanceof Agent);
-    assert.equal(seen[1]!.dispatcher, seen[0]!.dispatcher);
-    assert.equal(proxyAgentCacheSize(), 1);
-    await fetchVia('https://api.example/z', { dispatcher: 'mine' } as never);
-    assert.equal(seen[2]!.dispatcher, 'mine');
-    await fetchVia('not a url');
-    assert.equal(seen[3]!.dispatcher, undefined);
-  });
-
-  it('presents a client certificate through one cached direct agent', async () => {
+    it('presents a client certificate through one cached direct agent', async () => {
     proxyTransportHooks.Agent = Agent;
     const pem = '-----BEGIN CERTIFICATE-----\nAA==\n-----END CERTIFICATE-----\n';
     const fetchVia = withProxyDispatcher(base, { [MTLS_ENV.cert]: pem, [MTLS_ENV.key]: pem })!;

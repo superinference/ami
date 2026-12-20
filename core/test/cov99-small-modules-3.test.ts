@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { validatePlugin, discoverPluginsDetailed, isHttpsAdvisoryUrl, parsePluginKillList } from '../src/plugins';
-import { consolidationElapsedMs, createConsolidationScheduler, tryAcquireConsolidationLock, _consolidationFsHooks } from '../src/memory-consolidation';
+import { _consolidationFsHooks } from '../src/memory-consolidation';
 
 const withTemp = (fn: (dir: string) => void) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-modules3-'));
@@ -42,23 +42,3 @@ describe('plugin discovery', () => {
   });
 });
 
-describe('memory consolidation', () => {
-  it('loses the lock race when another process wrote last', () => {
-    withTemp((dir) => {
-      const real = _consolidationFsHooks.readFileSync;
-      let reads = 0;
-      mock.method(_consolidationFsHooks, 'readFileSync', ((...args: Parameters<typeof real>) => (++reads >= 1 ? String(process.pid + 1) : (real as (...a: unknown[]) => unknown)(...args))) as never);
-      assert.equal(tryAcquireConsolidationLock(dir, { isPidAlive: () => false } as never), null);
-    });
-  });
-
-  it('uses the wall clock and default logger when none are injected', () => {
-    withTemp((dir) => {
-      const scheduler = createConsolidationScheduler();
-      assert.doesNotThrow(() => scheduler.evaluate({ lockDir: dir, rawConfig: undefined, scanSessions: () => 99 } as never));
-    });
-    assert.equal(consolidationElapsedMs({ status: 'failed', startedAt: 10 } as never, 25), 15);
-    assert.equal(consolidationElapsedMs({ status: 'completed', startedAt: 10, endedAt: 12 } as never, 25), 2);
-    assert.equal(consolidationElapsedMs({ status: 'running', startedAt: 10 } as never, 25), 15);
-  });
-});

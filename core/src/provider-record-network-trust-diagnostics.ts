@@ -63,21 +63,6 @@ export function withAnthropicBetaHeader(
 // path is absent / returns null / throws.
 // ---------------------------------------------------------------------------
 
-/**
- * Minimal `thinking.budget_tokens` used for a count request when the transcript
- * contains thinking blocks. the reference parity: `TOKEN_COUNT_THINKING_BUDGET` — the API
- * requires `max_tokens > thinking.budget_tokens`, so this is kept small.
- */
-export const TOKEN_COUNT_THINKING_BUDGET = 1024;
-
-/**
- * Companion ceiling to {@link TOKEN_COUNT_THINKING_BUDGET} (the reference parity:
- * `TOKEN_COUNT_MAX_TOKENS`). The `count_tokens` endpoint does not consume
- * `max_tokens`, but the constant documents the API constraint
- * (`max_tokens > thinking.budget_tokens`) the budget is sized against.
- */
-export const TOKEN_COUNT_MAX_TOKENS = 2048;
-
 /** Inputs for an accurate provider token count. */
 export interface CountTokensRequest {
   /** Anthropic Messages-format messages whose input tokens to count. */

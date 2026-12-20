@@ -1,10 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  detectToolConflict,
-  isReservedToolName,
-  ToolRegistryGuard,
-} from '../src/tools/tool-registry-guard';
+import { detectToolConflict, ToolRegistryGuard } from '../src/tools/tool-registry-guard';
 
 // These tests target the ternary `prefix.endsWith('_') ? prefix : prefix + '_'`
 // inside detectToolConflict. Existing tests only exercise this ternary's
@@ -69,12 +65,3 @@ describe('ToolRegistryGuard — underscore reserved prefixes through register()'
   });
 });
 
-describe('isReservedToolName — boundary for underscore prefixes', () => {
-  it('matches exact underscore prefix but not a longer word fragment', () => {
-    assert.equal(isReservedToolName('task_'), true);
-    assert.equal(isReservedToolName('agent_'), true);
-    // no underscore boundary -> not reserved
-    assert.equal(isReservedToolName('tasked'), false);
-    assert.equal(isReservedToolName('agented'), false);
-  });
-});

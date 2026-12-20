@@ -161,15 +161,6 @@ export function clearProxyAgentCache(): void {
 }
 
 /**
- * Diagnostic: number of cached HTTP dispatchers (proxy + mTLS agents) currently
- * held. Lets a reconfiguration path (or a test) observe that stale agents were
- * dropped. Part of the proxy-agent lifecycle introspection surface.
- */
-export function proxyAgentCacheSize(): number {
-  return proxyAgentCache.size + mtlsAgentCache.size;
-}
-
-/**
  * Wrap a fetch so requests are routed through an undici dispatcher when either a
  * proxy env var is set (ProxyAgent) or a client certificate is configured
  * (mutual TLS). Returns `baseFetch` UNCHANGED (same reference, which may be

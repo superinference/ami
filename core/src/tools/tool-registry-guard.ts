@@ -72,29 +72,6 @@ export interface RegistrableToolLike {
 }
 
 /**
- * PARITY (additive): structural pre-registration check of a tool definition.
- * A tool missing a `name`, or whose `inputSchema` is absent / not an
- * `{ type: 'object', properties: {...} }` JSON-Schema object, cannot be advertised
- * to a provider — this surfaces the problem locally instead of at request time.
- * Returns a reason string when invalid, else `null`.
- */
-export function validateToolDefinition(tool: RegistrableToolLike): string | null {
-  const nameReason = validateToolName(tool?.name);
-  if (nameReason) return nameReason;
-  const schema = tool.inputSchema;
-  if (!schema || typeof schema !== 'object') {
-    return `Tool "${tool.name}" is missing an inputSchema`;
-  }
-  if (schema.type !== 'object') {
-    return `Tool "${tool.name}" inputSchema.type must be "object"`;
-  }
-  if (!schema.properties || typeof schema.properties !== 'object') {
-    return `Tool "${tool.name}" inputSchema.properties must be an object`;
-  }
-  return null;
-}
-
-/**
  * PARITY (additive): operator-configurable knobs for the registration gate. An
  * operator can RESERVE extra prefixes so plugin/MCP tools cannot shadow an
  * org-specific built-in namespace, and TRUST extra sources so a verified
@@ -222,10 +199,6 @@ export function detectToolConflict(
   }
 
   return null;
-}
-
-export function isReservedToolName(name: string): boolean {
-  return matchesReservedPrefix(name) !== null;
 }
 
 export class ToolRegistryGuard {

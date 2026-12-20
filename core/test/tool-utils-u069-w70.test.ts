@@ -5,14 +5,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
 
-import {
-  resolveFilePath,
-  resolveSearchPath,
-  safeReadFile,
-  safeLstat,
-  scanForSecrets,
-  redactSecrets,
-} from '../src/tools/tool-utils';
+import { resolveFilePath, resolveSearchPath, scanForSecrets, redactSecrets } from '../src/tools/tool-utils';
 import { fileReadTool } from '../src/tools/file-read';
 import type { ToolContext } from '../src/types';
 
@@ -40,17 +33,7 @@ describe('U069 [8/17] special-file pre-guard in resolveFilePath', () => {
     assert.match(error!.output, /special file \(FIFO\/socket\/device\)/);
   });
 
-  it('safeReadFile on a FIFO returns an error quickly (does not hang)', () => {
-    const fifo = path.join(dir, 'pipe2');
-    execFileSync('mkfifo', [fifo]);
-    const start = Date.now();
-    const res = safeReadFile(fifo, dir);
-    const elapsed = Date.now() - start;
-    assert.ok(res.error, 'reading a FIFO must error, not hang');
-    assert.ok(elapsed < 1000, `safeReadFile on FIFO took ${elapsed}ms — should be immediate`);
-  });
-
-  it('still resolves an ordinary regular file inside the workspace', () => {
+    it('still resolves an ordinary regular file inside the workspace', () => {
     const file = path.join(dir, 'normal.txt');
     fs.writeFileSync(file, 'hello');
     const { resolved, error } = resolveFilePath(file, dir);
@@ -109,12 +92,7 @@ describe('U069 [14] containment errors name the cwd', () => {
     assert.ok(error!.includes(`(cwd: ${dir})`), error);
   });
 
-  it('safeLstat names the cwd on an out-of-workspace path', () => {
-    const { error } = safeLstat(path.join(dir, '..', 'escape.txt'), dir);
-    assert.ok(error);
-    assert.ok(error!.output.includes(`(cwd: ${dir})`), error!.output);
   });
-});
 
 describe('U069 [4] full-content secret scan (no per-line cap)', () => {
   it('detects a secret embedded far past column 500 on one line', () => {

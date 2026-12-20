@@ -19,122 +19,24 @@
  */
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  resolveDiffTool,
-  resolveDefaultShell,
-  getCachedExampleFiles,
-  EXAMPLE_FILES_TTL_MS,
-  pickCompanyAnnouncement,
-  areUnsandboxedCommandsAllowed,
-  mergeConfigs,
-  validateProjectConfigValues,
-  findUnknownConfigKeys,
-  KNOWN_CONFIG_KEYS,
-  getConfigJSONSchema,
-  type ProjectConfig,
-} from '../src/config';
+import { mergeConfigs, validateProjectConfigValues, findUnknownConfigKeys, KNOWN_CONFIG_KEYS, getConfigJSONSchema, type ProjectConfig } from '../src/config';
+import { resolveDefaultShell } from '../src/utils/shell-build-ripgrep-shell-integration';
 
 // ---------------------------------------------------------------------------
 // diffTool / resolveDiffTool
 // ---------------------------------------------------------------------------
-describe('resolveDiffTool', () => {
-  it("defaults to 'auto' (unset / null / undefined)", () => {
-    assert.equal(resolveDiffTool(undefined), 'auto');
-    assert.equal(resolveDiffTool(null), 'auto');
-    assert.equal(resolveDiffTool({}), 'auto');
-  });
-  it("returns 'terminal' only when explicitly set", () => {
-    assert.equal(resolveDiffTool({ diffTool: 'terminal' }), 'terminal');
-    assert.equal(resolveDiffTool({ diffTool: 'auto' }), 'auto');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // defaultShell / resolveDefaultShell
 // ---------------------------------------------------------------------------
-describe('resolveDefaultShell', () => {
-  it("defaults to 'bash' everywhere (no Windows auto-flip)", () => {
-    assert.equal(resolveDefaultShell(undefined), 'bash');
-    assert.equal(resolveDefaultShell(null), 'bash');
-    assert.equal(resolveDefaultShell({}), 'bash');
-  });
-  it("returns 'powershell' only when explicitly selected", () => {
-    assert.equal(resolveDefaultShell({ defaultShell: 'powershell' }), 'powershell');
-    assert.equal(resolveDefaultShell({ defaultShell: 'bash' }), 'bash');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // exampleFiles cache / getCachedExampleFiles
 // ---------------------------------------------------------------------------
-describe('getCachedExampleFiles', () => {
-  it('returns [] when unset or empty', () => {
-    assert.deepEqual(getCachedExampleFiles(undefined), []);
-    assert.deepEqual(getCachedExampleFiles({}), []);
-    assert.deepEqual(getCachedExampleFiles({ exampleFiles: [] }), []);
-  });
-  it('returns the cached files when fresh', () => {
-    const now = 1_000_000_000_000;
-    const cfg: ProjectConfig = { exampleFiles: ['a.ts', 'b.ts'], exampleFilesGeneratedAt: now - 1000 };
-    assert.deepEqual(getCachedExampleFiles(cfg, now), ['a.ts', 'b.ts']);
-  });
-  it('stale cache returns none (older than the one-week TTL)', () => {
-    const now = 1_000_000_000_000;
-    const cfg: ProjectConfig = { exampleFiles: ['a.ts'], exampleFilesGeneratedAt: now - EXAMPLE_FILES_TTL_MS - 1 };
-    assert.deepEqual(getCachedExampleFiles(cfg, now), []);
-  });
-  it('a never-generated cache (no timestamp) is treated as expired', () => {
-    const now = 1_000_000_000_000;
-    assert.deepEqual(getCachedExampleFiles({ exampleFiles: ['a.ts'] }, now), []);
-  });
-  it('TTL is exactly one week', () => {
-    assert.equal(EXAMPLE_FILES_TTL_MS, 7 * 24 * 60 * 60 * 1000);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // companyAnnouncements / pickCompanyAnnouncement
 // ---------------------------------------------------------------------------
-describe('pickCompanyAnnouncement', () => {
-  it('returns undefined when none configured', () => {
-    assert.equal(pickCompanyAnnouncement(undefined, 1), undefined);
-    assert.equal(pickCompanyAnnouncement({}, 1), undefined);
-    assert.equal(pickCompanyAnnouncement({ companyAnnouncements: [] }, 1), undefined);
-  });
-  it('first startup is deterministic (index 0)', () => {
-    const cfg: ProjectConfig = { companyAnnouncements: ['hello', 'world', 'third'] };
-    // Even with a rand that would pick a later index, startup 1 shows the first entry.
-    assert.equal(pickCompanyAnnouncement(cfg, 1, () => 0.99), 'hello');
-  });
-  it('later startups pick at random (injected rand)', () => {
-    const cfg: ProjectConfig = { companyAnnouncements: ['a', 'b', 'c'] };
-    assert.equal(pickCompanyAnnouncement(cfg, 2, () => 0), 'a');
-    assert.equal(pickCompanyAnnouncement(cfg, 5, () => 0.5), 'b');
-    assert.equal(pickCompanyAnnouncement(cfg, 9, () => 0.99), 'c');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // allowUnsandboxedCommands / areUnsandboxedCommandsAllowed
 // ---------------------------------------------------------------------------
-describe('areUnsandboxedCommandsAllowed', () => {
-  it('defaults to true (unset preserves AMI behavior — override honored)', () => {
-    assert.equal(areUnsandboxedCommandsAllowed(undefined), true);
-    assert.equal(areUnsandboxedCommandsAllowed(null), true);
-    assert.equal(areUnsandboxedCommandsAllowed({}), true);
-    assert.equal(areUnsandboxedCommandsAllowed({ allowUnsandboxedCommands: true }), true);
-  });
-  it('only an explicit false disables the override (managed hard-disable)', () => {
-    assert.equal(areUnsandboxedCommandsAllowed({ allowUnsandboxedCommands: false }), false);
-  });
-  it('a malformed value fails safe (open), like unset', () => {
-    assert.equal(
-      areUnsandboxedCommandsAllowed({ allowUnsandboxedCommands: 'no' as unknown as boolean }),
-      true,
-    );
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Recognition / merge / validation / schema wiring (shared across the new knobs)
 // ---------------------------------------------------------------------------

@@ -8,12 +8,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  SessionManager,
-  MAX_SESSION_READ_BYTES,
-  isSessionPersistenceDisabled,
-  repairTranscriptFile,
-} from '../src/session';
+import { SessionManager, MAX_SESSION_READ_BYTES, isSessionPersistenceDisabled } from '../src/session';
 import type { Session } from '../src/session';
 
 let dir: string;
@@ -77,13 +72,4 @@ describe('OOM read boundary (H27)', () => {
     fs.truncateSync(p, MAX_SESSION_READ_BYTES + 1);
     assert.equal(mgr.load('session-huge'), null, 'oversized file must be skipped, not loaded');
   });
-  it('repairTranscriptFile leaves an oversized transcript untouched', () => {
-    const p = path.join(dir, 't.jsonl');
-    fs.writeFileSync(p, JSON.stringify({ type: 'x', timestamp: 1 }) + '\n');
-    fs.truncateSync(p, MAX_SESSION_READ_BYTES + 1);
-    const res = repairTranscriptFile(p);
-    assert.deepEqual(res, { repairedLines: 0, droppedLines: 0 });
-    // Still the oversized size — not rewritten.
-    assert.ok(fs.statSync(p).size > MAX_SESSION_READ_BYTES);
   });
-});

@@ -41,14 +41,6 @@ export function toolSchemaCacheKey(name: string, inputSchema?: ToolInputSchema):
 }
 
 /**
- * The raw session cache. Exposed for introspection/parity with the reference's
- * `getToolSchemaCache()`; consumers should prefer {@link memoizeToolSchema}.
- */
-export function getToolSchemaCache(): Map<string, unknown> {
-  return TOOL_SCHEMA_CACHE;
-}
-
-/**
  * Drop every memoized tool schema. Called on a lifecycle event that may change a
  * tool's rendered bytes while keeping its name (e.g. an MCP server re-advertising
  * tools on reconnect / tools-changed). The cache re-populates lazily on the next
@@ -77,10 +69,3 @@ export function memoizeToolSchema<T>(
   return rendered;
 }
 
-/**
- * Introspection: how many distinct tool-schema variants are currently frozen
- * (one per unique name + schema). Surfaced for prompt-cache attribution and tests.
- */
-export function toolSchemaCacheStats(): { size: number } {
-  return { size: TOOL_SCHEMA_CACHE.size };
-}

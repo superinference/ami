@@ -4,15 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-  loadCommands,
-  discoverPlugins,
-  discoverPluginsDetailed,
-  getPluginErrorMessage,
-  mergePluginMcpServers,
-  type PluginError,
-  type PluginMcpServer,
-} from '../src/plugins';
+import { loadCommands, discoverPlugins, discoverPluginsDetailed, getPluginErrorMessage, type PluginError, type PluginMcpServer } from '../src/plugins';
 
 // ---------------------------------------------------------------------------
 // U029 w68 — the reference parity building blocks in core/core/src/plugins.ts:
@@ -110,57 +102,6 @@ test('discoverPluginsDetailed tags a non-object manifest with manifest-validatio
 });
 
 // --- mergePluginMcpServers: cross-plugin duplicate suppression --------------
-
-test('mergePluginMcpServers dedups by stdio command+args across plugins', () => {
-  const a: PluginMcpServer = { command: 'node', args: ['server.js'] };
-  const b: PluginMcpServer = { command: 'node', args: ['server.js'] }; // same launch target
-  const { servers, errors } = mergePluginMcpServers([
-    { plugin: 'alpha', source: '/a', servers: { shared: a } },
-    { plugin: 'beta', source: '/b', servers: { shared: b } },
-  ]);
-  assert.deepEqual(Object.keys(servers), ['shared']);
-  assert.equal(servers.shared, a); // first occurrence wins
-  assert.equal(errors.length, 1);
-  const e = errors[0]!;
-  assert.equal(e.type, 'mcp-server-suppressed-duplicate');
-  assert.equal((e as Extract<PluginError, { type: 'mcp-server-suppressed-duplicate' }>).plugin, 'beta');
-  assert.match(getPluginErrorMessage(e), /skipped — same command\/URL/);
-});
-
-test('mergePluginMcpServers dedups by url and keeps distinct servers', () => {
-  const { servers, errors } = mergePluginMcpServers([
-    { plugin: 'alpha', source: '/a', servers: { one: { url: 'https://x.test/mcp' }, two: { command: 'db', args: ['--port', '1'] } } },
-    { plugin: 'beta', source: '/b', servers: { dup: { url: 'https://x.test/mcp' }, three: { command: 'db', args: ['--port', '2'] } } },
-  ]);
-  // one/two from alpha + three from beta survive; dup (same url as one) suppressed.
-  assert.deepEqual(Object.keys(servers).sort(), ['one', 'three', 'two']);
-  assert.equal(errors.length, 1);
-  assert.equal((errors[0] as Extract<PluginError, { type: 'mcp-server-suppressed-duplicate' }>).serverName, 'dup');
-});
-
-test('mergePluginMcpServers suppresses a plugin server duplicating an existing configured one', () => {
-  const existing: Record<string, PluginMcpServer> = { preconfigured: { command: 'node', args: ['s.js'] } };
-  const { servers, errors } = mergePluginMcpServers(
-    [{ plugin: 'alpha', source: '/a', servers: { mine: { command: 'node', args: ['s.js'] } } }],
-    existing,
-  );
-  assert.deepEqual(Object.keys(servers), ['preconfigured']);
-  assert.equal(errors.length, 1);
-  const e = errors[0] as Extract<PluginError, { type: 'mcp-server-suppressed-duplicate' }>;
-  assert.equal(e.duplicateOf, 'preconfigured');
-  assert.match(getPluginErrorMessage(e), /already-configured "preconfigured"/);
-});
-
-test('mergePluginMcpServers flags a same-name self-collision as plugin:<name>', () => {
-  // Two distinct-target servers sharing a NAME: the second is a key collision
-  // against a plugin-provided server (not an existing one) → duplicateOf plugin:<plugin>.
-  const { errors } = mergePluginMcpServers([
-    { plugin: 'alpha', source: '/a', servers: { db: { command: 'x', args: ['1'] } } },
-    { plugin: 'alpha', source: '/a', servers: { db: { command: 'x', args: ['1'] } } },
-  ]);
-  assert.equal(errors.length, 1);
-  assert.equal((errors[0] as Extract<PluginError, { type: 'mcp-server-suppressed-duplicate' }>).duplicateOf, 'plugin:alpha');
-});
 
 // --- commandsPaths / skillsPaths manifest fields ----------------------------
 

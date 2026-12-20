@@ -442,18 +442,6 @@ export function invalidateSessionStableBaseRealpath(base: string): void {
   _baseRealpathMemo.cache.delete(base);
 }
 
-/** Clear the entire session-stable base-realpath memo (test hook / full reset). */
-export function clearSessionStableBaseRealpathCache(): void {
-  _baseRealpathMemo.cache.clear();
-}
-
-/** Observe whether a base realpath is currently cached (no recency promotion).
- *  For tests/diagnostics only. */
-export function hasSessionStableBaseRealpath(base: string): boolean {
-  return _baseRealpathMemo.cache.has(base);
-}
-
-
 /**
  * Benign edit-adjacent filesystem-mutation commands that `acceptEdits` mode may
  * auto-allow, mirroring the reference's ACCEPT_EDITS_ALLOWED_COMMANDS
@@ -653,4 +641,8 @@ export function buildPermissionSuggestions(
     return suggestions;
   }
   return [];
+}
+/** Clear the entire session-stable base-realpath memo (test hook / full reset). */
+export function resetSessionStableBaseRealpathCache(): void {
+  _baseRealpathMemo.cache.clear();
 }

@@ -159,36 +159,6 @@ export interface CommandDefinition {
 }
 
 /**
- * Whether a command runs immediately rather than through the deferred/confirm
- * dispatch path (the reference parity: Command.immediate, defaulting to false). A command
- * is deferred unless its file explicitly declared `immediate = true`.
- */
-export function isImmediateCommand(cmd: Pick<CommandDefinition, 'immediate'>): boolean {
-  return cmd.immediate === true;
-}
-
-/**
- * Resolve a command's plugin recommendation WITH provenance (the reference parity:
- * assembling PluginHintMenu's `Props`). Returns the command's
- * {@link CommandDefinition.recommendsPlugin} stamped with `sourceCommand` (the
- * command's user-facing name via {@link getCommandDisplayName}), or undefined when
- * the command recommends no plugin — so a caller can render the hint without
- * re-deriving the trigger.
- */
-export function buildPluginRecommendation(
-  cmd: Pick<CommandDefinition, 'name' | 'displayName' | 'recommendsPlugin'>,
-): PluginRecommendationHint | undefined {
-  const rec = cmd.recommendsPlugin;
-  if (!rec) return undefined;
-  return {
-    pluginName: rec.pluginName,
-    marketplaceName: rec.marketplaceName,
-    ...(rec.pluginDescription !== undefined ? { pluginDescription: rec.pluginDescription } : {}),
-    sourceCommand: getCommandDisplayName(cmd),
-  };
-}
-
-/**
  * Context for applying a manifest's {@link CommandMetadata} record while loading
  * commands: the plugin `root` (to resolve each entry's relative `source` against)
  * and the `entries` record itself (command key → metadata).
@@ -246,17 +216,6 @@ export function isCommandModelListable(
     cmd.hasUserSpecifiedDescription === true ||
     (typeof cmd.whenToUse === 'string' && cmd.whenToUse.trim() !== '')
   );
-}
-
-/**
- * Resolve a command's user-facing display name (the reference parity: getCommandName /
- * userFacingName, types/command.ts L208-211 — `cmd.userFacingName?.() ?? cmd.name`).
- * AMI carries the override as the declared {@link CommandDefinition.displayName};
- * falls back to the (possibly namespaced) lookup `name`.
- */
-export function getCommandDisplayName(cmd: Pick<CommandDefinition, 'name' | 'displayName'>): string {
-  const display = cmd.displayName;
-  return typeof display === 'string' && display.trim() !== '' ? display : cmd.name;
 }
 
 /** Placeholder written in place of a sensitive command's arguments in history. */

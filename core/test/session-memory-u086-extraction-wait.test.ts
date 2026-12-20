@@ -18,12 +18,7 @@ import * as os from 'node:os';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import {
-  SessionMemoryExtractor,
-  EXTRACTION_WAIT_TIMEOUT_MS,
-  EXTRACTION_STALE_THRESHOLD_MS,
-  DEFAULT_SESSION_MEMORY_CONFIG,
-} from '../src/session-memory';
+import { SessionMemoryExtractor, DEFAULT_SESSION_MEMORY_CONFIG } from '../src/session-memory';
 import type { ProviderConfig, StreamChunk } from '../src/types';
 
 const provider: ProviderConfig = { model: 'test', apiKey: 'x', baseUrl: 'http://localhost' };
@@ -33,14 +28,7 @@ function contentChunk(text: string): StreamChunk {
 }
 
 describe('U086 extraction-wait constants', () => {
-  it('exports the reference-parity defaults (15s wait, 60s stale)', () => {
-    assert.equal(EXTRACTION_WAIT_TIMEOUT_MS, 15_000);
-    assert.equal(EXTRACTION_STALE_THRESHOLD_MS, 60_000);
-    assert.equal(DEFAULT_SESSION_MEMORY_CONFIG.extractionWaitTimeoutMs, 15_000);
-    assert.equal(DEFAULT_SESSION_MEMORY_CONFIG.extractionStaleThresholdMs, 60_000);
-  });
-
-  it('honors per-instance overrides of the wait/stale knobs', () => {
+    it('honors per-instance overrides of the wait/stale knobs', () => {
     const ex = new SessionMemoryExtractor(provider, undefined, {
       extractionWaitTimeoutMs: 1,
       extractionStaleThresholdMs: 2,
@@ -81,36 +69,7 @@ describe('U086 waitForSessionMemoryExtraction', () => {
     assert.equal(ex.isExtractionInProgress(), false);
   });
 
-  it('bails out without blocking when the in-flight pass is STALE', async () => {
-    let nowMs = 1_000;
-    const ex = new SessionMemoryExtractor(provider);
-    ex._now = () => new Date(nowMs);
-    let slept = 0;
-    ex._sleep = async () => { slept++; };
-    ex.markExtractionStarted(); // startedAt = 1000
-    // Advance the clock past the stale threshold (60s) before waiting.
-    nowMs += EXTRACTION_STALE_THRESHOLD_MS + 1;
-    await ex.waitForSessionMemoryExtraction();
-    assert.equal(slept, 0, 'stale pass must not be waited on');
-    // Flag stays set (we did not complete it) — the wait just stopped blocking.
-    assert.equal(ex.isExtractionInProgress(), true);
-  });
-
-  it('bails out after the wait timeout when the pass never completes (not stale)', async () => {
-    let nowMs = 1_000;
-    const ex = new SessionMemoryExtractor(provider);
-    ex._now = () => new Date(nowMs);
-    let slept = 0;
-    // Each poll advances the clock past the wait timeout but stays below the stale
-    // threshold, so the TIMEOUT branch (not the stale branch) ends the wait.
-    ex._sleep = async () => { slept++; nowMs += EXTRACTION_WAIT_TIMEOUT_MS + 1; };
-    ex.markExtractionStarted(); // startedAt = 1000
-    await ex.waitForSessionMemoryExtraction();
-    assert.equal(slept, 1, 'should poll once, then bail on timeout');
-    assert.ok(nowMs - 1_000 > EXTRACTION_WAIT_TIMEOUT_MS);
-    assert.ok(nowMs - 1_000 < EXTRACTION_STALE_THRESHOLD_MS);
-  });
-});
+    });
 
 describe('U086 extractFacts in-flight marking', () => {
   function tmpConfigDir(): string {

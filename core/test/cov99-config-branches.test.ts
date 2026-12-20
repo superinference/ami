@@ -3,12 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  ConfigService, configTimerHooks, configLockHooks, fsHooks, collectConfigDiagnostics, collectActiveConfigSources,
-  detectIntendedConfigKeys, findMostRecentConfigBackup, ensureLocalConfigGitignored, recordNoticeSeen,
-  saveDeepLinkTerminal, shouldDeferBackgroundWork, updateConfigFile, getSnapshotConfigValue, clearConfigSnapshot,
-  LOCAL_CONFIG_GITIGNORE_RULE, MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV,
-} from '../src/config';
+import { ConfigService, configTimerHooks, configLockHooks, fsHooks, collectConfigDiagnostics, collectActiveConfigSources, detectIntendedConfigKeys, findMostRecentConfigBackup, recordNoticeSeen, saveDeepLinkTerminal, updateConfigFile, resetConfigSnapshot, MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV } from '../src/config';
 
 const ENV = ['HOME', 'USERPROFILE', 'SUPERINFERENCE_MANAGED_CONFIG', 'SUPERINFERENCE_DATA_DIR', MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV];
 let saved: Record<string, string | undefined> = {};
@@ -25,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   mock.restoreAll();
-  clearConfigSnapshot();
+  resetConfigSnapshot();
   for (const k of ENV) { if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; }
   for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
   dirs = [];
@@ -196,15 +191,7 @@ describe('persistence helpers', () => {
     assert.equal(found, `${file}.backup-300`);
   });
 
-  it('appends the local-config ignore rule on its own line', () => {
-    const cwd = temp();
-    write(path.join(cwd, '.gitignore'), 'node_modules');
-    assert.equal(ensureLocalConfigGitignored(cwd), true);
-    assert.equal(fs.readFileSync(path.join(cwd, '.gitignore'), 'utf-8'), `node_modules\n${LOCAL_CONFIG_GITIGNORE_RULE}\n`);
-    assert.equal(ensureLocalConfigGitignored(cwd), false);
-  });
-
-  it('reports nothing saved when there is no global config location', () => {
+    it('reports nothing saved when there is no global config location', () => {
     delete process.env.HOME;
     assert.equal(recordNoticeSeen('welcome', 3), false);
     assert.equal(saveDeepLinkTerminal('ghostty'), false);
@@ -220,14 +207,4 @@ describe('persistence helpers', () => {
     assert.equal(res.written, true);
   });
 
-  it('measures interaction recency against the current clock by default', () => {
-    assert.equal(shouldDeferBackgroundWork({ lastInteractionMs: Date.now(), recencyMs: 60_000 }), true);
-    assert.equal(shouldDeferBackgroundWork({ lastInteractionMs: 0, recencyMs: 1 }), false);
-  });
-
-  it('lazily captures the snapshot from the live config', () => {
-    assert.equal(getSnapshotConfigValue('model'), undefined);
-    assert.equal(getSnapshotConfigValue('model', { model: 'live' }), 'live');
-    assert.equal(getSnapshotConfigValue('model', { model: 'later' }), 'live');
-  });
-});
+    });

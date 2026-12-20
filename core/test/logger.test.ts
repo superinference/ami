@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import { log, logToolCall, logApiCall, logApiResponse, logError, getLogPath, getInMemoryErrors, fsHooks, __resetLoggerForTest, parseDebugFilter, extractDebugCategories, shouldShowDebugCategories, readLogTail, summarizeValue, extractServerMessage, httpErrorContext, captureApiRequest, getLastApiRequest, recordDiagnostic, shouldSurfaceToTelemetry, withDiagnosticsTiming, debugBody, debugTruncate, logForDiagnosticsNoPII, flushDiagnosticsWriters, getErrorsPath, dateToFilename, isDebugMode, enableDebugLogging, flushPendingLogWrites, runtimeHooks } from '../src/logger';
+import { log, logToolCall, logApiCall, logApiResponse, logError, getLogPath, getInMemoryErrors, fsHooks, __resetLoggerForTest, parseDebugFilter, extractDebugCategories, shouldShowDebugCategories, readLogTail, extractServerMessage, httpErrorContext, captureApiRequest, recordDiagnostic, shouldSurfaceToTelemetry, debugBody, debugTruncate, logForDiagnosticsNoPII, flushDiagnosticsWriters, getErrorsPath, dateToFilename, isDebugMode, enableDebugLogging, flushPendingLogWrites, runtimeHooks } from '../src/logger';
 import { AMI_VERSION } from '../src/version';
 
 // ---------------------------------------------------------------------------
@@ -752,30 +752,6 @@ describe('debug-filter integration through log()', () => {
 // ---------------------------------------------------------------------------
 // summarizeValue (U060 — human-readable value summarizer)
 // ---------------------------------------------------------------------------
-describe('summarizeValue', () => {
-  it('renders arrays as Array[N]', () => {
-    assert.equal(summarizeValue([1, 2, 3]), 'Array[3]');
-    assert.equal(summarizeValue([]), 'Array[0]');
-  });
-  it('renders objects as Object{N keys}', () => {
-    assert.equal(summarizeValue({ a: 1, b: 2 }), 'Object{2 keys}');
-    assert.equal(summarizeValue({}), 'Object{0 keys}');
-  });
-  it('truncates long strings to 80 chars with an ellipsis', () => {
-    const s = 'x'.repeat(100);
-    assert.equal(summarizeValue(s), 'x'.repeat(80) + '…');
-  });
-  it('leaves short strings intact', () => {
-    assert.equal(summarizeValue('hello'), 'hello');
-  });
-  it('stringifies primitives and null', () => {
-    assert.equal(summarizeValue(42), '42');
-    assert.equal(summarizeValue(true), 'true');
-    assert.equal(summarizeValue(null), 'null');
-    assert.equal(summarizeValue(undefined), 'undefined');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // extractServerMessage + httpErrorContext (U060 — HTTP error enrichment)
 // ---------------------------------------------------------------------------
@@ -1163,36 +1139,6 @@ describe('readLogTail', () => {
 // ---------------------------------------------------------------------------
 // captureApiRequest / getLastApiRequest (U060)
 // ---------------------------------------------------------------------------
-describe('captureApiRequest', () => {
-  afterEach(() => { __resetLoggerForTest(); });
-
-  it('returns null before any capture', () => {
-    __resetLoggerForTest();
-    assert.equal(getLastApiRequest(), null);
-  });
-  it('keeps only the most recent request and redacts string params', () => {
-    captureApiRequest({ model: 'opus', authorization: 'Bearer sk-ant-api03-SECRETKEY', count: 3 });
-    captureApiRequest({ model: 'sonnet', count: 9 });
-    const last = getLastApiRequest();
-    assert.ok(last);
-    assert.equal(last!.params.model, 'sonnet');
-    assert.equal(last!.params.count, 9);
-    assert.ok(typeof last!.timestamp === 'string');
-  });
-  it('redacts credentials in captured string values', () => {
-    captureApiRequest({ authorization: 'Bearer sk-ant-api03-DEADBEEFDEADBEEFDEADBEEF' });
-    const last = getLastApiRequest();
-    assert.ok(last);
-    assert.ok(!String(last!.params.authorization).includes('DEADBEEFDEADBEEFDEADBEEF'));
-  });
-  it('returns a copy (mutating the result does not affect stored state)', () => {
-    captureApiRequest({ model: 'opus' });
-    const a = getLastApiRequest();
-    a!.params.model = 'tampered';
-    assert.equal(getLastApiRequest()!.params.model, 'opus');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // shouldSurfaceToTelemetry / recordDiagnostic (U060 — severity bridge)
 // ---------------------------------------------------------------------------
@@ -1242,63 +1188,6 @@ describe('recordDiagnostic', () => {
 // ---------------------------------------------------------------------------
 // withDiagnosticsTiming (U060 — timing wrapper + slow-op detection)
 // ---------------------------------------------------------------------------
-describe('withDiagnosticsTiming', () => {
-  const ORIG = { ...process.env };
-  function capture(): { written: string[] } {
-    const state = { written: [] as string[] };
-    mock.method(fsHooks, 'mkdirSync', () => undefined as unknown as string);
-    mock.method(fsHooks, 'statSync', () => { throw new Error('ENOENT'); });
-    mock.method(fsHooks, 'appendFileSync', (_f: fs.PathOrFileDescriptor, data: unknown) => {
-      state.written.push(String(data));
-    });
-    return state;
-  }
-  beforeEach(() => { __resetLoggerForTest(); process.env.AMI_DEBUG_LOG_LEVEL = 'verbose'; });
-  afterEach(() => { mock.restoreAll(); __resetLoggerForTest(); process.env = { ...ORIG }; });
-
-  it('emits started + completed events and returns the result', async () => {
-    const s = capture();
-    const result = await withDiagnosticsTiming('op', async () => 42);
-    assert.equal(result, 42);
-    const joined = s.written.join('');
-    assert.ok(joined.includes('op_started'));
-    assert.ok(joined.includes('op_completed'));
-    assert.ok(joined.includes('duration_ms'));
-  });
-
-  it('merges getData fields into the completed event', async () => {
-    const s = capture();
-    await withDiagnosticsTiming('op', async () => ({ n: 5 }), (r) => ({ extracted: r.n }));
-    assert.ok(s.written.join('').includes('"extracted":5'));
-  });
-
-  it('emits a failed event and rethrows the original error', async () => {
-    const s = capture();
-    const boom = new Error('kaboom');
-    await assert.rejects(() => withDiagnosticsTiming('op', async () => { throw boom; }), /kaboom/);
-    const joined = s.written.join('');
-    assert.ok(joined.includes('op_failed'));
-    // the failure surfaces on the in-memory ring (error severity)
-    assert.ok(getInMemoryErrors().some((e) => e.error.includes('op_failed')));
-  });
-
-  it('emits [SLOW OPERATION DETECTED] when over AMI_SLOW_OPERATION_THRESHOLD_MS', async () => {
-    const s = capture();
-    process.env.AMI_SLOW_OPERATION_THRESHOLD_MS = '0';
-    await withDiagnosticsTiming('slowop', async () => {
-      await new Promise((r) => setTimeout(r, 5));
-      return 'done';
-    });
-    assert.ok(s.written.join('').includes('[SLOW OPERATION DETECTED] slowop'));
-  });
-
-  it('does NOT warn when under the threshold (off by default)', async () => {
-    const s = capture();
-    await withDiagnosticsTiming('fastop', async () => 'done');
-    assert.ok(!s.written.join('').includes('SLOW OPERATION DETECTED'));
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Configurable debug-payload formatter (debugBody / debugTruncate)
 // ---------------------------------------------------------------------------
@@ -1562,25 +1451,7 @@ describe('diagnostics channel integration', () => {
     }
   });
 
-  it('withDiagnosticsTiming writes started + completed timing events to the channel', async () => {
-    __resetLoggerForTest();
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-timing-'));
-    process.env.AMI_DEBUG_LOGS_DIR = dir;
-    process.env.AMI_DIAGNOSTICS_FILE = path.join(dir, 'diag.jsonl');
-    try {
-      const r = await withDiagnosticsTiming('git_status', async () => 'clean');
-      assert.equal(r, 'clean');
-      const lines = fs.readFileSync(path.join(dir, 'diag.jsonl'), 'utf-8').trim().split('\n').map((l) => JSON.parse(l));
-      const started = lines.find((e) => e.event === 'git_status_started');
-      const completed = lines.find((e) => e.event === 'git_status_completed');
-      assert.ok(started);
-      assert.ok(completed);
-      assert.ok(typeof completed.data.duration_ms === 'number');
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
   });
-});
 
 // ---------------------------------------------------------------------------
 // Batched diagnostics writer (AMI_DIAGNOSTICS_BUFFERED + flushDiagnosticsWriters)

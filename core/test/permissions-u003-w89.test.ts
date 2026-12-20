@@ -1,15 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  PROMPT_RULE_PREFIX,
-  createPromptRuleContent,
-  isPromptRuleContent,
-  extractPromptDescription,
-  managedRuleReadOnlyNotice,
-  describeRule,
-  PermissionManager,
-} from '../src/permissions';
+import { PROMPT_RULE_PREFIX, isPromptRuleContent, extractPromptDescription, managedRuleReadOnlyNotice, describeRule, PermissionManager } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
 // U003/w89 — natural-language "prompt rule" content codec + managed/policy
@@ -31,17 +23,7 @@ describe('prompt-rule content codec', () => {
     assert.equal(PROMPT_RULE_PREFIX, 'prompt:');
   });
 
-  it('createPromptRuleContent encodes a trimmed description', () => {
-    assert.equal(createPromptRuleContent('run the test suite'), 'prompt: run the test suite');
-    assert.equal(createPromptRuleContent('  run the test suite  '), 'prompt: run the test suite');
-  });
-
-  it('round-trips through extractPromptDescription', () => {
-    const content = createPromptRuleContent('deploy to staging');
-    assert.equal(extractPromptDescription(content), 'deploy to staging');
-  });
-
-  it('isPromptRuleContent recognizes prompt content (whitespace tolerant)', () => {
+      it('isPromptRuleContent recognizes prompt content (whitespace tolerant)', () => {
     assert.equal(isPromptRuleContent('prompt: x'), true);
     assert.equal(isPromptRuleContent('  prompt: x'), true);
     assert.equal(isPromptRuleContent('git:*'), false);
@@ -58,28 +40,7 @@ describe('prompt-rule content codec', () => {
 });
 
 describe('describeRule renders prompt rules as prose', () => {
-  it('shows the description instead of the raw glob', () => {
-    // RED before wiring: describeRule treated the pattern as a glob and produced
-    //   `Allow bash matching "prompt: run the tests"`.
-    const out = describeRule({
-      tool: 'bash',
-      pattern: createPromptRuleContent('run the tests'),
-      action: 'allow',
-    });
-    assert.equal(out, 'Allow bash commands described as "run the tests"');
-  });
-
-  it('includes the origin tier for a sourced prompt rule', () => {
-    const out = describeRule({
-      tool: 'bash',
-      pattern: createPromptRuleContent('run the tests'),
-      action: 'allow',
-      source: 'projectSettings',
-    });
-    assert.equal(out, 'Allow bash commands described as "run the tests" (from project settings)');
-  });
-
-  it('still renders ordinary glob rules unchanged', () => {
+      it('still renders ordinary glob rules unchanged', () => {
     assert.equal(
       describeRule({ tool: 'bash', pattern: 'git status', action: 'allow' }),
       'Allow bash matching "git status"',

@@ -189,9 +189,9 @@ import { DIFF_CONTEXT_LINES, DIFF_SINGLE_HUNK_CONTEXT, DIFF_SNIPPET_CONTEXT_LINE
 import type { UnifiedDiffOptions } from './tool-utils-write-file-atomic-sync';
 export { ACTION_VERBS, BLOCKED_PATHS, MAX_DIRS_TO_LIST, ORPHANED_PLUGIN_HOLD_DIRNAME, _toolUtilsHooks, describeAction, formatDirectoryList, isBlockedPath, isSensitivePath, isUNCPath, isWithinWorkspaceRoots, outsideWorkspaceMessage, rejectEscapingPattern, resolveDeepestExistingAncestor, resolveSearchPath, sanitizePathForDisplay, validateFilePath, validateRequiredString } from './tool-utils-resolve-deepest-existing-ancestor';
 export type { AncestorResolution, ToolDescriptionContext } from './tool-utils-resolve-deepest-existing-ancestor';
-export { BOM_PROBE_BYTES, FILE_ENCODINGS, assertReadableTarget, decodeBuffer, describeSymlinkTarget, detectEncoding, detectFileEncoding, encodeText, extractNonNegativeInt, extractQuery, isNonUtfEncoding, plural, resolveFilePath, safeLstat, safeReadFile, validatePatternAndPath } from './tool-utils-resolve-file-path';
+export { BOM_PROBE_BYTES, FILE_ENCODINGS, assertReadableTarget, decodeBuffer, describeSymlinkTarget, detectEncoding, detectFileEncoding, encodeText, extractNonNegativeInt, extractQuery, isNonUtfEncoding, plural, resolveFilePath, validatePatternAndPath } from './tool-utils-resolve-file-path';
 export type { FileEncoding, SymlinkDisclosure } from './tool-utils-resolve-file-path';
-export { GIT_NO_PROMPT_ENV, buildToolDescriptionContext, deduplicateToolCalls, detectLineEnding, detectVcs, isMcpToolName, parseFileMode, partitionAndSortTools, renderToolDescription, secretWarning, toolCallFingerprint, validateFileWritePath } from './tool-utils-parse-file-mode';
+export { detectLineEnding, isMcpToolName, parseFileMode, partitionAndSortTools, secretWarning, validateFileWritePath } from './tool-utils-parse-file-mode';
 export type { SecretMatch } from './tool-utils-parse-file-mode';
 export { DIFF_CONTEXT_LINES, DIFF_SINGLE_HUNK_CONTEXT, DIFF_SNIPPET_CONTEXT_LINES, DIFF_SNIPPET_MAX_BYTES, convertToLineEnding, isMarkdownPath, normalizeToLf, stripTrailingWhitespace, writeFileAtomicSync } from './tool-utils-write-file-atomic-sync';
 export type { UnifiedDiffOptions } from './tool-utils-write-file-atomic-sync';

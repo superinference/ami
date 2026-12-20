@@ -140,20 +140,6 @@ export const SENSITIVE_ENV_RE =
 // In zsh, the RHS of [[ $var =~ pattern ]] can contain command substitution
 // that executes during evaluation, allowing hidden command execution.
 
-export function detectZshRegexConditional(command: string): { blocked: boolean; reason?: string } {
-  if (!/\[\[.*=~/.test(command)) return { blocked: false };
-  const regexMatch = command.match(/\[\[.*=~\s*(.*?)\s*\]\]/s);
-  if (!regexMatch) return { blocked: false };
-  const rhs = regexMatch[1];
-  if (/\$\(/.test(rhs) || /`[^`]+`/.test(rhs)) {
-    return {
-      blocked: true,
-      reason: 'Command substitution inside [[ =~ ]] regex conditional can execute arbitrary commands',
-    };
-  }
-  return { blocked: false };
-}
-
 // ---------------------------------------------------------------------------
 // Non-ASCII homoglyph command-name folding
 // ---------------------------------------------------------------------------
@@ -241,19 +227,12 @@ export function redactEnvVarsInOutput(output: string): string {
 // Format: \x1b]8;params;URI\x1b\\ visible text \x1b]8;;\x1b\\
 // ---------------------------------------------------------------------------
 
-export const OSC8_RE = /\x1b\]8;[^\x1b]*(?:\x1b\\|\x07)/g;
-
 // Matches all ANSI CSI escape sequences (colors, cursor movement, etc.)
 export const ANSI_OUTPUT_RE = /\x1b\[[0-9;]*[A-Za-z]/g;
 
 // Matches all OSC sequences (not just OSC8) — title sets, clipboard, etc.
 // Format: ESC ] ... (BEL | ESC \)
 export const OSC_ALL_RE = /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g;
-
-export function stripOsc8Hyperlinks(output: string): string {
-  if (!output) return output;
-  return output.replace(OSC8_RE, '');
-}
 
 // ---------------------------------------------------------------------------
 // Unsafe help/man command detector (Gap #49)
@@ -338,19 +317,6 @@ export function sanitizeToolOutput(output: string): string {
 // find -exec/-delete detection — prevents Bash(find:*) allow rules from
 // auto-approving destructive find actions.
 // ---------------------------------------------------------------------------
-
-export const FIND_CMD_RE = /\bfind\b/;
-
-export const FIND_DANGEROUS_ACTIONS = /\s-(?:exec|execdir|delete|ok)\b/;
-
-export function detectDangerousFindArgs(command: string): boolean {
-  if (!FIND_CMD_RE.test(command)) return false;
-  // Extract the find command segment (up to the first pipe, semicolon, or &&/||)
-  // so that `find . -type f | xargs -exec ...` doesn't false-positive.
-  const match = command.match(/\bfind\b[^|;&]*/);
-  if (!match) return false;
-  return FIND_DANGEROUS_ACTIONS.test(match[0]);
-}
 
 // ---------------------------------------------------------------------------
 // Tilde-expansion-variant TOCTOU guard — parity with the reference's validatePath

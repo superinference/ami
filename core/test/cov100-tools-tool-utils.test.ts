@@ -4,21 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  isBlockedPath,
-  isSensitivePath,
-  safeReadFile,
-  safeLstat,
-  assertReadableTarget,
-  rejectEscapingPattern,
-  toolCallFingerprint,
-  deduplicateToolCalls,
-  buildToolDescriptionContext,
-  resolveFilePath,
-  isNonUtfEncoding,
-  convertToLineEnding,
-  _toolUtilsHooks,
-} from '../src/tools/tool-utils';
+import { isBlockedPath, isSensitivePath, assertReadableTarget, rejectEscapingPattern, resolveFilePath, isNonUtfEncoding, convertToLineEnding, _toolUtilsHooks } from '../src/tools/tool-utils';
 
 // Temp-dir bookkeeping shared by the fs-touching suites.
 const tmpDirs: string[] = [];
@@ -159,73 +145,9 @@ describe('rejectEscapingPattern', () => {
 // toolCallFingerprint / deduplicateToolCalls
 // ---------------------------------------------------------------------------
 
-describe('toolCallFingerprint', () => {
-  it('is order-independent over input keys', () => {
-    const a = toolCallFingerprint('bash', { command: 'ls', cwd: '/x' });
-    const b = toolCallFingerprint('bash', { cwd: '/x', command: 'ls' });
-    assert.equal(a, b);
-  });
-
-  it('differs when a value differs', () => {
-    const a = toolCallFingerprint('bash', { command: 'ls' });
-    const b = toolCallFingerprint('bash', { command: 'pwd' });
-    assert.notEqual(a, b);
-  });
-});
-
-describe('deduplicateToolCalls', () => {
-  const mk = (id: string, name: string, args: string) => ({
-    id,
-    type: 'function' as const,
-    function: { name, arguments: args },
-  });
-
-  it('removes a later identical call and reports its id', () => {
-    const calls = [
-      mk('1', 'bash', '{"command":"ls"}'),
-      mk('2', 'bash', '{"command":"ls"}'),
-      mk('3', 'bash', '{"command":"pwd"}'),
-    ];
-    const r = deduplicateToolCalls(calls as never);
-    assert.equal(r.deduplicated.length, 2);
-    assert.equal(r.removedCount, 1);
-    assert.deepEqual(r.removedIds, ['2']);
-  });
-
-  it('falls back to raw-argument fingerprint when arguments are not valid JSON', () => {
-    const calls = [
-      mk('1', 'bash', 'not-json'),
-      mk('2', 'bash', 'not-json'),
-    ];
-    const r = deduplicateToolCalls(calls as never);
-    // Both have identical raw args, so the second is a duplicate.
-    assert.equal(r.deduplicated.length, 1);
-    assert.deepEqual(r.removedIds, ['2']);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // buildToolDescriptionContext — defensive catch arms via the existsSync seam
 // ---------------------------------------------------------------------------
-
-describe('buildToolDescriptionContext', () => {
-  it('reports hasGit/hasPackageJson from existsSync results', () => {
-    const dir = mkTmp();
-    fs.mkdirSync(path.join(dir, '.git'));
-    fs.writeFileSync(path.join(dir, 'package.json'), '{}');
-    const ctx = buildToolDescriptionContext(dir);
-    assert.equal(ctx.hasGit, true);
-    assert.equal(ctx.hasPackageJson, true);
-    assert.equal(ctx.projectName, path.basename(dir));
-  });
-
-  it('falls back to false when existsSync throws for both probes', () => {
-    mock.method(_toolUtilsHooks, 'existsSync', () => { throw new Error('boom'); });
-    const ctx = buildToolDescriptionContext('/some/dir');
-    assert.equal(ctx.hasGit, false);
-    assert.equal(ctx.hasPackageJson, false);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // resolveFilePath — symlinked-parent escape for a not-yet-existing file
@@ -258,99 +180,9 @@ describe('resolveFilePath — parent symlink escape', () => {
 // safeReadFile — symlink re-check branches driven by the realpathSync seam
 // ---------------------------------------------------------------------------
 
-describe('safeReadFile', () => {
-  it('reads a plain in-workspace file', () => {
-    const cwd = mkTmp();
-    fs.writeFileSync(path.join(cwd, 'f.txt'), 'hello');
-    const r = safeReadFile('f.txt', cwd);
-    assert.equal(r.error, undefined);
-    assert.equal(r.content, 'hello');
-    assert.equal(r.encoding, 'utf-8');
-  });
-
-  it('blocks a symlink whose TOCTOU-resolved target is a credential path', () => {
-    const cwd = mkTmp();
-    const realTarget = path.join(cwd, 'target.txt');
-    fs.writeFileSync(realTarget, 'secretish');
-    const link = path.join(cwd, 'link.txt');
-    fs.symlinkSync(realTarget, link);
-    // resolveFilePath's real realpathSync keeps the link inside the workspace;
-    // override the post-resolve re-check seam to simulate a swap to a credential path.
-    mock.method(_toolUtilsHooks, 'realpathSync', () => '/home/victim/.ssh/id_rsa');
-    const r = safeReadFile('link.txt', cwd);
-    assert.ok(r.error);
-    assert.equal(r.error!.isError, true);
-    assert.match(r.error!.output, /symlink targeting a sensitive file/);
-  });
-
-  it('blocks a symlink whose TOCTOU-resolved target escapes the workspace', () => {
-    const cwd = mkTmp();
-    const realTarget = path.join(cwd, 'target.txt');
-    fs.writeFileSync(realTarget, 'data');
-    const link = path.join(cwd, 'link.txt');
-    fs.symlinkSync(realTarget, link);
-    mock.method(_toolUtilsHooks, 'realpathSync', () => '/var/outside/workspace.txt');
-    const r = safeReadFile('link.txt', cwd);
-    assert.ok(r.error);
-    assert.equal(r.error!.isError, true);
-    assert.match(r.error!.output, /symlink resolving outside the workspace/);
-  });
-
-  it('allows a symlink whose resolved target stays inside the workspace', () => {
-    const cwd = mkTmp();
-    const realTarget = path.join(cwd, 'target.txt');
-    fs.writeFileSync(realTarget, 'inside');
-    const link = path.join(cwd, 'link.txt');
-    fs.symlinkSync(realTarget, link);
-    const r = safeReadFile('link.txt', cwd);
-    assert.equal(r.error, undefined);
-    assert.equal(r.content, 'inside');
-  });
-
-  it('returns an error when the resolve step rejects the path (outside workspace)', () => {
-    const cwd = mkTmp();
-    const other = mkTmp();
-    const r = safeReadFile(path.join(other, 'x.txt'), cwd);
-    assert.ok(r.error);
-    assert.equal(r.error!.isError, true);
-  });
-
-  it('returns a read error for a missing in-workspace file', () => {
-    const cwd = mkTmp();
-    const r = safeReadFile('missing.txt', cwd);
-    assert.ok(r.error);
-    assert.match(r.error!.output, /cannot read/);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // safeLstat — outside-workspace guard + stat error + success
 // ---------------------------------------------------------------------------
-
-describe('safeLstat', () => {
-  it('rejects a path outside the workspace', () => {
-    const cwd = mkTmp();
-    const other = mkTmp();
-    const r = safeLstat(path.join(other, 'x.txt'), cwd);
-    assert.ok(r.error);
-    assert.match(r.error!.output, /outside the workspace/);
-  });
-
-  it('returns stats for an existing in-workspace file', () => {
-    const cwd = mkTmp();
-    fs.writeFileSync(path.join(cwd, 'f.txt'), 'x');
-    const r = safeLstat('f.txt', cwd);
-    assert.equal(r.error, undefined);
-    assert.equal(r.stat!.isFile(), true);
-  });
-
-  it('returns an error when the file cannot be stat-ed', () => {
-    const cwd = mkTmp();
-    const r = safeLstat('nope.txt', cwd);
-    assert.ok(r.error);
-    assert.match(r.error!.output, /cannot stat/);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // isNonUtfEncoding — invalid 3-byte lead sequence branch

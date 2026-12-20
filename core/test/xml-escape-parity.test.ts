@@ -8,13 +8,7 @@
 //   3. No round-trip unescaper existed.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  escapeXmlAttr,
-  escapeXmlText,
-  safeXmlKey,
-  stripInvalidXmlChars,
-  unescapeXml,
-} from '../src/xml-escape';
+import { escapeXmlAttr, escapeXmlText, stripInvalidXmlChars, unescapeXml } from '../src/xml-escape';
 
 describe('stripInvalidXmlChars', () => {
   it('removes a NUL byte (an XML-illegal char that cannot even be escaped)', () => {
@@ -106,9 +100,3 @@ describe('unescapeXml — round trip', () => {
   });
 });
 
-describe('regression — existing public API unchanged', () => {
-  it('safeXmlKey still guards names', () => {
-    assert.equal(safeXmlKey('server.name_1'), 'server.name_1');
-    assert.equal(safeXmlKey('bad key"/>', 'fallback'), 'fallback');
-  });
-});

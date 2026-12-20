@@ -4,19 +4,7 @@ import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  McpManager,
-  wildcardToRegExp,
-  isAuthRequiredError,
-  runBoundedPool,
-  getMcpConnectionBatchSize,
-  getMcpRemoteConnectionBatchSize,
-  getConfiguredOAuthCallbackPort,
-  validateMcpServerConfigShape,
-  normalizeMcpServerEntry,
-  normalizeMcpToolName,
-  findMcpConfigPaths,
-} from '../src/mcp/manager';
+import { McpManager, wildcardToRegExp, isAuthRequiredError, runBoundedPool, getMcpConnectionBatchSize, getMcpRemoteConnectionBatchSize, getConfiguredOAuthCallbackPort, validateMcpServerConfigShape, normalizeMcpServerEntry, normalizeMcpToolName } from '../src/mcp/manager';
 import { McpSessionExpiredError } from '../src/mcp/client';
 
 // A rich fake MCP client driving the manager deterministically without a
@@ -304,25 +292,6 @@ describe('MCP_OAUTH_CALLBACK_PORT env knob', () => {
 // --------------------------------------------------------------------------
 // Theme: findMcpConfigPaths ascends parent directories for .mcp.json
 // --------------------------------------------------------------------------
-describe('findMcpConfigPaths parent traversal', () => {
-  it('finds an ancestor .mcp.json when launched from a nested subdirectory', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'si-mcp-tree-'));
-    try {
-      const nested = path.join(root, 'a', 'b', 'c');
-      fs.mkdirSync(nested, { recursive: true });
-      fs.writeFileSync(path.join(root, '.mcp.json'), '{}');
-      fs.writeFileSync(path.join(nested, '.mcp.json'), '{}');
-      const paths = findMcpConfigPaths(nested);
-      const nestedIdx = paths.indexOf(path.join(nested, '.mcp.json'));
-      const rootIdx = paths.indexOf(path.join(root, '.mcp.json'));
-      assert.ok(nestedIdx >= 0 && rootIdx >= 0, 'both configs found');
-      assert.ok(nestedIdx < rootIdx, 'nearest config precedes ancestor (first-wins)');
-    } finally {
-      fs.rmSync(root, { recursive: true, force: true });
-    }
-  });
-});
-
 // --------------------------------------------------------------------------
 // Theme: unicode-sanitize prompt metadata
 // --------------------------------------------------------------------------

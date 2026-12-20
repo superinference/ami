@@ -16,14 +16,7 @@ import { describe, it, afterEach, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import {
-  McpClient,
-  McpSessionExpiredError,
-  boundMcpResponse,
-  validateMcpBufferSize,
-  DEFAULT_MCP_MAX_RESPONSE_BYTES,
-  MCP_MAX_PAGES,
-} from '../src/mcp/client';
+import { McpClient, McpSessionExpiredError, boundMcpResponse, DEFAULT_MCP_MAX_RESPONSE_BYTES, MCP_MAX_PAGES } from '../src/mcp/client';
 
 // NOTE: deliberately no `process.exit` in an after() hook — that would kill the
 // shared coverage harness (which runs all test files in one process) before
@@ -102,26 +95,6 @@ async function connectedStdio(extra = '', opts: Record<string, unknown> = {}): P
 // =========================================================================
 // Pure helpers
 // =========================================================================
-describe('validateMcpBufferSize', () => {
-  it('returns default for undefined and null', () => {
-    assert.equal(validateMcpBufferSize(undefined), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-    assert.equal(validateMcpBufferSize(null), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-  });
-  it('returns default for non-finite values', () => {
-    assert.equal(validateMcpBufferSize('not-a-number'), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-    assert.equal(validateMcpBufferSize(Infinity), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-  });
-  it('clamps below minimum up to 1 KB', () => {
-    assert.equal(validateMcpBufferSize(10), 1024);
-  });
-  it('clamps above maximum down to 100 MB', () => {
-    assert.equal(validateMcpBufferSize(999 * 1024 * 1024), 100 * 1024 * 1024);
-  });
-  it('accepts an in-range numeric string', () => {
-    assert.equal(validateMcpBufferSize('2048'), 2048);
-  });
-});
-
 describe('boundMcpResponse', () => {
   it('passes through content under the limit untruncated', () => {
     const r = boundMcpResponse('hello', 100);

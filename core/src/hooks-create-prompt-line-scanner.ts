@@ -72,13 +72,6 @@ export function parsePromptRequestLine(line: string): PromptRequest | undefined 
   return validatePromptRequest(parsed);
 }
 
-/** Whether `selected` is one of the keys the request actually offered (the reference
- *  Code answers with a key drawn from `options`). Guards against a resolver
- *  returning a key the hook never presented. */
-export function isValidPromptSelection(request: PromptRequest, selected: string): boolean {
-  return request.options.some(o => o.key === selected);
-}
-
 /** Build the {@link PromptResponse} for a resolved request (the reference's
  *  `{prompt_response: request.prompt, selected}`). */
 export function buildPromptResponse(request: PromptRequest, selected: string): PromptResponse {

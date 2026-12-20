@@ -12,7 +12,7 @@ import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { McpManager, findMcpConfigPaths, isTransientConnectError } from '../src/mcp/manager';
+import { McpManager, isTransientConnectError } from '../src/mcp/manager';
 import { McpClient } from '../src/mcp/client';
 import { DEFAULT_MCP_TOOL_TIMEOUT_MS, getMcpToolTimeout, extractMaxResultSizeChars } from '../src/tools/mcp-tool';
 import { readModuleSource } from './_module-source';
@@ -142,13 +142,6 @@ describe('McpManager — health checks', () => {
 // ---------------------------------------------------------------------------
 // findMcpConfigPaths
 // ---------------------------------------------------------------------------
-
-describe('findMcpConfigPaths', () => {
-  it('returns an array', () => {
-    const paths = findMcpConfigPaths('/tmp/nonexistent');
-    assert.ok(Array.isArray(paths));
-  });
-});
 
 // ---------------------------------------------------------------------------
 // isTransientConnectError — MCP startup retry classification

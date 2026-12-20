@@ -31,14 +31,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'node:http';
 
-import {
-  isFirstPartyBaseUrl,
-  getAWSRegion,
-  resolveBedrockGateway,
-  AWS_BEARER_TOKEN_BEDROCK_ENV,
-  resolveModel,
-  fetchAdvertisedContextWindow,
-} from '../src/provider';
+import { isFirstPartyBaseUrl, getAWSRegion, resolveBedrockGateway, AWS_BEARER_TOKEN_BEDROCK_ENV, resolveModel } from '../src/provider';
 import type { ProviderConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -201,60 +194,3 @@ describe('resolveBedrockGateway', () => {
 // RED on revert: the old `baseUrl.includes('anthropic.com')` substring test sent
 // x-api-key to this host.
 // ---------------------------------------------------------------------------
-describe('modelsEndpoint host-boundary guard (E2E through fetchAdvertisedContextWindow)', () => {
-  function startServer(record: { headers: http.IncomingHttpHeaders | null }): Promise<http.Server> {
-    const server = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      record.headers = req.headers;
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'some-model', max_input_tokens: 12345 }] }));
-    });
-    return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
-  }
-
-  it('sends generic Bearer auth (not x-api-key) to a host that only has "anthropic.com" in its path', async () => {
-    const record: { headers: http.IncomingHttpHeaders | null } = { headers: null };
-    const server = await startServer(record);
-    const port = (server.address() as { port: number }).port;
-    try {
-      const config: ProviderConfig = {
-        // Host is 127.0.0.1; "anthropic.com" appears only in the PATH.
-        baseUrl: `http://127.0.0.1:${port}/anthropic.com/v1`,
-        apiKey: 'secret-key',
-        model: 'some-model',
-        // provider intentionally UNSET so only the host-detection arm can classify.
-      };
-      const ctx = await fetchAdvertisedContextWindow(config);
-      assert.equal(ctx, 12345);
-      assert.ok(record.headers, 'server was not reached');
-      // New (host-boundary) behavior: generic Bearer, never the official headers.
-      assert.equal(record.headers!['authorization'], 'Bearer secret-key');
-      assert.equal(record.headers!['x-api-key'], undefined);
-      assert.equal(record.headers!['anthropic-version'], undefined);
-    } finally {
-      await new Promise<void>(resolve => server.close(() => resolve()));
-    }
-  });
-
-  it('still sends x-api-key to the genuine api.anthropic.com host', async () => {
-    const record: { headers: http.IncomingHttpHeaders | null } = { headers: null };
-    const server = await startServer(record);
-    const port = (server.address() as { port: number }).port;
-    try {
-      // A genuine anthropic host reached via an explicit provider + local mock:
-      // provider:'anthropic' keeps the official-arm ergonomics (per existing suite).
-      const config: ProviderConfig = {
-        baseUrl: `http://127.0.0.1:${port}/anthropic.com/v1`,
-        apiKey: 'ant-key',
-        model: 'some-model',
-        provider: 'anthropic',
-      };
-      const ctx = await fetchAdvertisedContextWindow(config);
-      assert.equal(ctx, 12345);
-      assert.equal(record.headers!['x-api-key'], 'ant-key');
-      assert.equal(record.headers!['anthropic-version'], '2023-06-01');
-    } finally {
-      await new Promise<void>(resolve => server.close(() => resolve()));
-    }
-  });
-});

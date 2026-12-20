@@ -8,19 +8,8 @@ import * as child_process from 'child_process';
 
 import { generateTitle } from '../src/title-generator';
 import { SubagentLimiter } from '../src/subagent-limiter';
-import {
-  SettingsGuard,
-  canOverride,
-  getEffectiveTier,
-  filterManagedKeys,
-  type SettingsSource,
-} from '../src/settings-guard';
-import {
-  ProcessManager,
-  isProcessAlive,
-  forceKillAfterTimeout,
-  procHooks,
-} from '../src/process-manager';
+import { canOverride, filterManagedKeys, type SettingsSource } from '../src/settings-guard';
+import { ProcessManager, isProcessAlive, procHooks } from '../src/process-manager';
 import { HookManager, EventConcurrencyLimiter } from '../src/hooks';
 import type { ProviderConfig } from '../src/types';
 
@@ -189,33 +178,6 @@ describe('settings-guard canOverride', () => {
   });
 });
 
-describe('settings-guard getEffectiveTier', () => {
-  it('returns null for no sources', () => {
-    assert.equal(getEffectiveTier('anyKey', []), null);
-  });
-
-  it('managed-only key: returns managed when present, null otherwise', () => {
-    const withManaged: SettingsSource[] = [{ tier: 'project' }, { tier: 'managed' }];
-    assert.equal(getEffectiveTier('managedMcpServers', withManaged), 'managed');
-    const noManaged: SettingsSource[] = [{ tier: 'project' }, { tier: 'local' }];
-    assert.equal(getEffectiveTier('managedMcpServers', noManaged), null);
-  });
-
-  it('tier-locked key: picks the lowest-priority (highest-precedence) tier regardless of order', () => {
-    // second source lower priority -> updates best (the `<` true branch)
-    assert.equal(getEffectiveTier('maxTurns', [{ tier: 'cli' }, { tier: 'managed' }]), 'managed');
-    // second source higher priority -> keeps best (the `<` false branch)
-    assert.equal(getEffectiveTier('maxTurns', [{ tier: 'managed' }, { tier: 'cli' }]), 'managed');
-  });
-
-  it('ordinary key: picks the highest-priority (last-wins) tier regardless of order', () => {
-    // second source higher priority -> updates best (the `>` true branch)
-    assert.equal(getEffectiveTier('foo', [{ tier: 'managed' }, { tier: 'cli' }]), 'cli');
-    // second source lower priority -> keeps best (the `>` false branch)
-    assert.equal(getEffectiveTier('foo', [{ tier: 'cli' }, { tier: 'managed' }]), 'cli');
-  });
-});
-
 describe('settings-guard filterManagedKeys', () => {
   it('rejects managed-only keys from a non-managed tier, keeps the rest', () => {
     const { filtered, rejected } = filterManagedKeys(
@@ -233,25 +195,6 @@ describe('settings-guard filterManagedKeys', () => {
     );
     assert.deepEqual(rejected, []);
     assert.deepEqual(filtered, { allowedMcpServers: ['a'], theme: 'dark' });
-  });
-});
-
-describe('SettingsGuard class', () => {
-  it('records both managed-only and tier-locked block reasons, and clears them', () => {
-    const g = new SettingsGuard();
-    assert.equal(g.checkOverride('theme', 'cli', 'cli'), true); // allowed, nothing recorded
-    assert.equal(g.getBlockedCount(), 0);
-
-    assert.equal(g.checkOverride('allowedMcpServers', 'project', 'project'), false);
-    assert.equal(g.checkOverride('permissionMode', 'cli', 'managed'), false);
-    const blocks = g.getBlockedOverrides();
-    assert.equal(blocks.length, 2);
-    assert.match(blocks[0].reason, /is managed by your organization and cannot be set here/);
-    assert.match(blocks[1].reason, /is locked at tier "managed"/);
-    assert.equal(g.getBlockedCount(), 2);
-
-    g.clear();
-    assert.equal(g.getBlockedCount(), 0);
   });
 });
 
@@ -274,36 +217,7 @@ describe('process-manager isProcessAlive / forceKillAfterTimeout', () => {
     assert.equal(isProcessAlive(2147483646), false);
   });
 
-  it('forceKillAfterTimeout returns false immediately for a dead pid', async () => {
-    assert.equal(await forceKillAfterTimeout(2147483646, 50), false);
-  });
-
-  it('escalates to SIGKILL when the process ignores SIGTERM', async () => {
-    const child = child_process.spawn(
-      process.execPath,
-      ['-e', 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000);'],
-      { stdio: 'ignore' },
-    );
-    await new Promise(r => setTimeout(r, 150)); // let the SIGTERM handler install
-    const result = await forceKillAfterTimeout(child.pid!, 150);
-    assert.equal(result, true);
-    await new Promise(r => setTimeout(r, 100));
-    assert.equal(isProcessAlive(child.pid!), false, 'SIGKILL must have terminated it');
-  });
-
-  it('returns false when SIGTERM itself throws (EPERM on a non-owned pid)', async (t) => {
-    // Substitute the signal hooks: which real pids this user may signal depends on
-    // the host (in some containers PID 1 is its own), so no real signal is sent.
-    const sent: Array<NodeJS.Signals | number> = [];
-    t.mock.method(procHooks, 'isAlive', () => true);
-    t.mock.method(procHooks, 'kill', (_pid: number, signal: NodeJS.Signals | number) => {
-      sent.push(signal);
-      throw Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
-    });
-    assert.equal(await forceKillAfterTimeout(4242, 50), false);
-    assert.deepEqual(sent, ['SIGTERM'], 'no escalation after a failed SIGTERM');
-  });
-});
+      });
 
 describe('process-manager ProcessManager signal/timer paths', () => {
   const dirs: string[] = [];

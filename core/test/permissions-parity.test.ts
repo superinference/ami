@@ -3,8 +3,6 @@ import assert from 'node:assert/strict';
 import {
   normalizePermissionMode,
   PERMISSION_MODE_ALIASES,
-  PERMISSION_MODE_CYCLE,
-  cyclePermissionMode,
   PERMISSION_MODES,
   type PermissionMode,
 } from '../src/permissions';
@@ -81,52 +79,3 @@ describe('normalizePermissionMode — the reference wire-name + alias parity', (
 //   break the ordering (e.g. return current) and the order assertions fail.
 // GREEN: the cycle advances default → acceptEdits → plan → default.
 // ---------------------------------------------------------------------------
-describe('cyclePermissionMode — interactive mode cycle parity', () => {
-  it('cycles forward default → acceptEdits → plan → default (CC shift-tab order)', () => {
-    assert.equal(cyclePermissionMode('ask'), 'acceptEdits');
-    assert.equal(cyclePermissionMode('acceptEdits'), 'plan');
-    assert.equal(cyclePermissionMode('plan'), 'ask');
-  });
-
-  it('cycles backward as the exact inverse of forward', () => {
-    assert.equal(cyclePermissionMode('ask', 'backward'), 'plan');
-    assert.equal(cyclePermissionMode('plan', 'backward'), 'acceptEdits');
-    assert.equal(cyclePermissionMode('acceptEdits', 'backward'), 'ask');
-  });
-
-  it('forward then backward returns to the starting mode (round-trip)', () => {
-    for (const m of PERMISSION_MODE_CYCLE) {
-      assert.equal(cyclePermissionMode(cyclePermissionMode(m), 'backward'), m);
-    }
-  });
-
-  it('excludes the blanket modes from the keypress cycle (safety)', () => {
-    // A blanket allow/deny mode must never be reachable by an accidental cycle.
-    assert.ok(!PERMISSION_MODE_CYCLE.includes('deny-all' as PermissionMode));
-    assert.ok(!PERMISSION_MODE_CYCLE.includes('auto-allow' as PermissionMode));
-    assert.ok(!PERMISSION_MODE_CYCLE.includes('bypassPermissions' as PermissionMode));
-  });
-
-  it('a blanket mode re-enters the cycle at a RULE-EVALUATED mode, never widens', () => {
-    // From a flag-only blanket mode, forward lands on the safe interactive default
-    // (ask) and backward on the last cycle entry (plan) — both rule-evaluated, so a
-    // user-initiated cycle can never silently flip a blanket deny into a blanket allow.
-    assert.equal(cyclePermissionMode('deny-all'), 'ask');
-    assert.equal(cyclePermissionMode('auto-allow'), 'ask');
-    assert.equal(cyclePermissionMode('bypassPermissions'), 'ask');
-    assert.equal(cyclePermissionMode('deny-all', 'backward'), 'plan');
-    // the landing modes are never blanket-permissive
-    for (const blanket of ['deny-all', 'auto-allow', 'bypassPermissions'] as PermissionMode[]) {
-      const fwd = cyclePermissionMode(blanket);
-      const bwd = cyclePermissionMode(blanket, 'backward');
-      assert.ok(PERMISSION_MODE_CYCLE.includes(fwd));
-      assert.ok(PERMISSION_MODE_CYCLE.includes(bwd));
-    }
-  });
-
-  it('every cycle entry is a canonical mode', () => {
-    for (const m of PERMISSION_MODE_CYCLE) {
-      assert.ok((PERMISSION_MODES as readonly string[]).includes(m));
-    }
-  });
-});

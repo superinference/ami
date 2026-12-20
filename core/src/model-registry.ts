@@ -16,17 +16,17 @@ import { isEssentialTrafficOnly } from './analytics';
 import { log } from './logger';
 import './config';
 import { parseRetryAfterHeader } from './rate-limit-parser';
-import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, sanitizeHeaderValue, suggestDeprecatedReplacement } from './model-registry-detect-provider';
+import { MODEL_LIST_BASE_DELAY_MS, MODEL_LIST_MAX_ATTEMPTS, classifyDiscoveryDiagnostic, connectivityProbeTarget, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isTransientModelListError, makeAbortError, modelListTimeoutMs, sanitizeHeaderValue } from './model-registry-detect-provider';
 import { installedCatalogModelIds, isCatalogListedModel } from './model-facts';
 import type { ModelInfo, ProviderConnectivityResult, ValidateModelResult } from './model-registry-detect-provider';
-import { buildModelStrings, modelMatchesVersionPrefix, modelStringsInitHooks, modelStringsSignature, rankClosestMatches, resolveModelAlias, suggestFamilyVersionFallback } from './model-registry-model-env-toggles';
+import { buildModelStrings, modelStringsInitHooks, modelStringsSignature, resolveModelAlias } from './model-registry-model-env-toggles';
 import type { ProviderModelString } from './model-registry-model-env-toggles';
 import type { ModelOverridesAffordance } from './model-registry-get-agent-model-options';
-export { LEGACY_MODEL_REMAP_OPT_OUT_ENV, detectProvider, diagnoseModelDiscovery, extractErrorDetail, isLegacyModelRemapDisabled, listProviders, sanitizeHeaderValue, suggestDeprecatedReplacement } from './model-registry-detect-provider';
+export { LEGACY_MODEL_REMAP_OPT_OUT_ENV, detectProvider, diagnoseModelDiscovery, extractErrorDetail, listProviders, sanitizeHeaderValue } from './model-registry-detect-provider';
 export type { ProviderConnectivityResult, ValidateModelResult } from './model-registry-detect-provider';
-export { MODEL_ALIASES, MODEL_ENV_TOGGLES, MODEL_FAMILY_ALIASES, MODEL_SHORT_KEYS, getDefaultSubagentModel, getRuntimeMainLoopModel, isModelAlias, isModelFamilyAlias, isModelShortKey, modelMatchesVersionPrefix, modelStringsInitHooks, rankClosestMatches, resolveModelAlias, suggestFamilyVersionFallback } from './model-registry-model-env-toggles';
+export { MODEL_ALIASES, MODEL_ENV_TOGGLES, MODEL_FAMILY_ALIASES, MODEL_SHORT_KEYS, getDefaultSubagentModel, getRuntimeMainLoopModel, isModelAlias, isModelFamilyAlias, isModelShortKey, modelStringsInitHooks, resolveModelAlias } from './model-registry-model-env-toggles';
 export type { ModelAlias, ProviderModelString, RuntimeMainLoopModelRequest } from './model-registry-model-env-toggles';
-export { formatModelList, getAgentModelDisplay, getAgentModelOptions, getModelDescription, getModelDescriptionForModel, getModelDisplayName, getModelMetadata, getNewerVersionHint, resolveOverriddenModel } from './model-registry-get-agent-model-options';
+export { getAgentModelDisplay, getAgentModelOptions, getModelDescription, getModelDescriptionForModel, getModelDisplayName, getModelMetadata, getNewerVersionHint, resolveOverriddenModel } from './model-registry-get-agent-model-options';
 export type { AgentModelOption, ModelOverridesAffordance } from './model-registry-get-agent-model-options';
 
 /**

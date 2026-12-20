@@ -5,7 +5,7 @@ export type {
   McpSamplingRequest, McpSamplingResult, McpSamplingMessage,
   McpLogLevel, McpLogMessage, McpCompletionRef, McpCompletionResult,
 } from './client';
-export { McpManager, findMcpConfigPaths, findMcpConfigScopes, mcpScopeLabel, MCP_SCOPE_ORDER, resolveDisabledMcpServers } from './manager';
+export { McpManager, findMcpConfigScopes, mcpScopeLabel, MCP_SCOPE_ORDER, resolveDisabledMcpServers } from './manager';
 export type { McpServerConfig, McpServerStatus, McpConfigError, McpServerScope } from './manager';
 export { createMcpResourceNoticeBuffer, formatResourceUpdateNotice } from './resource-update-notice';
 export type { McpResourceUpdateNotice, McpResourceNoticeBuffer, McpResourceEventSource } from './resource-update-notice';

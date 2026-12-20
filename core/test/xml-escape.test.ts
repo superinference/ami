@@ -1,13 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  escapeXmlAttr,
-  escapeXmlText,
-  safeXmlKey,
-  isSafeXmlAttrName,
-  renderXmlAttrs,
-  SAFE_XML_ATTR_NAME,
-} from '../src/xml-escape';
+import { escapeXmlAttr, escapeXmlText, isSafeXmlAttrName, renderXmlAttrs, SAFE_XML_ATTR_NAME } from '../src/xml-escape';
 
 describe('escapeXmlAttr', () => {
   it('escapes all five attribute-dangerous characters', () => {
@@ -41,24 +34,6 @@ describe('escapeXmlText', () => {
     const escaped = escapeXmlText(payload);
     assert.ok(!escaped.includes('</peer-message>'), 'closing tag is neutralized');
     assert.ok(escaped.includes('&lt;/peer-message&gt;'));
-  });
-});
-
-describe('safeXmlKey', () => {
-  it('passes a valid XML name through', () => {
-    assert.equal(safeXmlKey('server.name_1'), 'server.name_1');
-  });
-
-  it('rejects a key with injection characters, returning the fallback', () => {
-    assert.equal(safeXmlKey('bad key"/>', 'fallback'), 'fallback');
-  });
-
-  it('rejects an empty key', () => {
-    assert.equal(safeXmlKey(''), 'unknown');
-  });
-
-  it('rejects a key starting with a digit', () => {
-    assert.equal(safeXmlKey('1abc'), 'unknown');
   });
 });
 

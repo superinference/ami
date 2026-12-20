@@ -25,17 +25,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  detectProvider,
-  isLegacyModelRemapDisabled,
-  suggestDeprecatedReplacement,
-  suggestFamilyVersionFallback,
-  getNewerVersionHint,
-  getModelMetadata,
-  getModelDisplayName,
-  validateModel,
-  MODEL_ENV_TOGGLES,
-} from '../src/model-registry';
+import { detectProvider, getNewerVersionHint, getModelMetadata, getModelDisplayName, validateModel, MODEL_ENV_TOGGLES } from '../src/model-registry';
 import { migrateDeprecatedModelAlias } from '../src/reference-journal';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig } from '../src/types';
@@ -76,21 +66,6 @@ describe('detectProvider — explicit Bedrock opt-in toggle', () => {
   });
 });
 
-describe('isLegacyModelRemapDisabled — catalog-only policy', () => {
-  it('is always enabled (legacy pattern remap is off)', () => {
-    delete process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP;
-    assert.equal(isLegacyModelRemapDisabled(), true);
-    process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP = '0';
-    assert.equal(isLegacyModelRemapDisabled(), true);
-  });
-
-  it('suggestDeprecatedReplacement is always undefined', () => {
-    assert.equal(suggestDeprecatedReplacement('claude-3-5-sonnet', []), undefined);
-    process.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP = '1';
-    assert.equal(suggestDeprecatedReplacement('claude-3-5-sonnet', []), undefined);
-  });
-});
-
 describe('migrateDeprecatedModelAlias — catalog-only (no rewrite)', () => {
   it('is a no-op regardless of config contents', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'u065w70-mig-'));
@@ -102,18 +77,6 @@ describe('migrateDeprecatedModelAlias — catalog-only (no rewrite)', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  });
-});
-
-describe('suggestFamilyVersionFallback — no static previous-generation ladder', () => {
-  it('returns undefined for every id, listed or not', () => {
-    assert.equal(suggestFamilyVersionFallback('claude-opus-4-6'), undefined);
-    assert.equal(suggestFamilyVersionFallback('claude-sonnet-4-6'), undefined);
-    assert.equal(suggestFamilyVersionFallback('claude-sonnet-4-5'), undefined);
-    assert.equal(suggestFamilyVersionFallback('claude-haiku-4-5'), undefined);
-    assert.equal(suggestFamilyVersionFallback('claude-opus-4-6', ['openrouter/anthropic/claude-opus-4-1-20250805']), undefined);
-    assert.equal(suggestFamilyVersionFallback('gpt-4o'), undefined);
-    assert.equal(suggestFamilyVersionFallback('claude-sonnet-4'), undefined);
   });
 });
 

@@ -4,8 +4,6 @@ import * as http from 'node:http';
 import {
   sanitizeErrorMessage,
   CREDENTIAL_PATTERNS,
-  parseRetryAfterHeader,
-  MAX_RETRY_AFTER_MS,
   isNetworkError,
   isSslError,
   DEFAULT_REQUEST_TIMEOUT_MS,
@@ -93,64 +91,6 @@ describe('CREDENTIAL_PATTERNS', () => {
     for (const p of CREDENTIAL_PATTERNS) {
       assert.ok(p instanceof RegExp);
     }
-  });
-});
-
-describe('parseRetryAfterHeader', () => {
-  it('parses numeric seconds', () => {
-    const ms = parseRetryAfterHeader('30');
-    assert.equal(ms, 30_000);
-  });
-
-  it('clamps low values to 1000ms', () => {
-    const ms = parseRetryAfterHeader('0');
-    assert.equal(ms, 1_000);
-  });
-
-  it('clamps negative values to 1000ms', () => {
-    const ms = parseRetryAfterHeader('-5');
-    assert.equal(ms, 1_000);
-  });
-
-  it('clamps high values to MAX_RETRY_AFTER_MS', () => {
-    const ms = parseRetryAfterHeader('7200');
-    assert.equal(ms, MAX_RETRY_AFTER_MS);
-  });
-
-  it('returns default for null', () => {
-    const ms = parseRetryAfterHeader(null);
-    assert.equal(ms, 60_000);
-  });
-
-  it('returns default for undefined', () => {
-    const ms = parseRetryAfterHeader(undefined);
-    assert.equal(ms, 60_000);
-  });
-
-  it('returns default for empty string', () => {
-    const ms = parseRetryAfterHeader('');
-    assert.equal(ms, 60_000);
-  });
-
-  it('returns default for whitespace-only string', () => {
-    const ms = parseRetryAfterHeader('   ');
-    assert.equal(ms, 60_000);
-  });
-
-  it('returns default for garbage', () => {
-    const ms = parseRetryAfterHeader('not-a-number');
-    assert.equal(ms, 60_000);
-  });
-
-  it('handles fractional seconds', () => {
-    const ms = parseRetryAfterHeader('1.5');
-    assert.equal(ms, 1_500);
-  });
-});
-
-describe('MAX_RETRY_AFTER_MS', () => {
-  it('equals 1 hour in milliseconds', () => {
-    assert.equal(MAX_RETRY_AFTER_MS, 3_600_000);
   });
 });
 

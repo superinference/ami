@@ -1,16 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  sendMessageTool,
-  readDeliveryHold,
-  describeDeliveryHold,
-  enqueueParkedDelivery,
-  registerMailboxNotifier,
-  resetAllMailboxes,
-  getMailbox,
-  pollMailbox,
-  TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, readDeliveryHold, enqueueParkedDelivery, registerMailboxNotifier, resetAllMailboxes, pollMailbox, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import type { ToolContext, DeliveryHold } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -110,38 +100,11 @@ describe('readDeliveryHold — typed receipt from the same gates', () => {
   });
 });
 
-describe('describeDeliveryHold — honest one-line receipt', () => {
-  it('renders each kind with a Queued. prefix and the reason', () => {
-    const cases: [DeliveryHold, RegExp][] = [
-      [{ kind: 'busy' }, /Queued\. Bob is busy/],
-      [{ kind: 'blocked', reason: 'awaiting plan approval' }, /blocked \(awaiting plan approval\)/],
-      [{ kind: 'detached' }, /not attached\/online yet/],
-      [{ kind: 'failed-turn' }, /last turn failed/],
-      [{ kind: 'unreachable', recipient: 'Bob' }, /No live agent answers to "Bob"/],
-    ];
-    for (const [hold, re] of cases) {
-      const s = describeDeliveryHold('Bob', hold);
-      assert.match(s, /^Queued\. /);
-      assert.match(s, re);
-    }
-  });
-});
-
 describe('send_message surfaces the typed hold on result metadata', () => {
   beforeEach(() => resetAllMailboxes());
   afterEach(() => resetAllMailboxes());
 
-  it('carries a busy hold on a DM to a running-but-not-listening recipient', async () => {
-    const res = await sendMessageTool.execute(
-      { to: 'worker', content: 'ping' },
-      ctx({ worker: 'running' }),
-    );
-    assert.equal(res.isError, undefined);
-    assert.deepEqual(res.metadata?.deliveryHold, { kind: 'busy' });
-    assert.equal(getMailbox('worker').length, 1, 'still queued — never dropped');
-  });
-
-  it('carries NO hold when the recipient is listening (settled)', async () => {
+    it('carries NO hold when the recipient is listening (settled)', async () => {
     registerMailboxNotifier('worker', () => {});
     const res = await sendMessageTool.execute(
       { to: 'worker', content: 'ping' },

@@ -4,7 +4,7 @@ import type { McpServerConfig } from './mcp/manager';
 import type { ThinkingLevel } from './model-capabilities';
 import { isSafeRelativePath } from './skill-catalog';
 import type { SkillKind } from './skills-validate-skill-args';
-import { DEFAULT_SKILL_PROGRESS_MESSAGE, defaultProgressMessage, requiredEnvSatisfied } from './skills-agent-definition';
+import { requiredEnvSatisfied } from './skills-agent-definition';
 import type { AgentDefinition } from './skills-agent-definition';
 
 export interface SkillDefinition {
@@ -279,46 +279,6 @@ export function getSkillFile(
   return typeof content === 'string' ? content : null;
 }
 
-/** The entry's own trimmed {@link SkillDefinition.progressMessage} when it is a
- *  non-empty string, otherwise `undefined` — the shared declared-value lookup both
- *  {@link skillProgressMessage} and {@link progressMessageForKind} default from, so
- *  the two never diverge on what counts as an author-declared message. */
-export function declaredProgressMessage(
-  entry: Pick<SkillDefinition, 'progressMessage'>,
-): string | undefined {
-  return typeof entry.progressMessage === 'string' && entry.progressMessage.trim().length > 0
-    ? entry.progressMessage.trim()
-    : undefined;
-}
-
-/**
- * The progress/affordance message to show while a skill executes (parity with
- * the reference's command `progressMessage`). Returns the skill's own trimmed
- * {@link SkillDefinition.progressMessage} when it is a non-empty string, otherwise
- * {@link DEFAULT_SKILL_PROGRESS_MESSAGE}.
- */
-export function skillProgressMessage(
-  skill: Pick<SkillDefinition, 'progressMessage'>,
-): string {
-  return declaredProgressMessage(skill) ?? DEFAULT_SKILL_PROGRESS_MESSAGE;
-}
-
-/**
- * The progress/affordance message for a skill OR command entry, defaulting by its
- * KIND when no custom message is declared (parity with the reference's
- * loadPluginCommands `progressMessage: isSkill ? 'loading' : 'running'`). An
- * author-declared {@link SkillDefinition.progressMessage} always wins; otherwise a
- * skill-sourced entry (`isSkill = true`) falls back to `'loading'` and a
- * command-sourced entry to `'running'` — the single resolver the loader uses so the
- * two kinds advertise distinct default affordances.
- */
-export function progressMessageForKind(
-  entry: Pick<SkillDefinition, 'progressMessage'>,
-  isSkill: boolean,
-): string {
-  return declaredProgressMessage(entry) ?? defaultProgressMessage(isSkill);
-}
-
 // ---------------------------------------------------------------------------
 // Agent skill preloading — assemble the system-prompt block for the skills an
 // agent definition declares via its `skills` allowlist (parity with the reference's
@@ -369,53 +329,6 @@ export interface SkillUpdate {
 export interface SkillImprovementSuggestion {
   skillName: string;
   updates: SkillUpdate[];
-}
-
-/**
- * Parse/normalize a raw (possibly model-produced or injected) value into a clean
- * list of {@link SkillUpdate}s. Accepts only an array of objects; each entry must
- * carry a non-empty `section` AND `change` (both trimmed) to be kept — entries
- * missing either are dropped so a malformed suggestion can never produce a
- * no-op/garbage edit. `reason` is optional and defaults to `''`.
- */
-export function parseSkillUpdates(value: unknown): SkillUpdate[] {
-  if (!Array.isArray(value)) return [];
-  const out: SkillUpdate[] = [];
-  for (const entry of value) {
-    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
-    const e = entry as Record<string, unknown>;
-    const section = typeof e.section === 'string' ? e.section.trim() : '';
-    const change = typeof e.change === 'string' ? e.change.trim() : '';
-    if (section.length === 0 || change.length === 0) continue;
-    const reason = typeof e.reason === 'string' ? e.reason.trim() : '';
-    out.push({ section, change, reason });
-  }
-  return out;
-}
-
-/**
- * True when `value` is a well-formed {@link SkillImprovementSuggestion}: a
- * non-empty `skillName` and at least one valid {@link SkillUpdate} (as decided by
- * {@link parseSkillUpdates}). Used to gate whether an improvement survey/apply
- * flow should run at all.
- */
-export function isValidSkillImprovement(value: unknown): value is SkillImprovementSuggestion {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const v = value as Record<string, unknown>;
-  if (typeof v.skillName !== 'string' || v.skillName.trim().length === 0) return false;
-  return parseSkillUpdates(v.updates).length > 0;
-}
-
-/**
- * Render a list of {@link SkillUpdate}s into the `- <section>: <change>` bullet
- * list the reference feeds the editor model when applying an improvement
- * (`applySkillImprovement`). Entries are normalized via {@link parseSkillUpdates}
- * first so invalid updates are excluded.
- */
-export function formatSkillUpdates(updates: SkillUpdate[]): string {
-  return parseSkillUpdates(updates)
-    .map((u) => `- ${u.section}: ${u.change}`)
-    .join('\n');
 }
 
 /**

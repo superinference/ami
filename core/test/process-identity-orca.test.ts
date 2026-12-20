@@ -1,19 +1,6 @@
 import { describe, it, mock, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  PROCESS_START_TIME_TOLERANCE_MS,
-  mintSpawnToken,
-  isPidPresent,
-  computeStartTimeMs,
-  readProcessStartTimeMsSync,
-  readProcessStartTimeMs,
-  captureProcessIdentitySync,
-  probeProcessIdentitySync,
-  probeProcessIdentity,
-  isSafeToSteal,
-  isProvenAlive,
-  type ProcessIdentity,
-} from '../src/utils/process-identity';
+import { PROCESS_START_TIME_TOLERANCE_MS, mintSpawnToken, isPidPresent, computeStartTimeMs, readProcessStartTimeMsSync, captureProcessIdentitySync, probeProcessIdentitySync, isSafeToSteal, isProvenAlive, type ProcessIdentity } from '../src/utils/process-identity';
 
 const ABSENT_PID = 2 ** 30; // almost certainly not a live process
 
@@ -91,26 +78,12 @@ describe('process-identity — computeStartTimeMs', () => {
 });
 
 describe('process-identity — readProcessStartTimeMs (sync + async)', () => {
-  it('returns null on non-linux platforms', async () => {
-    assert.equal(readProcessStartTimeMsSync(process.pid, 'darwin'), null);
-    assert.equal(readProcessStartTimeMsSync(process.pid, 'win32'), null);
-    assert.equal(await readProcessStartTimeMs(process.pid, 'darwin'), null);
-  });
-
-  it('returns null for an absent pid on linux (unreadable /proc)', () => {
+    it('returns null for an absent pid on linux (unreadable /proc)', () => {
     assert.equal(readProcessStartTimeMsSync(ABSENT_PID, 'linux'), null);
   });
 
   if (process.platform === 'linux') {
-    it('reads a real start time for the current process on linux', async () => {
-      const sync = readProcessStartTimeMsSync(process.pid);
-      const async = await readProcessStartTimeMs(process.pid);
-      assert.equal(typeof sync, 'number');
-      assert.equal(typeof async, 'number');
-      // The two readings of the same process agree within tolerance.
-      assert.ok(Math.abs((sync as number) - (async as number)) <= PROCESS_START_TIME_TOLERANCE_MS);
-    });
-  }
+      }
 });
 
 describe('process-identity — captureProcessIdentitySync', () => {
@@ -204,43 +177,6 @@ describe('process-identity — probeProcessIdentitySync', () => {
     const p = probeProcessIdentitySync(id({ processStartTimeMs: 5000, spawnToken: null }), {
       isPidPresent: () => true,
       readProcessStartTimeMs: () => null, // host couldn't read it
-    });
-    assert.equal(p.outcome, 'indeterminate');
-  });
-});
-
-describe('process-identity — probeProcessIdentity (async)', () => {
-  it('observedExit ⇒ exited', async () => {
-    assert.deepEqual(await probeProcessIdentity(id(), { observedExit: true }), { outcome: 'exited' });
-  });
-
-  it('absent pid ⇒ exited', async () => {
-    const p = await probeProcessIdentity(id(), { isPidPresent: () => false });
-    assert.equal(p.outcome, 'exited');
-  });
-
-  it('matching token + start time ⇒ live', async () => {
-    const p = await probeProcessIdentity(id({ spawnToken: 'abc', processStartTimeMs: 5000 }), {
-      isPidPresent: () => true,
-      readEchoedSpawnToken: async () => 'abc',
-      readProcessStartTimeMs: async () => 5000,
-    });
-    assert.equal(p.outcome, 'live');
-  });
-
-  it('swallows a throwing token/start-time reader (⇒ indeterminate)', async () => {
-    const p = await probeProcessIdentity(id({ spawnToken: 'abc', processStartTimeMs: 5000 }), {
-      isPidPresent: () => true,
-      readEchoedSpawnToken: async () => { throw new Error('boom'); },
-      readProcessStartTimeMs: async () => { throw new Error('boom'); },
-    });
-    assert.equal(p.outcome, 'indeterminate');
-  });
-
-  it('uses the default /proc reader when none injected (absent pid ⇒ indeterminate)', async () => {
-    // isPidPresent forced true but the default reader can't read ABSENT_PID's /proc.
-    const p = await probeProcessIdentity(id({ pid: ABSENT_PID, processStartTimeMs: 5000 }), {
-      isPidPresent: () => true,
     });
     assert.equal(p.outcome, 'indeterminate');
   });

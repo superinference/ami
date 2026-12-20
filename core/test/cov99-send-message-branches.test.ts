@@ -3,11 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  sendMessageTool, parseStructuredMessage, getShutdownMessageSummary, relayIncomingMessage, pollMailbox, peekMailbox,
-  resetAllMailboxes, subscribeMailbox, notifyMailbox, deliverDirectMemberMessage, notifyLeadTeammateTerminated,
-  getOpenTaskAssignments, registerMailboxNotifier, TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, parseStructuredMessage, getShutdownMessageSummary, relayIncomingMessage, pollMailbox, peekMailbox, resetAllMailboxes, notifyMailbox, deliverDirectMemberMessage, notifyLeadTeammateTerminated, getOpenTaskAssignments, registerMailboxNotifier, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { restoreTeam, resetTeam } from '../src/tools/team';
 import { appendToInbox, type FsMailboxLocation } from '../src/tools/mailbox-fs';
 import type { ToolContext } from '../src/types';
@@ -58,26 +54,7 @@ describe('structured message text', () => {
 });
 
 describe('subscriptions and peeking', () => {
-  it('stops notifying after unsubscribe and tolerates unsubscribing twice', () => {
-    let hits = 0;
-    const off = subscribeMailbox('w', () => { hits++; });
-    notifyMailbox('w');
-    off();
-    off();
-    notifyMailbox('w');
-    assert.equal(hits, 1);
-  });
-
-  it('keeps one subscriber when another leaves', () => {
-    const seen: string[] = [];
-    const offA = subscribeMailbox('w', () => seen.push('a'));
-    subscribeMailbox('w', () => seen.push('b'));
-    offA();
-    notifyMailbox('w');
-    assert.deepEqual(seen, ['b']);
-  });
-
-  it('peeks without draining', async () => {
+      it('peeks without draining', async () => {
     await send({ to: 'worker', content: 'hello' });
     assert.equal(peekMailbox('worker').length, 1);
     assert.equal(peekMailbox('worker').length, 1);

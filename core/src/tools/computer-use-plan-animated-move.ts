@@ -72,9 +72,6 @@ export function isComputerUseEnabled(env: NodeJS.ProcessEnv = process.env): bool
 
 // ── Timing / motion tunables (parity: executor.ts L57-L255) ──────────────────
 
-/** JPEG quality for screenshots. Parity: executor.ts `SCREENSHOT_JPEG_QUALITY`. */
-export const SCREENSHOT_JPEG_QUALITY = 0.75;
-
 /** Instant-move → HID→AppKit round-trip settle before reading cursor/dispatching a click. */
 export const MOVE_SETTLE_MS = 50;
 
@@ -98,9 +95,6 @@ export const CLIPBOARD_PASTE_SETTLE_MS = 100;
 
 /** Abort/timeout ceiling for a bounded native run-loop call (parity: drainRunLoop 30s). */
 export const RUN_LOOP_TIMEOUT_MS = 30_000;
-
-/** Installed-app enumeration timeout (parity: mcpServer.ts `APP_ENUM_TIMEOUT_MS = 1000`). */
-export const APP_ENUM_TIMEOUT_MS = 1_000;
 
 /**
  * API image-resize bounds. The screenshot path pre-sizes the capture to within
@@ -225,19 +219,6 @@ export function planAnimatedMove(
 }
 
 // ── Capture targeting helpers (parity: executor.ts withoutTerminal L276-292) ──
-
-/**
- * Strip the host terminal's bundle id from a screenshot allow-list so the terminal
- * never photobombs a capture. Parity: executor.ts `withoutTerminal`.
- */
-export function withoutTerminal(
-  allowed: readonly string[],
-  terminalBundleId: string | null,
-): string[] {
-  return terminalBundleId === null
-    ? [...allowed]
-    : allowed.filter((id) => id !== terminalBundleId);
-}
 
 // ── Bounded run loop (parity: drainRunLoop.ts) ───────────────────────────────
 

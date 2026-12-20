@@ -1,14 +1,6 @@
 import { describe, it, after, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  getContextWindow,
-  discoverFromModelList,
-  getModelCapabilities,
-  isReasoningModel,
-  requiresResponsesAPI,
-  clearDynamicCapabilities,
-  DEFAULT_CONTEXT_WINDOW,
-} from '../src/model-capabilities';
+import { getContextWindow, discoverFromModelList, getModelCapabilities, isReasoningModel, clearDynamicCapabilities, DEFAULT_CONTEXT_WINDOW } from '../src/model-capabilities';
 import { replaceInstalledModelFacts } from '../src/model-facts';
 
 // These tests target the specific branch arms that the existing model-*
@@ -64,23 +56,6 @@ describe('parseGptMajorVersion via discoverFromModelList', () => {
     // Registered explicitly as null (distinct from "never seen").
     assert.equal(getModelCapabilities('gpt-oss'), null);
     assert.equal(isReasoningModel('gpt-oss'), false);
-  });
-});
-
-describe('requiresResponsesAPI: gpt id without a leading version number', () => {
-  // Covers the `if (!versionMatch) return false;` arm (line 381): the id is a
-  // gpt-* model but the text after "gpt-" does not start with digits, so no
-  // version can be parsed and the model does not require /v1/responses.
-  it('returns false when no version number follows the gpt- prefix', () => {
-    assert.equal(requiresResponsesAPI('gpt-oss'), false);
-  });
-
-  it('does not require the responses API from a version number alone', () => {
-    assert.equal(requiresResponsesAPI('gpt-5.6-luna'), false);
-  });
-
-  it('contrast: a < 5.6 version does not require the responses API', () => {
-    assert.equal(requiresResponsesAPI('gpt-4.1'), false);
   });
 });
 

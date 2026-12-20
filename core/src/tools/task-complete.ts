@@ -113,19 +113,6 @@ export function resetCompletedTasks(): void {
   completedTasks.clear();
 }
 
-/**
- * Whether the task for the given context (optionally scoped to a taskId) has
- * already been marked complete. Returns false for untracked (no-sessionId)
- * contexts. (parity: completion-state introspection)
- */
-export function isTaskCompleted(
-  context: ToolContext,
-  taskId?: string,
-): boolean {
-  const key = completionKey(context, taskId);
-  return key !== undefined && completedTasks.has(key);
-}
-
 /** Normalise the optional taskId: a trimmed non-empty string, else undefined. */
 function readTaskId(input: Record<string, unknown>): string | undefined {
   const raw = input.taskId;

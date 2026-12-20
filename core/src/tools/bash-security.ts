@@ -12,8 +12,8 @@ export type { NuclearCheckResult } from './bash-security-get-glob-base-directory
 export { POLICY_SOURCE_VARIABLES, detectBashArgv0Assignment, detectBashpidAssignment, detectDangerousRm, detectGitCredentialTheft, detectPs4TraceRce, extractInputRedirectionPaths } from './bash-security-extract-input-redirection-paths';
 export { detectContainerEscape, detectDnsExfiltration, detectPersistenceCommands, detectPrivilegeEscalation } from './bash-security-detect-persistence-commands';
 export { detectArchiveToolExecution, detectDestructiveTmux, detectNetworkManipulation, detectPackageManagerHijack, detectSourceExecution } from './bash-security-detect-source-execution';
-export { detectArithmeticConditionalInjection, detectDangerousFindArgs, detectEvalLikeBuiltins, detectHomoglyphCommandName, detectTildeExpansionVariant, detectUnsafeHelpCommand, detectZshRegexConditional, escapeHarnessMarkerTags, sanitizeToolOutput, stripOsc8Hyperlinks } from './bash-security-detect-eval-like-builtins';
-export { detectAssignmentTildeExpansion, detectGitWorktreeEscape, detectUnsafeFileCommand, expandHomeDirReferences } from './bash-security-detect-git-worktree-escape';
+export { detectArithmeticConditionalInjection, detectEvalLikeBuiltins, detectHomoglyphCommandName, detectTildeExpansionVariant, detectUnsafeHelpCommand, escapeHarnessMarkerTags, sanitizeToolOutput } from './bash-security-detect-eval-like-builtins';
+export { detectAssignmentTildeExpansion, detectGitWorktreeEscape, detectUnsafeFileCommand } from './bash-security-detect-git-worktree-escape';
 export { joinLineContinuations } from './bash-security-join-line-continuations';
 export { SAFE_WRAPPERS, WRAPPER_VALUE_FLAGS, SRUN_VALUE_FLAGS, detectUnsafeWrapperFlags, stripSafeWrappers } from './bash-security-safe-wrappers';
 export { isReadOnlySedCommand, validateUnicodeWhitespace, validateZshDangerousCommands, validateSedDangerous, validateASTCommands, segmentBaseCommand } from './bash-security-sed-ast-validation';

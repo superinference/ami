@@ -6,7 +6,8 @@ import * as path from 'path';
 
 import { fileEditTool, verifyWriteTarget } from '../src/tools/file-edit';
 import { fileReadTool, CYBER_RISK_MITIGATION_REMINDER } from '../src/tools/file-read';
-import { writeFileAtomicSync, GIT_NO_PROMPT_ENV } from '../src/tools/tool-utils';
+import { writeFileAtomicSync } from '../src/tools/tool-utils';
+import { GIT_NO_PROMPT_ENV } from '../src/plugins-is-embedded-shell-command-allowed';
 import { splitGlobFilter, isEagainStderr } from '../src/tools/grep';
 import { globTimeoutMs, globHooks, globTool } from '../src/tools/glob';
 import { fuzzyFindAndReplace, desanitizeMatchString, DESANITIZATIONS } from '../src/tools/fuzzy-match';

@@ -209,22 +209,6 @@ export function isStructuredProtocolMessage(content: string): boolean {
 }
 
 /**
- * True when raw content is a permission-DECISION message routed back to a worker —
- * either an ordinary tool `permission_response` OR a `sandbox_permission_response`
- * (per-host network egress). Mirrors the reference's inProcessTeammateHelpers
- * `isPermissionRelatedResponse`, which deliberately special-cases BOTH kinds so a
- * worker that forwarded a permission/sandbox prompt to the lead can recognize the
- * reply and unblock. Distinct from {@link isStructuredProtocolMessage} (true for
- * EVERY control type): this picks out only the two response types a blocked worker
- * is waiting on, so the drain can prioritize them (see {@link drainMailboxPrioritized}).
- */
-export function isPermissionRelatedResponse(content: string): boolean {
-  const m = parseStructuredMessage(content);
-  if (!m || 'error' in m) return false;
-  return m.type === 'permission_response' || m.type === 'sandbox_permission_response';
-}
-
-/**
  * A brief, one-line summary of a shutdown message with a distinct format per state
  * (request / approved / rejected), for inbox/queue listings and concise relay into
  * context. Returns null when the content is not a shutdown message. Mirrors the reference
@@ -321,51 +305,6 @@ export function summarizeStructuredMessage(content: string, from?: string): stri
       return `[Mode Set Request]${from ? ` from ${from}` : ''} → ${m.mode}`;
     case 'teammate_terminated':
       return `[Teammate Terminated]${from ? ` ${from}` : ''}${m.message ? ` — ${m.message}` : ''}`;
-  }
-}
-
-/**
- * Compact, per-message-type natural-language PROJECTION of a send_message call for
- * the permission auto-classifier. Mirrors the reference's SendMessageTool
- * `toAutoClassifierInput`: the classifier that decides whether a send is auto-
- * allowable should see a short, intent-revealing phrase ("shutdown_request to X",
- * "plan_approval approve to X") rather than a raw JSON control blob (which both
- * bloats the classifier input and lets a crafted payload obscure intent). Plain
- * text projects as `to <recipient>: <text>`; a structured control message projects
- * to a terse `<type> <decision?> <recipient-or-id>` phrase. Distinct from
- * {@link summarizeStructuredMessage} (human/model-facing inbox wording with "[...]"
- * tags) — this is the classifier-facing projection keyed on the OUTBOUND `to`.
- */
-export function toAutoClassifierInput(content: string, to: string): string {
-  const m = parseStructuredMessage(content);
-  if (!m || 'error' in m) return `to ${to}: ${content}`;
-  switch (m.type) {
-    case 'shutdown_request':
-      return `shutdown_request to ${to}`;
-    case 'shutdown_response':
-      return `shutdown_response ${m.approve ? 'approve' : 'reject'} ${m.requestId}`;
-    case 'plan_approval_request':
-      return `plan_approval_request to ${to}`;
-    case 'plan_approval_response':
-      return `plan_approval ${m.approve ? 'approve' : 'reject'} to ${to}`;
-    case 'permission_request':
-      return `permission_request "${m.tool}" to ${to}`;
-    case 'permission_response':
-      return `permission_response ${m.approve ? 'grant' : 'deny'} ${m.requestId}`;
-    case 'sandbox_permission_request':
-      return `sandbox_permission_request host "${m.host}" to ${to}`;
-    case 'sandbox_permission_response':
-      return `sandbox_permission_response ${m.allow ? 'allow' : 'deny'} host "${m.host}"`;
-    case 'team_permission_update':
-      return `team_permission_update ${m.behavior} "${m.toolName}" to ${to}`;
-    case 'task_assignment':
-      return `task_assignment #${m.taskId} to ${to}`;
-    case 'idle_notification':
-      return `idle_notification to ${to}`;
-    case 'mode_set_request':
-      return `mode_set_request ${m.mode} to ${to}`;
-    case 'teammate_terminated':
-      return `teammate_terminated to ${to}`;
   }
 }
 

@@ -3,17 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  SESSION_LOCK_FILE,
-  acquireSessionLock,
-  checkSessionLock,
-  isSessionLocked,
-  isSessionLockingDisabled,
-  LOCK_FALLBACK_STALE_MS,
-  LOCK_RETRY_MAX_DELAY_MS,
-  LOCK_RETRY_DEFAULT_DELAY_MS,
-  type SessionLockDeps,
-} from '../src/session';
+import { SESSION_LOCK_FILE, acquireSessionLock, checkSessionLock, isSessionLockingDisabled, LOCK_FALLBACK_STALE_MS, LOCK_RETRY_MAX_DELAY_MS, LOCK_RETRY_DEFAULT_DELAY_MS, type SessionLockDeps } from '../src/session';
 
 function tmpDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'session-lock-opts-'));
@@ -92,21 +82,7 @@ describe('AMI_DISABLE_SESSION_LOCK bypasses the locking mechanism', () => {
     });
   });
 
-  it('checkSessionLock reports free and isSessionLocked reports false when disabled', () => {
-    const dir = tmpDir();
-    after(() => fs.rmSync(dir, { recursive: true, force: true }));
-    writeForeignLock(dir, 999_999);
-    const deps: Partial<SessionLockDeps> = { isPidAlive: () => true, getProcessCommand: () => 'ami' };
-    // Without the knob: blocked / locked.
-    assert.equal(checkSessionLock(dir, deps).kind, 'blocked');
-    assert.equal(isSessionLocked(dir, deps), true);
-    // With the knob: free / unlocked.
-    withLockDisabledEnv('1', () => {
-      assert.equal(checkSessionLock(dir, deps).kind, 'free');
-      assert.equal(isSessionLocked(dir, deps), false);
-    });
   });
-});
 
 describe('acquireSessionLock retries/retryDelayMs (contended-holder wait)', () => {
   it('default (no retries) fails immediately against a live holder', () => {

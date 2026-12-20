@@ -1,17 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  capabilityEnabled,
-  isTeammatesEnabled,
-  isLspEnabled,
-  isWorkflowScriptsEnabled,
-  AGENT_TEAMS_ENV,
-  AGENT_TEAMS_ON_FLAG,
-  AGENT_TEAMS_OFF_FLAG,
-  LSP_ENV,
-  WORKFLOW_SCRIPTS_ENV,
-  createDefaultTools,
-} from '../src/tools/index';
+import { isTeammatesEnabled, isLspEnabled, isWorkflowScriptsEnabled, AGENT_TEAMS_ENV, AGENT_TEAMS_ON_FLAG, AGENT_TEAMS_OFF_FLAG, LSP_ENV, WORKFLOW_SCRIPTS_ENV, createDefaultTools } from '../src/tools/index';
 
 // Teammate / LSP / workflow subsystem names, for the registration integration checks.
 const TEAMMATE_TOOLS = ['task', 'send_message', 'team_create', 'team_delete'];
@@ -28,26 +17,6 @@ function toolNames(env: NodeJS.ProcessEnv): Set<string> {
     process.env = saved;
   }
 }
-
-describe('tool-gates — capabilityEnabled (default-ON env flag parse)', () => {
-  it('treats unset / empty / whitespace as enabled', () => {
-    assert.equal(capabilityEnabled(undefined), true);
-    assert.equal(capabilityEnabled(''), true);
-    assert.equal(capabilityEnabled('   '), true);
-  });
-
-  it('treats explicit falsey tokens as disabled (case/space-insensitive)', () => {
-    for (const v of ['0', 'false', 'no', 'off', 'OFF', ' Off ', 'FALSE']) {
-      assert.equal(capabilityEnabled(v), false, `expected ${JSON.stringify(v)} → disabled`);
-    }
-  });
-
-  it('treats any other value as enabled', () => {
-    for (const v of ['1', 'true', 'yes', 'on', 'enabled']) {
-      assert.equal(capabilityEnabled(v), true, `expected ${JSON.stringify(v)} → enabled`);
-    }
-  });
-});
 
 describe('tool-gates — isTeammatesEnabled', () => {
   it('defaults ON when nothing is set', () => {

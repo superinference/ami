@@ -3,14 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  SESSION_LOCK_FILE,
-  LOCK_FALLBACK_STALE_MS,
-  acquireSessionLock,
-  isSessionLocked,
-  isSessionLockHeldLocally,
-  checkSessionLock,
-} from '../src/session';
+import { SESSION_LOCK_FILE, LOCK_FALLBACK_STALE_MS, acquireSessionLock, isSessionLockHeldLocally, checkSessionLock } from '../src/session';
 
 function tmpDir(): string {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sess-lock-u021-'));
@@ -157,16 +150,4 @@ describe('lockHolderActive WSL cross-OS guard (via checkSessionLock deps)', () =
     assert.equal(fs.existsSync(lockPath), false);
   });
 
-  it('OFF WSL, a dead PID is reclaimed immediately regardless of age', () => {
-    const dir = tmpDir();
-    fs.mkdirSync(dir, { recursive: true });
-    const lockPath = path.join(dir, SESSION_LOCK_FILE);
-    const now = Date.now();
-    fs.writeFileSync(lockPath, JSON.stringify({ pid: 5152, startedAt: now, execPath: '/x' }));
-    // Same fresh lock, but not WSL → reclaimed on liveness alone.
-    assert.equal(isSessionLocked(dir, { isPidAlive: () => false, isWsl: () => false }), false);
-    const res = checkSessionLock(dir, { isPidAlive: () => false, isWsl: () => false, now: () => now + 1 });
-    assert.deepEqual(res, { kind: 'free' });
-    assert.equal(fs.existsSync(lockPath), false);
   });
-});

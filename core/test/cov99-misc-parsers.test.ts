@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { satisfies, isAmiVersionCompatible, isSkillSourceAllowed, compareSemver } from '../src/skill-catalog';
+import { satisfies, isAmiVersionCompatible, compareSemver } from '../src/skill-catalog';
 import {
   isAbortError, sanitizeMessageHTML, extractNestedErrorMessage, normalizeErrorMessage, parsePromptTooLongTokenCounts,
   getPromptTooLongTokenGap, parseMaxTokensContextOverflow,
@@ -36,14 +36,6 @@ describe('version ranges', () => {
     assert.equal(isAmiVersionCompatible('V2', '1.0.0'), false);
     assert.equal(isAmiVersionCompatible('v3.0.0', '3.0.0'), true);
     assert.equal(compareSemver('v1.2.0', '1.2.0'), 0);
-  });
-});
-
-describe('skill source policy', () => {
-  it('ignores blank patterns and blocks hostless URLs under a policy', () => {
-    assert.equal(isSkillSourceAllowed('https://a.test/x', { deny: ['  '] }), true);
-    assert.equal(isSkillSourceAllowed('file:///x', { deny: ['a.test'] }), false);
-    assert.equal(isSkillSourceAllowed('nonsense', { allow: ['a.test'] }), false);
   });
 });
 

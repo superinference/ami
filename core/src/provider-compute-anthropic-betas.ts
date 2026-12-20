@@ -64,10 +64,6 @@ export function clearBetasCaches(): void {
   if (cleared > 0) log('provider', `cleared ${cleared} cached model beta set(s) after settings reconfiguration`);
 }
 
-export function cachedModelBetaSetCount(): number {
-  return modelBaseBetasCache.size;
-}
-
 export const BEDROCK_EXTRA_PARAMS_BETAS: ReadonlySet<string> = new Set([
   INTERLEAVED_THINKING_BETA,
   ONE_MILLION_CONTEXT_BETA,

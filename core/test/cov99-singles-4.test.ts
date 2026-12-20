@@ -12,8 +12,6 @@ import { ToolAnalytics } from '../src/tool-analytics';
 import { RateLimitTracker } from '../src/rate-limiter';
 import { sanitizeToolInput } from '../src/tools/input-sanitizer';
 import { computeCommitEffort } from '../src/tools/attribution-store';
-import { removePathFromRepo, getKnownPathsForRepo } from '../src/github-repo-path-mapping';
-
 describe('tool polling serialisation', () => {
   it('compares unserialisable and absent results by their text', async () => {
     const circular: Record<string, unknown> = {};
@@ -63,13 +61,7 @@ describe('tool argument edges', () => {
     });
   });
 
-  it('forgets an unknown path for an unknown repository', async () => {
-    await inTemp(async () => {
-      removePathFromRepo('o/never-seen', '/nowhere');
-      assert.deepEqual(getKnownPathsForRepo('o/never-seen'), []);
-    });
   });
-});
 
 describe('accounting defaults', () => {
   it('gives no hint for a tool that returned nothing', () => {

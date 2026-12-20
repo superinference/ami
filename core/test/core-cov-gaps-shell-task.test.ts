@@ -12,12 +12,7 @@ import { EventEmitter } from 'events';
 
 import { execFileNoThrow, shellHooks } from '../src/utils/shell';
 import { taskKillTool } from '../src/tools/task-kill';
-import {
-  suggestSimilarPaths,
-  suggestPathCorrection,
-  suggestPathUnderCwd,
-  suggestByBasename,
-} from '../src/tools/path-suggest';
+import { suggestSimilarPaths, suggestPathCorrection, suggestPathUnderCwd } from '../src/tools/path-suggest';
 import type { ToolContext } from '../src/types';
 
 afterEach(() => mock.restoreAll());
@@ -158,21 +153,4 @@ describe('path-suggest gap closure', () => {
     }
   });
 
-  it('suggestPathUnderCwd relocates a sibling-of-cwd path into cwd', () => {
-    const parent = fs.mkdtempSync(path.join(TEMP_ROOT, 'ps3-'));
-    const cwd = path.join(parent, 'proj');
-    try {
-      fs.mkdirSync(cwd);
-      fs.writeFileSync(path.join(cwd, 'file.ts'), 'x');
-      // Request a path sitting NEXT TO cwd (under the shared parent) — the
-      // helper remaps it into cwd when that corrected path exists.
-      const requested = path.join(parent, 'file.ts');
-      const under = suggestPathUnderCwd(requested, cwd);
-      assert.equal(under, path.join(cwd, 'file.ts'));
-      const byBase = suggestByBasename(path.join(cwd, 'wrong', 'file.ts'), cwd);
-      assert.ok(byBase.some((s) => s.endsWith('file.ts')));
-    } finally {
-      fs.rmSync(parent, { recursive: true, force: true });
-    }
   });
-});

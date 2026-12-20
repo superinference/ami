@@ -3,17 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  fileReadTool,
-  compressImageBuffer,
-  compressImageBufferWithTokenLimit,
-  createImageMetadataText,
-  parseImageToolMetadata,
-  ImageResizeError,
-  imageHooks,
-  IMAGE_TARGET_RAW_SIZE,
-  IMAGE_MAX_WIDTH,
-} from '../src/tools/file-read';
+import { fileReadTool, compressImageBuffer, createImageMetadataText, parseImageToolMetadata, ImageResizeError, imageHooks, IMAGE_TARGET_RAW_SIZE, IMAGE_MAX_WIDTH } from '../src/tools/file-read';
 import type { ToolContext } from '../src/types';
 
 /** Minimal PNG header (8-byte sig + IHDR width/height big-endian at 16/20). */
@@ -110,16 +100,6 @@ describe('compressImageBuffer', () => {
       assert.match(e.message, /5 MB API limit/);
       return true;
     });
-  });
-});
-
-describe('compressImageBufferWithTokenLimit', () => {
-  it('converts a token budget to a byte budget and defers to compressImageBuffer', async () => {
-    mock.method(imageHooks, 'loadSharp', (() => fakeSharp({ width: 100, height: 100, format: 'png' }, {})) as any);
-    const raw = pngHeader(100, 100, 5);
-    // Large token budget -> within-limits -> returned as-is.
-    const out = await compressImageBufferWithTokenLimit(raw, 100_000, 'image/png');
-    assert.equal(out.base64, raw.toString('base64'));
   });
 });
 

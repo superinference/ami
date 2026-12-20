@@ -135,85 +135,6 @@ export function getFormatterForExtension(ext: string): FormatterConfig | undefin
 }
 
 /**
- * True when some built-in or registered formatter claims this file's extension,
- * regardless of whether the underlying tool is installed. Safe for any input
- * (returns `false` for invalid/empty paths and extension-less files such as
- * `Makefile` instead of throwing).
- *
- * ADDITIVE (new query helper).
- * @public
- */
-export function isFormattableFile(filePath: string): boolean {
-  const ext = extensionOfPath(filePath);
-  return ext !== '' && getFormatterForExtension(ext) !== undefined;
-}
-
-/**
- * Register a custom formatter for library consumers (wires the previously
- * dead `@public FormatterConfig` interface — there was no way to contribute a
- * formatter). Validates shape, normalizes extensions, and gives the entry
- * precedence over built-ins (and earlier customs) for its extensions.
- *
- * ADDITIVE (functional: {@link formatFile} and {@link getAvailableFormatters}
- * now consult registered customs; with none registered, behavior is unchanged).
- * Throws `TypeError` on an invalid config (not an object, empty command, or no
- * valid extension) so misconfiguration surfaces at registration time.
- * @public
- */
-export function registerFormatter(config: FormatterConfig): void {
-  if (!config || typeof config !== 'object') {
-    throw new TypeError('registerFormatter: config must be an object');
-  }
-  if (typeof config.command !== 'string' || config.command.trim() === '') {
-    throw new TypeError('registerFormatter: command must be a non-empty string');
-  }
-  if (!Array.isArray(config.extensions)) {
-    throw new TypeError('registerFormatter: extensions must be an array');
-  }
-  const extensions = Array.from(
-    new Set(config.extensions.map(normalizeExtension).filter(e => e !== '')),
-  );
-  if (extensions.length === 0) {
-    throw new TypeError('registerFormatter: at least one valid extension is required');
-  }
-  const args = Array.isArray(config.args) ? config.args.map(a => String(a)) : [];
-  const normalized: FormatterConfig = { extensions, command: config.command, args };
-  if (typeof config.check === 'string' && config.check.trim() !== '') {
-    normalized.check = config.check;
-  }
-  if (config.timeout !== undefined) {
-    if (typeof config.timeout !== 'number' || !Number.isFinite(config.timeout) || config.timeout <= 0) {
-      throw new TypeError('registerFormatter: timeout must be a positive finite number of milliseconds');
-    }
-    normalized.timeout = config.timeout;
-  }
-  if (config.checkTimeout !== undefined) {
-    if (typeof config.checkTimeout !== 'number' || !Number.isFinite(config.checkTimeout) || config.checkTimeout <= 0) {
-      throw new TypeError('registerFormatter: checkTimeout must be a positive finite number of milliseconds');
-    }
-    normalized.checkTimeout = config.checkTimeout;
-  }
-  customFormatters.unshift(normalized);
-}
-
-/** Remove all registered custom formatters (lifecycle reset + test seam). @public */
-export function clearCustomFormatters(): void {
-  customFormatters.length = 0;
-}
-
-/**
- * Defensive snapshot of registered custom formatters (in precedence order).
- * @public
- */
-export function listRegisteredFormatters(): FormatterConfig[] {
-  return customFormatters.map(f => ({
-    ...f,
-    extensions: [...f.extensions],
-    args: [...f.args],
-  }));
-}
-
-/**
  * True when the formatter's configured `check` command (a `<tool> --version` /
  * `--help` presence probe) exits 0; memoized per `check` string.
  *
@@ -304,4 +225,9 @@ export function getAvailableFormatters(_cwd: string): string[] {
   return [...customFormatters, ...BUILT_IN_FORMATTERS]
     .filter(f => isFormatterAvailable(f))
     .map(f => `${f.extensions.join(', ')} → ${f.command} ${f.args.join(' ')}`);
+}
+
+/** Remove all registered custom formatters (lifecycle reset + test seam). @public */
+export function resetCustomFormatters(): void {
+  customFormatters.length = 0;
 }

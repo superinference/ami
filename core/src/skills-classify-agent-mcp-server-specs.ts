@@ -1,7 +1,6 @@
 // Split from skills.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import type { McpServerConfig } from './mcp/manager';
 import type { AgentDefinition } from './skills-agent-definition';
-import { applySkillTemplateVariables } from './skills-resolve-skill-name';
 
 /**
  * Resolve the model string to DISPLAY for an agent row/detail (parity with the reference
@@ -46,60 +45,6 @@ export function formatAgentSkillsList(skills: readonly string[] | undefined): st
 // e.g. the claude-api skill). Pure core building blocks over {@link
 // SkillDefinition.files}; avoids injecting every bundled doc verbatim.
 // ---------------------------------------------------------------------------
-
-/**
- * Select the subset of a skill's bundled {@link SkillDefinition.files} keys that
- * are relevant to a detected language (parity with the reference's
- * `getFilesForLanguage`): a file is relevant when its key is under `${lang}/` or
- * the always-shared `shared/` prefix. Returns `[]` for no files or a blank
- * language. Order follows the files map's own key order (callers sort when
- * inlining via {@link buildInlineReference}).
- */
-export function getFilesForLanguage(
-  files: Record<string, string> | undefined,
-  lang: string,
-): string[] {
-  if (!files || typeof lang !== 'string' || lang.trim().length === 0) return [];
-  const prefix = `${lang.trim()}/`;
-  return Object.keys(files).filter((p) => p.startsWith(prefix) || p.startsWith('shared/'));
-}
-
-/** Strip HTML comments from markdown, nesting-safe (parity with the reference's
- *  `processContent` comment pass). Looped so a `<!-- a <!-- b --> c -->` resolves. */
-export function stripHtmlComments(md: string): string {
-  let out = md;
-  let prev: string;
-  do {
-    prev = out;
-    out = out.replace(/<!--[\s\S]*?-->\n?/g, '');
-  } while (out !== prev);
-  return out;
-}
-
-/**
- * Assemble the inline-reference block for a set of a skill's bundled-doc keys
- * (parity with the reference's `buildInlineReference`). Keys are sorted
- * deterministically; each existing file's content is comment-stripped, has its
- * `{{key}}` author template variables applied (via
- * {@link applySkillTemplateVariables}), trimmed, and wrapped in a
- * `<doc path="…">…</doc>` tag. A requested key with no matching file is skipped
- * (never emits an empty tag). Returns `''` when nothing resolved.
- */
-export function buildInlineReference(
-  files: Record<string, string> | undefined,
-  filePaths: readonly string[],
-  templateVars?: Record<string, string>,
-): string {
-  if (!files) return '';
-  const sections: string[] = [];
-  for (const filePath of [...filePaths].sort()) {
-    const md = files[filePath];
-    if (typeof md !== 'string') continue; // skip missing keys
-    const processed = applySkillTemplateVariables(stripHtmlComments(md), templateVars).trim();
-    sections.push(`<doc path="${filePath}">\n${processed}\n</doc>`);
-  }
-  return sections.join('\n\n');
-}
 
 // ---------------------------------------------------------------------------
 // Required-MCP-server readiness — the pure decision a subagent-spawn precondition

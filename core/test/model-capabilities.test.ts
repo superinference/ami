@@ -16,32 +16,7 @@ function clearEphemeralCatalog(): void {
   for (const key of Object.keys(ephemeralCatalog)) delete ephemeralCatalog[key];
   replaceInstalledModelFacts({});
 }
-import {
-  getContextWindow,
-  getModelCapabilities,
-  isReasoningModel,
-  resolveThinkingBudget,
-  resolveTemperature,
-  getProviderSamplingDefaults,
-  fitOutputTokens,
-  getMaxOutputTokens,
-  capThinkingBudget,
-  maxToolOutputChars,
-  registerModelCapabilities,
-  clearDynamicCapabilities,
-  clampEffortLevel,
-  requiresResponsesAPI,
-  discoverFromModelList,
-  getContextWindowOverride,
-  readAdvertisedMaxOutputTokens,
-  modelSupportsVision,
-  supportsOneMillionContextBeta,
-  DEFAULT_MAX_OUTPUT_TOKENS,
-  OUTPUT_FIT_SAFETY_TOKENS,
-  MIN_FITTED_OUTPUT_TOKENS,
-  MIN_THINKING_BUDGET,
-  type ThinkingLevel,
-} from '../src/model-capabilities';
+import { getContextWindow, getModelCapabilities, isReasoningModel, resolveThinkingBudget, resolveTemperature, getProviderSamplingDefaults, fitOutputTokens, getMaxOutputTokens, capThinkingBudget, maxToolOutputChars, clearDynamicCapabilities, clampEffortLevel, discoverFromModelList, getContextWindowOverride, readAdvertisedMaxOutputTokens, modelSupportsVision, supportsOneMillionContextBeta, DEFAULT_MAX_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, MIN_FITTED_OUTPUT_TOKENS, MIN_THINKING_BUDGET, type ThinkingLevel } from '../src/model-capabilities';
 
 describe('catalog facts drive capabilities', () => {
   afterEach(() => {
@@ -81,15 +56,7 @@ describe('catalog facts drive capabilities', () => {
     assert.equal(caps?.requiresTemperatureOne, true);
   });
 
-  it('honors a registered capability when the catalog has no row', () => {
-    registerModelCapabilities('deepseek-chat', {
-      reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
-      requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
-      supportsVision: true,
-    });
-    assert.equal(modelSupportsVision('deepseek-chat'), true);
   });
-});
 
 // ---------------------------------------------------------------------------
 // resolveThinkingBudget
@@ -230,16 +197,7 @@ describe('getMaxOutputTokens + per-model output clamp (G18)', () => {
     assert.equal(getMaxOutputTokens(''), undefined);
   });
 
-  it('honors a dynamically-registered maxOutputTokens over the table', () => {
-    registerModelCapabilities('vendor-mini', {
-      reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
-      requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
-      maxOutputTokens: 2_000,
-    });
-    assert.equal(getMaxOutputTokens('vendor-mini'), 2_000);
-  });
-
-  it('fitOutputTokens clamps the ask to the installed output cap even when the window is huge', () => {
+    it('fitOutputTokens clamps the ask to the installed output cap even when the window is huge', () => {
     replaceInstalledModelFacts({
       'claude-3-5-sonnet': { maxOutputTokens: 8192 },
       'claude-3-opus': { maxOutputTokens: 4096 },
@@ -390,46 +348,6 @@ describe('installed windows are exact, not a family prefix', () => {
 // ---------------------------------------------------------------------------
 // Dynamic model capability registry
 // ---------------------------------------------------------------------------
-describe('dynamic model capability registry', () => {
-  afterEach(() => {
-    clearDynamicCapabilities();
-  });
-
-  it('registerModelCapabilities overrides static for a known model', () => {
-    assert.equal(getModelCapabilities('gpt-4o'), null);
-    registerModelCapabilities('gpt-4o', {
-      reasoning: true, defaultThinkingLevel: 'low',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 0,
-    });
-    const caps = getModelCapabilities('gpt-4o');
-    assert.notEqual(caps, null);
-    assert.equal(caps!.reasoning, true);
-  });
-
-  it('registerModelCapabilities with null explicitly marks as non-reasoning', () => {
-    registerModelCapabilities('custom-model', null);
-    assert.equal(getModelCapabilities('custom-model'), null);
-  });
-
-  it('clearDynamicCapabilities drops the registration and does not invent a capability', () => {
-    registerModelCapabilities('o1', {
-      reasoning: false, defaultThinkingLevel: 'off',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 0,
-    });
-    assert.equal(getModelCapabilities('o1')!.reasoning, false);
-    clearDynamicCapabilities();
-    assert.equal(getModelCapabilities('o1'), null);
-    assert.equal(isReasoningModel('o1'), false);
-  });
-
-  it('is case-insensitive', () => {
-    registerModelCapabilities('GPT-6-Luna', null);
-    assert.equal(getModelCapabilities('gpt-6-luna'), null);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // discoverFromModelList
 // ---------------------------------------------------------------------------
@@ -462,20 +380,7 @@ describe('discoverFromModelList', () => {
     assert.equal(getContextWindow('new-model-x'), 500_000);
   });
 
-  it('does not re-register already discovered models', () => {
-    const id = ensureListed('gpt-6-luna');
-    const records = [{ id, object: 'model' }];
-    discoverFromModelList(records);
-    registerModelCapabilities('gpt-6-luna', {
-      reasoning: true, defaultThinkingLevel: 'high',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 0,
-    });
-    discoverFromModelList(records);
-    assert.equal(getModelCapabilities('gpt-6-luna')!.reasoning, true);
-  });
-
-  it('returns registered ids and context windows', () => {
+    it('returns registered ids and context windows', () => {
     const a = ensureListed('test-model-a');
     const b = ensureListed('test-model-b');
     const records = [
@@ -638,19 +543,7 @@ describe('readAdvertisedMaxOutputTokens + live output-cap discovery', () => {
     assert.equal(getMaxOutputTokens('ephemeral-model'), undefined);
   });
 
-  it('an explicit registration still wins over a discovered cap', () => {
-    const id = ensureListed('priority-model');
-    discoverFromModelList([{ id, max_tokens: 3000 }]);
-    registerModelCapabilities('priority-model', {
-      reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 0,
-      maxOutputTokens: 9000,
-    });
-    assert.equal(getMaxOutputTokens('priority-model'), 9000);
-  });
-
-  it('a discovered cap flows into fitOutputTokens clamping', () => {
+    it('a discovered cap flows into fitOutputTokens clamping', () => {
     const id = ensureListed('small-out-model');
     discoverFromModelList([{ id, max_input_tokens: 200000, max_tokens: 4096 }]);
     assert.equal(fitOutputTokens(64000, 200000, 1000, id), 4096);
@@ -660,60 +553,9 @@ describe('readAdvertisedMaxOutputTokens + live output-cap discovery', () => {
 // ---------------------------------------------------------------------------
 // Dynamic registry interaction with resolveTemperature
 // ---------------------------------------------------------------------------
-describe('dynamic registry + resolveTemperature', () => {
-  afterEach(() => {
-    clearDynamicCapabilities();
-  });
-
-  it('resolveTemperature returns undefined for dynamically registered reasoning model with thinking', () => {
-    registerModelCapabilities('dynamic-reasoner', {
-      reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: true, maxThinkingBudget: 0,
-    });
-    assert.equal(resolveTemperature('dynamic-reasoner', 0.5, { enabled: true }), undefined);
-  });
-
-  it('resolveTemperature returns configTemperature for dynamically registered non-reasoning model', () => {
-    registerModelCapabilities('dynamic-chat', null);
-    assert.equal(resolveTemperature('dynamic-chat', 0.7, undefined), 0.7);
-  });
-
-  it('resolveTemperature returns undefined for dynamically registered Claude-like model', () => {
-    registerModelCapabilities('custom-claude', {
-      reasoning: true, defaultThinkingLevel: 'medium',
-      supportsAdaptiveThinking: true, requiresTemperatureOne: true,
-      temperatureMustBeUnset: false, maxThinkingBudget: 128000,
-    });
-    assert.equal(resolveTemperature('custom-claude', 0.5, { enabled: true }), undefined);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Dynamic registry interaction with resolveThinkingBudget
 // ---------------------------------------------------------------------------
-describe('dynamic registry + resolveThinkingBudget', () => {
-  afterEach(() => {
-    clearDynamicCapabilities();
-  });
-
-  it('resolveThinkingBudget max uses dynamically registered maxThinkingBudget', () => {
-    registerModelCapabilities('custom-thinker', {
-      reasoning: true, defaultThinkingLevel: 'high',
-      supportsAdaptiveThinking: false, requiresTemperatureOne: false,
-      temperatureMustBeUnset: false, maxThinkingBudget: 65536,
-    });
-    const budget = resolveThinkingBudget('max', 'custom-thinker');
-    assert.equal(budget, 65536 - 8192);
-  });
-
-  it('resolveThinkingBudget max falls back to 128000 for unknown dynamic model', () => {
-    registerModelCapabilities('unknown-dynamic', null);
-    const budget = resolveThinkingBudget('max', 'unknown-dynamic');
-    assert.equal(budget, 128000 - 8192);
-  });
-});
-
 describe('clampEffortLevel', () => {
   const LEVELS = ['off', 'low', 'medium', 'high', 'max'] as const;
 
@@ -763,23 +605,6 @@ describe('clampEffortLevel', () => {
 // ---------------------------------------------------------------------------
 // requiresResponsesAPI
 // ---------------------------------------------------------------------------
-describe('requiresResponsesAPI', () => {
-  afterEach(() => replaceInstalledModelFacts({}));
-
-  it('is true only when the catalog says the model uses the responses endpoint', () => {
-    replaceInstalledModelFacts({
-      'gpt-5.6-luna': { mode: 'responses', capabilities: {
-        reasoning: true, defaultThinkingLevel: 'medium', supportsAdaptiveThinking: false,
-        requiresTemperatureOne: false, temperatureMustBeUnset: true, maxThinkingBudget: 0,
-        requiresResponsesApi: true,
-      } },
-    });
-    assert.equal(requiresResponsesAPI('gpt-5.6-luna'), true);
-    assert.equal(requiresResponsesAPI('gpt-4o'), false);
-    assert.equal(requiresResponsesAPI(''), false);
-  });
-});
-
 describe('supportsOneMillionContextBeta', () => {
   afterEach(() => replaceInstalledModelFacts({}));
 

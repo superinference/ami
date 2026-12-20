@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import { isGeneratedFile, filterGeneratedFiles } from '../src/generated-files';
+import { isGeneratedFile } from '../src/generated-files';
 import { WorkspaceIndexer } from '../src/workspace-indexer';
 
 describe('isGeneratedFile', () => {
@@ -78,17 +78,6 @@ describe('isGeneratedFile', () => {
     ]) {
       assert.equal(isGeneratedFile(f), false, `${f} should NOT be generated`);
     }
-  });
-});
-
-describe('filterGeneratedFiles', () => {
-  it('removes generated paths and preserves source paths + order', () => {
-    const input = ['src/a.ts', 'pkg/types.d.ts', 'src/b.ts', 'dist/c.js', 'main.go'];
-    assert.deepEqual(filterGeneratedFiles(input), ['src/a.ts', 'src/b.ts', 'main.go']);
-  });
-
-  it('returns an empty array when every path is generated', () => {
-    assert.deepEqual(filterGeneratedFiles(['a.d.ts', 'yarn.lock', 'x.min.js']), []);
   });
 });
 

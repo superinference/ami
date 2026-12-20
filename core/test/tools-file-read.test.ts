@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { fileReadTool, isImagePath, parseImageToolOutput, parseFileImagesOutput, buildFileImagesOutput, isPdftoppmAvailable, renderPdfPagesToImages, resetPdftoppmCache, pdfHooks, encodeImageFile, isImageExtension, validateImageFile, isBinaryByExtension, checkBinaryContent } from '../src/tools/file-read';
+import { fileReadTool, isImagePath, parseImageToolOutput, parseFileImagesOutput, buildFileImagesOutput, isPdftoppmAvailable, renderPdfPagesToImages, resetPdftoppmCache, pdfHooks, encodeImageFile, isBinaryByExtension, checkBinaryContent } from '../src/tools/file-read';
 import { getFileCache } from '../src/file-cache';
 import type { ToolContext } from '../src/types';
 
@@ -729,52 +729,9 @@ describe('Read tool — PDF text extraction (v2 API)', () => {
 // isImageExtension
 // ---------------------------------------------------------------------------
 
-describe('isImageExtension', () => {
-  it('recognizes common image extensions', () => {
-    assert.equal(isImageExtension('photo.png'), true);
-    assert.equal(isImageExtension('photo.jpg'), true);
-    assert.equal(isImageExtension('photo.jpeg'), true);
-    assert.equal(isImageExtension('photo.gif'), true);
-    assert.equal(isImageExtension('photo.webp'), true);
-    assert.equal(isImageExtension('photo.svg'), true);
-  });
-
-  it('is case-insensitive', () => {
-    assert.equal(isImageExtension('photo.PNG'), true);
-    assert.equal(isImageExtension('photo.JPG'), true);
-  });
-
-  it('rejects non-image extensions', () => {
-    assert.equal(isImageExtension('file.ts'), false);
-    assert.equal(isImageExtension('file.txt'), false);
-    assert.equal(isImageExtension('file.json'), false);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // validateImageFile
 // ---------------------------------------------------------------------------
-
-describe('validateImageFile', () => {
-  it('returns valid for a regular file', () => {
-    const p = path.join(tmpDir, 'img.png');
-    fs.writeFileSync(p, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
-    const result = validateImageFile(p);
-    assert.equal(result.valid, true);
-  });
-
-  it('returns error for non-existent file', () => {
-    const result = validateImageFile(path.join(tmpDir, 'nope.png'));
-    assert.equal(result.valid, false);
-    assert.ok(result.error!.includes('not found') || result.error!.includes('not accessible'));
-  });
-
-  it('returns error for directory', () => {
-    const result = validateImageFile(tmpDir);
-    assert.equal(result.valid, false);
-    assert.ok(result.error!.includes('Not a regular file'));
-  });
-});
 
 // ---------------------------------------------------------------------------
 // isBinaryByExtension

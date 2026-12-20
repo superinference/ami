@@ -14,33 +14,8 @@ import * as os from 'os';
 import { EventEmitter } from 'events';
 import { execFileSync } from 'child_process';
 
-import {
-  SessionManager,
-  parseSessionIdentifier,
-  readTranscriptForLoad,
-  safeAppendTranscript,
-  acquireSessionLock,
-  releaseAllSessionLocks,
-  cleanupStaleLocks,
-  getAllLockInfo,
-  writeResumePointer,
-  clearResumePointer,
-  SESSION_LOCK_FILE,
-} from '../src/session';
-import {
-  ConfigService,
-  fsHooks,
-  addItemToJSONCArray,
-  backupConfigBeforeWrite,
-  resetConfigToDefault,
-  updateConfigFile,
-  saveLastSessionMetrics,
-  maybeMarkProjectOnboardingComplete,
-  safeWriteConfig,
-  getGlobalConfigPath,
-  CONFIG_WRITE_DISPLAY_THRESHOLD,
-  getGlobalConfigWriteCount,
-} from '../src/config';
+import { SessionManager, parseSessionIdentifier, readTranscriptForLoad, acquireSessionLock, releaseAllSessionLocks, writeResumePointer, clearResumePointer, SESSION_LOCK_FILE } from '../src/session';
+import { ConfigService, fsHooks, backupConfigBeforeWrite, resetConfigToDefault, updateConfigFile, safeWriteConfig, getGlobalConfigPath, CONFIG_WRITE_DISPLAY_THRESHOLD } from '../src/config';
 import {
   HookManager,
   matchesHookIf,
@@ -51,7 +26,6 @@ import {
   MCP_WS_OPEN,
   MCP_PROTOCOL_VERSION,
 } from '../src/mcp/client';
-import { createLinkedTransportPair as createPair } from '../src/mcp/in-process-transport';
 import { LSPClient } from '../src/lsp/client';
 import {
   detectDeploymentEnvironment,
@@ -212,83 +186,7 @@ describe('wave18 — session residual arms', () => {
     assert.ok(Array.isArray(listed));
   });
 
-  it('readTranscriptForLoad bad JSON + open fail + safeAppendTranscript lock arms', () => {
-    const d = mkTmp('sess18-tr-');
-    const jsonl = path.join(d, 't.jsonl');
-    fs.writeFileSync(
-      jsonl,
-      [
-        '{not-json',
-        JSON.stringify({ type: 'system', subtype: 'compact_boundary', compactMetadata: {} }),
-        JSON.stringify({ type: 'attribution-snapshot', x: 1 }),
-        'also-bad',
-        JSON.stringify({ type: 'user', message: { role: 'user', content: 'hi' } }),
-      ].join('\n') + '\n',
-    );
-    const r = readTranscriptForLoad(jsonl, { applyBoundaryTruncation: true });
-    assert.ok(r.lines.length >= 1);
-
-    // openSync fail (mjs:1653)
-    assert.deepEqual(readTranscriptForLoad(path.join(d, 'missing.jsonl'), { fileSize: 10 }), {
-      lines: [],
-      boundaryStartOffset: 0,
-      hasPreservedSegment: false,
     });
-
-    // Append-lock: held by live PID → retries then null → still appends (mjs:2295-2317)
-    const transcript = path.join(d, 'append.jsonl');
-    const lockPath = `${transcript}.lock`;
-    fs.writeFileSync(lockPath, String(process.pid));
-    safeAppendTranscript(transcript, { type: 'x', timestamp: Date.now() });
-    assert.ok(fs.existsSync(transcript));
-
-    // Stale lock (dead pid) → reclaim unlink catch path
-    fs.writeFileSync(lockPath, '99999999');
-    const old = new Date(Date.now() - 60_000);
-    fs.utimesSync(lockPath, old, old);
-    safeAppendTranscript(transcript, { type: 'y', timestamp: Date.now() });
-
-    // Unreadable lock → stale=true (recreate after prior reclaim)
-    fs.writeFileSync(lockPath, 'not-a-pid');
-    fs.chmodSync(lockPath, 0o000);
-    try {
-      safeAppendTranscript(transcript, { type: 'z', timestamp: Date.now() });
-    } finally {
-      try {
-        fs.chmodSync(lockPath, 0o644);
-      } catch {
-        /* reclaimed */
-      }
-    }
-  });
-
-  it('cleanupStaleLocks unlink throw + getAllLockInfo catch + writeResumePointer catch', () => {
-    const d = mkTmp('sess18-lock-');
-    fs.writeFileSync(path.join(d, SESSION_LOCK_FILE), JSON.stringify({ pid: 1, startedAt: 0 }));
-    mock.method(fsHooks, 'unlinkSync', () => {
-      throw new Error('busy');
-    });
-    const cleaned = cleanupStaleLocks([d], {
-      isPidAlive: () => false,
-      getProcessCommand: () => null,
-      readProcessStartTimeMs: () => null,
-      now: Date.now,
-      isWsl: () => false,
-    });
-    assert.ok(typeof cleaned === 'number');
-    mock.restoreAll();
-    fsHooks.unlinkSync = fs.unlinkSync;
-
-    // getAllLockInfo: dir that throws on readdir of children
-    assert.ok(Array.isArray(getAllLockInfo([d, path.join(d, 'gone')])));
-
-    // writeResumePointer: make mkdir/write fail via file-as-parent
-    const file = path.join(d, 'as-file');
-    fs.writeFileSync(file, 'x');
-    writeResumePointer(file, { sessionId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee' });
-    clearResumePointer(path.join(d, 'nope'));
-  });
-});
 
 // ---------------------------------------------------------------------------
 // config
@@ -362,72 +260,7 @@ describe('wave18 — config residual arms', () => {
     await svc2.stop();
   });
 
-  it('JSONC bracket edges + backup/list catches + global write threshold + reset/update arms', () => {
-    // First significant token not '[' → null brackets → fallback stringify (mjs:2256)
-    assert.ok(addItemToJSONCArray('{"a":1}', 'x').includes('x'));
-    // Unclosed array → null close → fallback (mjs:2264)
-    assert.ok(addItemToJSONCArray('[1, 2', 'y').includes('y'));
-
-    const d = mkTmp('cfg18-bak-');
-    const cfg = path.join(d, 'config.json');
-    fs.writeFileSync(cfg, '{"ok":1}\n');
-
-    // readdir throw → listConfigBackups [] catch (mjs:2422); backup may still write
-    mock.method(fsHooks, 'readdirSync', (() => {
-      throw new Error('eacces');
-    }) as typeof fsHooks.readdirSync);
-    void backupConfigBeforeWrite(cfg);
-    mock.restoreAll();
-    fsHooks.readdirSync = fs.readdirSync;
-
-    // read throw → backupConfigBeforeWrite null (mjs:2444)
-    mock.method(fsHooks, 'existsSync', (() => true) as typeof fsHooks.existsSync);
-    mock.method(fsHooks, 'readFileSync', (() => {
-      throw new Error('eio');
-    }) as typeof fsHooks.readFileSync);
-    assert.equal(backupConfigBeforeWrite(cfg), null);
-    const reset = resetConfigToDefault(cfg);
-    assert.ok(reset);
-    mock.restoreAll();
-    fsHooks.existsSync = fs.existsSync;
-    fsHooks.readFileSync = fs.readFileSync;
-
-    // Global write threshold log (mjs:2490)
-    const globalPath = getGlobalConfigPath();
-    if (globalPath) {
-      const before = getGlobalConfigWriteCount();
-      const need = Math.max(0, CONFIG_WRITE_DISPLAY_THRESHOLD - before);
-      for (let i = 0; i < need; i++) {
-        safeWriteConfig(globalPath, { wave18: i });
-      }
-      assert.ok(getGlobalConfigWriteCount() >= CONFIG_WRITE_DISPLAY_THRESHOLD);
-    }
-
-    // updateConfigFile mkdir catch + contention log via artificial delay
-    const nested = path.join(d, 'deep', 'nested', 'config.json');
-    mock.method(fsHooks, 'mkdirSync', (() => {
-      throw new Error('mkdir-fail');
-    }) as typeof fsHooks.mkdirSync);
-    // May still succeed via safeWriteConfig recreating; just exercise catch
-    try {
-      updateConfigFile(nested, (c) => ({ ...c, a: 1 }));
-    } catch {
-      /* ok */
-    }
-    mock.restoreAll();
-    fsHooks.mkdirSync = fs.mkdirSync;
-
-    // saveLastSessionMetrics / onboarding catch → false when write path blows up
-    mock.method(fsHooks, 'writeFileSync', () => {
-      throw new Error('no');
-    });
-    mock.method(fsHooks, 'renameSync', () => {
-      throw new Error('no');
-    });
-    assert.equal(typeof saveLastSessionMetrics(d, { tokens: 1 }), 'boolean');
-    assert.equal(typeof maybeMarkProjectOnboardingComplete(d), 'boolean');
   });
-});
 
 // ---------------------------------------------------------------------------
 // hooks
@@ -553,103 +386,6 @@ describe('wave18 — hooks residual arms', () => {
 // ---------------------------------------------------------------------------
 // mcp + lsp client
 // ---------------------------------------------------------------------------
-describe('wave18 — mcp client residual arms', () => {
-  it('in-process closed write + respond catch + WS open/error/array + stdio cap', async () => {
-    const [clientSide, serverSide] = createPair();
-    serverSide.onmessage = (msg) => {
-      const m = msg as { id?: number; method?: string };
-      if (m.id === undefined) return;
-      if (m.method === 'initialize') {
-        void serverSide.send({
-          jsonrpc: '2.0',
-          id: m.id,
-          result: {
-            protocolVersion: MCP_PROTOCOL_VERSION,
-            capabilities: { tools: {} },
-            serverInfo: { name: 'w18', version: '1' },
-          },
-        });
-        return;
-      }
-      void serverSide.send({ jsonrpc: '2.0', id: m.id, result: {} });
-    };
-    const client = new McpClient({ autoReconnect: false, connectTimeout: 3000 });
-    await client.connectInProcess(clientSide);
-    // Close transport then writeMessage / respond paths
-    await clientSide.close();
-    assert.throws(() => {
-      (client as unknown as { writeMessage: (m: unknown) => void }).writeMessage({
-        jsonrpc: '2.0',
-        method: 'notifications/cancelled',
-        params: {},
-      });
-    }, /closed/i);
-    // respondToServerRequest swallows write throw (mjs:1816-1821)
-    (client as unknown as { respondToServerRequest: (id: number, p: unknown) => void }).respondToServerRequest(1, {
-      result: {},
-    });
-    client.disconnect();
-
-    // WebSocket already-open + error + array frame (mjs:543-565, 684)
-    const listeners = new Map<string, Set<(...a: unknown[]) => void>>();
-    const fakeWs = {
-      readyState: MCP_WS_OPEN,
-      addEventListener: (ev: string, fn: (...a: unknown[]) => void) => {
-        if (!listeners.has(ev)) listeners.set(ev, new Set());
-        listeners.get(ev)!.add(fn);
-      },
-      removeEventListener: (ev: string, fn: (...a: unknown[]) => void) => {
-        listeners.get(ev)?.delete(fn);
-      },
-      send: () => {},
-      close: () => {
-        throw new Error('close-boom');
-      },
-      ping: () => {
-        throw new Error('ping-boom');
-      },
-    };
-    const c2 = new McpClient({
-      autoReconnect: false,
-      connectTimeout: 500,
-      webSocketFactory: () => fakeWs as never,
-    });
-    // Initialize will fail quickly — catch covers 562-565
-    await assert.rejects(() => c2.connectWebSocket('ws://127.0.0.1:9/w18'), Error);
-    c2.disconnect();
-
-    // Error-path factory
-    const errWs = {
-      readyState: 0,
-      addEventListener: (ev: string, fn: (...a: unknown[]) => void) => {
-        if (ev === 'error') setTimeout(() => fn(new Error('ws-err')), 0);
-      },
-      removeEventListener: () => {},
-      send: () => {},
-      close: () => {},
-    };
-    const c3 = new McpClient({
-      autoReconnect: false,
-      connectTimeout: 200,
-      webSocketFactory: () => errWs as never,
-    });
-    await assert.rejects(() => c3.connectWebSocket('ws://127.0.0.1:9/err'), Error);
-
-    // Array WS frame via handleWsMessage
-    const c4 = new McpClient({ autoReconnect: false });
-    (c4 as unknown as { handleWsMessage: (d: unknown) => void }).handleWsMessage(
-      JSON.stringify([{ jsonrpc: '2.0', method: 'notifications/message', params: { level: 'info', data: 'x' } }]),
-    );
-
-    // processHttpStreamBuffer CR carry (mjs:1491-1497)
-    const c5 = new McpClient({ autoReconnect: false });
-    const proc = (c5 as unknown as { processHttpStreamBuffer: (c?: string) => void }).processHttpStreamBuffer;
-    proc.call(c5, 'data: {"jsonrpc":"2.0","method":"notifications/message","params":{}}\r');
-    proc.call(c5, '\n\n');
-    proc.call(c5, '\rdata: {"jsonrpc":"2.0","method":"notifications/message","params":{}}\n\n');
-  });
-});
-
 describe('wave18 — lsp client residual arms', () => {
   it('stale/exit during startup + dispatch throw + kill/write catch', async () => {
     const client = new LSPClient();

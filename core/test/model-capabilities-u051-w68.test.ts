@@ -4,20 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { replaceInstalledModelFacts } from '../src/model-facts';
-import {
-  getModelCapabilities,
-  modelAlwaysOnThinking,
-  clearDynamicCapabilities,
-  getContextWindow,
-  getMaxOutputTokens,
-  modelCapabilitiesCacheDir,
-  modelCapabilitiesCachePath,
-  readModelCapabilitiesCache,
-  writeModelCapabilitiesCache,
-  warmModelCapabilitiesFromCache,
-  discoveryToCacheEntries,
-  MODEL_CAPABILITIES_CACHE_FILE,
-} from '../src/model-capabilities';
+import { getModelCapabilities, modelAlwaysOnThinking, clearDynamicCapabilities, getContextWindow, getMaxOutputTokens, modelCapabilitiesCacheDir, modelCapabilitiesCachePath, readModelCapabilitiesCache, writeModelCapabilitiesCache, discoveryToCacheEntries, MODEL_CAPABILITIES_CACHE_FILE } from '../src/model-capabilities';
 import { buildThinkingOptions } from '../src/provider';
 import { listModels } from '../src/model-registry';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
@@ -173,13 +160,7 @@ describe('model-capabilities cache write/read round-trip (U051-w68)', () => {
     assert.equal(readModelCapabilitiesCache(dir)!.models[0].contextWindow, 500000);
   });
 
-  it('returns false when caching is off (no dir)', () => {
-    assert.equal(writeModelCapabilitiesCache(undefined, [{ id: 'm', contextWindow: 1 }]), false);
-    assert.equal(readModelCapabilitiesCache(undefined), null);
-    assert.equal(warmModelCapabilitiesFromCache(undefined), 0);
-  });
-
-  it('returns null for a missing or malformed cache file', () => {
+    it('returns null for a missing or malformed cache file', () => {
     const dir = mkCacheDir();
     // Missing file.
     assert.equal(readModelCapabilitiesCache(dir), null);
@@ -218,36 +199,6 @@ describe('model-capabilities cache write/read round-trip (U051-w68)', () => {
     // Clearing invalidates the memo.
     clearDynamicCapabilities();
     assert.equal(readModelCapabilitiesCache(dir)!.models[0].contextWindow, 9);
-  });
-});
-
-describe('warmModelCapabilitiesFromCache seeds the runtime tables (U051-w68)', () => {
-  before(() => {
-    installBakedCatalogForCoreTests();
-  });
-
-  it('warms context windows and output caps from the cache', () => {
-    const dir = mkCacheDir();
-    writeModelCapabilitiesCache(dir, [
-      { id: 'si-warm-ctx', contextWindow: 654321 },
-      { id: 'si-warm-out', maxOutputTokens: 44444 },
-    ], 1);
-    const warmed = warmModelCapabilitiesFromCache(dir);
-    assert.equal(warmed, 2);
-    assert.equal(getContextWindow('si-warm-ctx'), 654321);
-    assert.equal(getMaxOutputTokens('si-warm-out'), 44444);
-  });
-
-  it('warmModelCapabilitiesFromCache loads windows before catalog listing', async () => {
-    const dir = mkCacheDir();
-    writeModelCapabilitiesCache(dir, [{ id: 'si-e2e-warm', contextWindow: 321000 }], 1);
-    clearDynamicCapabilities();
-    process.env[CACHE_ENV] = dir;
-    const warmed = warmModelCapabilitiesFromCache(dir);
-    assert.ok(warmed >= 1);
-    const models = await listModels({ provider: 'anthropic' });
-    assert.ok(models.length > 0);
-    assert.equal(getContextWindow('si-e2e-warm'), 321000);
   });
 });
 

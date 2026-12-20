@@ -5,7 +5,7 @@ import type { SettingsSource, SettingsTier } from './settings-guard-validate-man
 import { dottedAncestors } from './settings-guard-settings-schema-property';
 import { describeSettingsKey } from './config-key-descriptions';
 import type { SettingsSchemaProperty } from './settings-guard-settings-schema-property';
-export { DANGEROUS_SHELL_SETTINGS, SANDBOX_POLICY_LOCK_MESSAGE, SETTINGS_TIERS, areSandboxSettingsLockedByPolicy, extractDangerousSettings, formatDangerousSettingsList, getManagedSettingsSources, getSettingsTierDisplayName, getSettingsTierDisplayNameLowercase, getSettingsTierLabels, getSettingsTierShortName, hasDangerousSettings, hasDangerousSettingsChanged, isAllHooksDisabled, isBypassPermissionsModeDisabled, isManagedHooksOnly, managedStatusSuffix, shouldAllowManagedSandboxDomainsOnly, validateManagedPolicyValues } from './settings-guard-validate-managed-policy-values';
+export { DANGEROUS_SHELL_SETTINGS, SANDBOX_POLICY_LOCK_MESSAGE, SETTINGS_TIERS, areSandboxSettingsLockedByPolicy, extractDangerousSettings, formatDangerousSettingsList, getManagedSettingsSources, getSettingsTierDisplayName, getSettingsTierDisplayNameLowercase, getSettingsTierLabels, getSettingsTierShortName, hasDangerousSettings, hasDangerousSettingsChanged, isBypassPermissionsModeDisabled, managedStatusSuffix, shouldAllowManagedSandboxDomainsOnly, validateManagedPolicyValues } from './settings-guard-validate-managed-policy-values';
 export type { DangerousSettings, DangerousSettingsInput, DangerousShellSetting, ManagedPolicyWarning, ManagedSettingsSource, SandboxPolicyLockInput, SettingsSource, SettingsTier } from './settings-guard-validate-managed-policy-values';
 export type { SettingsSchemaProperty } from './settings-guard-settings-schema-property';
 
@@ -310,55 +310,12 @@ export function canOverride(key: string, source: SettingsTier, existing: Setting
   return true;
 }
 
-export function getEffectiveTier(key: string, sources: SettingsSource[]): SettingsTier | null {
-  if (sources.length === 0) return null;
-  if (isManagedOnlyKey(key)) {
-    const managed = sources.find(s => s.tier === 'managed');
-    return managed ? managed.tier : null;
-  }
-  // `sources` is guaranteed non-empty here (the length-0 case returned above),
-  // so `sources[0]` is a safe seed and `best` is never null — no `?? null` arm.
-  if (isTierLockedKey(key)) {
-    // Tier-locked: the MOST authoritative (lowest LOCK_PRIORITY) source wins.
-    let best = sources[0];
-    for (const s of sources) {
-      if (LOCK_PRIORITY[s.tier] < LOCK_PRIORITY[best.tier]) {
-        best = s;
-      }
-    }
-    return best.tier;
-  }
-  // Normal key: the highest-precedence (highest NORMAL_PRIORITY) source wins.
-  let best = sources[0];
-  for (const s of sources) {
-    if (NORMAL_PRIORITY[s.tier] > NORMAL_PRIORITY[best.tier]) {
-      best = s;
-    }
-  }
-  return best.tier;
-}
-
 /** Disk-merged settings paired with the runtime-resolved values actually used. */
 export interface EffectiveAppliedSettings<E extends Record<string, unknown>, A extends Record<string, unknown>> {
   /** The pure disk/tier merge (what the settings FILES resolve to). */
   effective: E;
   /** The merge with runtime overrides overlaid (model/effort after env, session, defaults). */
   applied: E & A;
-}
-
-/**
- * Split the two-phase settings resolution the reference's SDK `get_settings` exposes: the
- * disk-merged `effective` config versus the runtime-`applied` values actually sent
- * to the API after env overrides / session state / model-specific defaults are
- * layered on top. `effective` is returned untouched (not mutated); `applied` is a
- * shallow overlay of `runtime` over `effective` so a caller can show "configured
- * X, running with Y". Parity: the reference's effective≠applied distinction.
- */
-export function resolveAppliedSettings<E extends Record<string, unknown>, A extends Record<string, unknown>>(
-  effective: E,
-  runtime: A,
-): EffectiveAppliedSettings<E, A> {
-  return { effective, applied: { ...effective, ...runtime } };
 }
 
 export function filterManagedKeys(config: Record<string, unknown>, sourceTier: SettingsTier): { filtered: Record<string, unknown>; rejected: string[] } {
@@ -416,34 +373,3 @@ function filterNestedManagedKeys(
   return { kept, rejected };
 }
 
-export class SettingsGuard {
-  private _blockedOverrides: Array<{ key: string; source: SettingsTier; reason: string }> = [];
-
-  checkOverride(key: string, source: SettingsTier, existing: SettingsTier): boolean {
-    if (canOverride(key, source, existing)) return true;
-    // Enrich the block reason with an ACTIONABLE remedy so a frontend can tell the
-    // user not just that the write was refused but what to do about it. Managed-only
-    // keys are org policy (remedy: contact the administrator); tier-locked keys name
-    // the tier the write must target instead. The structured {key,source,reason}
-    // shape is preserved so each UI can still render it however it likes. Parity:
-    // the reference's managed/policy-locked rule message ("configured by managed
-    // settings and cannot be modified — contact your system administrator").
-    const reason = isManagedOnlyKey(key)
-      ? `"${key}" is managed by your organization and cannot be set here — contact your administrator.`
-      : `"${key}" is locked at tier "${existing}" and cannot be overridden by "${source}" — set it at the "${existing}" tier or higher.`;
-    this._blockedOverrides.push({ key, source, reason });
-    return false;
-  }
-
-  getBlockedOverrides(): ReadonlyArray<{ key: string; source: SettingsTier; reason: string }> {
-    return this._blockedOverrides;
-  }
-
-  getBlockedCount(): number {
-    return this._blockedOverrides.length;
-  }
-
-  clear(): void {
-    this._blockedOverrides = [];
-  }
-}

@@ -161,16 +161,6 @@ function readImageDimensions(block: {
  */
 export const IMAGE_DOCUMENT_TOKEN_ESTIMATE = 2000;
 
-export function estimateToolCallTokens(
-  toolName: string,
-  input: Record<string, unknown>,
-): number {
-  const serialized = JSON.stringify(input);
-  // Serialized tool input is dense JSON (~2 chars/token) — the generic 4/token
-  // ratio under-counts it and can let an oversized input slip past a budget.
-  return estimateTokens(toolName) + estimateTokensForFileType(serialized, 'json') + 10; // tool call framing
-}
-
 /**
  * Rough token estimate for a single content block, dispatching on block type —
  * mirrors the reference's roughTokenCountEstimationForBlock. Every non-text block type

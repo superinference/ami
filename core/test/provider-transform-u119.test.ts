@@ -13,7 +13,6 @@ import {
 } from '../src/provider-transform';
 import { streamChatCompletion } from '../src/provider';
 import type { Message, ToolDefinition, ImageContent } from '../src/types';
-import type { StreamChunk } from '../src/provider';
 
 // ---------------------------------------------------------------------------
 // U119 — gaps on provider-transform.ts

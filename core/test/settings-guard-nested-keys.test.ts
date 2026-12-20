@@ -1,17 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  MANAGED_ONLY_NESTED_KEYS,
-  TIER_LOCKED_NESTED_KEYS,
-  isManagedOnlyKey,
-  isTierLockedKey,
-  canOverride,
-  getEffectiveTier,
-  filterManagedKeys,
-  SettingsGuard,
-  MANAGED_ONLY_KEYS,
-  TIER_LOCKED_KEYS,
-} from '../src/settings-guard';
+import { MANAGED_ONLY_NESTED_KEYS, TIER_LOCKED_NESTED_KEYS, isManagedOnlyKey, isTierLockedKey, canOverride, filterManagedKeys, MANAGED_ONLY_KEYS, TIER_LOCKED_KEYS } from '../src/settings-guard';
 import { configToolWriteBlockReason } from '../src/tools/config-tool';
 
 // U056 gap: nested-key (sub-key) granularity for managed/locked settings.
@@ -103,36 +92,6 @@ describe('canOverride — nested-aware', () => {
   });
 });
 
-describe('getEffectiveTier — nested-aware', () => {
-  it('managed-only sub-key resolves to managed when present, else null', () => {
-    assert.equal(
-      getEffectiveTier('sandbox.allowUnsandboxedCommands', [
-        { tier: 'project' },
-        { tier: 'managed' },
-      ]),
-      'managed',
-    );
-    assert.equal(
-      getEffectiveTier('sandbox.allowUnsandboxedCommands', [{ tier: 'project' }, { tier: 'local' }]),
-      null,
-    );
-  });
-
-  it('tier-locked sub-key resolves to the highest-trust (lowest-priority) source', () => {
-    assert.equal(
-      getEffectiveTier('permissions.deny', [{ tier: 'local' }, { tier: 'managed' }, { tier: 'project' }]),
-      'managed',
-    );
-  });
-
-  it('a non-governed sub-key resolves last-wins (highest priority number)', () => {
-    assert.equal(
-      getEffectiveTier('permissions.allow', [{ tier: 'managed' }, { tier: 'cli' }]),
-      'cli',
-    );
-  });
-});
-
 describe('filterManagedKeys — nested descent', () => {
   it('drops a managed-only sub-key from a non-managed container, keeping siblings', () => {
     const { filtered, rejected } = filterManagedKeys(
@@ -187,23 +146,6 @@ describe('filterManagedKeys — nested descent', () => {
     );
     assert.deepEqual(rejected, []);
     assert.deepEqual(filtered, { permissions: null, list: [1, 2] });
-  });
-});
-
-describe('SettingsGuard — nested-aware block reason', () => {
-  it('names a managed-only sub-key with the admin remedy', () => {
-    const g = new SettingsGuard();
-    assert.equal(g.checkOverride('sandbox.allowUnsandboxedCommands', 'project', 'managed'), false);
-    const blocked = g.getBlockedOverrides();
-    assert.equal(blocked.length, 1);
-    assert.match(blocked[0].reason, /managed by your organization/);
-    assert.match(blocked[0].reason, /sandbox\.allowUnsandboxedCommands/);
-  });
-
-  it('names a tier-locked sub-key with the tier remedy', () => {
-    const g = new SettingsGuard();
-    assert.equal(g.checkOverride('permissions.deny', 'local', 'managed'), false);
-    assert.match(g.getBlockedOverrides()[0].reason, /locked at tier "managed"/);
   });
 });
 

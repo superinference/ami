@@ -29,7 +29,7 @@ export { DEFAULT_MAX_MCP_OUTPUT_TOKENS, DEFAULT_MCP_CONNECT_TIMEOUT_MS, DEFAULT_
 export type { McpCompletionRef, McpCompletionResult, McpElicitationAction, McpElicitationMode, McpElicitationRequest, McpElicitationResult, McpLogLevel, McpLogMessage, McpPrompt, McpResource, McpResourceTemplate, McpSamplingMessage, McpSamplingRequest, McpSamplingResult, McpToolAnnotations, McpToolSchema, McpTransport, McpWebSocketFactory, McpWebSocketLike, McpWebSocketTlsOptions } from './client-mcp-elicitation-request';
 export { MAX_MCP_URL_ELICITATION_RETRIES, MCP_CLIENT_STATES, MCP_STDERR_TAIL_LINES, MCP_TERMINAL_ERROR_CODES, MCP_URL_ELICITATION_REQUIRED_CODE, McpAuthError, McpRpcError, McpSessionExpiredError, extractUrlElicitations, is403RevokedToken, isValidJsonRpcMessage, normalizeIdeAtMention, normalizeIdeSelection, validateMcpNotificationParams } from './client-validate-mcp-notification-params';
 export type { McpClientState, McpIdeAtMention, McpIdeSelection, McpPromptMessage, McpSelectionChangedParams, McpSelectionPoint, McpTerminalError, McpTerminalErrorCode, McpUrlElicitation } from './client-validate-mcp-notification-params';
-export { DEFAULT_MCP_MAX_RESPONSE_BYTES, MCP_MAX_STDIO_BUFFER, boundMcpResponse, validateMcpBufferSize } from './client-bound-mcp-response';
+export { DEFAULT_MCP_MAX_RESPONSE_BYTES, MCP_MAX_STDIO_BUFFER, boundMcpResponse } from './client-bound-mcp-response';
 export { classifyMcpTerminalError, formatMcpStdioExitMessage, gracefulShutdownStdioChild, isMcpConnectionClosedError, isMcpSessionExpiredBody } from './client-mcp-terminal-error';
 export { dispatchMcpServerNotification } from './client-mcp-dispatch-notification';
 export { handleMcpServerElicitation, handleMcpServerSampling } from './client-mcp-server-inbound-requests';

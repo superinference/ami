@@ -3,20 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  teamCreateTool,
-  resetTeam,
-  getCurrentTeam,
-  setDynamicTeamContext,
-  clearDynamicTeamContext,
-  getSelfPlanModeRequired,
-  getSelfIdentity,
-  readTeamFile,
-} from '../src/tools/team';
-import {
-  createTeammateContext,
-  runWithTeammateContext,
-} from '../src/tools/teammate-context';
+import { teamCreateTool, resetTeam, getCurrentTeam, resetDynamicTeamContext, getSelfPlanModeRequired, getSelfIdentity, readTeamFile } from '../src/tools/team';
 import { resetTaskState } from '../src/tools/task-tracker';
 import { __resetLoggerForTest } from '../src/logger';
 import type { ToolContext } from '../src/types';
@@ -92,26 +79,7 @@ describe('U038-w71 team.ts plan-mode env fallback + resilient readTeamFile loggi
       assert.equal(getSelfPlanModeRequired(), false);
     });
 
-    it('a bound dynamic-context flag takes precedence over the env fallback', () => {
-      process.env[PLAN_ENV] = 'true';
-      setDynamicTeamContext({ agentId: 'w@t', agentName: 'w', teamName: 't', planModeRequired: false });
-      assert.equal(getSelfPlanModeRequired(), false, 'dynamic false must win over env true');
-      clearDynamicTeamContext();
-      // With dynamic cleared, the env fallback applies again.
-      assert.equal(getSelfPlanModeRequired(), true);
-    });
-
-    it('an in-process ALS flag takes precedence over the env fallback', () => {
-      process.env[PLAN_ENV] = 'true';
-      const als = createTeammateContext({ agentId: 'als@t', agentName: 'als', teamName: 't', planModeRequired: false });
-      runWithTeammateContext(als, () => {
-        assert.equal(getSelfPlanModeRequired(), false, 'ALS false must win over env true');
-      });
-      // Outside the ALS scope the env fallback applies.
-      assert.equal(getSelfPlanModeRequired(), true);
-    });
-
-    it('surfaces through the getSelfIdentity aggregate', () => {
+            it('surfaces through the getSelfIdentity aggregate', () => {
       process.env[PLAN_ENV] = 'yes';
       assert.equal(getSelfIdentity().planModeRequired, true);
     });

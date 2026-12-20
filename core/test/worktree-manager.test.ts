@@ -5,26 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execSync } from 'child_process';
 
-import {
-  MAX_WORKTREES,
-  GIT_NO_PROMPT_ENV,
-  validateWorktreeSlug,
-  flattenSlug,
-  worktreeBranchName,
-  validateWorktreeGitFile,
-  findStaleWorktrees,
-  getCurrentWorktreeSession,
-  setWorktreeSession,
-  createWorktreeSession,
-  symlinkLargeDirectories,
-  copyWorktreeIncludes,
-  countWorktreeChanges,
-  getWorktreeFileStatus,
-  cleanupStaleWorktrees,
-  readLastFetchTime,
-  isCloneStale,
-  STALE_FETCH_WARN_MS,
-} from '../src/worktree-manager';
+import { MAX_WORKTREES, GIT_NO_PROMPT_ENV, validateWorktreeSlug, flattenSlug, worktreeBranchName, getCurrentWorktreeSession, setWorktreeSession, createWorktreeSession, symlinkLargeDirectories, copyWorktreeIncludes, countWorktreeChanges, getWorktreeFileStatus, cleanupStaleWorktrees, readLastFetchTime, isCloneStale, STALE_FETCH_WARN_MS } from '../src/worktree-manager';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -232,100 +213,9 @@ describe('createWorktreeSession', () => {
 // validateWorktreeGitFile
 // ---------------------------------------------------------------------------
 
-describe('validateWorktreeGitFile', () => {
-  let tmpDir: string;
-
-  beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-wt-git-'));
-  });
-
-  afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it('returns valid:true when .git is a directory', () => {
-    fs.mkdirSync(path.join(tmpDir, '.git'), { recursive: true });
-    assert.deepEqual(validateWorktreeGitFile(tmpDir), { valid: true });
-  });
-
-  it('returns valid:false when .git is missing', () => {
-    const result = validateWorktreeGitFile(tmpDir);
-    assert.equal(result.valid, false);
-    assert.ok(result.error?.includes('missing'));
-  });
-
-  it('returns valid:true for .git file with valid gitdir pointing to existing path', () => {
-    const gitdirTarget = path.join(tmpDir, 'gitdir-target');
-    fs.mkdirSync(gitdirTarget, { recursive: true });
-    fs.writeFileSync(path.join(tmpDir, '.git'), `gitdir: ${gitdirTarget}\n`);
-    assert.deepEqual(validateWorktreeGitFile(tmpDir), { valid: true });
-  });
-
-  it('returns valid:false for .git file with non-existent gitdir target', () => {
-    fs.writeFileSync(path.join(tmpDir, '.git'), 'gitdir: /nonexistent/path\n');
-    const result = validateWorktreeGitFile(tmpDir);
-    assert.equal(result.valid, false);
-    assert.ok(result.error?.includes('stale'));
-  });
-
-  it('returns valid:false for .git file without gitdir prefix', () => {
-    fs.writeFileSync(path.join(tmpDir, '.git'), 'invalid content\n');
-    const result = validateWorktreeGitFile(tmpDir);
-    assert.equal(result.valid, false);
-    assert.ok(result.error?.includes('missing gitdir'));
-  });
-
-  it('returns valid:false for .git file with empty gitdir', () => {
-    fs.writeFileSync(path.join(tmpDir, '.git'), 'gitdir: \n');
-    const result = validateWorktreeGitFile(tmpDir);
-    assert.equal(result.valid, false);
-    assert.ok(result.error?.includes('empty'));
-  });
-
-  it('handles relative gitdir path', () => {
-    const subdir = path.join(tmpDir, 'sub');
-    fs.mkdirSync(subdir, { recursive: true });
-    const gitdir = path.join(tmpDir, 'real-git');
-    fs.mkdirSync(gitdir, { recursive: true });
-    fs.writeFileSync(path.join(subdir, '.git'), `gitdir: ../real-git\n`);
-    assert.deepEqual(validateWorktreeGitFile(subdir), { valid: true });
-  });
-});
-
 // ---------------------------------------------------------------------------
 // findStaleWorktrees
 // ---------------------------------------------------------------------------
-
-describe('findStaleWorktrees', () => {
-  let tmpDir: string;
-
-  beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-wt-stale-'));
-  });
-
-  afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it('returns empty for non-existent worktree dir', () => {
-    assert.deepEqual(findStaleWorktrees(tmpDir), []);
-  });
-
-  it('returns stale worktrees (missing .git)', () => {
-    const wtDir = path.join(tmpDir, '.ami', 'worktrees', 'stale-one');
-    fs.mkdirSync(wtDir, { recursive: true });
-    const stale = findStaleWorktrees(tmpDir);
-    assert.equal(stale.length, 1);
-    assert.ok(stale[0]!.includes('stale-one'));
-  });
-
-  it('excludes valid worktrees', () => {
-    const wtDir = path.join(tmpDir, '.ami', 'worktrees', 'valid-one');
-    fs.mkdirSync(wtDir, { recursive: true });
-    fs.mkdirSync(path.join(wtDir, '.git'), { recursive: true });
-    assert.deepEqual(findStaleWorktrees(tmpDir), []);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // symlinkLargeDirectories

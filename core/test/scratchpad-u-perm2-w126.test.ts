@@ -3,13 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  SCRATCHPAD_DIR_ENV,
-  resolveScratchpadDir,
-  isScratchpadEnabled,
-  isScratchpadPath,
-  describeScratchpad,
-} from '../src/scratchpad';
+import { SCRATCHPAD_DIR_ENV, resolveScratchpadDir, isScratchpadPath, describeScratchpad } from '../src/scratchpad';
 
 // ===========================================================================
 // UNIT U-perm2 (w126) gap 1 — canonical scratchpad-dir resolution + containment.
@@ -24,20 +18,6 @@ function envWith(dir: string | undefined): NodeJS.ProcessEnv {
   if (dir !== undefined) e[SCRATCHPAD_DIR_ENV] = dir;
   return e;
 }
-
-test('resolveScratchpadDir: unset / blank → null (feature off by default)', () => {
-  assert.equal(resolveScratchpadDir(envWith(undefined)), null);
-  assert.equal(resolveScratchpadDir(envWith('   ')), null);
-  assert.equal(isScratchpadEnabled(envWith(undefined)), false);
-});
-
-test('resolveScratchpadDir: absolutizes + normalizes + strips trailing sep', () => {
-  assert.equal(resolveScratchpadDir(envWith('/tmp/scratch/')), '/tmp/scratch');
-  assert.equal(resolveScratchpadDir(envWith('/tmp/scratch')), '/tmp/scratch');
-  // a relative value is anchored against cwd
-  assert.equal(resolveScratchpadDir(envWith('rel/dir')), path.resolve('rel/dir'));
-  assert.equal(isScratchpadEnabled(envWith('/tmp/scratch')), true);
-});
 
 test('isScratchpadPath: dir itself + descendants match; siblings do not', () => {
   const env = envWith('/tmp/scratch');

@@ -6,12 +6,7 @@ import { isEnvDefinedFalsy } from '../utils/env';
 import { defaultDesktopImportEnv, stripJsonBom } from './manager-find-mcp-config-scopes';
 import type { DesktopImportEnv } from './manager-find-mcp-config-scopes';
 import type { McpServerConfig } from './manager-mcp-server-config';
-import {
-  MCP_IDE_AUTOCONNECT_ENV,
-  MCP_IDE_SSE_PORT_ENV,
-  normalizeMcpServerEntry,
-  validateMcpToolSchema,
-} from './manager-resolve-mcp-server-headers';
+import { MCP_IDE_AUTOCONNECT_ENV, MCP_IDE_SSE_PORT_ENV, normalizeMcpServerEntry } from './manager-resolve-mcp-server-headers';
 import type { IdeAutoConnectOptions } from './manager-resolve-mcp-server-headers';
 import { isValidCallbackPort } from './manager-resolve-disabled-mcp-servers';
 
@@ -171,29 +166,6 @@ function isHttpsUrl(value: string): boolean {
   } catch {
     return false;
   }
-}
-
-const ALLOWED_SCHEMA_KEYS = new Set([
-  'type', 'properties', 'required', 'additionalProperties',
-  'description', 'title', '$schema', 'definitions', '$defs',
-  'allOf', 'anyOf', 'oneOf', 'not', 'if', 'then', 'else',
-  'enum', 'const', 'default', 'examples',
-]);
-
-export function sanitizeMcpToolSchema(schema: unknown): object {
-  const validation = validateMcpToolSchema(schema);
-  if (!validation.valid) {
-    return { type: 'object', properties: {} };
-  }
-  const s = schema as Record<string, unknown>;
-  const cleaned: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(s)) {
-    if (ALLOWED_SCHEMA_KEYS.has(key)) {
-      cleaned[key] = value;
-    }
-  }
-  if (cleaned.type === undefined) cleaned.type = 'object'; // composition-only root (validated above)
-  return cleaned;
 }
 
 /** The Windows directory names that are not real user profiles (skipped when

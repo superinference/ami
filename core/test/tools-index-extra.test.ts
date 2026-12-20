@@ -2,31 +2,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as os from 'os';
 
-import {
-  createDefaultTools, ToolRegistry,
-  // Re-exported tools
-  taskCompleteTool, taskOutputTool, taskKillTool, taskListTool,
-  skillTool, cronCreateTool, cronDeleteTool, cronListTool,
-  scheduleWakeupTool, enterWorktreeTool, exitWorktreeTool,
-  sendMessageTool, sleepTool, workflowTool, briefTool,
-  teamCreateTool, teamDeleteTool, todoWriteTool, configTool,
-  syntheticOutputTool, lspDiagnosticsTool, lspReferencesTool,
-  agenticFetchTool, scoutTool, webFetchTool, webSearchTool,
-  // Re-exported functions
-  resetTaskState, getMailbox, clearMailbox, resetAllMailboxes,
-  getCronScheduler, resetCronScheduler,
-  getCurrentTeam, resetTeam,
-  resetTodos, getTodos,
-  parseBashAST, extractCommands, extractCommandsFromString, PARSE_ABORTED,
-  shouldUseSandbox, getSandboxStatus, resetSandboxCache,
-  isReadOnlyBashCommand, BashResultCache,
-  normalizeCommand, deobfuscateEnvExpansion, collapseWhitespace,
-  sanitizeToolInput, validateRequiredFields, detectPromptInjection,
-  levenshteinDistance, suggestSimilarPaths,
-  detectToolConflict, isReservedToolName, ToolRegistryGuard, RESERVED_TOOL_PREFIXES,
-  parseWorkflowMeta,
-  getWorkspaceIndexer,
-} from '../src/tools/index';
+import { createDefaultTools, ToolRegistry, taskCompleteTool, taskOutputTool, taskKillTool, taskListTool, skillTool, cronCreateTool, cronDeleteTool, cronListTool, scheduleWakeupTool, enterWorktreeTool, exitWorktreeTool, sendMessageTool, sleepTool, workflowTool, briefTool, teamCreateTool, teamDeleteTool, todoWriteTool, configTool, syntheticOutputTool, lspDiagnosticsTool, lspReferencesTool, agenticFetchTool, scoutTool, webFetchTool, webSearchTool, resetTaskState, clearMailbox, resetAllMailboxes, resetCronScheduler, getCurrentTeam, resetTeam, resetTodos, getTodos, parseBashAST, extractCommands, PARSE_ABORTED, shouldUseSandbox, getSandboxStatus, resetSandboxCache, isReadOnlyBashCommand, BashResultCache, normalizeCommand, deobfuscateEnvExpansion, collapseWhitespace, sanitizeToolInput, detectPromptInjection, levenshteinDistance, suggestSimilarPaths, detectToolConflict, ToolRegistryGuard, RESERVED_TOOL_PREFIXES, parseWorkflowMeta, getWorkspaceIndexer } from '../src/tools/index';
 
 // ---------------------------------------------------------------------------
 // ToolRegistry
@@ -166,23 +142,7 @@ describe('re-exported functions via index', () => {
     resetTaskState();
   });
 
-  it('getMailbox, clearMailbox, resetAllMailboxes are callable', () => {
-    assert.equal(typeof getMailbox, 'function');
-    assert.equal(typeof clearMailbox, 'function');
-    assert.equal(typeof resetAllMailboxes, 'function');
-    resetAllMailboxes();
-    const mailbox = getMailbox('test-agent');
-    assert.ok(Array.isArray(mailbox));
-    clearMailbox('test-agent');
-  });
-
-  it('getCronScheduler and resetCronScheduler are callable', () => {
-    assert.equal(typeof getCronScheduler, 'function');
-    assert.equal(typeof resetCronScheduler, 'function');
-    resetCronScheduler();
-  });
-
-  it('getCurrentTeam and resetTeam are callable', () => {
+      it('getCurrentTeam and resetTeam are callable', () => {
     assert.equal(typeof getCurrentTeam, 'function');
     assert.equal(typeof resetTeam, 'function');
     resetTeam();
@@ -199,15 +159,7 @@ describe('re-exported functions via index', () => {
     assert.equal(todos.length, 0);
   });
 
-  it('parseBashAST, extractCommands, extractCommandsFromString are callable', () => {
-    assert.equal(typeof parseBashAST, 'function');
-    assert.equal(typeof extractCommands, 'function');
-    assert.equal(typeof extractCommandsFromString, 'function');
-    const cmds = extractCommandsFromString('ls -la');
-    assert.ok(Array.isArray(cmds));
-  });
-
-  it('re-exports the PARSE_ABORTED sentinel and honours a parse budget', () => {
+    it('re-exports the PARSE_ABORTED sentinel and honours a parse budget', () => {
     assert.equal(typeof PARSE_ABORTED, 'symbol');
     assert.equal(parseBashAST('echo hi && ls', { timeoutMs: -1 }), PARSE_ABORTED);
   });
@@ -238,26 +190,13 @@ describe('re-exported functions via index', () => {
     assert.equal(normalizeCommand('ls   -la'), 'ls -la');
   });
 
-  it('sanitizeToolInput, validateRequiredFields, detectPromptInjection are callable', () => {
-    assert.equal(typeof sanitizeToolInput, 'function');
-    assert.equal(typeof validateRequiredFields, 'function');
-    assert.equal(typeof detectPromptInjection, 'function');
-  });
-
-  it('levenshteinDistance, suggestSimilarPaths are callable', () => {
+    it('levenshteinDistance, suggestSimilarPaths are callable', () => {
     assert.equal(typeof levenshteinDistance, 'function');
     assert.equal(typeof suggestSimilarPaths, 'function');
     assert.equal(levenshteinDistance('cat', 'hat'), 1);
   });
 
-  it('detectToolConflict, isReservedToolName are callable', () => {
-    assert.equal(typeof detectToolConflict, 'function');
-    assert.equal(typeof isReservedToolName, 'function');
-    assert.equal(isReservedToolName('bash'), true);
-    assert.equal(isReservedToolName('my_custom_tool'), false);
-  });
-
-  it('ToolRegistryGuard is constructable', () => {
+    it('ToolRegistryGuard is constructable', () => {
     assert.equal(typeof ToolRegistryGuard, 'function');
     const guard = new ToolRegistryGuard();
     assert.ok(guard);

@@ -3,29 +3,8 @@ import { catalogModelsForDetectedProvider, installedCatalogModelIds, replaceInst
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import * as assert from 'node:assert/strict';
 
-import {
-  detectProvider,
-  listProviders,
-  listModels,
-  validateModel,
-  formatModelList,
-} from '../src/model-registry';
-import {
-  getContextWindow,
-  fitOutputTokens,
-  capThinkingBudget,
-  discoverFromModelList,
-  registerModelCapabilities,
-  clearDynamicCapabilities,
-  getModelCapabilities,
-  DEFAULT_CONTEXT_WINDOW,
-  DEFAULT_MAX_OUTPUT_TOKENS,
-  OUTPUT_FIT_SAFETY_TOKENS,
-  MIN_FITTED_OUTPUT_TOKENS,
-  MIN_THINKING_BUDGET,
-  THINKING_HEADROOM_MARGIN,
-  type ModelCapabilities,
-} from '../src/model-capabilities';
+import { detectProvider, listProviders, listModels, validateModel } from '../src/model-registry';
+import { getContextWindow, fitOutputTokens, capThinkingBudget, discoverFromModelList, clearDynamicCapabilities, getModelCapabilities, DEFAULT_CONTEXT_WINDOW, DEFAULT_MAX_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, MIN_FITTED_OUTPUT_TOKENS, MIN_THINKING_BUDGET, THINKING_HEADROOM_MARGIN, type ModelCapabilities } from '../src/model-capabilities';
 import type { ProviderConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -227,16 +206,6 @@ describe('validateModel — catalog allowlist only', () => {
   });
 });
 
-describe('formatModelList', () => {
-  it('renders a header with count + provider and one indented line per model', () => {
-    const out = formatModelList(['a', 'b'], 'anthropic');
-    assert.equal(out, 'Available models (anthropic, 2):\n  a\n  b');
-  });
-  it('explains an empty list', () => {
-    assert.equal(formatModelList([], 'openai'), 'Could not retrieve model list from provider.');
-  });
-});
-
 describe('getContextWindow — installed facts, not a static table', () => {
   afterEach(() => installBakedCatalogForCoreTests());
 
@@ -407,21 +376,7 @@ describe('registerModelCapabilities / clearDynamicCapabilities round-trip', () =
     maxThinkingBudget: 64_000,
   };
 
-  it('a registered capability is returned (case-insensitive lookup)', () => {
-    registerModelCapabilities('My-Custom-Model', caps);
-    assert.deepEqual(getModelCapabilities('my-custom-model'), caps);
-    assert.deepEqual(getModelCapabilities('MY-CUSTOM-MODEL'), caps);
-  });
-
-  it('an explicit null registration does not invent a capability', () => {
-    assert.equal(getModelCapabilities('o1-foo'), null);
-    registerModelCapabilities('o1-foo', null);
-    assert.equal(getModelCapabilities('o1-foo'), null);
-    clearDynamicCapabilities();
-    assert.equal(getModelCapabilities('o1-foo'), null);
-  });
-
-  it('non-string input is rejected by getModelCapabilities', () => {
+      it('non-string input is rejected by getModelCapabilities', () => {
     assert.equal(getModelCapabilities(undefined as unknown as string), null);
   });
 });

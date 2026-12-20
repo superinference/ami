@@ -3,10 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  restoreTeam, resetTeam, getCurrentTeam, setTeamMemberActive, setMemberMode, syncTeammateMode, cycleAllMemberModes,
-  removeTeamMember, removeMemberByPaneId, setMemberPaneHidden, registerTeamMemberInto,
-} from '../src/tools/team';
+import { restoreTeam, resetTeam, getCurrentTeam, setTeamMemberActive, cycleAllMemberModes, registerTeamMemberInto } from '../src/tools/team';
 
 let root = '';
 let teamDir = '';
@@ -30,49 +27,6 @@ const establish = (extra: Record<string, unknown> = {}) => restoreTeam({
   name: 'alpha', leadAgentId: 'id-team-lead', createdAt: new Date().toISOString(),
   members: [member('team-lead'), member('w1', { tmuxPaneId: '%1' }), member('w2', { tmuxPaneId: '%2' })], ...extra,
 } as never, teamDir);
-
-describe('member state', () => {
-  it('ignores changes that are already in effect', () => {
-    establish();
-    setTeamMemberActive('w1', false);
-    const idleSince = getCurrentTeam()!.members[1].idleSince;
-    setTeamMemberActive('w1', false);
-    assert.equal(getCurrentTeam()!.members[1].idleSince, idleSince);
-    assert.equal(setMemberMode('w1', 'plan'), 'plan');
-    assert.equal(setMemberMode('w1', 'plan'), 'plan');
-    assert.equal(syncTeammateMode('plan'), null);
-  });
-
-  it('realigns differing modes before advancing them together', () => {
-    establish();
-    setMemberMode('w1', 'plan');
-    const aligned = cycleAllMemberModes();
-    assert.equal(new Set(getCurrentTeam()!.members.slice(1).map((m) => m.permissionMode)).size, 1);
-    assert.notEqual(cycleAllMemberModes(), aligned);
-  });
-});
-
-describe('hidden panes', () => {
-  it('forgets a hidden pane when its member leaves and keeps the others', () => {
-    establish();
-    setMemberPaneHidden('%1', true);
-    setMemberPaneHidden('%2', true);
-    assert.equal(setMemberPaneHidden('%2', true), false);
-    removeTeamMember('w1');
-    assert.deepEqual(getCurrentTeam()!.hiddenPaneIds, ['%2']);
-    assert.ok(removeMemberByPaneId('%2'));
-    assert.equal(getCurrentTeam()!.hiddenPaneIds, undefined);
-  });
-
-  it('leaves the hidden list alone for a pane that was never hidden', () => {
-    establish({ hiddenPaneIds: ['%9'] });
-    removeTeamMember('w1');
-    assert.deepEqual(getCurrentTeam()!.hiddenPaneIds, ['%9']);
-    assert.equal(setMemberPaneHidden('%7', false), false);
-    assert.equal(setMemberPaneHidden('%9', false), true);
-    assert.equal(getCurrentTeam()!.hiddenPaneIds, undefined);
-  });
-});
 
 describe('joining a team stored on disk', () => {
   it('updates an existing member in place', async () => {

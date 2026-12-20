@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { readWorktreeHeadSha, getStagedDiffSize } from '../src/utils/git';
-import { probeProcessIdentitySync, probeProcessIdentity } from '../src/utils/process-identity';
+import { probeProcessIdentitySync } from '../src/utils/process-identity';
 import { HeadlessTerminalGrid } from '../src/tools/bash/headless-grid';
 import { normalizeBaseCommand, interpretExitCode } from '../src/tools/bash-interpret-exit-code';
 import { hasUnescapedWildcard, matchesExcludedRule } from '../src/tools/bash-sandbox-host-sandbox-config-from-policy';
@@ -50,17 +50,6 @@ describe('worktree head resolution', () => {
       git('add', 'f');
       assert.equal(getStagedDiffSize(dir, 'f'), 40);
     });
-  });
-});
-
-describe('process identity probes', () => {
-  const identity = { pid: 12345, processStartTimeMs: null, spawnToken: null };
-
-  it('believes an observed exit or an absent pid', async () => {
-    assert.deepEqual(probeProcessIdentitySync(identity, { observedExit: true }), { outcome: 'exited' });
-    assert.deepEqual(probeProcessIdentitySync(identity, { isPidPresent: () => false }), { outcome: 'exited' });
-    assert.deepEqual(await probeProcessIdentity(identity, { observedExit: true }), { outcome: 'exited' });
-    assert.deepEqual(await probeProcessIdentity(identity, { isPidPresent: () => false }), { outcome: 'exited' });
   });
 });
 

@@ -1,6 +1,5 @@
 // Split from session.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import type { SessionId } from './types';
-import { stripDisplayTags } from './utils/display-tags';
 
 /**
  * Resolve a session's display summary by the precedence chain customTitle >
@@ -69,15 +68,6 @@ export function isBgSession(session: { kind?: SessionKind }): boolean {
 }
 
 /**
- * Sentinel {@link SessionAgentIdentity.model} value meaning "do NOT override the
- * main-loop model — use whatever model the resumed run is otherwise configured
- * with". Distinct from an absent model (also no override) only in intent: an agent
- * can be authored to explicitly inherit. Parity: the reference's `resumedAgent.model !==
- * 'inherit'` guard in `restoreAgentFromSession`.
- */
-export const AGENT_MODEL_INHERIT = 'inherit';
-
-/**
  * Agent/persona identity a session ran under, persisted so `--resume` can restore
  * it (parity: the reference's conversationRecovery session metadata
  * `agentName`/`agentColor`/`agentSetting` + the resumed agent's model override).
@@ -92,34 +82,6 @@ export interface SessionAgentIdentity {
   color?: string;
   setting?: string;
   model?: string;
-}
-
-/**
- * Decide the model override to apply when resuming a session whose saved agent had
- * a model (parity: the reference's `restoreAgentFromSession` model-apply branch). Returns
- * the model id to set as the main-loop override, or `null` when NO override should
- * be applied, in precedence order:
- *  1. the user passed `--agent` on the CLI → keep the CLI agent, apply nothing
- *     (`userPassedAgentOverride`);
- *  2. a main-loop model override is already set (e.g. a `--model` flag) → it wins
- *     (`existingModelOverride`);
- *  3. the saved model is absent/blank or the {@link AGENT_MODEL_INHERIT} sentinel
- *     → use the main-loop model (no override);
- *  4. otherwise → apply the saved agent model (trimmed).
- * Pure (all state injected) so the resume precedence is unit-testable without the
- * CLI/agent registry — the single acceptance boundary a `--resume` path reuses.
- */
-export function resolveAgentModelOverride(opts: {
-  savedModel?: string;
-  userPassedAgentOverride?: boolean;
-  existingModelOverride?: boolean;
-}): string | null {
-  if (opts.userPassedAgentOverride) return null;
-  if (opts.existingModelOverride) return null;
-  if (typeof opts.savedModel !== 'string') return null;
-  const model = opts.savedModel.trim();
-  if (!model || model === AGENT_MODEL_INHERIT) return null;
-  return model;
 }
 
 /**
@@ -145,38 +107,6 @@ export function resolveSessionTitle(session: {
   aiTitle?: string;
 }): string | undefined {
   return session.customTitle ?? session.aiTitle;
-}
-
-/**
- * Deterministic display title for the /resume + /sessions picker with the full
- * fallback chain, so a session ALWAYS renders a sensible label even when it has
- * no title and no meaningful prompt. Order:
- *   1. {@link resolveSessionSummary} — customTitle > aiTitle > lastPrompt > firstPrompt
- *      (display tags stripped so a command-only turn can't leak raw XML);
- *   2. an explicit `defaultTitle` the caller supplies;
- *   3. `'Autonomous session'` when the session was launched detached (`entrypoint`
- *      `'detached'`) and nothing above resolved — an autonomous run with no real
- *      user prompt still gets a human label instead of a bare id;
- *   4. the first 8 chars of the session id (lite entries with no metadata).
- * Returns `''` only for a session with no summary, no defaultTitle, not detached,
- * and no id. Consolidates with {@link resolveSessionSummary} (no duplicated
- * precedence logic). Parity: the reference's getLogDisplayTitle (defaultTitle param,
- * autonomous-session special-case, sessionId.slice(0,8) fallback).
- */
-export function getSessionDisplayTitle(
-  session: { id?: SessionId | string; customTitle?: string; aiTitle?: string; entrypoint?: string },
-  prompts: { lastPrompt?: string; firstPrompt?: string } = {},
-  defaultTitle?: string,
-): string {
-  const summary = resolveSessionSummary(session, prompts);
-  if (summary) {
-    const cleaned = stripDisplayTags(summary).trim();
-    return cleaned || summary;
-  }
-  if (typeof defaultTitle === 'string' && defaultTitle.trim()) return defaultTitle.trim();
-  if (session.entrypoint === 'detached') return 'Autonomous session';
-  const id = session.id ? String(session.id) : '';
-  return id.slice(0, 8);
 }
 
 export interface SessionListEntry {

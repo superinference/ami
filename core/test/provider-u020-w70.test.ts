@@ -26,16 +26,7 @@
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  proxyResolvesHosts,
-  getAddressFamily,
-  buildProxyConnectOptions,
-  clearProxyAgentCache,
-  proxyAgentCacheSize,
-  withProxyDispatcher,
-  proxyTransportHooks,
-  NETWORK_ENV_FLAGS,
-} from '../src/provider';
+import { proxyResolvesHosts, getAddressFamily, buildProxyConnectOptions, clearProxyAgentCache, withProxyDispatcher, proxyTransportHooks, NETWORK_ENV_FLAGS } from '../src/provider';
 
 const E = (o: Record<string, string>) => o as unknown as NodeJS.ProcessEnv;
 const CLIENT_CA = '-----BEGIN CERTIFICATE-----\nCLIENTCA\n-----END CERTIFICATE-----\n';
@@ -111,57 +102,6 @@ describe('buildProxyConnectOptions', () => {
     let captured: unknown;
     opts.lookup!('internal.corp', {}, (_err, addr) => { captured = addr; });
     assert.deepEqual(captured, [{ address: 'internal.corp', family: 4 }]);
-  });
-});
-
-describe('clearProxyAgentCache + proxyAgentCacheSize (dispatcher lifecycle)', () => {
-  const savedEnv = { ...process.env };
-  afterEach(() => {
-    mock.restoreAll();
-    delete proxyTransportHooks.ProxyAgent;
-    delete proxyTransportHooks.Agent;
-    for (const k of Object.keys(process.env)) if (!(k in savedEnv)) delete process.env[k];
-    Object.assign(process.env, savedEnv);
-    clearProxyAgentCache();
-  });
-
-  it('starts empty, grows as dispatchers are built, and clears on reconfigure', async () => {
-    clearProxyAgentCache();
-    assert.equal(proxyAgentCacheSize(), 0);
-
-    // Inject a fake ProxyAgent ctor via the DI seam so no real proxy connection
-    // is attempted (undici's namespace is frozen and cannot be monkeypatched).
-    const connectOpts: unknown[] = [];
-    class FakeProxyAgent {
-      constructor(opts: unknown) { connectOpts.push(opts); }
-    }
-    proxyTransportHooks.ProxyAgent = FakeProxyAgent as unknown as new (opts: unknown) => unknown;
-
-    const env = E({ HTTPS_PROXY: 'http://proxy.local:8080', AMI_CLIENT_CA: CLIENT_CA });
-    let dispatcherSeen: any; // eslint-disable-line @typescript-eslint/no-explicit-any
-    const base = (async (_input: unknown, init?: { dispatcher?: unknown }) => {
-      dispatcherSeen = init?.dispatcher;
-      return new Response('ok');
-    }) as unknown as typeof fetch;
-
-    const wrapped = withProxyDispatcher(base, env)!;
-    assert.notEqual(wrapped, base); // a wrapper was installed
-    await wrapped('https://api.anthropic.com/v1/messages');
-
-    // the dispatcher was built and cached
-    assert.ok(dispatcherSeen instanceof FakeProxyAgent);
-    assert.equal(proxyAgentCacheSize(), 1);
-
-    // END-TO-END: the merged trust store rode the ProxyAgent construction.
-    const built = connectOpts[0] as { uri: string; requestTls?: { ca?: string[] }; connect?: { ca?: string[] } };
-    assert.equal(built.uri, 'http://proxy.local:8080');
-    assert.ok(Array.isArray(built.requestTls?.ca));
-    assert.equal(built.requestTls!.ca!.at(-1), CLIENT_CA);
-    assert.ok((built.requestTls!.ca as string[]).length > 1, 'bundled roots preserved alongside the client CA');
-
-    // reconfiguration drops the cached dispatcher
-    clearProxyAgentCache();
-    assert.equal(proxyAgentCacheSize(), 0);
   });
 });
 

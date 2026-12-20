@@ -1,10 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  parseBashAST,
-  extractCommands,
-  extractCommandsFromString,
-} from '../src/tools/bash-parser';
+import { parseBashAST, extractCommands } from '../src/tools/bash-parser';
 import {
   validateBashSecurity,
   validateASTCommands,
@@ -175,30 +171,6 @@ describe('extractCommands', () => {
     const ast = parseBashAST('make && make install || echo failed')!;
     const cmds = extractCommands(ast);
     assert.ok(cmds.includes('make'));
-    assert.ok(cmds.includes('echo'));
-  });
-});
-
-describe('extractCommandsFromString', () => {
-  it('returns empty for empty input', () => {
-    assert.deepEqual(extractCommandsFromString(''), []);
-  });
-
-  it('extracts from complex compound', () => {
-    const cmds = extractCommandsFromString('ls -la | grep foo && echo done; cat /etc/hosts');
-    assert.ok(cmds.includes('ls'));
-    assert.ok(cmds.includes('grep'));
-    assert.ok(cmds.includes('echo'));
-    assert.ok(cmds.includes('cat'));
-  });
-
-  it('extracts from subshell commands', () => {
-    const cmds = extractCommandsFromString('(nc -l 1234)');
-    assert.ok(cmds.includes('nc'));
-  });
-
-  it('handles a deeply nested structure', () => {
-    const cmds = extractCommandsFromString('echo $(cat $(ls /tmp))');
     assert.ok(cmds.includes('echo'));
   });
 });

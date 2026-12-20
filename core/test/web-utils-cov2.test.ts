@@ -13,18 +13,7 @@
 import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'node:http';
-import {
-  httpGet,
-  validateUrlSafety,
-  isValidIP,
-  pinnedDnsLookup,
-  isMetadataEndpoint,
-  getUserAgent,
-  DEFAULT_WEB_USER_AGENT,
-  BLOCKED_CONTENT_TYPES,
-  MAX_RESPONSE_BYTES,
-  MAX_HTTP_BODY_BYTES,
-} from '../src/tools/web-utils';
+import { httpGet, validateUrlSafety, isValidIP, pinnedDnsLookup, isMetadataEndpoint, getUserAgent, DEFAULT_WEB_USER_AGENT, MAX_HTTP_BODY_BYTES } from '../src/tools/web-utils';
 
 // ---------------------------------------------------------------------------
 // isValidIP — every branch
@@ -105,18 +94,6 @@ describe('getUserAgent (cov2)', () => {
 // ---------------------------------------------------------------------------
 // content-type / size constants — guardrail values (regression anchors)
 // ---------------------------------------------------------------------------
-describe('web-utils constants (cov2)', () => {
-  it('blocks executable/opaque binary content types but not json/html', () => {
-    assert.ok(BLOCKED_CONTENT_TYPES.has('application/octet-stream'));
-    assert.ok(BLOCKED_CONTENT_TYPES.has('application/vnd.microsoft.portable-executable'));
-    assert.equal(BLOCKED_CONTENT_TYPES.has('application/json'), false);
-    assert.equal(BLOCKED_CONTENT_TYPES.has('text/html'), false);
-  });
-  it('keeps the pre-flight content-length ceiling at 50MB', () => {
-    assert.equal(MAX_RESPONSE_BYTES, 50 * 1024 * 1024);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // pinnedDnsLookup — all calling conventions and families
 // ---------------------------------------------------------------------------

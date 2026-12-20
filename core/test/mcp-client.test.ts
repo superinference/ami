@@ -1,7 +1,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { McpClient, MCP_TRANSPORTS, MCP_PROTOCOL_VERSION } from '../src/mcp/client';
-import { McpManager, findMcpConfigPaths } from '../src/mcp/manager';
+import { McpManager } from '../src/mcp/manager';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -408,13 +408,6 @@ describe('McpManager config loading', () => {
     assert.equal(manager.listServers().length, 1);
     assert.equal(manager.listServers()[0].name, 'has-cmd');
     manager.disconnectAll();
-  });
-});
-
-describe('findMcpConfigPaths', () => {
-  it('returns empty array when no configs exist', () => {
-    const paths = findMcpConfigPaths('/tmp/nonexistent-dir-' + Date.now());
-    assert.ok(Array.isArray(paths));
   });
 });
 

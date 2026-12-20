@@ -1,7 +1,6 @@
 import * as path from 'path';
 import * as os from 'os';
 import * as fs from 'fs';
-import { canonicalizeExisting } from '../path-safety';
 import { maybePosixToWindows } from './windows-paths';
 
 /**
@@ -95,42 +94,6 @@ export function expandPath(filePath: string, cwd: string = process.cwd()): strin
 }
 
 /**
- * Returns true if the resolved path is within the cwd or the user's home
- * directory. Prevents path traversal attacks by ensuring the final resolved
- * path stays inside a safe boundary.
- */
-export function isPathSafe(filePath: string, cwd: string): boolean {
-  const resolved = expandPath(filePath, cwd);
-  // NFC-normalize the boundaries so comparison matches the NFC-normalized
-  // `resolved` value (expandPath returns NFC) — a Unicode-canonical boundary.
-  const normalizedCwd = path.normalize(cwd).normalize('NFC');
-  const homeDir = path.normalize(os.homedir()).normalize('NFC');
-
-  // Lexical boundary first — a cheap reject for the common "obviously outside
-  // the tree" case before any filesystem access.
-  if (!isDescendant(resolved, normalizedCwd) && !isDescendant(resolved, homeDir)) {
-    return false;
-  }
-
-  // Symlink-aware boundary: a symlink that LIVES inside cwd/home but POINTS
-  // outside it (e.g. `<cwd>/link -> /etc`) passes the lexical check above yet
-  // defeats the traversal guard this function exists to provide. Canonicalize
-  // the existing prefix of the path and both boundaries so the decision is made
-  // against the REAL resolved location, not the lexical one. Reuses the
-  // fail-closed resolver in path-safety.ts (visited-set + depth cap + dangling/
-  // looping handling) — no second symlink-resolution implementation.
-  try {
-    const canonical = canonicalizeExisting(resolved);
-    const canonicalCwd = canonicalizeExisting(normalizedCwd);
-    const canonicalHome = canonicalizeExisting(homeDir);
-    return isDescendant(canonical, canonicalCwd) || isDescendant(canonical, canonicalHome);
-  } catch {
-    // Unverifiable / dangling / looping symlink => treat as unsafe (fail closed).
-    return false;
-  }
-}
-
-/**
  * Resolve an already-expanded path to its real (symlink-canonical) location and
  * return it Unicode NFC-normalized, so a permission/boundary comparison is made
  * against a canonical form.
@@ -192,25 +155,6 @@ export function validatePathExpansionSafety(filePath: string): string | null {
     return 'Shell expansion syntax ($, %, or a leading =) in paths is not allowed; specify an explicit path.';
   }
   return null;
-}
-
-/**
- * Converts an absolute path to a relative path if it is within cwd.
- * Otherwise returns the absolute path unchanged.
- *
- * `cwd` is optional and defaults to `process.cwd()`, matching the reference's
- * single-argument `toRelativePath(absolutePath)` (callers that already thread an
- * explicit cwd keep passing it).
- */
-export function toRelativePath(filePath: string, cwd: string = process.cwd()): string {
-  const resolved = expandPath(filePath, cwd);
-  const normalizedCwd = path.normalize(cwd).normalize('NFC');
-
-  if (isDescendant(resolved, normalizedCwd)) {
-    return path.relative(normalizedCwd, resolved);
-  }
-
-  return resolved;
 }
 
 // ---------------------------------------------------------------------------
@@ -335,78 +279,3 @@ export function abbreviateHome(filePath: string, home: string = os.homedir()): s
   return filePath;
 }
 
-/**
- * Produces the shortest human-friendly display form of an absolute path by
- * computing BOTH representations and returning whichever string is shorter:
- *
- *   - home-relative: `~` for the home dir itself, otherwise `~` + the remainder
- *                    beneath home (e.g. `~/notes.md`)
- *   - cwd-relative:  `./` for the cwd itself, otherwise `./` + the remainder
- *                    beneath cwd (e.g. `./src/app.ts`)
- *
- * When both forms apply the shorter one wins, ties going to the home form
- * (`<=`); when only one applies that one is used; otherwise the absolute,
- * normalized path is returned. Input is expanded first, so `~`, relative, and
- * trailing-separator inputs are all accepted.
- *
- * This is a distinct display POLICY from {@link displayPath}, which always
- * prefers the cwd-relative form (and renders cwd as `.`); this helper picks the
- * more compact of the two spellings.
- *
- * [FUNCTIONAL CHANGE] New exported helper — "shortest of ~home vs ./cwd"
- * display parity with the reference's `getRelativeMemoryPath`
- * (components/memory/MemoryUpdateNotification.tsx). Superset improvement over
- * the reference: boundary membership uses the separator-aware containment check
- * (so a sibling prefix dir like `/home/user2` is not treated as inside
- * `/home/user`), where the reference uses a raw `startsWith`.
- */
-export function shortestDisplayPath(
-  filePath: string,
-  cwd: string = process.cwd(),
-  home: string = os.homedir(),
-): string {
-  const resolved = expandPath(filePath, cwd);
-  const normalizedCwd = stripTrailingSep(path.normalize(cwd).normalize('NFC'));
-  const normalizedHome = stripTrailingSep(path.normalize(home).normalize('NFC'));
-
-  const relativeToHome = isDescendant(resolved, normalizedHome)
-    ? resolved === normalizedHome
-      ? '~'
-      : '~' + path.sep + path.relative(normalizedHome, resolved)
-    : null;
-
-  const relativeToCwd = isDescendant(resolved, normalizedCwd)
-    ? './' + path.relative(normalizedCwd, resolved)
-    : null;
-
-  if (relativeToHome !== null && relativeToCwd !== null) {
-    return relativeToHome.length <= relativeToCwd.length ? relativeToHome : relativeToCwd;
-  }
-  return relativeToHome ?? relativeToCwd ?? resolved;
-}
-
-/**
- * Produces a short, human-friendly path for display relative to a workspace:
- *
- *   - inside `cwd`           -> a cwd-relative path (`src/app.ts`); the cwd
- *                              itself renders as `.`
- *   - outside cwd but inside home -> tilde-abbreviated (`~/other/file`)
- *   - anywhere else          -> the absolute, normalized path
- *
- * Input is expanded first, so `~`, relative, and trailing-separator inputs are
- * all accepted.
- *
- * [FUNCTIONAL CHANGE] New exported helper — workspace-relative display parity
- * with the reference.
- */
-export function displayPath(filePath: string, cwd: string, home: string = os.homedir()): string {
-  const resolved = expandPath(filePath, cwd);
-  const normalizedCwd = path.normalize(cwd).normalize('NFC');
-
-  if (isDescendant(resolved, normalizedCwd)) {
-    const rel = path.relative(stripTrailingSep(normalizedCwd), resolved);
-    return rel === '' ? '.' : rel;
-  }
-
-  return abbreviateHome(resolved, home);
-}

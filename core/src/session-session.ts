@@ -2,9 +2,8 @@
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import type { Message, SessionId, UserMessage, AssistantMessage, SessionOperatingMode } from './types';
-import { COMPACTION_SUMMARY_PREFIX } from './session-unescape-json-string';
 import type { SessionAgentIdentity, SessionKind } from './session-session-list-entry';
-import { NO_RESPONSE_REQUESTED, buildConversationChain } from './session-build-conversation-chain';
+import { buildConversationChain } from './session-build-conversation-chain';
 import type { WorktreeResumeResolution } from './session-build-conversation-chain';
 
 export interface Session {
@@ -196,58 +195,6 @@ export interface GetSessionMessagesOptions {
    *  is used as-is). Parity: the reference's "builds the conversation chain via parentUuid
    *  links" in `getSessionMessages`. */
   buildChain?: boolean;
-}
-
-/**
- * Read a session's conversation messages with SDK-style filtering/pagination:
- * drops `system` messages unless `includeSystemMessages`, then applies
- * `offset`/`limit`. Pure over an already-ordered message array (AMI persists the
- * transcript in chronological order), so a caller can page a long session without
- * materializing the whole thing downstream. Parity: the reference's `getSessionMessages`
- * (includeSystemMessages / limit / offset).
- */
-export function getSessionMessages(messages: Message[], opts: GetSessionMessagesOptions = {}): Message[] {
-  // Optionally linearize the parentUuid DAG to the newest main-thread leaf first,
-  // so a branched/forked transcript resolves to its real conversation chain (reuses
-  // the shared {@link buildConversationChain} walk — no duplicated leaf selection).
-  let base = opts.buildChain ? buildConversationChain(messages) : messages;
-  // Optionally drop subagent sidechain turns so only the main conversation remains.
-  if (opts.excludeSidechain) base = base.filter(m => !m.isSidechain);
-  let out = opts.includeSystemMessages ? base.slice() : base.filter(m => m.role !== 'system');
-  const offset = opts.offset !== undefined && opts.offset > 0 ? opts.offset : 0;
-  if (offset > 0) out = out.slice(offset);
-  if (opts.limit !== undefined) out = out.slice(0, Math.max(0, opts.limit));
-  return out;
-}
-
-/**
- * Append a synthetic assistant sentinel ({@link NO_RESPONSE_REQUESTED}) after a
- * transcript that ends on an unanswered user prompt, so the restored conversation
- * is a valid request/response sequence if --resume takes no further action. The
- * LAST turn-relevant message is found by skipping trailing `system` messages; a
- * sentinel is added only when it is a genuine user prompt — a `isMeta` control
- * turn or a `[Previous conversation summary]` compaction turn is NOT a real
- * prompt and is left as-is. Returns a NEW array (input untouched); a transcript
- * already ending on an assistant/tool message is returned unchanged. Parity:
- * the reference's deserializeMessages synthetic-sentinel insertion.
- */
-export function appendResumeSentinel(messages: Message[]): Message[] {
-  const out = messages.slice();
-  let idx = -1;
-  for (let i = out.length - 1; i >= 0; i--) {
-    if (out[i].role === 'system') continue;
-    idx = i;
-    break;
-  }
-  if (idx === -1) return out;
-  const last = out[idx];
-  if (last.role !== 'user') return out;
-  const u = last as UserMessage;
-  if (u.isMeta) return out;
-  if (typeof u.content === 'string' && u.content.startsWith(COMPACTION_SUMMARY_PREFIX)) return out;
-  const sentinel: AssistantMessage = { role: 'assistant', content: NO_RESPONSE_REQUESTED };
-  out.splice(idx + 1, 0, sentinel);
-  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -24,14 +24,7 @@ import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
-import {
-  listModelsDiagnostic,
-  validateModel,
-  probeProviderConnectivity,
-  getBuiltinModelStrings,
-  rankClosestMatches,
-  MODEL_SHORT_KEYS,
-} from '../src/model-registry';
+import { listModelsDiagnostic, validateModel, probeProviderConnectivity, getBuiltinModelStrings, MODEL_SHORT_KEYS } from '../src/model-registry';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig } from '../src/types';
 
@@ -233,18 +226,7 @@ describe('U065 — getBuiltinModelStrings (Gap 1)', () => {
 // Gap 4 — closest-first suggestion ranking (rankClosestMatches).
 // ---------------------------------------------------------------------------
 describe('U065 — rankClosestMatches (Gap 4)', () => {
-  it('orders candidates by smallest length delta, then shortest, then lexicographic', () => {
-    const ranked = rankClosestMatches([GPT_SMALL, GPT_MAIN, 'gpt-4o-2024'], 'gpt-4');
-    assert.equal(ranked[0], GPT_MAIN); // closest in length to 'gpt-4'
-    // Does not mutate the input.
-    const input = ['bbbb', 'aa', 'cc'];
-    const out = rankClosestMatches(input, 'xx');
-    assert.deepEqual(input, ['bbbb', 'aa', 'cc']);
-    // Equal length delta → lexicographic tie-break ('aa' before 'cc').
-    assert.deepEqual(out.slice(0, 2), ['aa', 'cc']);
-  });
-
-  it('validateModel does not attach fuzzy suggestions (catalog-only)', async () => {
+    it('validateModel does not attach fuzzy suggestions (catalog-only)', async () => {
     await withCleanEnvAsync(async () => {
       const res = await validateModel(cfg({ provider: 'openai', baseUrl: '', apiKey: 'k' }), 'gpt-4-not-in-catalog');
       assert.equal(res.valid, false);

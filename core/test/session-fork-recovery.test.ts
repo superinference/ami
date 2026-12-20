@@ -3,11 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  SessionManager,
-  detectTurnInterruption,
-  type Session,
-} from '../src/session';
+import { SessionManager, type Session } from '../src/session';
 import type { Message } from '../src/types';
 import { asSessionId } from '../src/types';
 
@@ -85,42 +81,3 @@ test('fork: unknown upToMessageId throws', () => {
   }
 });
 
-test('detectTurnInterruption: flags assistant tool_calls with no matching tool result', () => {
-  const messages: Message[] = [
-    { role: 'user', content: 'run it' },
-    {
-      role: 'assistant',
-      content: null,
-      tool_calls: [
-        { id: 'tc1', type: 'function', function: { name: 'bash', arguments: '{}' } },
-        { id: 'tc2', type: 'function', function: { name: 'bash', arguments: '{}' } },
-      ],
-    },
-    { role: 'tool', tool_call_id: 'tc1', content: 'done' },
-  ];
-  const r = detectTurnInterruption(messages);
-  assert.equal(r.interrupted, true);
-  assert.deepEqual(r.pendingToolCallIds, ['tc2']);
-});
-
-test('detectTurnInterruption: no interruption when every tool_call is answered', () => {
-  const messages: Message[] = [
-    {
-      role: 'assistant',
-      content: null,
-      tool_calls: [{ id: 'tc1', type: 'function', function: { name: 'bash', arguments: '{}' } }],
-    },
-    { role: 'tool', tool_call_id: 'tc1', content: 'ok' },
-  ];
-  const r = detectTurnInterruption(messages);
-  assert.equal(r.interrupted, false);
-  assert.deepEqual(r.pendingToolCallIds, []);
-});
-
-test('detectTurnInterruption: empty / tool-call-free transcript is not interrupted', () => {
-  assert.deepEqual(detectTurnInterruption([]), { interrupted: false, pendingToolCallIds: [] });
-  assert.deepEqual(
-    detectTurnInterruption([{ role: 'user', content: 'hi' }]),
-    { interrupted: false, pendingToolCallIds: [] },
-  );
-});

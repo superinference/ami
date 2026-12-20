@@ -6,29 +6,11 @@ import * as os from 'os';
 import * as child_process from 'child_process';
 
 import { enterWorktreeTool, _enterWorktreeHooks } from '../src/tools/enter-worktree';
-import {
-  createWorktreeSession,
-  setWorktreeSession,
-  getCurrentWorktreeSession,
-  countWorktreeChanges,
-  cleanupStaleWorktrees,
-  symlinkLargeDirectories,
-  copyWorktreeIncludes,
-  validateWorktreeSlug,
-  worktreeBranchName,
-  flattenSlug,
-  validateWorktreeGitFile,
-  findStaleWorktrees,
-} from '../src/worktree-manager';
-import { cronCreateTool, resetCronScheduler, getCronScheduler } from '../src/tools/cron-create';
+import { createWorktreeSession, setWorktreeSession, getCurrentWorktreeSession, countWorktreeChanges, cleanupStaleWorktrees, symlinkLargeDirectories, copyWorktreeIncludes, validateWorktreeSlug, worktreeBranchName, flattenSlug } from '../src/worktree-manager';
+import { cronCreateTool, resetCronScheduler } from '../src/tools/cron-create';
 import { cronListTool } from '../src/tools/cron-list';
 import { getScheduler, resetScheduler } from '../src/cron';
-import {
-  planModeTool,
-  isPlanModeActive,
-  setPlanModeActive,
-  getPlanFilePath,
-} from '../src/tools/plan-mode';
+import { planModeTool, setPlanModeActiveForTest } from '../src/tools/plan-mode';
 import {
   gitCommitTool,
   buildFinalMessage,
@@ -596,89 +578,7 @@ describe('worktree-manager helpers', () => {
     assert.doesNotThrow(() => cleanupStaleWorktrees(repo));
   });
 
-  it('validateWorktreeGitFile validates .git across its shapes', () => {
-    // Directory .git → valid (ordinary clone).
-    const d1 = track(mkTmp());
-    fs.mkdirSync(path.join(d1, '.git'));
-    assert.deepEqual(validateWorktreeGitFile(d1), { valid: true });
-
-    // Missing .git → invalid.
-    const d2 = track(mkTmp());
-    assert.equal(validateWorktreeGitFile(d2).valid, false);
-    assert.match(String(validateWorktreeGitFile(d2).error), /missing \.git/);
-
-    // .git is neither file nor directory (symlink) → "not a file or directory".
-    const d3 = track(mkTmp());
-    fs.symlinkSync(path.join(d3, 'elsewhere'), path.join(d3, '.git'));
-    const r3 = validateWorktreeGitFile(d3);
-    assert.equal(r3.valid, false);
-    assert.match(String(r3.error), /not a file or directory/);
-
-    // .git file without a gitdir: prefix → invalid.
-    const d4 = track(mkTmp());
-    fs.writeFileSync(path.join(d4, '.git'), 'garbage content');
-    assert.match(String(validateWorktreeGitFile(d4).error), /missing gitdir: prefix/);
-
-    // .git file with an empty gitdir path → invalid.
-    const d5 = track(mkTmp());
-    fs.writeFileSync(path.join(d5, '.git'), 'gitdir:   ');
-    assert.match(String(validateWorktreeGitFile(d5).error), /empty gitdir path/);
-
-    // .git file pointing at a missing gitdir target → stale.
-    const d6 = track(mkTmp());
-    fs.writeFileSync(path.join(d6, '.git'), 'gitdir: /does/not/exist/here');
-    assert.match(String(validateWorktreeGitFile(d6).error), /stale worktree/);
-
-    // .git file with a relative gitdir that resolves → valid.
-    const d7 = track(mkTmp());
-    fs.mkdirSync(path.join(d7, 'realgit'));
-    fs.writeFileSync(path.join(d7, '.git'), 'gitdir: ./realgit');
-    assert.deepEqual(validateWorktreeGitFile(d7), { valid: true });
-
-    // .git file that cannot be read (no permissions) → "unreadable .git file".
-    const d8 = track(mkTmp());
-    const gitFile = path.join(d8, '.git');
-    fs.writeFileSync(gitFile, 'gitdir: ./x');
-    fs.chmodSync(gitFile, 0o000);
-    const r8 = validateWorktreeGitFile(d8);
-    // Restore perms so cleanup can delete it.
-    fs.chmodSync(gitFile, 0o644);
-    assert.equal(r8.valid, false);
-    assert.match(String(r8.error), /unreadable \.git file/);
-  });
-
-  it('findStaleWorktrees finds invalid worktrees and tolerates errors', () => {
-    // No worktrees dir → [].
-    const empty = track(mkTmp());
-    assert.deepEqual(findStaleWorktrees(empty), []);
-
-    // worktrees path is a FILE → readdirSync throws → [].
-    const fileBase = track(mkTmp());
-    fs.mkdirSync(path.join(fileBase, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(fileBase, '.ami', 'worktrees'), 'not a dir');
-    assert.deepEqual(findStaleWorktrees(fileBase), []);
-
-    // Mixed entries.
-    const repo = track(mkTmp());
-    const wtBase = path.join(repo, '.ami', 'worktrees');
-    fs.mkdirSync(wtBase, { recursive: true });
-    // valid worktree (directory .git)
-    const good = path.join(wtBase, 'good');
-    fs.mkdirSync(good);
-    fs.mkdirSync(path.join(good, '.git'));
-    // stale worktree (missing .git)
-    const stale = path.join(wtBase, 'stale');
-    fs.mkdirSync(stale);
-    // a plain file entry → statSync ok, not a dir → skipped
-    fs.writeFileSync(path.join(wtBase, 'afile'), 'x');
-    // a broken symlink entry → statSync throws → continue
-    fs.symlinkSync(path.join(wtBase, 'nope'), path.join(wtBase, 'brokenlink'));
-
-    const result = findStaleWorktrees(repo);
-    assert.ok(result.includes(stale));
-    assert.ok(!result.includes(good));
-  });
-});
+    });
 
 // ---------------------------------------------------------------------------
 // cron_create / cron_list
@@ -780,16 +680,7 @@ describe('cron tools', () => {
     }
   });
 
-  it('getCronScheduler / resetCronScheduler deprecated shims work', () => {
-    const dir = track(mkTmp());
-    resetCronScheduler();
-    const s1 = getCronScheduler(dir);
-    const s2 = getCronScheduler(dir);
-    assert.equal(s1, s2); // same singleton
-    resetCronScheduler();
-  });
-
-  it('cron_list reports "no jobs" when empty', async () => {
+    it('cron_list reports "no jobs" when empty', async () => {
     const dir = track(mkTmp());
     resetScheduler();
     const r = await cronListTool.execute({}, ctx({ cwd: dir }));
@@ -832,42 +723,10 @@ describe('cron tools', () => {
 // ---------------------------------------------------------------------------
 
 describe('plan_mode tool', () => {
-  beforeEach(() => { setPlanModeActive(false); });
-  after(() => { setPlanModeActive(false); });
+  beforeEach(() => { setPlanModeActiveForTest(false); });
+  after(() => { setPlanModeActiveForTest(false); });
 
-  it('exposes plan-mode state accessors', () => {
-    setPlanModeActive(true);
-    assert.equal(isPlanModeActive(), true);
-    setPlanModeActive(false);
-    assert.equal(isPlanModeActive(), false);
-    // getPlanFilePath is null outside an active enter.
-    assert.equal(getPlanFilePath(), null);
-  });
-
-  it('enter creates a plan file and activates plan mode', async () => {
-    const dir = track(mkTmp());
-    const r = await planModeTool.execute({ action: 'enter' }, ctx({ cwd: dir }));
-    assert.equal(r.isError, false);
-    assert.match(r.output, /Entered plan mode/);
-    assert.equal(isPlanModeActive(), true);
-    const planFile = getPlanFilePath();
-    assert.ok(planFile && planFile.startsWith(projectStateDir(dir, 'plans')));
-    assert.ok(fs.existsSync(path.dirname(planFile!)));
-  });
-
-  it('enter tolerates a plan-dir mkdir failure', async () => {
-    const dir = track(mkTmp());
-    // Make the project state dir a FILE so mkdirSync(<stateDir>/plans) throws.
-    const base = projectStateDir(dir);
-    fs.mkdirSync(path.dirname(base), { recursive: true });
-    fs.writeFileSync(base, 'blocking file');
-    const r = await planModeTool.execute({ action: 'enter' }, ctx({ cwd: dir }));
-    assert.equal(r.isError, false);
-    assert.match(r.output, /Entered plan mode/);
-    assert.equal(isPlanModeActive(), true);
-  });
-
-  it('enter twice is rejected', async () => {
+        it('enter twice is rejected', async () => {
     const dir = track(mkTmp());
     await planModeTool.execute({ action: 'enter' }, ctx({ cwd: dir }));
     const r = await planModeTool.execute({ action: 'enter' }, ctx({ cwd: dir }));
@@ -875,17 +734,7 @@ describe('plan_mode tool', () => {
     assert.match(r.output, /Already in plan mode/);
   });
 
-  it('enter without a context falls back to process.cwd()', async () => {
-    const cwd = process.cwd();
-    const r = await planModeTool.execute({ action: 'enter' });
-    assert.equal(r.isError, false);
-    const planFile = getPlanFilePath();
-    assert.ok(planFile && planFile.startsWith(projectStateDir(cwd, 'plans')));
-    // Clean up the plan file/dir created for the real cwd.
-    try { fs.rmSync(projectStateDir(cwd, 'plans'), { recursive: true, force: true }); } catch { /* ok */ }
-  });
-
-  it('verify reports "not in plan mode" when inactive', async () => {
+    it('verify reports "not in plan mode" when inactive', async () => {
     const r = await planModeTool.execute({ action: 'verify' }, ctx());
     assert.equal(r.isError, false);
     assert.match(r.output, /Not in plan mode/);
@@ -899,43 +748,13 @@ describe('plan_mode tool', () => {
     assert.match(r.output, /Plan file is empty/);
   });
 
-  it('verify reports plan content when the plan file has content', async () => {
-    const dir = track(mkTmp());
-    await planModeTool.execute({ action: 'enter' }, ctx({ cwd: dir }));
-    fs.writeFileSync(getPlanFilePath()!, '# My Plan\nstep 1\n');
-    const r = await planModeTool.execute({ action: 'verify' }, ctx({ cwd: dir }));
-    assert.match(r.output, /Plan has content/);
-    assert.match(r.output, /Plan length: \d+ chars/);
-  });
-
-  it('exit without being in plan mode is rejected', async () => {
+    it('exit without being in plan mode is rejected', async () => {
     const r = await planModeTool.execute({ action: 'exit' }, ctx());
     assert.equal(r.isError, true);
     assert.match(r.output, /Not in plan mode/);
   });
 
-  it('exit submits plan content read from the plan file', async () => {
-    const dir = track(mkTmp());
-    await planModeTool.execute({ action: 'enter' }, ctx({ cwd: dir }));
-    fs.writeFileSync(getPlanFilePath()!, 'PLAN BODY HERE');
-    const r = await planModeTool.execute({ action: 'exit' }, ctx({ cwd: dir }));
-    assert.equal(r.isError, false);
-    assert.match(r.output, /Exiting plan mode/);
-    assert.match(r.output, /PLAN BODY HERE/);
-    assert.equal(isPlanModeActive(), false);
-    assert.equal(getPlanFilePath(), null);
-  });
-
-  it('exit falls back to a placeholder when the plan file is missing', async () => {
-    const dir = track(mkTmp());
-    await planModeTool.execute({ action: 'enter' }, ctx({ cwd: dir }));
-    // Remove the plan file so readFileSync throws inside exit.
-    fs.rmSync(getPlanFilePath()!, { force: true });
-    const r = await planModeTool.execute({ action: 'exit' }, ctx({ cwd: dir }));
-    assert.match(r.output, /empty plan/);
-  });
-
-  it('rejects an unknown action', async () => {
+      it('rejects an unknown action', async () => {
     const r = await planModeTool.execute({ action: 'frobnicate' }, ctx());
     assert.equal(r.isError, true);
     assert.match(r.output, /Unknown action/);

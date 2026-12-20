@@ -1,13 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  AUTO_MODE_DEFAULT_RULES,
-  getDefaultExternalAutoModeRules,
-  resolveAutoModeRules,
-  buildAutoModeClassifierPrompt,
-  buildAutoModeClassifierPromptFromConfig,
-  type AutoModeRules,
-} from '../src/auto-mode';
+import { AUTO_MODE_DEFAULT_RULES, resolveAutoModeRules, buildAutoModeClassifierPrompt, buildAutoModeClassifierPromptFromConfig, type AutoModeRules } from '../src/auto-mode';
 import { describeRule, PermissionManager, type PermissionRule } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
@@ -25,21 +18,6 @@ test('auto-mode defaults expose all three non-empty categories and are frozen', 
   assert.ok(AUTO_MODE_DEFAULT_RULES.soft_deny.length > 0);
   assert.ok(AUTO_MODE_DEFAULT_RULES.environment.length > 0);
   assert.ok(Object.isFrozen(AUTO_MODE_DEFAULT_RULES));
-});
-
-test('getDefaultExternalAutoModeRules returns a mutable copy, not the frozen singleton', () => {
-  const a = getDefaultExternalAutoModeRules();
-  const b = getDefaultExternalAutoModeRules();
-  assert.deepEqual(a, { ...AUTO_MODE_DEFAULT_RULES });
-  assert.notEqual(a.allow, AUTO_MODE_DEFAULT_RULES.allow); // distinct array
-  a.allow.push('mutated');
-  assert.ok(!b.allow.includes('mutated')); // copies are independent
-  assert.ok(!AUTO_MODE_DEFAULT_RULES.allow.includes('mutated'));
-});
-
-test('resolveAutoModeRules with no config returns the defaults', () => {
-  assert.deepEqual(resolveAutoModeRules(), getDefaultExternalAutoModeRules());
-  assert.deepEqual(resolveAutoModeRules(null), getDefaultExternalAutoModeRules());
 });
 
 test('resolveAutoModeRules: a non-empty user section REPLACES defaults; empty/absent falls through', () => {

@@ -3,12 +3,8 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  SESSION_LOCK_FILE,
-  acquireSessionLock,
-  isSessionLocked,
-  isPidAlive,
-} from '../src/session';
+import { SESSION_LOCK_FILE, acquireSessionLock } from '../src/session';
+import { isPidAlive } from '../src/session-session-diff-tracker';
 
 function tmpDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'session-lock-'));
@@ -154,49 +150,3 @@ describe('acquireSessionLock', () => {
   });
 });
 
-describe('isSessionLocked', () => {
-  it('returns false for an unlocked directory', () => {
-    const dir = tmpDir();
-    after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-    assert.equal(isSessionLocked(dir), false);
-  });
-
-  it('returns true for a locked directory', () => {
-    const dir = tmpDir();
-    after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-    const lock = acquireSessionLock(dir);
-    assert.equal(isSessionLocked(dir), true);
-    lock.release();
-  });
-
-  it('returns false after release', () => {
-    const dir = tmpDir();
-    after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-    const lock = acquireSessionLock(dir);
-    lock.release();
-    assert.equal(isSessionLocked(dir), false);
-  });
-
-  it('returns false for a stale lock file', () => {
-    const dir = tmpDir();
-    after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-    fs.writeFileSync(path.join(dir, SESSION_LOCK_FILE), String((1 << 30) + 9));
-    assert.equal(isSessionLocked(dir), false);
-  });
-
-  it('returns false for a non-numeric lock file', () => {
-    const dir = tmpDir();
-    after(() => fs.rmSync(dir, { recursive: true, force: true }));
-
-    fs.writeFileSync(path.join(dir, SESSION_LOCK_FILE), 'garbage');
-    assert.equal(isSessionLocked(dir), false);
-  });
-
-  it('returns false when the directory does not exist', () => {
-    assert.equal(isSessionLocked('/tmp/nonexistent-session-lock-test-dir-9999'), false);
-  });
-});

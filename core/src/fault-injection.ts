@@ -114,16 +114,6 @@ export function resetFaultInjection(): void {
   queue = null;
 }
 
-/** True when at least one fault is queued (env-configured or programmatic). */
-export function faultInjectionActive(): boolean {
-  return registry().length > 0;
-}
-
-/** Queue a fault programmatically (e.g. from a debug slash command). */
-export function injectFault(fault: InjectedFault): void {
-  registry().push({ ...fault });
-}
-
 /**
  * Consume the next queued fault for `target`, decrementing its count and
  * removing it at zero. Returns null when none match (the hot path when

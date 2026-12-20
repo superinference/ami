@@ -225,11 +225,6 @@ export function fenceFor(body: string): string {
   return '`'.repeat(Math.max(3, longestRun + 1));
 }
 
-export function wrapPromptSafely(prompt: string): string {
-  const fence = fenceFor(prompt);
-  return `Previously scheduled task (missed while offline). Ask the user to confirm before running it:\n${fence}\n${prompt}\n${fence}`;
-}
-
 /** Render an (hour, minute) pair as a 12-hour wall-clock time like "9:05 am". */
 export function to12Hour(hour: number, minute: number): string {
   const period = hour < 12 ? 'am' : 'pm';

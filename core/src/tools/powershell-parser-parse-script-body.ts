@@ -166,17 +166,6 @@ export type RawParsedOutput = {
 // respected. Default 5s mirrors the reference's DEFAULT_PARSE_TIMEOUT_MS.
 // ---------------------------------------------------------------------------
 
-export const DEFAULT_PARSE_TIMEOUT_MS = 5_000;
-
-export function getParseTimeoutMs(): number {
-  const env = process.env.AMI_PWSH_PARSE_TIMEOUT_MS;
-  if (env) {
-    const parsed = parseInt(env, 10);
-    if (!isNaN(parsed) && parsed > 0) return parsed;
-  }
-  return DEFAULT_PARSE_TIMEOUT_MS;
-}
-
 /**
  * The PowerShell parse script. The command is passed via a Base64-encoded
  * `$EncodedCommand` variable (UTF-8) to avoid here-string injection, parsed
@@ -349,41 +338,3 @@ export const SAFETY_MARGIN = 100;
 
 export const UNIX_MAX_COMMAND_LENGTH = 4_500;
 
-export const INVALID_RESULT_BASE: Omit<
-  ParsedPowerShellCommand,
-  'errors' | 'originalCommand'
-> = {
-  valid: false,
-  statements: [],
-  variables: [],
-  hasStopParsing: false,
-};
-
-export function makeInvalidResult(
-  command: string,
-  message: string,
-  errorId: string,
-): ParsedPowerShellCommand {
-  return {
-    ...INVALID_RESULT_BASE,
-    errors: [{ message, errorId }],
-    originalCommand: command,
-  };
-}
-
-/** Base64-encode a string as UTF-16LE (required by pwsh -EncodedCommand). */
-export function toUtf16LeBase64(text: string): string {
-  return Buffer.from(text, 'utf16le').toString('base64');
-}
-
-/** Build the full pwsh parse script with the command base64-embedded (UTF-8). */
-export function buildParseScript(command: string): string {
-  const encoded = Buffer.from(command, 'utf8').toString('base64');
-  return `$EncodedCommand = '${encoded}'\n${PARSE_SCRIPT_BODY}`;
-}
-
-/** Ensure a value is an array (PS 5.1 ConvertTo-Json unwraps single elements). */
-export function ensureArray<T>(value: T | T[] | undefined | null): T[] {
-  if (value === undefined || value === null) return [];
-  return Array.isArray(value) ? value : [value];
-}

@@ -232,13 +232,6 @@ export function getProviderSamplingDefaults(_modelId: string): { temperature?: n
 // Model switch safety
 // ---------------------------------------------------------------------------
 
-export function lookupPricing(modelId: string): { input: number; output: number } | null {
-  if (typeof modelId !== 'string' || !modelId) return null;
-  const fact = lookupInstalledModelFact(modelId);
-  if (fact?.inputPerMillion === undefined || fact.outputPerMillion === undefined) return null;
-  return { input: fact.inputPerMillion / 1_000_000, output: fact.outputPerMillion / 1_000_000 };
-}
-
 export function modelSwitchNeedsCompaction(
   currentModel: string,
   targetModel: string,

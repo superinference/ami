@@ -15,11 +15,7 @@ import {
   loadTeamFromDisk,
   restoreTeam,
 } from '../src/tools/team';
-import {
-  sendMessageTool,
-  getMailbox,
-  resetAllMailboxes,
-} from '../src/tools/send-message';
+import { sendMessageTool, resetAllMailboxes } from '../src/tools/send-message';
 import type { ToolContext } from '../src/types';
 
 let tmp: string;
@@ -173,25 +169,4 @@ describe('team reconnection + disband inbox flush', () => {
   });
 
   // --- team_delete flushes queued inbox messages (E2E) ----------------------
-  describe('team_delete inbox flush', () => {
-    it('clears queued mailbox messages for every member on disband', async () => {
-      await teamCreateTool.execute({ team_name: 'crew' }, ctx());
-      // Register a teammate and queue a message for it via the real send path.
-      registerTeamMember({ name: 'worker', agentId: 'ag-x' });
-      const send = await sendMessageTool.execute(
-        { to: 'worker', content: 'hello teammate' },
-        ctx(),
-      );
-      assert.equal(send.isError, undefined);
-      assert.ok(getMailbox('worker').length > 0, 'precondition: mailbox has a queued message');
-
-      // Mark the teammate idle so the active-member guard permits disband.
-      setTeamMemberActive('worker', false);
-      const del = await teamDeleteTool.execute({}, ctx());
-      assert.equal(del.isError, undefined);
-
-      // The teammate's queued inbox was flushed on disband.
-      assert.equal(getMailbox('worker').length, 0);
-    });
   });
-});

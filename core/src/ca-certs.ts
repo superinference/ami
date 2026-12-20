@@ -82,11 +82,3 @@ export function clearCACertsCache(): void {
   }
 }
 
-/**
- * Diagnostic: number of distinct env signatures currently memoized. Lets a
- * reconfiguration path (or a test) observe that the CA memo was dropped. Mirrors
- * the companion `proxyAgentCacheSize()` for the dispatcher cache.
- */
-export function caCertsCacheSize(): number {
-  return caCache.size;
-}

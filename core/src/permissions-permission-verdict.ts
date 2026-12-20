@@ -53,37 +53,6 @@ export function verdictRank(decision: string): number {
   }
 }
 
-export function holdsOver(held: PermissionVerdict, answer: PermissionVerdict): boolean {
-  const heldRank = verdictRank(held.decision);
-  const answerRank = verdictRank(answer.decision);
-  if (answerRank > heldRank) return false;
-  if (heldRank > answerRank) return true;
-  const heldHasAttribution = held.rule !== undefined || held.source !== undefined;
-  const answerHasAttribution = answer.rule !== undefined || answer.source !== undefined;
-  return heldHasAttribution && !answerHasAttribution;
-}
-
-/**
- * Combine a chain of layered permission evaluators into one decision under the
- * strictest-wins lattice. `passthrough` (abstain) is the neutral element: it never
- * holds over a real verdict and is always overridden by one, so a chain of
- * evaluators can defer until one actually decides. When EVERY evaluator abstains
- * (all `passthrough`) the result is itself `passthrough` — "no layer had an
- * opinion", which the caller resolves against its own default (parity with
- * the reference's passthrough falling through to the normal permission flow). An empty
- * chain is treated as abstain for the same reason.
- */
-export function mostRestrictiveVerdict(verdicts: PermissionVerdict[]): PermissionVerdict {
-  if (verdicts.length === 0) return { decision: 'passthrough' };
-  let best = verdicts[0];
-  for (let i = 1; i < verdicts.length; i++) {
-    if (holdsOver(verdicts[i], best)) {
-      best = verdicts[i];
-    }
-  }
-  return best;
-}
-
 /**
  * Per-flag argument-type classification (mirrors the reference's `FlagArgType`,
  * readOnlyCommandValidation.ts). It tells the flag validator exactly how many

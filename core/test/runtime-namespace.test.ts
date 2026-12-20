@@ -1,11 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  runtimeInstancePid,
-  isPidAlive,
-  instanceScopedTempName,
-  parseInstanceTempPid,
-} from '../src/utils/runtime-namespace';
+import { runtimeInstancePid, isPidAlive, instanceScopedTempName } from '../src/utils/runtime-namespace';
 
 describe('runtimeInstancePid', () => {
   it('returns this process PID', () => {
@@ -47,31 +42,3 @@ describe('instanceScopedTempName', () => {
   });
 });
 
-describe('parseInstanceTempPid', () => {
-  it('classifies a legacy un-scoped temp as null', () => {
-    assert.equal(parseInstanceTempPid('config.json.tmp', 'config.json'), null);
-  });
-
-  it('extracts the owner PID from a scoped temp', () => {
-    assert.equal(parseInstanceTempPid('config.json.9876.tmp', 'config.json'), 9876);
-  });
-
-  it('returns undefined for a non-temp sibling', () => {
-    assert.equal(parseInstanceTempPid('config.json', 'config.json'), undefined);
-    assert.equal(parseInstanceTempPid('config.json.bak', 'config.json'), undefined);
-    assert.equal(parseInstanceTempPid('other.5.tmp', 'config.json'), undefined);
-  });
-
-  it('rejects a non-numeric or zero-padded middle segment', () => {
-    assert.equal(parseInstanceTempPid('config.json.abc.tmp', 'config.json'), undefined);
-    assert.equal(parseInstanceTempPid('config.json.0.tmp', 'config.json'), undefined);
-    assert.equal(parseInstanceTempPid('config.json.01.tmp', 'config.json'), undefined);
-    assert.equal(parseInstanceTempPid('config.json.12.34.tmp', 'config.json'), undefined);
-  });
-
-  it('round-trips with instanceScopedTempName', () => {
-    const name = instanceScopedTempName('config.json', 555);
-    assert.equal(parseInstanceTempPid('config.json.555.tmp', 'config.json'), 555);
-    assert.ok(name.endsWith('.555.tmp'));
-  });
-});

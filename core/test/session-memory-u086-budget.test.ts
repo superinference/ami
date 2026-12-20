@@ -1,12 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  SessionMemoryExtractor,
-  DEFAULT_SESSION_MEMORY_CONFIG,
-  MAX_SESSION_MEMORY_TOTAL_TOKENS,
-  type SessionFact,
-} from '../src/session-memory';
+import { SessionMemoryExtractor, DEFAULT_SESSION_MEMORY_CONFIG, type SessionFact } from '../src/session-memory';
 import { estimateTextTokens } from '../src/token-estimator';
 import type { ProviderConfig } from '../src/types';
 
@@ -28,12 +23,7 @@ function pad(label: string): string {
 // Gaps U086: aggregate session-memory token budget (parity: MAX_TOTAL_SESSION_MEMORY_TOKENS)
 // ---------------------------------------------------------------------------
 describe('mergeFacts — aggregate token budget', () => {
-  it('exposes a default 12000-token whole-document budget (the reference parity)', () => {
-    assert.equal(DEFAULT_SESSION_MEMORY_CONFIG.maxTotalTokens, 12_000);
-    assert.equal(MAX_SESSION_MEMORY_TOTAL_TOKENS, 12_000);
-  });
-
-  it('evicts facts so the combined token total never exceeds maxTotalTokens', () => {
+    it('evicts facts so the combined token total never exceeds maxTotalTokens', () => {
     // Entry count is well under maxEntries, so ONLY the token budget can trigger
     // eviction — this discriminates the new aggregate-budget path.
     const ex = new SessionMemoryExtractor(provider, undefined, {

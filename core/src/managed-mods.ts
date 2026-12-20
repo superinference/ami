@@ -212,24 +212,6 @@ export function parseModId(id: string): { name: string; marketplace: string } {
   };
 }
 
-export function normalizeModName(name: string): string {
-  return name
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/[-_]+/g, '_')
-    .replace(/[^a-z0-9_]/g, '_');
-}
-
-export function modNamesMatch(a: string, b: string): boolean {
-  return normalizeModName(a) === normalizeModName(b);
-}
-
-export function validateModId(id: string): boolean {
-  const DANGEROUS = ['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty'];
-  const parts = id.split(/[@/\\]/);
-  return !parts.some(p => DANGEROUS.includes(p));
-}
-
 export class ManagedModsEnforcer {
   private _policy: ManagedModsPolicy;
   private _refused: Array<{ mod: ModInfo; reason: string }> = [];

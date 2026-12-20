@@ -1,8 +1,7 @@
 // Extracted from client.ts
-import { MIN_MCP_BUFFER } from './client-mcp-elicitation-request';
 
 export const DEFAULT_MCP_MAX_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MB
-const MAX_MCP_BUFFER = 100 * 1024 * 1024; // 100 MB
+ // 100 MB
 
 /**
  * Hard cap on the stdio read buffer (L31). A stdio MCP server streams
@@ -34,15 +33,6 @@ export function boundMcpResponse(
     truncated: true,
     originalBytes,
   };
-}
-
-export function validateMcpBufferSize(size: unknown): number {
-  if (size === undefined || size === null) return DEFAULT_MCP_MAX_RESPONSE_BYTES;
-  const n = typeof size === 'string' ? Number(size) : Number(size);
-  if (!Number.isFinite(n)) return DEFAULT_MCP_MAX_RESPONSE_BYTES;
-  if (n < MIN_MCP_BUFFER) return MIN_MCP_BUFFER;
-  if (n > MAX_MCP_BUFFER) return MAX_MCP_BUFFER;
-  return n;
 }
 
 /**

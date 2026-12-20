@@ -10,25 +10,6 @@ import { COMMAND_PREFIX_RE } from './bash-security-get-glob-base-directory';
 // the command spells the path as $HOME/secrets or ~/secrets.
 // ---------------------------------------------------------------------------
 
-export function expandHomeDirReferences(command: string, homeDir?: string): string {
-  const home = homeDir ?? process.env.HOME;
-  if (!home) return command;
-
-  let result = command;
-
-  // 1. Expand ${HOME} (braced form) — only outside quotes
-  result = expandOutsideQuotes(result, /\$\{HOME\}/g, home);
-
-  // 2. Expand $HOME followed by / or end-of-word — only outside quotes
-  result = expandOutsideQuotes(result, /\$HOME(?=\/|[\s;|&)]|$)/g, home);
-
-  // 3. Expand ~ at the start of a path token (~/...) — only outside quotes
-  //    Must NOT expand ~user (tilde with username) — only bare ~/
-  result = expandOutsideQuotes(result, /(?<=^|[\s;|&(=])~(?=\/)/g, home);
-
-  return result;
-}
-
 // ---------------------------------------------------------------------------
 // Assignment-RHS tilde-expansion guard — parity with the reference's
 // walkVariableAssignment tilde rejection (utils/bash/ast.ts L1907-1920).
@@ -141,52 +122,6 @@ export const SHELL_STARTUP_FILES = [
 ];
 
 export const GIT_CONFIG_HOME_RE = /(?:~|\$HOME|\$\{HOME\})\/\.config\/git\//;
-
-export function expandOutsideQuotes(input: string, pattern: RegExp, replacement: string): string {
-  const chars = [...input];
-  let inSingle = false;
-  let inDouble = false;
-  const quoteMap: boolean[] = new Array(input.length).fill(false);
-
-  for (let i = 0; i < input.length; i++) {
-    const ch = input[i];
-    if (ch === '\\' && !inSingle) {
-      quoteMap[i] = true;
-      if (i + 1 < input.length) {
-        quoteMap[i + 1] = true;
-        i++;
-      }
-      continue;
-    }
-    if (ch === "'" && !inDouble) {
-      inSingle = !inSingle;
-      quoteMap[i] = true;
-      continue;
-    }
-    if (ch === '"' && !inSingle) {
-      inDouble = !inDouble;
-      quoteMap[i] = true;
-      continue;
-    }
-    if (inSingle || inDouble) {
-      quoteMap[i] = true;
-    }
-  }
-
-  // Apply replacements only at positions that are outside quotes
-  let result = '';
-  let lastIndex = 0;
-  const re = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
-  let match: RegExpExecArray | null;
-  while ((match = re.exec(input)) !== null) {
-    if (!quoteMap[match.index]) {
-      result += input.slice(lastIndex, match.index) + replacement;
-      lastIndex = match.index + match[0].length;
-    }
-  }
-  result += input.slice(lastIndex);
-  return result;
-}
 
 // ---------------------------------------------------------------------------
 // Git worktree escape detector

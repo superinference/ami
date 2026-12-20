@@ -13,12 +13,7 @@ import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
 import { convertMessages } from '../src/provider';
-import {
-  modelSupportsDocuments,
-  modelSupportsVision,
-  registerModelCapabilities,
-  clearDynamicCapabilities,
-} from '../src/model-capabilities';
+import { modelSupportsDocuments, modelSupportsVision, clearDynamicCapabilities } from '../src/model-capabilities';
 import type { DocumentContent, Message } from '../src/types';
 
 const PDF_B64 = 'JVBERi0xLjQKJ=='; // minimal base64-ish stand-in for PDF bytes
@@ -56,23 +51,7 @@ describe('modelSupportsDocuments', () => {
     assert.equal(modelSupportsDocuments(undefined), false);
   });
 
-  it('honors an explicitly registered supportsDocuments capability over the prefix table', () => {
-    // Force-ON a model the prefix table would reject.
-    registerModelCapabilities('vendor-doc', {
-      reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
-      requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
-      supportsDocuments: true,
-    });
-    assert.equal(modelSupportsDocuments('vendor-doc'), true);
-    // Force-OFF a model the prefix table would accept.
-    registerModelCapabilities('claude-opus-5', {
-      reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
-      requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
-      supportsDocuments: false,
-    });
-    assert.equal(modelSupportsDocuments('claude-opus-5'), false);
   });
-});
 
 describe('convertMessages — document content block', () => {
   it('serializes a document block to an AI-SDK file part', () => {

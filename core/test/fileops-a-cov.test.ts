@@ -6,15 +6,7 @@ import * as os from 'os';
 import { EventEmitter } from 'events';
 
 import { fileEditTool, verifyWriteTarget, writeEntireFile, commitWrite, lspHooks } from '../src/tools/file-edit';
-import {
-  fileReadTool,
-  parseImageToolOutput,
-  validateImageFile,
-  MAX_IMAGE_FILE_BYTES,
-  imageHooks,
-  IMAGE_TARGET_RAW_SIZE,
-  fsHooks as fileReadFsHooks,
-} from '../src/tools/file-read';
+import { fileReadTool, parseImageToolOutput, MAX_IMAGE_FILE_BYTES, imageHooks, IMAGE_TARGET_RAW_SIZE, fsHooks as fileReadFsHooks } from '../src/tools/file-read';
 import { globTool, globHooks } from '../src/tools/glob';
 import {
   grepTool,
@@ -667,20 +659,7 @@ describe('file-read exported helpers', () => {
     assert.equal(parseImageToolOutput(123 as any), null);
   });
 
-  it('validateImageFile rejects missing, non-regular, and oversized images', () => {
-    assert.equal(validateImageFile(path.join(tmpDir, 'nope.png')).valid, false);
-    const dir = path.join(tmpDir, 'dir.png');
-    fs.mkdirSync(dir);
-    assert.equal(validateImageFile(dir).valid, false);
-    const ok = path.join(tmpDir, 'ok.png');
-    fs.writeFileSync(ok, 'small');
-    assert.equal(validateImageFile(ok).valid, true);
-    const big = path.join(tmpDir, 'big.png');
-    fs.writeFileSync(big, 'x');
-    fs.truncateSync(big, MAX_IMAGE_FILE_BYTES + 1); // sparse, no real disk use
-    assert.equal(validateImageFile(big).valid, false);
   });
-});
 
 // ===========================================================================
 // glob.ts

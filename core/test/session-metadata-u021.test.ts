@@ -17,15 +17,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  SessionManager,
-  isValidSessionId,
-  normalizeSessionTag,
-  extractMeaningfulPreview,
-  extractLastPrompt,
-  resolveSessionSummary,
-  type Session,
-} from '../src/session';
+import { SessionManager, isValidSessionId, normalizeSessionTag, resolveSessionSummary, type Session } from '../src/session';
 import type { Message } from '../src/types';
 import { asSessionId } from '../src/types';
 
@@ -138,21 +130,6 @@ describe('SessionManager.toggleTag state machine', () => {
     sm.save(session('s2', { messages: [user('hi')] }));
     assert.deepEqual(sm.toggleTag('s2', '\u200b\u0001'), { ok: false, error: 'Tag name cannot be empty.' });
     assert.equal(sm.load('s2')?.tag, undefined);
-  });
-});
-
-describe('extractLastPrompt vs extractMeaningfulPreview', () => {
-  it('preview is the FIRST prompt, lastPrompt is the LAST', () => {
-    const msgs = [user('first thing'), { role: 'assistant', content: 'ok' } as Message, user('last thing')];
-    assert.equal(extractMeaningfulPreview(msgs), 'first thing');
-    assert.equal(extractLastPrompt(msgs), 'last thing');
-  });
-  it('returns (no messages) when there is no meaningful user turn', () => {
-    assert.equal(extractLastPrompt([]), '(no messages)');
-  });
-  it('falls back to a slash-command name when no real prompt exists', () => {
-    const msgs = [user('<command-name>clear</command-name>')];
-    assert.equal(extractLastPrompt(msgs), 'clear');
   });
 });
 

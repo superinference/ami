@@ -20,11 +20,6 @@ export const agentSessionRegistry = new Map<string, string>();
 export const agentCwdRegistry = new Map<string, string>();
 export const agentMetaRegistry = new Map<string, AgentMeta>();
 
-/** The recorded identity/defaults a prior agent ran under (for `resume`). */
-export function getAgentMeta(taskId: string): AgentMeta | undefined {
-  return agentMetaRegistry.get(taskId);
-}
-
 /**
  * Record a spawned agent's identity/defaults so a later `resume` can restore them.
  * Only non-empty fields are stored (an undefined field means "the caller set none",

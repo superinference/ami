@@ -3,14 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  McpManager,
-  findMcpConfigPaths,
-  findMcpConfigScopes,
-  mcpScopeLabel,
-  MCP_SCOPE_ORDER,
-  type McpServerScope,
-} from '../src/mcp/manager';
+import { McpManager, findMcpConfigScopes, mcpScopeLabel, MCP_SCOPE_ORDER, type McpServerScope } from '../src/mcp/manager';
 
 // ---------------------------------------------------------------------------
 // MCP config-source SCOPE model (the reference-parity MCPListPanel ConfigScope):
@@ -39,32 +32,6 @@ describe('MCP scope — labels + order', () => {
     assert.equal(mcpScopeLabel('user'), 'User MCPs');
     assert.equal(mcpScopeLabel('enterprise'), 'Enterprise MCPs');
     assert.equal(mcpScopeLabel('dynamic'), 'Built-in MCPs');
-  });
-});
-
-describe('findMcpConfigScopes', () => {
-  it('tags .ami/mcp.json and .mcp.json under cwd as project, ~/.ami/mcp.json as user', () => {
-    const home = tmp();
-    const cwd = fs.mkdtempSync(path.join(home, 'proj-'));
-    fs.mkdirSync(path.join(cwd, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(cwd, '.ami', 'mcp.json'), '{"mcpServers":{}}');
-    fs.writeFileSync(path.join(cwd, '.mcp.json'), '{"mcpServers":{}}');
-    fs.mkdirSync(path.join(home, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(home, '.ami', 'mcp.json'), '{"mcpServers":{}}');
-
-    const prevHome = process.env.HOME;
-    process.env.HOME = home;
-    try {
-      const scoped = findMcpConfigScopes(cwd);
-      const byPath = new Map(scoped.map((e) => [e.path, e.scope] as const));
-      assert.equal(byPath.get(path.join(cwd, '.ami', 'mcp.json')), 'project');
-      assert.equal(byPath.get(path.join(cwd, '.mcp.json')), 'project');
-      assert.equal(byPath.get(path.join(home, '.ami', 'mcp.json')), 'user');
-      // findMcpConfigPaths stays the paths-only projection of the scoped list.
-      assert.deepEqual(findMcpConfigPaths(cwd), scoped.map((e) => e.path));
-    } finally {
-      if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-    }
   });
 });
 

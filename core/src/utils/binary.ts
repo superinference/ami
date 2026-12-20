@@ -59,11 +59,6 @@ export function isBinaryByExtension(ext: string): boolean {
   return KNOWN_BINARY_EXTENSIONS.has(ext.toLowerCase());
 }
 
-/** Whether `filePath`'s extension names a known-binary type (zero-I/O). */
-export function hasBinaryExtension(filePath: string): boolean {
-  return isBinaryByExtension(path.extname(filePath));
-}
-
 /**
  * Buffer-level binary heuristic (mirrors the reference's `isBinaryContent`), scanning
  * at most the first {@link BINARY_CHECK_BYTES} bytes of `buffer`:

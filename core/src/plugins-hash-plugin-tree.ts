@@ -44,16 +44,6 @@ export const PLUGIN_EXECUTION_TIERS = ['data', 'declarative', 'hooks', 'trusted-
 
 export type PluginExecutionTier = (typeof PLUGIN_EXECUTION_TIERS)[number];
 
-export function pluginTierRank(tier: PluginExecutionTier): number {
-  return PLUGIN_EXECUTION_TIERS.indexOf(tier);
-}
-
-/** True when a bundle running at `tier` is allowed to carry what needs `required`
- *  (Orca parity: `pluginExecutionAllows`). */
-export function pluginTierAllows(tier: PluginExecutionTier, required: PluginExecutionTier): boolean {
-  return pluginTierRank(tier) >= pluginTierRank(required);
-}
-
 /** What a bundle declares, for deriving its least execution tier. */
 export interface PluginExecutionSubject {
   capabilities?: readonly unknown[];
@@ -108,31 +98,6 @@ export interface PluginAccessGrowth {
   capabilities: PluginCapability[];
   /** The new tier, only when it is strictly above the installed one; else null. */
   tier: PluginExecutionTier | null;
-}
-
-/**
- * Compute the access an update would GAIN over the installed version (Orca parity:
- * `pluginUpdateAccessGrowth`): capabilities not already held, and the new tier when
- * it exceeds the installed one. A same-or-narrower update yields empty growth.
- */
-export function pluginUpdateAccessGrowth(
-  installed: PluginAccessProfile,
-  next: PluginAccessProfile,
-): PluginAccessGrowth {
-  const held = new Set(canonicalizePluginCapabilities([...installed.capabilities]));
-  const capabilities = canonicalizePluginCapabilities([...next.capabilities]).filter((c) => !held.has(c));
-  const tier = pluginTierAllows(installed.tier, next.tier) ? null : next.tier;
-  return { capabilities, tier };
-}
-
-/**
- * Whether an update WIDENS a bundle's reach and therefore must re-prompt for
- * consent (Orca parity: `pluginUpdateGrowsAccess`). True when it gains any
- * capability or moves to a higher execution tier; false for a content-only update.
- */
-export function pluginUpdateGrowsAccess(installed: PluginAccessProfile, next: PluginAccessProfile): boolean {
-  const g = pluginUpdateAccessGrowth(installed, next);
-  return g.capabilities.length > 0 || g.tier !== null;
 }
 
 // ===========================================================================
@@ -255,12 +220,6 @@ export function verifyPluginTreeHash(
   return { ok: true };
 }
 
-/** Shared SSH/URL authority safety (Orca parity: `isSafeGitAuthority`): ssh reads a
- *  leading '-' as an option (`-oProxyCommand=...`), and `..` is never a real host. */
-export function isSafePluginCloneAuthority(user: string, host: string): boolean {
-  return !user.startsWith('-') && !host.startsWith('-') && !host.includes('..');
-}
-
 /** Largest kill-list we will accept (hostile-count cap, Orca parity). */
 export const PLUGIN_KILL_LIST_ENTRY_LIMIT = 4_096;
 
@@ -363,9 +322,3 @@ export function upsertPluginLock(lock: PluginLockfile, entry: PluginLockEntry): 
   return { version: 1, plugins: { ...lock.plugins, [entry.pluginKey]: entry } };
 }
 
-/** Remove a lock entry by plugin key (Orca parity: `removePluginLock`). */
-export function removePluginLock(lock: PluginLockfile, pluginKey: string): PluginLockfile {
-  const plugins = { ...lock.plugins };
-  delete plugins[pluginKey];
-  return { version: 1, plugins };
-}

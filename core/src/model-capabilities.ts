@@ -7,17 +7,16 @@ import { CONTEXT_WINDOWS, readAdvertisedContextWindow, readAdvertisedMaxOutputTo
 import type { ModelCapabilities, ThinkingLevel } from './model-capabilities-get-context-window';
 import { isFirstPartyProvider, modelCapabilitiesCachePath, parseCacheFile, sameCacheModels, sortCacheEntries } from './model-capabilities-parse-claude-version';
 import type { ModelCapabilityCacheEntry, ModelCapabilityCacheFile } from './model-capabilities-parse-claude-version';
-import { resolveCatalogApiSurface } from './catalog-api-surface';
 import { isCatalogListedModel, lookupInstalledModelFact } from './model-facts';
-import { BUDGET_MAP, DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, applyCapabilityOverrides, getProviderSamplingDefaults, lookupPricing } from './model-capabilities-get3-p-model-capability-override';
+import { BUDGET_MAP, DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, OUTPUT_FIT_SAFETY_TOKENS, applyCapabilityOverrides, getProviderSamplingDefaults } from './model-capabilities-get3-p-model-capability-override';
 import type { MaxOutputTokenRange } from './model-capabilities-get3-p-model-capability-override';
-export { DEFAULT_CONTEXT_WINDOW, REVIEW_EFFORT_LEVELS, SMALL_FAST_MODEL_ENV_VARS, THINKING_LEVELS, THINKING_LEVEL_DESCRIPTIONS, collectModelRecords, getContextWindow, getContextWindowOverride, getSmallFastModel, getThinkingLevelDescription, is1mContextDisabled, normalizeModelStringForAPI, readAdvertisedContextWindow, readAdvertisedMaxOutputTokens, resolveSkillModelOverride, supportsOneMillionContextBeta } from './model-capabilities-get-context-window';
+export { DEFAULT_CONTEXT_WINDOW, REVIEW_EFFORT_LEVELS, SMALL_FAST_MODEL_ENV_VARS, THINKING_LEVELS, THINKING_LEVEL_DESCRIPTIONS, collectModelRecords, getContextWindow, getContextWindowOverride, getSmallFastModel, is1mContextDisabled, normalizeModelStringForAPI, readAdvertisedContextWindow, readAdvertisedMaxOutputTokens, resolveSkillModelOverride, supportsOneMillionContextBeta } from './model-capabilities-get-context-window';
 export type { ModelCapabilities, ReviewEffortLevel, ThinkingLevel } from './model-capabilities-get-context-window';
 export { MODEL_CAPABILITIES_CACHE_FILE, MODEL_CAPABILITY_OVERRIDES, discoveryToCacheEntries, huggingfaceRepoCandidates, huggingfaceRepoId, isFirstPartyProvider, modelCapabilitiesCacheDir, modelCapabilitiesCachePath, pickAdvertisedContextWindow, readHuggingFaceContextWindow } from './model-capabilities-parse-claude-version';
 export type { ModelCapabilityCacheEntry, ModelCapabilityCacheFile, ModelCapabilityOverride } from './model-capabilities-parse-claude-version';
 export { DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT, MIN_FITTED_OUTPUT_TOKENS, MIN_THINKING_BUDGET, OUTPUT_FIT_SAFETY_TOKENS, THINKING_HEADROOM_MARGIN, capThinkingBudget, clampEffortLevel, cycleThinkingLevel, get3PModelCapabilityOverride, getProviderSamplingDefaults, maxToolOutputChars, modelSupportsAdvisor, modelSupportsMaxEffort, modelSwitchNeedsCompaction, resolveMaxEffortLevel } from './model-capabilities-get3-p-model-capability-override';
 export type { MaxOutputTokenRange } from './model-capabilities-get3-p-model-capability-override';
-export { API_PROVIDER_CLASS, findThinkingTriggerPositions, getAvailableContextUpgrade, getModelDeprecationWarning, getModelSwitchWarning, hasUltrathinkKeyword, toApiProviderClass } from './model-capabilities-get-available-context-upgrade';
+export { API_PROVIDER_CLASS, findThinkingTriggerPositions, getAvailableContextUpgrade, getModelDeprecationWarning, hasUltrathinkKeyword, toApiProviderClass } from './model-capabilities-get-available-context-upgrade';
 export type { ApiProviderClass, ContextUpgrade } from './model-capabilities-get-available-context-upgrade';
 
 // ---------------------------------------------------------------------------
@@ -33,10 +32,6 @@ const dynamicCapabilities = new Map<string, ModelCapabilities | null>();
  * the dynamic capability registry.
  */
 const dynamicOutputCaps = new Map<string, number>();
-
-export function registerModelCapabilities(modelId: string, caps: ModelCapabilities | null): void {
-  dynamicCapabilities.set(modelId.toLowerCase(), caps);
-}
 
 export function clearDynamicCapabilities(): void {
   dynamicCapabilities.clear();
@@ -136,31 +131,6 @@ export function writeModelCapabilitiesCache(
   }
 }
 
-/**
- * Seed the in-memory context-window / output-cap tables from the persisted cache
- * so a cold start (or an offline run whose /models fetch fails) is sized from the
- * last-known advertised windows instead of the 128k default. Returns the number
- * of models whose windows were warmed; 0 when caching is off or the cache is empty.
- */
-export function warmModelCapabilitiesFromCache(dir: string | undefined): number {
-  const cache = readModelCapabilitiesCache(dir);
-  if (!cache) return 0;
-  let warmed = 0;
-  for (const entry of cache.models) {
-    let touched = false;
-    if (entry.contextWindow !== undefined) {
-      CONTEXT_WINDOWS[entry.id] = entry.contextWindow;
-      touched = true;
-    }
-    if (entry.maxOutputTokens !== undefined) {
-      dynamicOutputCaps.set(entry.id.toLowerCase(), entry.maxOutputTokens);
-      touched = true;
-    }
-    if (touched) warmed++;
-  }
-  return warmed;
-}
-
 /** Installed catalog fact, then a capability registered from a live listing. */
 function detectModelCapabilities(modelId: string): ModelCapabilities | null {
   const installed = lookupInstalledModelFact(modelId)?.capabilities;
@@ -229,12 +199,6 @@ export function getMaxOutputTokens(modelId: string): number | undefined {
   return capabilityOutputCap(modelId.toLowerCase(), modelId);
 }
 
-/** True when the catalog row says this model is served by the responses endpoint. */
-export function requiresResponsesAPI(modelId: string): boolean {
-  if (typeof modelId !== 'string' || !modelId) return false;
-  return resolveCatalogApiSurface(modelId) === 'responses';
-}
-
 /**
  * Largest completion budget that still fits beside the prompt.
  *
@@ -272,21 +236,6 @@ export function resolveThinkingBudget(level: ThinkingLevel, modelId?: string): n
     return Math.max(1024, maxBudget - 8192);
   }
   return 0;
-}
-
-/**
- * The thinking level a model runs at when the user asks for "auto" / the default
- * (no explicit level). Resolved PER MODEL from its detected
- * {@link ModelCapabilities} — a reasoning model yields its
- * `defaultThinkingLevel` (e.g. Gemini-flash defaults to `low`, the reference to
- * `medium`), while a non-reasoning model yields `off` because it cannot think.
- * This is the resolver behind the `/thinking auto` sentinel: it lets the UI show
- * "auto (currently <level>)" with the level that will actually be applied on the
- * active model. Mirrors the reference's per-model default-effort resolution
- * (commands/effort/effort.tsx `auto` state). An empty / unknown id → `off`.
- */
-export function getDefaultThinkingLevel(modelId: string): ThinkingLevel {
-  return getModelCapabilities(modelId)?.defaultThinkingLevel ?? 'off';
 }
 
 /**
@@ -359,21 +308,3 @@ export function get3PModelFallbackSuggestion(
   return undefined;
 }
 
-/**
- * Rough cost estimate for running a compaction summary on a model.
- *
- * Assumes compaction reads all `tokens` as input and produces ~10% as output
- * (the summary). Returns `{ inputCost: 0, outputCost: 0 }` for unknown models.
- */
-export function estimateCompactionCost(
-  modelId: string,
-  tokens: number,
-): { inputCost: number; outputCost: number } {
-  const pricing = lookupPricing(modelId);
-  if (!pricing) return { inputCost: 0, outputCost: 0 };
-  const outputTokens = Math.ceil(tokens * 0.1);
-  return {
-    inputCost: tokens * pricing.input,
-    outputCost: outputTokens * pricing.output,
-  };
-}

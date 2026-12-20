@@ -1,12 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { scanForSecrets, redactSecrets } from '../src/tools/tool-utils';
-import {
-  containsCredential,
-  redactCredentials,
-  findCredentials,
-  getCredentialLabel,
-} from '../src/credential-guard';
+import { redactCredentials, findCredentials, getCredentialLabel } from '../src/credential-guard';
 
 // ---------------------------------------------------------------------------
 // U069 — Structurally-anchored OpenAI standard (user) API key parity.
@@ -65,15 +60,7 @@ describe('U069 credential-guard :: OpenAI user key structural rule', () => {
     assert.equal(getCredentialLabel('openai_user_key'), 'OpenAI User Key');
   });
 
-  it('containsCredential + redactCredentials cover the user-key form', () => {
-    const text = `token=${USER_KEY}`;
-    assert.equal(containsCredential(text), true);
-    const red = redactCredentials(text);
-    assert.ok(!red.includes(USER_KEY), 'user key token must be redacted');
-    assert.ok(red.includes('[REDACTED]'));
-  });
-
-  it('a plain anchorless sk- token is NOT typed openai_user_key (structural precision)', () => {
+    it('a plain anchorless sk- token is NOT typed openai_user_key (structural precision)', () => {
     const creds = findCredentials(`value: ${PLAIN_KEY}`);
     assert.ok(!creds.some(c => c.type === 'openai_user_key'), 'anchorless token must not get the structural type');
     assert.ok(creds.some(c => c.type === 'openai_key'), 'generic net must still type it openai_key');

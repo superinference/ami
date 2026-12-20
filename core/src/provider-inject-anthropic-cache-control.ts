@@ -268,14 +268,6 @@ export const PROMPT_CACHING_SCOPE_BETA = 'prompt-caching-scope-2026-01-05';
 export const INTERLEAVED_THINKING_BETA = 'interleaved-thinking-2025-05-14';
 
 /**
- * Anthropic beta token identifying the reference client surface
- * (the reference's `CLAUDE_CODE_20250219_BETA_HEADER`). Retained as a named
- * constant so the Vertex countTokens allowlist can reference the exact token
- * the reference's own allowlist permits.
- */
-export const CLAUDE_CODE_BETA = 'claude-code-20250219';
-
-/**
  * Anthropic beta token enabling provider-native (server-side) context editing
  * (`context_management.edits`). Mirrors the reference's
  * `CONTEXT_MANAGEMENT_BETA_HEADER` and must accompany a request that carries a

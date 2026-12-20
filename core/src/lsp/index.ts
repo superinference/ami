@@ -37,15 +37,7 @@ export {
   managedLspRoot,
 } from './managed-install';
 export type { ManagedLspSpec, ManagedInstallResult } from './managed-install';
-export { getSymbolAtPosition, getSymbolAtPosition1Based, MAX_READ_BYTES, MAX_SYMBOL_LENGTH } from './symbol-context';
-export {
-  getMatchingLspPlugins,
-  getTopLspRecommendation,
-  applyLspRecommendationResponse,
-  formatLspRecommendationHint,
-  lspFileExtension,
-  LspRecommendationSession,
-} from './recommendation';
+export { getSymbolAtPosition, MAX_READ_BYTES, MAX_SYMBOL_LENGTH } from './symbol-context';
 export type {
   LspRecommendationResponse,
   LspRecommendationConfig,

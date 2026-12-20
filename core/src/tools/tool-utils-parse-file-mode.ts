@@ -2,60 +2,8 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import type { ToolCallContent } from '../types';
-import { _toolUtilsHooks, validateFilePath } from './tool-utils-resolve-deepest-existing-ancestor';
+import { validateFilePath } from './tool-utils-resolve-deepest-existing-ancestor';
 import type { ToolDescriptionContext } from './tool-utils-resolve-deepest-existing-ancestor';
-import { VCS_MARKERS } from './tool-utils-resolve-file-path';
-
-/**
- * Detect the version-control system(s) governing `dir` (default cwd). Git is
- * found by walking ancestors synchronously (so being inside any subdirectory of a
- * repo still reports `git`, mirroring the reference's `findGitRoot`); Mercurial/
- * SVN/Perforce/Jujutsu/Sapling are detected by their marker in `dir`; Perforce is
- * additionally inferred from the `P4PORT` env knob. Returns the detected VCS
- * names (possibly several, e.g. a git + perforce hybrid). Mirrors the reference's
- * `detectVcs(dir?)`.
- */
-export function detectVcs(dir: string = process.cwd()): string[] {
-  const detected = new Set<string>();
-  if (process.env.P4PORT) detected.add('perforce');
-  // Git: walk ancestors until a `.git` dir/file is found (worktrees/submodules
-  // use a `.git` FILE), stopping at the filesystem root.
-  let current = path.resolve(dir);
-  for (;;) {
-    try {
-      const st = fs.statSync(path.join(current, '.git'));
-      if (st.isDirectory() || st.isFile()) { detected.add('git'); break; }
-    } catch { /* no .git at this level — keep walking up */ }
-    const parent = path.dirname(current);
-    if (parent === current) break;
-    current = parent;
-  }
-  for (const [marker, name] of VCS_MARKERS) {
-    try { if (fs.existsSync(path.join(dir, marker))) detected.add(name); } catch { /* unreadable */ }
-  }
-  return [...detected];
-}
-
-export function buildToolDescriptionContext(cwd: string): ToolDescriptionContext {
-  const ctx: ToolDescriptionContext = { cwd, projectName: path.basename(cwd) };
-  // Walk ancestors for git so a subdirectory of a repo still reports hasGit (the
-  // old cwd-only existsSync check missed that). detectVcs swallows its own fs
-  // errors, so no extra guard is needed here.
-  ctx.hasGit = detectVcs(cwd).includes('git');
-  try { ctx.hasPackageJson = _toolUtilsHooks.existsSync(path.join(cwd, 'package.json')); } catch { ctx.hasPackageJson = false; }
-  return ctx;
-}
-
-export function renderToolDescription(
-  template: string,
-  context: ToolDescriptionContext,
-): string {
-  return template
-    .replace(/\{\{cwd\}\}/g, context.cwd)
-    .replace(/\{\{projectName\}\}/g, context.projectName ?? '')
-    .replace(/\{\{#hasGit\}\}([\s\S]*?)\{\{\/hasGit\}\}/g, context.hasGit ? '$1' : '')
-    .replace(/\{\{#hasPackageJson\}\}([\s\S]*?)\{\{\/hasPackageJson\}\}/g, context.hasPackageJson ? '$1' : '');
-}
 
 // ---------------------------------------------------------------------------
 // Secret scanner — checks content for leaked credentials before writes.
@@ -244,38 +192,6 @@ export function detectLineEnding(content: string): '\r\n' | '\n' {
   return crlf > lf ? '\r\n' : '\n';
 }
 
-export function toolCallFingerprint(toolName: string, input: Record<string, unknown>): string {
-  const sortedKeys = Object.keys(input).sort();
-  const parts = sortedKeys.map(k => `${k}=${JSON.stringify(input[k])}`);
-  return `${toolName}:${parts.join('&')}`;
-}
-
-export function deduplicateToolCalls(
-  calls: ToolCallContent[],
-): { deduplicated: ToolCallContent[]; removedCount: number; removedIds: string[] } {
-  const seen = new Set<string>();
-  const deduplicated: ToolCallContent[] = [];
-  const removedIds: string[] = [];
-
-  for (const call of calls) {
-    let parsed: Record<string, unknown>;
-    try {
-      parsed = JSON.parse(call.function.arguments);
-    } catch {
-      parsed = { _raw: call.function.arguments };
-    }
-    const fp = toolCallFingerprint(call.function.name, parsed);
-    if (seen.has(fp)) {
-      removedIds.push(call.id);
-    } else {
-      seen.add(fp);
-      deduplicated.push(call);
-    }
-  }
-
-  return { deduplicated, removedCount: removedIds.length, removedIds };
-}
-
 /**
  * True when a tool name is an MCP tool — the canonical `mcp__<server>__<tool>`
  * prefix every MCP-backed tool is registered under. Single source for the
@@ -350,21 +266,6 @@ export function validateFileWritePath(filePath: string): { valid: boolean; error
 
   return { valid: true };
 }
-
-/**
- * Environment overrides that make `git` fail fast instead of blocking on an
- * interactive credential/askpass prompt. A non-TTY stdin alone is not enough:
- * git can still try an askpass helper or a terminal prompt and hang until the
- * caller's timeout. Spread this over `process.env` for any `git` subprocess
- * (clone/fetch/etc.) spawned by a tool so a private/unauthenticated repo errors
- * out immediately with a clear auth failure. Shared by every git-spawning tool.
- */
-export const GIT_NO_PROMPT_ENV: Readonly<Record<string, string>> = {
-  GIT_TERMINAL_PROMPT: '0',
-  GIT_ASKPASS: '',
-  SSH_ASKPASS: '',
-  GCM_INTERACTIVE: 'never',
-};
 
 /**
  * Crash-safe, flushed, permission-preserving synchronous file write — the single

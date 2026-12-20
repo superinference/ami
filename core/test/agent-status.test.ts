@@ -1,19 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  type AgentStatus,
-  AGENT_STATUS_RANK,
-  AGENT_STATUS_ORDER,
-  AGENT_STATUS_BUCKET,
-  AGENT_STATUS_GLYPH,
-  AGENT_ATTENTION_BUCKETS,
-  agentStatusBucket,
-  agentStatusGlyph,
-  agentStatusNeedsYou,
-  compareAgentStatus,
-  assertUniqueAgentStatusRanks,
-  subagentStatusToAgentStatus,
-} from '../src/agent-status';
+import { type AgentStatus, AGENT_STATUS_RANK, AGENT_STATUS_ORDER, AGENT_STATUS_BUCKET, AGENT_STATUS_GLYPH, AGENT_ATTENTION_BUCKETS, agentStatusBucket, agentStatusGlyph, assertUniqueAgentStatusRanks, subagentStatusToAgentStatus } from '../src/agent-status';
 
 const ALL: AgentStatus[] = Object.keys(AGENT_STATUS_RANK) as AgentStatus[];
 
@@ -40,16 +27,6 @@ test('AGENT_STATUS_ORDER is sorted by rank, loudest first', () => {
   assert.equal(AGENT_STATUS_ORDER[AGENT_STATUS_ORDER.length - 1], 'idle');
 });
 
-test('compareAgentStatus implements the rank total order', () => {
-  assert.ok(compareAgentStatus('waiting', 'idle') < 0);
-  assert.ok(compareAgentStatus('done', 'working') > 0);
-  assert.equal(compareAgentStatus('failed', 'failed'), 0);
-  // sorting a shuffled list yields the canonical order
-  const shuffled: AgentStatus[] = ['done', 'waiting', 'working', 'failed', 'idle'];
-  shuffled.sort(compareAgentStatus);
-  assert.deepEqual(shuffled, ['waiting', 'failed', 'working', 'done', 'idle']);
-});
-
 test('every status maps to exactly one of the four buckets', () => {
   for (const s of ALL) {
     assert.ok(AGENT_ATTENTION_BUCKETS.includes(agentStatusBucket(s)), `${s} -> ${agentStatusBucket(s)}`);
@@ -68,12 +45,6 @@ test('bucket mapping matches Orca crewStatusGroup semantics', () => {
   assert.equal(agentStatusBucket('interrupted'), 'idle');
   assert.equal(agentStatusBucket('unverifiable'), 'idle');
   assert.equal(agentStatusBucket('unconfirmed'), 'idle');
-});
-
-test('agentStatusNeedsYou flags only the loudest bucket', () => {
-  assert.ok(agentStatusNeedsYou('permission'));
-  assert.ok(!agentStatusNeedsYou('working'));
-  assert.ok(!agentStatusNeedsYou('done'));
 });
 
 test('missing-evidence states never borrow the done glyph', () => {

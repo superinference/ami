@@ -72,14 +72,6 @@ function cloneDefaults(): AutoModeRules {
 }
 
 /**
- * The effective default classifier rules (no user overrides). Parity:
- * `getDefaultExternalAutoModeRules()`.
- */
-export function getDefaultExternalAutoModeRules(): AutoModeRules {
-  return cloneDefaults();
-}
-
-/**
  * Resolve the EFFECTIVE classifier rules from a user {@link AutoModeConfig},
  * applying the reference's per-section REPLACE semantics: a non-empty user section
  * REPLACES that section's defaults entirely; an empty or absent section falls
@@ -186,22 +178,6 @@ export function classifyAutoModeUnavailableReason(
   if (state.circuitBroken) return 'circuit-breaker';
   if (!state.modelSupportsAutoMode) return 'model';
   return null;
-}
-
-/**
- * Human-readable, reason-tagged notification text for an unavailable auto mode,
- * shown once when the user tries to switch into it. Parity: the reference's
- * `getAutoModeUnavailableNotification`.
- */
-export function getAutoModeUnavailableNotification(reason: AutoModeUnavailableReason): string {
-  switch (reason) {
-    case 'settings':
-      return 'Auto mode is disabled by settings';
-    case 'circuit-breaker':
-      return 'Auto mode paused after too many denied actions — review and resume manually';
-    case 'model':
-      return 'Auto mode is unavailable for the current model';
-  }
 }
 
 // ---------------------------------------------------------------------------

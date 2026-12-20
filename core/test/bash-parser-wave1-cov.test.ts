@@ -1,10 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  parseBashAST,
-  extractCommands,
-  extractCommandsFromString,
-} from '../src/tools/bash-parser';
+import { parseBashAST, extractCommands } from '../src/tools/bash-parser';
 
 /**
  * Wave-1 coverage tests for bash-parser.ts.
@@ -179,11 +175,7 @@ describe('bash-parser command-substitution at token start', () => {
     assert.deepEqual(ast.children, []);
   });
 
-  it('extractCommandsFromString reaches commands nested in a top-level $()', () => {
-    const cmds = extractCommandsFromString('$(rm -rf /tmp/x)');
-    assert.ok(cmds.includes('rm'));
   });
-});
 
 describe('bash-parser quote/escape handling inside paren scanning', () => {
   it('single quotes protect a close-paren inside a subshell', () => {

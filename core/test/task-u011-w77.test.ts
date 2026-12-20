@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { taskTool, resetAgentRegistry } from '../src/tools/task';
 import { resetTeam, readTeamFile, registerTeamMemberInto, loadTeamFromDisk } from '../src/tools/team';
-import type { ToolContext, TeamFile } from '../src/types';
+import type { ToolContext } from '../src/types';
 
 function ctx(cwd: string, overrides?: Partial<ToolContext>): ToolContext {
   return {

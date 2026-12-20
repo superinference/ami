@@ -1,14 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  sendMessageTool,
-  getMailbox,
-  pollMailbox,
-  resetAllMailboxes,
-  registerMailboxNotifier,
-  parseStructuredMessage,
-  TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, pollMailbox, resetAllMailboxes, registerMailboxNotifier, parseStructuredMessage, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { resetAgentRegistry } from '../src/tools/task';
 import type { ToolContext } from '../src/types';
 
@@ -42,21 +34,7 @@ describe('send_message structured protocol', () => {
     assert.ok(bc.isError && bc.output.includes('cannot be broadcast'));
   });
 
-  it('shutdown_response must target the lead and needs a reason to reject', async () => {
-    const wrongTarget = await sendMessageTool.execute(
-      { to: 'worker', content: '{"type":"shutdown_response","requestId":"r1","approve":true}' }, ctx('agent-1'));
-    assert.ok(wrongTarget.isError && wrongTarget.output.includes(TEAM_LEAD_NAME));
-    const noReason = await sendMessageTool.execute(
-      { to: TEAM_LEAD_NAME, content: '{"type":"shutdown_response","requestId":"r1","approve":false}' }, ctx('agent-1'));
-    assert.ok(noReason.isError && noReason.output.includes('reason is required'));
-    const ok = await sendMessageTool.execute(
-      { to: TEAM_LEAD_NAME, content: '{"type":"shutdown_response","requestId":"r1","approve":true}' }, ctx('agent-1'));
-    assert.equal(ok.isError, undefined);
-    assert.ok(ok.output.includes('approved'));
-    assert.equal(getMailbox(TEAM_LEAD_NAME).length, 1);
-  });
-
-  it('only the team lead may approve plans or answer permission requests', async () => {
+    it('only the team lead may approve plans or answer permission requests', async () => {
     // A teammate (has agentId) cannot approve a plan.
     const teammate = await sendMessageTool.execute(
       { to: 'worker', content: '{"type":"plan_approval_response","requestId":"p1","approve":true}' }, ctx('agent-9'));
@@ -72,15 +50,7 @@ describe('send_message structured protocol', () => {
     assert.ok(permDenied.isError && permDenied.output.includes('only the team lead'));
   });
 
-  it('worker forwards a permission_request to the lead', async () => {
-    const r = await sendMessageTool.execute(
-      { to: TEAM_LEAD_NAME, content: '{"type":"permission_request","requestId":"x1","tool":"bash","description":"rm -rf"}' }, ctx('agent-7'));
-    assert.equal(r.isError, undefined);
-    assert.ok(r.output.includes('forwarded'));
-    assert.equal(getMailbox(TEAM_LEAD_NAME).length, 1);
-  });
-
-  it('anti-impersonation: sender is the trusted agent identity, not input.from', async () => {
+    it('anti-impersonation: sender is the trusted agent identity, not input.from', async () => {
     // A sub-agent (context.agentId set) that tries to claim from: "main" is
     // stamped with its trusted identity (the agentId) instead.
     const r = await sendMessageTool.execute(

@@ -9,27 +9,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  addItemToJSONCArray,
-  clearManagedConfigCache,
-  ConfigService,
-  fsHooks,
-  loadManagedConfigSafe,
-  loadPreferenceFlags,
-  loadNoticeSeenCounts,
-  markPreferenceShown,
-  markReleaseNotesSeen,
-  getLastReleaseNotesSeen,
-  persistSkillUsageStat,
-  recordNoticeSeen,
-  resolveConfiguredMemoryExcludes,
-  resolveTeamMemoryLoadingEnabled,
-  resolveSpeculationEnabled,
-  shouldEnableThinkingByDefault,
-  resolveConfiguredExternalMemoryImports,
-  isPathTrusted,
-  resetConfigCache,
-} from '../src/config';
+import { clearManagedConfigCache, ConfigService, fsHooks, loadManagedConfigSafe, loadPreferenceFlags, loadNoticeSeenCounts, markPreferenceShown, persistSkillUsageStat, recordNoticeSeen, resolveConfiguredMemoryExcludes, resolveTeamMemoryLoadingEnabled, resolveSpeculationEnabled, shouldEnableThinkingByDefault, resolveConfiguredExternalMemoryImports, isPathTrusted, resetConfigCache } from '../src/config';
 import { unescapeJsonString } from '../src/session';
 import {
   isInstallScope,
@@ -38,12 +18,7 @@ import {
   parsePluginSettings,
 } from '../src/plugins';
 import { HookManager } from '../src/hooks';
-import {
-  suggestPathCorrection,
-  suggestPathUnderCwd,
-  suggestByBasename,
-  suggestSimilarPaths,
-} from '../src/tools/path-suggest';
+import { suggestPathCorrection, suggestPathUnderCwd, suggestSimilarPaths } from '../src/tools/path-suggest';
 import {
   taskTrackerTool,
   resetTaskState,
@@ -58,13 +33,7 @@ import { logError } from '../src/logger';
 import { LspHealthMonitor, formatLspHealthError } from '../src/lsp/health-monitor';
 import { sequential } from '../src/utils/sequential';
 import { parseFrontmatter, memoryFileSlug } from '../src/memory';
-import {
-  listWorktrees,
-  validateWorktreeGitFile,
-  isSafeRefName,
-  worktreeBranchName,
-  copyWorktreeIncludes,
-} from '../src/worktree-manager';
+import { listWorktrees, isSafeRefName, worktreeBranchName, copyWorktreeIncludes } from '../src/worktree-manager';
 import type { ToolContext } from '../src/types';
 
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-cov-'));
@@ -134,55 +103,7 @@ describe('config wave5 — managed-safe + JSONC + preference catches', () => {
     }
   });
 
-  it('addItemToJSONCArray hits non-array first token + unclosed-array fallbacks', () => {
-    // First significant token is `{` → brackets helper returns null → fresh array
-    // via the "parsed is not an array" path; also exercise comment/string skip.
-    assert.match(addItemToJSONCArray('{ "a": 1 }', 'x'), /\[\s*"x"\s*\]/);
-    // Unclosed array → brackets return null at EOF → stringify fallback
-    const unclosed = addItemToJSONCArray('[1, 2', 3);
-    assert.ok(unclosed.includes('3'));
-    // Content with leading junk before `[` that is significant
-    assert.match(addItemToJSONCArray('null', 'z'), /\[\s*"z"\s*\]/);
-    // Block + line comments before a real array still parse
-    const withComments = addItemToJSONCArray('// hi\n/* c */\n[1]', 2);
-    assert.ok(withComments.includes('2'));
-  });
-
-  it('preference/notice helpers catch when the global write path throws', () => {
-    const home = mkTmp('cfg-home-');
-    const ami = path.join(home, '.ami');
-    fs.mkdirSync(ami, { recursive: true });
-    fs.writeFileSync(path.join(ami, 'config.json'), '{}');
-    const prevHome = process.env.HOME;
-    const prevUser = process.env.USERPROFILE;
-    process.env.HOME = home;
-    process.env.USERPROFILE = home;
-    resetConfigCache();
-    const realWrite = fsHooks.writeFileSync.bind(fsHooks);
-    mock.method(fsHooks, 'writeFileSync', ((...args: Parameters<typeof fsHooks.writeFileSync>) => {
-      throw new Error('disk-full');
-    }) as typeof fsHooks.writeFileSync);
-    try {
-      assert.equal(persistSkillUsageStat('skill-a'), false);
-      assert.equal(markPreferenceShown('pref-a'), false);
-      assert.equal(markReleaseNotesSeen('1.2.3'), false);
-      assert.equal(recordNoticeSeen('notice-a', 3), false);
-    } finally {
-      mock.restoreAll();
-      // Reads still succeed from the empty file / missing keys.
-      assert.deepEqual(loadPreferenceFlags(), {});
-      assert.deepEqual(loadNoticeSeenCounts(), {});
-      assert.equal(getLastReleaseNotesSeen(), undefined);
-      if (prevHome === undefined) delete process.env.HOME;
-      else process.env.HOME = prevHome;
-      if (prevUser === undefined) delete process.env.USERPROFILE;
-      else process.env.USERPROFILE = prevUser;
-      // silence unused
-      void realWrite;
-    }
-  });
-
-  it('computeManagedConfigSignature catch arms via unstattable drop-ins', () => {
+      it('computeManagedConfigSignature catch arms via unstattable drop-ins', () => {
     const d = mkTmp('cfg-sig-');
     const managed = path.join(d, 'managed.json');
     fs.writeFileSync(managed, '{"model":"m"}');
@@ -404,13 +325,7 @@ describe('path-suggest wave5', () => {
     assert.ok(out === undefined || typeof out === 'string');
   });
 
-  it('suggestByBasename finds a near-match file', () => {
-    const d = mkTmp('ps-bn-');
-    fs.writeFileSync(path.join(d, 'readme.md'), 'x');
-    const got = suggestByBasename('readmee.md', d, { maxResults: 3, maxDistance: 2 });
-    assert.ok(got.some((p) => p.endsWith('readme.md')));
   });
-});
 
 // ---------------------------------------------------------------------------
 // task-tracker — capOutput via huge list + watch close with pending timer
@@ -557,16 +472,7 @@ type: project
 // worktree-manager — list sort + gitfile validation + includes copy catch
 // ---------------------------------------------------------------------------
 describe('worktree-manager wave5', () => {
-  it('isSafeRefName / worktreeBranchName / validateWorktreeGitFile edges', () => {
-    assert.equal(isSafeRefName('feat/ok'), true);
-    assert.equal(isSafeRefName('-bad'), false);
-    assert.ok(worktreeBranchName('my-slug').includes('my-slug'));
-    const d = mkTmp('wt-val-');
-    const bad = validateWorktreeGitFile(d);
-    assert.equal(bad.valid, false);
-  });
-
-  it('listWorktrees sorts current first then by path; copy includes ignores bad lines', () => {
+    it('listWorktrees sorts current first then by path; copy includes ignores bad lines', () => {
     const d = mkTmp('wt-list-');
     // Not a git repo → empty / safe failure
     const listed = listWorktrees(d);

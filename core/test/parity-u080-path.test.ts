@@ -3,13 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  isPathSafe,
-  isPathWithin,
-  toRelativePath,
-  validatePathExpansionSafety,
-  _pathHooks,
-} from '../src/utils/path';
+import { isPathWithin, validatePathExpansionSafety, _pathHooks } from '../src/utils/path';
 import { validateFilePath } from '../src/tools/tool-utils';
 import { fileReadTool } from '../src/tools/file-read';
 import type { ToolContext } from '../src/types';
@@ -55,12 +49,7 @@ describe('case-insensitive containment (gaps 8, 10)', () => {
     assert.equal(isPathWithin('c:/app2/x.ts', 'C:/app'), false);
   });
 
-  it('isPathSafe honours the case-insensitive boundary on darwin', () => {
-    _pathHooks.platform = 'darwin';
-    // A child whose casing differs from cwd is safe on a case-insensitive FS.
-    assert.ok(isPathSafe('/Users/Foo/Project/src/a.ts', '/users/foo/project'));
   });
-});
 
 // ---------------------------------------------------------------------------
 // GAPS 3, 6, 7 — reject unresolved tilde-expansion variants.
@@ -166,12 +155,3 @@ describe('file_read rejects shell-expansion path (E2E, gaps 4/7)', () => {
 // RED: cwd was a required positional parameter.
 // ---------------------------------------------------------------------------
 
-describe('toRelativePath optional cwd (gap 15)', () => {
-  it('defaults cwd to process.cwd()', () => {
-    const abs = path.join(process.cwd(), 'sub', 'file.ts');
-    assert.equal(toRelativePath(abs), path.join('sub', 'file.ts'));
-  });
-  it('still accepts an explicit cwd', () => {
-    assert.equal(toRelativePath('/a/b/c.ts', '/a/b'), 'c.ts');
-  });
-});

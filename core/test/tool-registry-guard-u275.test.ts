@@ -1,12 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  detectToolConflict,
-  isReservedToolName,
-  canonicalToolName,
-  filterAvailableTools,
-  ToolRegistryGuard,
-} from '../src/tools/tool-registry-guard';
+import { detectToolConflict, canonicalToolName, filterAvailableTools, ToolRegistryGuard } from '../src/tools/tool-registry-guard';
 import {
   DENY_TOOLS_ENV,
   parseDeniedTools,
@@ -43,13 +37,7 @@ describe('U275 gap: canonical name normalization before reserved/conflict matchi
     assert.ok(doubled.reason.includes('reserved prefix "task_"'));
   });
 
-  it('isReservedToolName is canonical: "TASK_x" and "__grep" are reserved', () => {
-    assert.equal(isReservedToolName('TASK_spawn'), true);
-    assert.equal(isReservedToolName('__grep'), true);
-    assert.equal(isReservedToolName('Web_Fetch'), true);
-  });
-
-  it('does NOT over-match: "taskmanager"/"my_task_helper" stay allowed', () => {
+    it('does NOT over-match: "taskmanager"/"my_task_helper" stay allowed', () => {
     assert.equal(detectToolConflict('taskmanager', 'plugin-a', new Map()), null);
     assert.equal(detectToolConflict('my_task_helper', 'plugin-a', new Map()), null);
   });

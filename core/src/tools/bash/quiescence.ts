@@ -115,34 +115,3 @@ export function classifyBashQuiescence(input: QuiescenceInput): BashQuiescenceVe
   return { state: stillStreaming ? 'streaming' : 'quiescent' };
 }
 
-/**
- * Stateful tracker: records output arrival times and evaluates on demand, so a
- * caller polling a live PTY need not thread timestamps through itself.
- */
-export class BashQuiescenceTracker {
-  private lastOutputAt: number | null = null;
-
-  constructor(private readonly quietThresholdMs: number) {}
-
-  /** Record that output bytes arrived at `now` (defaults to Date.now()). */
-  onOutput(now: number = Date.now()): void {
-    this.lastOutputAt = now;
-  }
-
-  get hasOutputClock(): boolean {
-    return this.lastOutputAt !== null;
-  }
-
-  evaluate(renderedTail: string, now: number = Date.now(), finished = false): BashQuiescenceVerdict {
-    // No output clock yet: nothing has streamed, so defer to the prompt scan
-    // with an "infinitely quiet" window (an adopted/empty stream is not busy).
-    const msSinceLastOutput =
-      this.lastOutputAt === null ? Number.POSITIVE_INFINITY : now - this.lastOutputAt;
-    return classifyBashQuiescence({
-      renderedTail,
-      msSinceLastOutput,
-      quietThresholdMs: this.quietThresholdMs,
-      finished,
-    });
-  }
-}

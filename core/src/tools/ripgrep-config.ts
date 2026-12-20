@@ -1,4 +1,3 @@
-import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -154,12 +153,6 @@ export function resolveRipgrepConfig(
   return { mode: 'system', command: 'rg' };
 }
 
-/**
- * Indirection seam for the version probe so tests can simulate a working / broken /
- * missing ripgrep without spawning a real binary. Production uses `execFileSync`.
- */
-export const ripgrepHooks: { execFileSync: typeof execFileSync } = { execFileSync };
-
 // Cached availability status (singleton), keyed by the resolved command so a config
 // change (e.g. AMI_RIPGREP_PATH set at runtime) re-probes instead of serving a stale
 // result. Mirrors the reference's `ripgrepStatus` singleton + `testRipgrepOnFirstUse`.
@@ -188,29 +181,3 @@ export function getRipgrepStatus(env: NodeJS.ProcessEnv = process.env): {
   return { mode: config.mode, path: config.command, working };
 }
 
-/**
- * Functionally probe ripgrep (`<rg> --version`) and cache the result. A second call
- * returns the cache unless the resolved binary changed. "Working" requires a clean
- * exit AND version output that starts with `ripgrep ` (a wrong binary on PATH that
- * exits 0 but is not ripgrep is reported as not working). Mirrors the reference's
- * `testRipgrepOnFirstUse`.
- */
-export function probeRipgrep(env: NodeJS.ProcessEnv = process.env): boolean {
-  const config = resolveRipgrepConfig(env);
-  if (ripgrepStatus && ripgrepStatus.config.command === config.command) {
-    return ripgrepStatus.working;
-  }
-  let working = false;
-  try {
-    // `encoding: 'utf8'` makes execFileSync return a string (not a Buffer).
-    const out = ripgrepHooks.execFileSync(config.command, ['--version'], {
-      timeout: 5000,
-      encoding: 'utf8',
-    });
-    working = typeof out === 'string' && out.startsWith('ripgrep ');
-  } catch {
-    working = false;
-  }
-  ripgrepStatus = { working, lastTested: Date.now(), config };
-  return working;
-}

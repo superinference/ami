@@ -11,13 +11,8 @@ import {
   HookManager,
   type HookConfigEntry,
 } from '../src/hooks';
-import {
-  SAFE_SKILL_PROPERTIES,
-  skillHasOnlySafeProperties,
-  validateAgentDefinition,
-  type SkillDefinition,
-  type AgentDefinition,
-} from '../src/skills';
+import { SAFE_SKILL_PROPERTIES, type SkillDefinition, type AgentDefinition } from '../src/skills';
+import { skillHasOnlySafeProperties } from '../src/tools/skill-resolve-skill-target';
 
 // ---------------------------------------------------------------------------
 // parseFrontmatterHooks — flat-array form
@@ -111,17 +106,6 @@ test('SkillDefinition / AgentDefinition accept a hooks field', () => {
   const agent: AgentDefinition = { name: 'an-agent', description: 'd', systemPrompt: 'p', filePath: '<t>', hooks };
   assert.equal(skill.hooks?.length, 1);
   assert.equal(agent.hooks?.length, 1);
-});
-
-test('validateAgentDefinition warns on a non-array hooks value, accepts an array', () => {
-  const bad = validateAgentDefinition({ name: 'agent-x', systemPrompt: 'p', hooks: 'nope' as unknown as HookConfigEntry[] });
-  assert.ok(bad.warnings.some((w) => w.toLowerCase().includes('hooks')));
-  const ok = validateAgentDefinition({
-    name: 'agent-x',
-    systemPrompt: 'p',
-    hooks: [{ event: 'preToolUse', hook: { type: 'command', command: 'x' } }],
-  });
-  assert.ok(!ok.warnings.some((w) => w.toLowerCase().includes('hooks')));
 });
 
 // ---------------------------------------------------------------------------

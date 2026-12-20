@@ -5,15 +5,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { TimingAggregate } from '../src/profiler-compute-statistics';
 import { formatResetTime, computeEarlyWarning } from '../src/rate-limit-parser';
-import { toListEntryAgent, getSessionDisplayTitle } from '../src/session-session-list-entry';
+import { toListEntryAgent } from '../src/session-session-list-entry';
 import { diffOps, createUnifiedPatch } from '../src/cost-tracker-create-unified-patch';
 import { getMediaSizeErrorMessage, getPdfPasswordProtectedErrorMessage } from '../src/error-classifier-safety-classifier-failure';
 import { readTeamFile, parseDeclaredMembers, parseTeamAllowedPaths } from '../src/tools/team-read-team-file';
 import { extractTodosFromTranscript } from '../src/tools/todo-write';
 import { classifyBashAccess, describeToolActivity } from '../src/tools/tool-activity-class';
 import { isArchivePathSafe, extractZip } from '../src/archive-safety';
-import { globalRegex, lineIndexOfOffset } from '../src/code-security-patterns-security-pattern';
-
 describe('empty statistics', () => {
   it('reports zeros before any sample', () => {
     const stats = new TimingAggregate(4, () => 0).statistics();
@@ -31,15 +29,6 @@ describe('rate limit presentation', () => {
   it('names an unconfigured window by its claim', () => {
     const warning = computeEarlyWarning([{ claimAbbrev: 'zz', surpassedThreshold: 0.9, utilization: 0.95, resetsAt: 1 } as never], []);
     assert.equal(warning?.rateLimitType, 'zz');
-  });
-});
-
-describe('session labels', () => {
-  it('drop an empty agent identity and fall back to nothing without an id', () => {
-    assert.equal(toListEntryAgent({}), undefined);
-    assert.deepEqual(toListEntryAgent({ color: 'red' } as never), { name: undefined, color: 'red', setting: undefined });
-    assert.equal(getSessionDisplayTitle({}), '');
-    assert.equal(getSessionDisplayTitle({ id: '123456789' }), '12345678');
   });
 });
 
@@ -104,10 +93,4 @@ describe('archive and pattern guards', () => {
     assert.throws(() => extractZip(new Uint8Array(0)), /malformed/);
   });
 
-  it('adds the global flag only when missing', () => {
-    const global = /x/g;
-    assert.equal(globalRegex(global), global);
-    assert.equal(globalRegex(/x/i).flags, 'gi');
-    assert.equal(lineIndexOfOffset('a\nb', 99), 1);
   });
-});

@@ -25,6 +25,15 @@ import { isSandboxHostGranted, getGrantedSandboxHosts } from './sandbox-permissi
 import { persistPositiveCapability } from '../reference-journal';
 import { BLOCKED_HOST_SIGNATURES, DOCKER_HOST_GATEWAY_ALIAS, DOCKER_NEGATIVE_PROBE_TTL_MS, DOCKER_PROBE_TIMEOUT_MS, DOCKER_SANDBOX_TMPDIR, DOCKER_SECURITY_OPTS, NETWORK_OFF_SIGNATURES, _dockerProbeHooks, bareGitRepoDenyPaths, classifyDockerError, defaultDenyWritePaths, describeDockerUnavailable, mentionsPathOutsideProject, shSingleQuote } from './docker-sandbox-docker-sandbox-config';
 import type { DockerAvailability, DockerProbeOptions, DockerSandboxConfig, DockerUnavailableCause } from './docker-sandbox-docker-sandbox-config';
+
+/** Test seam: reset the cached availability probe. */
+export function _resetDockerAvailableCache(): void {
+  _dockerAvailable = null;
+  _dockerCause = undefined;
+  _dockerDetail = undefined;
+  _dockerProbedAt = 0;
+}
+
 export { DEFAULT_DOCKER_IMAGE, DOCKER_HOST_GATEWAY_ALIAS, DOCKER_NEGATIVE_PROBE_TTL_MS, DOCKER_PROBE_TIMEOUT_MS, DOCKER_SANDBOX_TMPDIR, DOCKER_SECURITY_OPTS, DOCKER_UNAVAILABLE_CAUSES, PRIVILEGED_AUTOLOAD_RELPATHS, _dockerProbeHooks, bareGitRepoDenyPaths, defaultDenyWritePaths, describeDockerUnavailable } from './docker-sandbox-docker-sandbox-config';
 export type { DockerAvailability, DockerProbeOptions, DockerSandboxConfig, DockerUnavailableCause } from './docker-sandbox-docker-sandbox-config';
 
@@ -82,15 +91,6 @@ export function getDockerAvailability(opts: DockerProbeOptions = {}): DockerAvai
     _dockerDetail = String((e as { message?: string } | null)?.message ?? e).slice(0, 400);
     return { available: false, cause: _dockerCause, detail: _dockerDetail };
   }
-}
-
-/**
- * True if a Docker daemon is reachable. Boolean accessor over
- * {@link getDockerAvailability} for callers that only need yes/no (and preserves
- * the original signature for existing consumers).
- */
-export function isDockerAvailable(opts?: DockerProbeOptions): boolean {
-  return getDockerAvailability(opts).available;
 }
 
 /**
@@ -228,14 +228,6 @@ export function annotateStderrWithSandboxFailures(
   // was the sandbox boundary, not a real error) while the CLI tool-error renderer
   // strips the block from the USER-facing display (removeSandboxViolationTags).
   return `${stderr}\n${wrapSandboxViolations(notes)}`;
-}
-
-/** Test seam: reset the cached availability probe. */
-export function _resetDockerAvailableCache(): void {
-  _dockerAvailable = null;
-  _dockerCause = undefined;
-  _dockerDetail = undefined;
-  _dockerProbedAt = 0;
 }
 
 /**

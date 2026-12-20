@@ -9,8 +9,51 @@ import { errorMessage } from '../credential-guard';
 import { OPERATIONS, formatUri, linePos, symbolKindToString } from './lsp-operations';
 import type { CallHierarchyItem, DocumentSymbol, IncomingCall, Location, LocationLink, LspClientLike, LspOperation, OutgoingCall, Position, SymbolInformation } from './lsp-operations';
 
+/** How long after a project's first request a cross-file result may still be incomplete. */
+export const LSP_COLD_START_WINDOW_MS = 20_000;
+/** Waits before each retry of a cross-file query that came back confined to one file. */
+export const LSP_COLD_START_RETRY_DELAYS_MS = [1500, 2500];
+const firstRequestAt = new Map<string, number>();
+
+function distinctFiles(result: unknown): number {
+  if (!Array.isArray(result)) return 0;
+  return new Set((result as Array<Location | LocationLink>).map((r) => toLocation(r).uri)).size;
+}
+
+/**
+ * A language server answers a cross-file query (references, implementations) from whatever
+ * it has loaded so far. Right after it starts, a project is still loading in the background,
+ * so the first answer can silently miss every other file. When such a query returns results
+ * from a single file inside the start-up window, ask again a couple of times and keep the
+ * answer that spans the most files.
+ */
+async function settleColdStartResult(
+  operation: LspOperation,
+  client: LspClientLike,
+  absPath: string,
+  cwd: string,
+  uri: string,
+  position: Position,
+  first: unknown,
+): Promise<unknown> {
+  const now = _lspToolHooks.now();
+  if (!firstRequestAt.has(cwd)) firstRequestAt.set(cwd, now);
+  if (operation !== 'findReferences' && operation !== 'goToImplementation') return first;
+  if (now - (firstRequestAt.get(cwd) as number) > LSP_COLD_START_WINDOW_MS) return first;
+  let best = first;
+  for (const delay of LSP_COLD_START_RETRY_DELAYS_MS) {
+    if (!Array.isArray(best) || best.length === 0 || distinctFiles(best) > 1) break;
+    await _lspToolHooks.sleep(delay);
+    const again = await client.request(absPath, cwd, methodFor(operation), paramsFor(operation, uri, position));
+    if (distinctFiles(again) >= distinctFiles(best) && Array.isArray(again) && again.length >= best.length) best = again;
+  }
+  return best;
+}
+
 /** Indirection seam so tests can inject a fake client (mirrors lsp-diagnostics). */
 export const _lspToolHooks = {
+  now: (): number => Date.now(),
+  sleep: (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms)),
   getLSPClient(): LspClientLike {
     const { getLSPClient } = require('../lsp') as { getLSPClient: () => LspClientLike };
     return getLSPClient();
@@ -417,6 +460,7 @@ export const lspTool: ToolDefinition = {
     try {
       const client = _lspToolHooks.getLSPClient();
       let result = await client.request(absPath, context.cwd, methodFor(operation), paramsFor(operation, uri, position));
+      result = await settleColdStartResult(operation, client, absPath, context.cwd, uri, position, result);
 
       if (result === undefined) {
         return { output: `No LSP server available for file type: ${path.extname(absPath) || '(none)'}` };

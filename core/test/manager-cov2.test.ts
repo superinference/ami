@@ -15,16 +15,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { once } from 'node:events';
-import {
-  McpManager,
-  isTransientConnectError,
-  validateMcpToolSchema,
-  sanitizeMcpToolSchema,
-  expandEnvVars,
-  findMcpConfigPaths,
-  MAX_MCP_TOOLS_PER_SERVER,
-  MAX_MCP_TOOL_NAME_LENGTH,
-} from '../src/mcp/manager';
+import { McpManager, isTransientConnectError, expandEnvVars, MAX_MCP_TOOLS_PER_SERVER } from '../src/mcp/manager';
 import { McpSessionExpiredError } from '../src/mcp/client';
 
 after(() => { setTimeout(() => process.exit(0), 200).unref(); });
@@ -126,66 +117,9 @@ describe('isTransientConnectError', () => {
 // ---------------------------------------------------------------------------
 // validateMcpToolSchema — guard + every rejection branch
 // ---------------------------------------------------------------------------
-describe('validateMcpToolSchema', () => {
-  it('rejects null and undefined', () => {
-    assert.equal(validateMcpToolSchema(null).valid, false);
-    assert.equal(validateMcpToolSchema(undefined).valid, false);
-  });
-  it('rejects arrays and non-objects', () => {
-    assert.equal(validateMcpToolSchema([]).valid, false);
-    assert.equal(validateMcpToolSchema('str').valid, false);
-  });
-  it('rejects a root type that is not object', () => {
-    const r = validateMcpToolSchema({ type: 'string' });
-    assert.equal(r.valid, false);
-    assert.match(r.error!, /root type must be 'object'/);
-  });
-  it('rejects non-object properties', () => {
-    assert.equal(validateMcpToolSchema({ type: 'object', properties: [] }).valid, false);
-    assert.equal(validateMcpToolSchema({ type: 'object', properties: null }).valid, false);
-  });
-  it('rejects non-array required', () => {
-    assert.equal(validateMcpToolSchema({ type: 'object', required: 'x' }).valid, false);
-  });
-  it('rejects non-string required items', () => {
-    const r = validateMcpToolSchema({ type: 'object', required: [1] });
-    assert.equal(r.valid, false);
-    assert.match(r.error!, /required items must be strings/);
-  });
-  it('rejects a required key missing from properties', () => {
-    const r = validateMcpToolSchema({ type: 'object', properties: { a: {} }, required: ['b'] });
-    assert.equal(r.valid, false);
-    assert.match(r.error!, /not defined in properties/);
-  });
-  it('accepts required present with no properties block (skips the in-props check)', () => {
-    assert.equal(validateMcpToolSchema({ type: 'object', required: ['anything'] }).valid, true);
-  });
-  it('accepts a fully valid schema', () => {
-    assert.equal(validateMcpToolSchema({ type: 'object', properties: { a: {} }, required: ['a'] }).valid, true);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // sanitizeMcpToolSchema — guard vs bypass
 // ---------------------------------------------------------------------------
-describe('sanitizeMcpToolSchema', () => {
-  it('returns a safe empty object for an invalid schema (guard)', () => {
-    assert.deepEqual(sanitizeMcpToolSchema({ type: 'notobject' }), { type: 'object', properties: {} });
-  });
-  it('strips disallowed keys but keeps allowlisted keys (bypass variant)', () => {
-    const out = sanitizeMcpToolSchema({
-      type: 'object',
-      properties: { a: {} },
-      required: ['a'],
-      $evil: 'x',
-      __proto__key: 'y',
-      description: 'ok',
-    }) as Record<string, unknown>;
-    assert.deepEqual(Object.keys(out).sort(), ['description', 'properties', 'required', 'type']);
-    assert.equal(out.$evil, undefined);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // expandEnvVars
 // ---------------------------------------------------------------------------
@@ -677,76 +611,6 @@ describe('loadFromConfig', () => {
   });
 });
 
-describe('findMcpConfigPaths', () => {
-  it('returns project and global config paths when both exist', () => {
-    const cwd = tmp();
-    const home = tmp();
-    fs.mkdirSync(path.join(cwd, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(cwd, '.ami', 'mcp.json'), '{}');
-    fs.mkdirSync(path.join(home, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(home, '.ami', 'mcp.json'), '{}');
-    const prevHome = process.env.HOME;
-    const prevUser = process.env.USERPROFILE;
-    process.env.HOME = home;
-    delete process.env.USERPROFILE;
-    try {
-      const paths = findMcpConfigPaths(cwd);
-      assert.equal(paths.length, 2);
-      assert.ok(paths[0].startsWith(cwd));
-      assert.ok(paths[1].startsWith(home));
-    } finally {
-      if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-      if (prevUser !== undefined) process.env.USERPROFILE = prevUser;
-    }
-  });
-  it('includes Claude Code project .mcp.json (interop) in first-wins order', () => {
-    const cwd = tmp();
-    const home = tmp();
-    fs.mkdirSync(path.join(cwd, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(cwd, '.ami', 'mcp.json'), '{}');
-    fs.writeFileSync(path.join(cwd, '.mcp.json'), '{}');
-    fs.mkdirSync(path.join(home, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(home, '.ami', 'mcp.json'), '{}');
-    // A user-global ~/.claude.json must NOT be auto-loaded (too broad).
-    fs.writeFileSync(path.join(home, '.claude.json'), '{}');
-    const prevHome = process.env.HOME;
-    const prevUser = process.env.USERPROFILE;
-    process.env.HOME = home;
-    delete process.env.USERPROFILE;
-    try {
-      // AMI-project > Claude-project > AMI-user (first-wins). No ~/.claude.json.
-      assert.deepEqual(findMcpConfigPaths(cwd), [
-        path.join(cwd, '.ami', 'mcp.json'),
-        path.join(cwd, '.mcp.json'),
-        path.join(home, '.ami', 'mcp.json'),
-      ]);
-    } finally {
-      if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-      if (prevUser !== undefined) process.env.USERPROFILE = prevUser;
-    }
-  });
-  it('returns an empty array when no config files exist', () => {
-    const cwd = tmp();
-    const home = tmp();
-    const prevHome = process.env.HOME;
-    const prevUser = process.env.USERPROFILE;
-    process.env.HOME = home;
-    delete process.env.USERPROFILE;
-    try {
-      assert.deepEqual(findMcpConfigPaths(cwd), []);
-    } finally {
-      if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
-      if (prevUser !== undefined) process.env.USERPROFILE = prevUser;
-    }
-  });
-});
-
 // ---------------------------------------------------------------------------
 // exported constants
 // ---------------------------------------------------------------------------
-describe('exported limits', () => {
-  it('exposes tool-count and name-length ceilings', () => {
-    assert.equal(MAX_MCP_TOOLS_PER_SERVER, 200);
-    assert.equal(MAX_MCP_TOOL_NAME_LENGTH, 128);
-  });
-});

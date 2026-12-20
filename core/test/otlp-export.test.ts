@@ -2,13 +2,7 @@ import { describe, it, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
-import {
-  toOtlpLogsPayload,
-  otlpLogsUrl,
-  sendOtlpBatch,
-  AnalyticsTracker,
-  type TelemetryBatch,
-} from '../src/analytics';
+import { toOtlpLogsPayload, otlpLogsUrl, AnalyticsTracker, type TelemetryBatch } from '../src/analytics';
 
 after(() => { setTimeout(() => process.exit(0), 200); });
 
@@ -70,57 +64,6 @@ function mockServer(status: number): Promise<{ url: string; received: () => { pa
     });
   });
 }
-
-describe('sendOtlpBatch', () => {
-  it('POSTs the OTLP payload to /v1/logs and returns true on 2xx', async () => {
-    const srv = await mockServer(200);
-    try {
-      const ok = await sendOtlpBatch(srv.url, batch);
-      assert.equal(ok, true);
-      const got = srv.received()!;
-      assert.equal(got.path, '/v1/logs');
-      const parsed = JSON.parse(got.body);
-      assert.equal(parsed.resourceLogs[0].scopeLogs[0].logRecords[0].body.stringValue, 'tool_use');
-    } finally { srv.close(); }
-  });
-
-  it('returns false on a non-2xx response', async () => {
-    const srv = await mockServer(500);
-    try {
-      assert.equal(await sendOtlpBatch(srv.url, batch), false);
-    } finally { srv.close(); }
-  });
-
-  it('returns false on a connection error (nothing listening)', async () => {
-    // Port 0 reserved address that refuses: use a closed server's port.
-    const srv = await mockServer(200);
-    const dead = srv.url;
-    srv.close();
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(await sendOtlpBatch(dead, batch, { timeoutMs: 500 }), false);
-  });
-
-  it('forwards custom headers (e.g. auth) to the collector', async () => {
-    let gotAuth: string | undefined;
-    const mockFetch = (async (_url: string, init: any) => {
-      gotAuth = init.headers.Authorization;
-      return { ok: true } as Response;
-    }) as unknown as typeof fetch;
-    const ok = await sendOtlpBatch('http://x', batch, { fetchImpl: mockFetch, headers: { Authorization: 'Bearer t' } });
-    assert.equal(ok, true);
-    assert.equal(gotAuth, 'Bearer t');
-  });
-
-  it('returns false when no fetch implementation is available', async () => {
-    const saved = (globalThis as any).fetch;
-    (globalThis as any).fetch = undefined;
-    try {
-      assert.equal(await sendOtlpBatch('http://x', batch), false);
-    } finally {
-      (globalThis as any).fetch = saved;
-    }
-  });
-});
 
 describe('AnalyticsTracker OTLP integration', () => {
   it('enqueues events and flushOtlp posts them via the injected fetch', async () => {

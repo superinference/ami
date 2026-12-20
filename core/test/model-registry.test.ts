@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { CLAUDE_TOP, GPT_MAIN, GPT_SMALL } from './helpers/catalog-pricing';
 import * as assert from 'node:assert/strict';
 
-import { detectProvider, formatModelList, validateModel } from '../src/model-registry';
+import { detectProvider, validateModel } from '../src/model-registry';
 import type { ProviderConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -135,51 +135,6 @@ describe('detectProvider', () => {
 // ---------------------------------------------------------------------------
 // formatModelList
 // ---------------------------------------------------------------------------
-describe('formatModelList', () => {
-  it('returns fallback message for empty list', () => {
-    const result = formatModelList([], 'openai');
-    assert.equal(result, 'Could not retrieve model list from provider.');
-  });
-
-  it('formats a short list correctly', () => {
-    const models = [GPT_MAIN, 'gpt-4-turbo', 'gpt-3.5-turbo'];
-    const result = formatModelList(models, 'openai');
-    assert.ok(result.includes('Available models (openai'));
-    assert.ok(result.includes('3)'));
-    assert.ok(result.includes(`  ${GPT_MAIN}`));
-    assert.ok(result.includes('  gpt-4-turbo'));
-    assert.ok(result.includes('  gpt-3.5-turbo'));
-  });
-
-  it('lists all models in given order', () => {
-    const models = ['c-model', 'a-model', 'b-model'];
-    const result = formatModelList(models, 'test');
-    const lines = result.split('\n').slice(1); // skip header
-    assert.equal(lines[0].trim(), 'c-model');
-    assert.equal(lines[1].trim(), 'a-model');
-    assert.equal(lines[2].trim(), 'b-model');
-  });
-
-  it('lists all models for large lists', () => {
-    const models = Array.from({ length: 50 }, (_, i) => `model-${String(i).padStart(3, '0')}`);
-    const result = formatModelList(models, 'ollama');
-    assert.ok(result.includes('50)'));
-    const lines = result.split('\n').slice(1);
-    assert.equal(lines.length, 50);
-  });
-
-  it('shows correct count for exactly 30 models', () => {
-    const models = Array.from({ length: 30 }, (_, i) => `model-${i}`);
-    const result = formatModelList(models, 'test');
-    assert.ok(result.includes('30)'));
-  });
-
-  it('includes provider name in header', () => {
-    const result = formatModelList(['m1'], 'anthropic');
-    assert.ok(result.includes('anthropic'));
-  });
-});
-
 // ---------------------------------------------------------------------------
 // validateModel — catalog allowlist (no live /models probe)
 // ---------------------------------------------------------------------------
@@ -299,24 +254,6 @@ describe('validateModel — alias resolution', () => {
 // ---------------------------------------------------------------------------
 // formatModelList — truncation with >30 models (lines 124-128)
 // ---------------------------------------------------------------------------
-describe('formatModelList — additional coverage', () => {
-  it('lists all 30 models without truncation', () => {
-    const models = Array.from({ length: 30 }, (_, i) => `m-${String(i).padStart(2, '0')}`);
-    const result = formatModelList(models, 'test');
-    assert.ok(result.includes('30)'));
-    const lines = result.split('\n').slice(1);
-    assert.equal(lines.length, 30);
-  });
-
-  it('lists all 31 models without truncation', () => {
-    const models = Array.from({ length: 31 }, (_, i) => `m-${String(i).padStart(2, '0')}`);
-    const result = formatModelList(models, 'test');
-    assert.ok(result.includes('31)'));
-    const lines = result.split('\n').slice(1);
-    assert.equal(lines.length, 31);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // In-flight listing coalescing (gap: concurrency-guarded, de-duplicated model
 // listing — parity with the reference's sequential()-guarded background init).

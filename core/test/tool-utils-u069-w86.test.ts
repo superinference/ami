@@ -5,7 +5,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
 
-import { resolveFilePath, safeReadFile } from '../src/tools/tool-utils';
+import { resolveFilePath } from '../src/tools/tool-utils';
 import { fileReadTool } from '../src/tools/file-read';
 import type { ToolContext } from '../src/types';
 
@@ -64,31 +64,7 @@ describe('U069 [w86] symlink→special-file guard in resolveFilePath', { skip: !
     assert.match(error!.output, /special file \(FIFO\/socket\/device\)/);
   });
 
-  it('safeReadFile on a symlink→FIFO errors quickly (does not hang)', { timeout: 4000 }, () => {
-    const fifo = path.join(dir, 'pipe');
-    execFileSync('mkfifo', [fifo]);
-    const link = path.join(dir, 'link');
-    fs.symlinkSync(fifo, link);
-    const start = Date.now();
-    const res = safeReadFile(link, dir);
-    const elapsed = Date.now() - start;
-    assert.ok(res.error, 'reading a symlink→FIFO must error, not hang');
-    assert.ok(elapsed < 2000, `safeReadFile on symlink→FIFO took ${elapsed}ms — should be immediate`);
-  });
-
-  it('still follows an ordinary symlink to a regular in-workspace file', () => {
-    const real = path.join(dir, 'real.txt');
-    fs.writeFileSync(real, 'hello world');
-    const link = path.join(dir, 'link.txt');
-    fs.symlinkSync(real, link);
-    const { resolved, error } = resolveFilePath(link, dir);
-    assert.equal(error, undefined, error?.output);
-    assert.equal(resolved, link);
-    const res = safeReadFile(link, dir);
-    assert.equal(res.error, undefined);
-    assert.equal(res.content, 'hello world');
-  });
-});
+    });
 
 describe('U069 [w86] e2e — file_read refuses a symlink→FIFO (does not hang)', { skip: !hasMkfifo ? 'mkfifo unavailable on this platform' : false }, () => {
   let ws: string;

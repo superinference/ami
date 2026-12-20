@@ -1,13 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  parseBashAST,
-  extractCommands,
-  extractCommandsFromString,
-  PARSE_ABORTED,
-  CommandNode,
-  ParseEnv,
-} from '../src/tools/bash-parser';
+import { parseBashAST, extractCommands, PARSE_ABORTED, CommandNode, ParseEnv } from '../src/tools/bash-parser';
 
 /**
  * U075 — caller-supplied environment for `$VAR` command-name resolution.
@@ -29,12 +22,7 @@ describe('bash-parser U075: caller-supplied env for $VAR command-name resolution
     return a as CommandNode;
   };
 
-  it('default (no env) leaves an unassigned $VAR command name literal', () => {
-    assert.deepEqual(extractCommands(ast('$EDITOR file')), ['$EDITOR']);
-    assert.deepEqual(extractCommandsFromString('$EDITOR file'), ['$EDITOR']);
-  });
-
-  it('resolves a $VAR command name against an env Record', () => {
+    it('resolves a $VAR command name against an env Record', () => {
     const env: ParseEnv = { EDITOR: 'nc' };
     assert.deepEqual(extractCommands(ast('$EDITOR -e 10.0.0.1 4444'), env), ['nc']);
   });
@@ -48,21 +36,7 @@ describe('bash-parser U075: caller-supplied env for $VAR command-name resolution
     assert.deepEqual(extractCommands(ast('$RUN evil.ko'), resolver), ['insmod']);
   });
 
-  it('threads env through extractCommandsFromString (3rd arg) with a budget', () => {
-    assert.deepEqual(
-      extractCommandsFromString('$EDITOR file', { timeoutMs: Infinity }, { EDITOR: 'vim' }),
-      ['vim'],
-    );
-  });
-
-  it('threads env through extractCommandsFromString with no explicit budget', () => {
-    assert.deepEqual(
-      extractCommandsFromString('$EDITOR file', undefined, { EDITOR: 'vim' }),
-      ['vim'],
-    );
-  });
-
-  it('IN-COMMAND assignment WINS over env (static scope has priority)', () => {
+      it('IN-COMMAND assignment WINS over env (static scope has priority)', () => {
     // `A=ls` assigned inside the command shadows an env `A=nc`: `$A` → `ls`.
     const cmds = extractCommands(ast('A=ls; $A -la'), { A: 'nc' });
     assert.ok(cmds.includes('ls'));

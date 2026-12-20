@@ -5,13 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 
-import {
-  resolveGitDir,
-  readGitBranchFromDisk,
-  isClean,
-  cleanupStaleWorktrees,
-  ONE_DAY_MS,
-} from '../src/worktree-manager';
+import { resolveGitDir, isClean, cleanupStaleWorktrees, ONE_DAY_MS } from '../src/worktree-manager';
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
@@ -93,47 +87,6 @@ describe('resolveGitDir', () => {
 // ---------------------------------------------------------------------------
 // readGitBranchFromDisk — subprocess-free branch read, worktree-correct
 // ---------------------------------------------------------------------------
-
-describe('readGitBranchFromDisk', () => {
-  const tmps: string[] = [];
-  afterEach(() => { while (tmps.length) { try { fs.rmSync(tmps.pop()!, { recursive: true, force: true }); } catch { /* ignore */ } } });
-
-  it('reads the branch of a regular repository', () => {
-    const repo = makeRepo(); tmps.push(repo);
-    assert.equal(readGitBranchFromDisk(repo), 'main');
-  });
-
-  it('reads the real branch INSIDE a linked worktree (the .git-file bug)', () => {
-    const repo = makeRepo(); tmps.push(repo);
-    const wt = path.join(repo, '.ami', 'worktrees', 'feat');
-    fs.mkdirSync(path.dirname(wt), { recursive: true });
-    git(repo, 'worktree', 'add', '-q', '-b', 'feature-x', wt, 'HEAD');
-
-    // RED discriminator: the OLD naive reader assumed `.git` is a directory.
-    let naive = '';
-    try {
-      const head = fs.readFileSync(path.join(wt, '.git', 'HEAD'), 'utf8').trim();
-      const m = /^ref:\s*refs\/heads\/(.+)$/.exec(head);
-      naive = m ? m[1] : '';
-    } catch { naive = ''; }
-    assert.equal(naive, '', 'naive .git/HEAD read must fail in a worktree (records empty branch)');
-
-    // GREEN: the gitdir-aware reader returns the worktree's actual branch.
-    assert.equal(readGitBranchFromDisk(wt), 'feature-x');
-  });
-
-  it('returns empty string on a detached HEAD', () => {
-    const repo = makeRepo(); tmps.push(repo);
-    const sha = git(repo, 'rev-parse', 'HEAD');
-    git(repo, 'checkout', '-q', '--detach', sha);
-    assert.equal(readGitBranchFromDisk(repo), '');
-  });
-
-  it('returns empty string for a non-git directory', () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wt-nb-')); tmps.push(dir);
-    assert.equal(readGitBranchFromDisk(dir), '');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // isClean — central cleanliness helper with ignoreUntracked (-uno)

@@ -15,19 +15,6 @@ export function isENOENT(e: unknown): boolean {
 // ---------------------------------------------------------------------------
 // Human-readable value summarizer for diagnostic output.
 // ---------------------------------------------------------------------------
-/**
- * Compact one value for a diagnostic description: `Array[N]`, `Object{N keys}`,
- * strings truncated to 80 chars with an ellipsis, everything else `String(v)`.
- * Keeps diagnostic lines bounded and readable. Mirrors the per-value summary in
- * the reference's slow-operation description builder.
- */
-export function summarizeValue(v: unknown): string {
-  if (Array.isArray(v)) return `Array[${v.length}]`;
-  if (v !== null && typeof v === 'object') return `Object{${Object.keys(v as Record<string, unknown>).length} keys}`;
-  if (typeof v === 'string') return v.length > 80 ? `${v.slice(0, 80)}…` : v;
-  return String(v);
-}
-
 // ---------------------------------------------------------------------------
 // Recent-API-request capture (for bug reports / diagnostics).
 // ---------------------------------------------------------------------------
@@ -64,21 +51,10 @@ export function captureApiRequest(params: Record<string, unknown>): void {
   if (apiRequestRing.length > MAX_CACHED_API_REQUESTS) apiRequestRing.shift();
 }
 
-/** Return a copy of the MOST RECENT captured API request, or null if none. */
-export function getLastApiRequest(): CapturedApiRequest | null {
-  const last = apiRequestRing[apiRequestRing.length - 1];
-  return last ? { timestamp: last.timestamp, params: { ...last.params } } : null;
-}
-
 /** Return a copy of every captured request (oldest first, at most
  *  {@link MAX_CACHED_API_REQUESTS}). Parity: `getLastApiRequests()`. */
 export function getLastApiRequests(): CapturedApiRequest[] {
   return apiRequestRing.map((r) => ({ timestamp: r.timestamp, params: { ...r.params } }));
-}
-
-/** Clear the recent-request ring (parity: `clearApiRequestCache()`). */
-export function clearApiRequestCache(): void {
-  apiRequestRing.length = 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -104,12 +80,7 @@ export function getPositiveIntEnv(name: string, fallback: number): number {
   return fallback;
 }
 
-/** Slow-operation threshold (ms); off by default. `AMI_SLOW_OPERATION_THRESHOLD_MS`. */
-export function getSlowOpThresholdMs(): number {
-  const raw = process.env.AMI_SLOW_OPERATION_THRESHOLD_MS;
-  if (raw !== undefined) {
-    const parsed = Number(raw);
-    if (!Number.isNaN(parsed) && parsed >= 0) return parsed;
-  }
-  return Infinity;
+/** Clear the recent-request ring (parity: `resetApiRequestCache()`). */
+export function resetApiRequestCache(): void {
+  apiRequestRing.length = 0;
 }

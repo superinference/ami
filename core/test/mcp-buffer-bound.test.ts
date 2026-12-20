@@ -1,13 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  boundMcpResponse,
-  validateMcpBufferSize,
-  DEFAULT_MCP_MAX_RESPONSE_BYTES,
-  MCP_MAX_STDIO_BUFFER,
-  McpClient,
-} from '../src/mcp/client';
+import { boundMcpResponse, DEFAULT_MCP_MAX_RESPONSE_BYTES, MCP_MAX_STDIO_BUFFER, McpClient } from '../src/mcp/client';
 
 describe('boundMcpResponse', () => {
   it('passes through small responses unchanged', () => {
@@ -63,41 +57,6 @@ describe('boundMcpResponse', () => {
     assert.equal(r.content, '');
     assert.equal(r.truncated, false);
     assert.equal(r.originalBytes, 0);
-  });
-});
-
-describe('validateMcpBufferSize', () => {
-  it('returns valid number as-is', () => {
-    assert.equal(validateMcpBufferSize(5_000_000), 5_000_000);
-  });
-
-  it('returns default for undefined', () => {
-    assert.equal(validateMcpBufferSize(undefined), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-  });
-
-  it('returns default for non-numeric string', () => {
-    assert.equal(validateMcpBufferSize('abc'), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-  });
-
-  it('clamps to 1KB minimum', () => {
-    assert.equal(validateMcpBufferSize(0), 1024);
-    assert.equal(validateMcpBufferSize(100), 1024);
-  });
-
-  it('clamps to 100MB maximum', () => {
-    assert.equal(validateMcpBufferSize(200_000_000), 100 * 1024 * 1024);
-  });
-
-  it('parses numeric string', () => {
-    assert.equal(validateMcpBufferSize('5000000'), 5_000_000);
-  });
-
-  it('returns default for NaN', () => {
-    assert.equal(validateMcpBufferSize(NaN), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-  });
-
-  it('returns default for negative number', () => {
-    assert.equal(validateMcpBufferSize(-1), 1024);
   });
 });
 

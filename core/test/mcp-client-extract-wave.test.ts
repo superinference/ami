@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { boundMcpResponse, validateMcpBufferSize, DEFAULT_MCP_MAX_RESPONSE_BYTES } from '../src/mcp/client-bound-mcp-response';
+import { boundMcpResponse, DEFAULT_MCP_MAX_RESPONSE_BYTES } from '../src/mcp/client-bound-mcp-response';
 import {
   classifyMcpTerminalError,
   formatMcpStdioExitMessage,
@@ -25,12 +25,7 @@ describe('mcp client extract wave', () => {
     assert.ok(r.content.includes('Response truncated'));
   });
 
-  it('validateMcpBufferSize clamps invalid sizes', () => {
-    assert.equal(validateMcpBufferSize(undefined), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-    assert.equal(validateMcpBufferSize('nope'), DEFAULT_MCP_MAX_RESPONSE_BYTES);
-  });
-
-  it('terminal helpers classify errno and session-expiry JSON shapes', () => {
+    it('terminal helpers classify errno and session-expiry JSON shapes', () => {
     const te = classifyMcpTerminalError(Object.assign(new Error('x'), { code: 'ECONNRESET' }));
     assert.equal(te.code, 'ECONNRESET');
     assert.ok(isMcpSessionExpiredBody('{"error":{"code":-32001}}'));

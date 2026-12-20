@@ -4,18 +4,6 @@ import { MAX_WRAPPER_NESTING, WRAPPER_DURATION_RE } from './bash-security-strip-
 import { splitShellSegments } from './bash-security-strip-heredoc-bodies';
 import { tokenizeSegmentArgs } from './bash-security-extract-input-redirection-paths';
 
-const UNICODE_WS_RE =
-  new RegExp("[\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]");
-
-const ZSH_DANGEROUS_COMMANDS = new Set([
-  'zmodload', 'emulate',
-  'sysopen', 'sysread', 'syswrite', 'sysseek',
-  'zpty', 'ztcp', 'zsocket', 'mapfile',
-  'zf_rm', 'zf_mv', 'zf_ln', 'zf_chmod', 'zf_chown', 'zf_mkdir', 'zf_rmdir', 'zf_chgrp',
-]);
-
-const ZSH_PRECOMMAND_MODIFIERS = new Set(['command', 'builtin', 'noglob', 'nocorrect']);
-
 export const SAFE_WRAPPERS = new Set(['timeout', 'time', 'nice', 'nohup', 'stdbuf', 'env', 'srun']);
 
 /**

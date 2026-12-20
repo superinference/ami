@@ -2,8 +2,6 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import { redactSecrets } from '../src/tools/tool-utils';
-import { redactSecretValue, REDACT_MIN_LENGTH } from '../src/env-access-guard';
-
 // ---------------------------------------------------------------------------
 // U069 (w82) — JSON field-name-based secret redaction + partial masking parity.
 //
@@ -55,21 +53,3 @@ describe('redactSecrets — JSON field-name redaction (opaque values, parity add
   });
 });
 
-describe('partial-mask (fingerprint) redaction — redactSecretValue preview', () => {
-  it('keeps a prefix(8)/suffix(4) fingerprint for long values', () => {
-    const value = 'abcdefghIJKLMNOPqrstuvwx';
-    const masked = redactSecretValue(value, 'api_key', true);
-    assert.equal(masked, `${value.slice(0, 8)}...${value.slice(-4)}`);
-    assert.ok(!masked.includes(value), 'full value never present');
-  });
-
-  it('fully masks values shorter than REDACT_MIN_LENGTH', () => {
-    const short = 'x'.repeat(REDACT_MIN_LENGTH - 1);
-    assert.equal(redactSecretValue(short, 'api_key', true), '[REDACTED_API_KEY]');
-  });
-
-  it('fully masks by default (preview off) regardless of length', () => {
-    const value = 'abcdefghIJKLMNOPqrstuvwx';
-    assert.equal(redactSecretValue(value, 'token', false), '[REDACTED_TOKEN]');
-  });
-});

@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { withFileLock, withFileLockSync, readLockFence } from '../src/utils/file-lock';
+import { withFileLock, withFileLockSync } from '../src/utils/file-lock';
 
 function tmp(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'flock-fc-'));
@@ -29,17 +29,7 @@ function seedLock(
 }
 
 describe('file-lock — fail-closed CAS', () => {
-  it('records identity + fence (1) on a fresh failClosed acquire', async () => {
-    const dir = tmp();
-    const target = path.join(dir, 'res');
-    let feInside: number | null = null;
-    await withFileLock(target, () => { feInside = readLockFence(target); }, { failClosed: true });
-    assert.equal(feInside, 1);
-    // Entries cleaned up on release.
-    assert.equal(fs.existsSync(`${target}.lock`), false);
-  });
-
-  it('fail-closed does NOT steal a stale-mtime lock held by a LIVE pid (no identity)', () => {
+    it('fail-closed does NOT steal a stale-mtime lock held by a LIVE pid (no identity)', () => {
     const dir = tmp();
     const target = path.join(dir, 'res');
     // Live holder (our own pid), very old mtime, no identity recorded.
@@ -58,17 +48,7 @@ describe('file-lock — fail-closed CAS', () => {
     assert.equal(out, 'ok');
   });
 
-  it('fail-closed DOES steal a lock whose PID is absent (exited) and bumps the fence', async () => {
-    const dir = tmp();
-    const target = path.join(dir, 'res');
-    seedLock(target, { pid: ABSENT_PID, identity: { pid: ABSENT_PID, processStartTimeMs: null, spawnToken: null }, fence: 4 });
-    let feInside: number | null = null;
-    const out = await withFileLock(target, () => { feInside = readLockFence(target); return 'done'; }, { failClosed: true, retries: 0 });
-    assert.equal(out, 'done');
-    assert.equal(feInside, 5); // 4 + 1
-  });
-
-  it('fail-closed steals an absent-PID lock that has NO identity recorded', () => {
+    it('fail-closed steals an absent-PID lock that has NO identity recorded', () => {
     const dir = tmp();
     const target = path.join(dir, 'res');
     seedLock(target, { pid: ABSENT_PID });
@@ -90,12 +70,7 @@ describe('file-lock — fail-closed CAS', () => {
     );
   });
 
-  it('readLockFence is null when no lock exists', () => {
-    const dir = tmp();
-    assert.equal(readLockFence(path.join(dir, 'nope')), null);
-  });
-
-  it('treats a corrupt identity file (no pid) as no identity ⇒ falls back to PID presence', () => {
+    it('treats a corrupt identity file (no pid) as no identity ⇒ falls back to PID presence', () => {
     const dir = tmp();
     const target = path.join(dir, 'res');
     const lockDir = `${target}.lock`;
@@ -107,21 +82,4 @@ describe('file-lock — fail-closed CAS', () => {
     assert.equal(out, 'ok');
   });
 
-  it('readLockFence returns null for a non-numeric fence file', () => {
-    const dir = tmp();
-    const target = path.join(dir, 'res');
-    const lockDir = `${target}.lock`;
-    fs.mkdirSync(lockDir, { recursive: true });
-    fs.writeFileSync(path.join(lockDir, 'fence'), 'not-a-number');
-    assert.equal(readLockFence(target), null);
-  });
-
-  it('legacy reclaim also advances the fence', () => {
-    const dir = tmp();
-    const target = path.join(dir, 'res');
-    seedLock(target, { pid: ABSENT_PID, fence: 10, ageSec: 1 });
-    let feInside: number | null = null;
-    withFileLockSync(target, () => { feInside = readLockFence(target); }, { retries: 0 });
-    assert.equal(feInside, 11);
-  });
-});
+    });

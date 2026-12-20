@@ -24,17 +24,7 @@ import { describe, it, beforeEach, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
-import {
-  requestSandboxHostAccess,
-  createSandboxAskCallback,
-  sandboxNetworkAskMessage,
-  isSandboxNetworkAskEnabled,
-  SANDBOX_NETWORK_ASK_ENV,
-  recordSandboxHostGrant,
-  isSandboxHostGranted,
-  getGrantedSandboxHosts,
-  clearSandboxPermissionGrants,
-} from '../src/tools/sandbox-permission-registry';
+import { requestSandboxHostAccess, sandboxNetworkAskMessage, isSandboxNetworkAskEnabled, SANDBOX_NETWORK_ASK_ENV, recordSandboxHostGrant, isSandboxHostGranted, getGrantedSandboxHosts, clearSandboxPermissionGrants } from '../src/tools/sandbox-permission-registry';
 import {
   wrapWithUnshare,
   dedupeHostList,
@@ -133,18 +123,7 @@ describe('requestSandboxHostAccess', () => {
     assert.equal(isSandboxHostGranted('boom.example.com'), false);
   });
 
-  it('createSandboxAskCallback delegates to requestSandboxHostAccess', async () => {
-    const { handler } = handlerReturning('allow_once');
-    const cbAllow = createSandboxAskCallback(handler);
-    assert.equal(await cbAllow({ host: 'cb.example.com', port: 443 }), true);
-    assert.equal(isSandboxHostGranted('cb.example.com'), true);
-
-    const { handler: denyH } = handlerReturning('deny');
-    const cbDeny = createSandboxAskCallback(denyH);
-    assert.equal(await cbDeny({ host: 'cb-deny.example.com' }), false);
-    assert.equal(isSandboxHostGranted('cb-deny.example.com'), false);
   });
-});
 
 // ---------------------------------------------------------------------------
 // host (unshare) backend grant folding (gap #5 host side)

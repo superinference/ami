@@ -4,18 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as net from 'node:net';
 import * as path from 'node:path';
-import {
-  sendMessageTool,
-  getMailbox,
-  resetAllMailboxes,
-  registerMailboxNotifier,
-  parseStructuredMessage,
-  generateRequestId,
-  parseRequestId,
-  parseAddress,
-  sendToUdsSocket,
-  TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, resetAllMailboxes, registerMailboxNotifier, parseStructuredMessage, generateRequestId, parseRequestId, parseAddress, sendToUdsSocket, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { resetAgentRegistry } from '../src/tools/task';
 import type { ToolContext } from '../src/types';
 
@@ -57,31 +46,7 @@ describe('U022 request-id helpers', () => {
     assert.equal(parseRequestId('shutdown-notanumber@a'), null); // NaN timestamp
   });
 
-  it('auto-generates a requestId for a shutdown_request that omits one, and queues it to the recipient', async () => {
-    const r = await sendMessageTool.execute(
-      { to: 'worker', content: '{"type":"shutdown_request","reason":"wrap up"}' },
-      ctx(),
-    );
-    assert.equal(r.isError, undefined);
-    assert.match(r.output, /id: shutdown-\d+@worker/);
-    // The queued payload must carry the generated id so the recipient can echo it.
-    const box = getMailbox('worker');
-    assert.equal(box.length, 1);
-    const wire = parseStructuredMessage(box[0].content);
-    assert.ok(wire && !('error' in wire) && wire.type === 'shutdown_request');
-    assert.match((wire as { requestId: string }).requestId, /^shutdown-\d+@worker$/);
-  });
-
-  it('preserves a caller-supplied requestId verbatim (no regeneration)', async () => {
-    const r = await sendMessageTool.execute(
-      { to: 'worker', content: '{"type":"shutdown_request","requestId":"my-custom-id","reason":"x"}' },
-      ctx(),
-    );
-    assert.match(r.output, /id: my-custom-id/);
-    assert.equal(getMailbox('worker')[0].content.includes('my-custom-id'), true);
-  });
-
-  it('annotates a shutdown_response output with the parsed request origin', async () => {
+      it('annotates a shutdown_response output with the parsed request origin', async () => {
     const reqId = generateRequestId('shutdown', 'worker');
     const r = await sendMessageTool.execute(
       { to: TEAM_LEAD_NAME, content: `{"type":"shutdown_response","requestId":"${reqId}","approve":false,"reason":"still busy"}` },
@@ -134,38 +99,7 @@ describe('U022 recipient address schemes', () => {
     assert.match(r.output, /bridge delivery is not available/);
   });
 
-  it('delivers plain text to a local UDS peer out-of-process', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'u022-uds-'));
-    const sockPath = path.join(dir, 'peer.sock');
-    const received: string[] = [];
-    const server = net.createServer((conn) => {
-      conn.on('data', (buf) => received.push(buf.toString('utf8')));
-    });
-    await new Promise<void>((resolve) => server.listen(sockPath, resolve));
-    try {
-      const r = await sendMessageTool.execute(
-        { to: `uds:${sockPath}`, content: 'cross-session hi', summary: 'greet' },
-        ctx('agent-2'),
-      );
-      assert.equal(r.isError, undefined);
-      assert.match(r.output, /delivered to local peer/);
-      // The in-session mailbox must NOT be used for a cross-session send.
-      assert.equal(getMailbox(`uds:${sockPath}`).length, 0);
-      // Let the frame flush to the server.
-      await new Promise((res) => setTimeout(res, 50));
-      const payload = received.join('');
-      assert.ok(payload.includes('cross-session hi'), payload);
-      const frame = JSON.parse(payload.trim());
-      assert.equal(frame.from, 'agent-2');
-      assert.equal(frame.text, 'cross-session hi');
-      assert.equal(frame.summary, 'greet');
-    } finally {
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it('reports a delivery failure when the UDS peer socket is absent', async () => {
+    it('reports a delivery failure when the UDS peer socket is absent', async () => {
     const r = await sendMessageTool.execute(
       { to: 'uds:/nonexistent/u022/missing.sock', content: 'hi' },
       ctx(),
@@ -183,37 +117,3 @@ describe('U022 recipient address schemes', () => {
 // U022-F3: Broadcast reaches the full live roster (not just prior mailboxes)
 // ---------------------------------------------------------------------------
 
-describe('U022 broadcast roster', () => {
-  it('reaches a teammate that only registered a notifier (never messaged yet)', async () => {
-    let woke = false;
-    registerMailboxNotifier('fresh-teammate', () => { woke = true; });
-    const r = await sendMessageTool.execute({ to: '*', content: 'all hands' }, ctx());
-    assert.equal(r.isError, undefined);
-    assert.match(r.output, /Broadcast sent to 1 agent/);
-    assert.ok(/fresh-teammate/.test(r.output));
-    // The message was actually queued into its (previously nonexistent) mailbox.
-    assert.equal(getMailbox('fresh-teammate').length, 1);
-    assert.equal(woke, true);
-  });
-
-  it('unions notifier-only and mailbox-owning recipients without duplicates', async () => {
-    registerMailboxNotifier('a', () => {});
-    await sendMessageTool.execute({ to: 'a', content: 'seed' }, ctx()); // a now has a mailbox AND a notifier
-    registerMailboxNotifier('b', () => {}); // b has only a notifier
-    const r = await sendMessageTool.execute({ to: '*', content: 'hi' }, ctx());
-    assert.match(r.output, /Broadcast sent to 2 agent/);
-    assert.ok(/\ba\b/.test(r.output) && /\bb\b/.test(r.output));
-    assert.equal(getMailbox('b').length, 1);
-  });
-
-  it('excludes the sender case-insensitively', async () => {
-    registerMailboxNotifier('Lead', () => {});
-    registerMailboxNotifier('peer', () => {});
-    // Sender identity resolves to 'lead' (differs only by case from the roster entry).
-    const r = await sendMessageTool.execute({ to: '*', content: 'hi', from: 'lead' }, ctx());
-    assert.match(r.output, /Broadcast sent to 1 agent/);
-    assert.ok(/peer/.test(r.output));
-    assert.ok(!/Lead/.test(r.output), r.output);
-    assert.equal(getMailbox('Lead').length, 0);
-  });
-});

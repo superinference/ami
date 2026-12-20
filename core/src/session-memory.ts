@@ -12,21 +12,10 @@ import './reference-journal';
 import { estimateTextTokens } from './token-estimator';
 import { DEFAULT_SESSION_MEMORY_CONFIG, EXTRACTION_PROMPT, SUSPICIOUS_PATTERNS, factSimilarity, loadSessionMemoryPromptTemplate, normalizeRelativeDates, redactSecrets, substituteMemoryVariables } from './session-memory-session-memory-config';
 import type { SessionFact, SessionMemoryConfig } from './session-memory-session-memory-config';
-export { DEFAULT_MEMORY_PROMPT_TEMPLATE, DEFAULT_SESSION_MEMORY_CONFIG, loadSessionMemoryPromptTemplate, normalizeRelativeDates, redactSecrets, selectIncrementalWindow, substituteMemoryVariables } from './session-memory-session-memory-config';
+export { DEFAULT_MEMORY_PROMPT_TEMPLATE, DEFAULT_SESSION_MEMORY_CONFIG, loadSessionMemoryPromptTemplate, normalizeRelativeDates, redactSecrets, substituteMemoryVariables } from './session-memory-session-memory-config';
 export type { IncrementalWindow, SessionFact, SessionMemoryConfig } from './session-memory-session-memory-config';
 
-export const MAX_MEMORY_ENTRIES = DEFAULT_SESSION_MEMORY_CONFIG.maxEntries;
 export const MAX_MEMORY_ENTRY_CHARS = DEFAULT_SESSION_MEMORY_CONFIG.maxEntryChars;
-/** Aggregate token budget for the whole persisted session-memory document (parity:
- *  the reference's `MAX_TOTAL_SESSION_MEMORY_TOKENS`). See {@link SessionMemoryConfig.maxTotalTokens}. */
-export const MAX_SESSION_MEMORY_TOTAL_TOKENS = DEFAULT_SESSION_MEMORY_CONFIG.maxTotalTokens;
-/** Max time a consumer blocks waiting for an in-flight extraction (parity:
- *  the reference's `EXTRACTION_WAIT_TIMEOUT_MS`). See {@link SessionMemoryConfig.extractionWaitTimeoutMs}. */
-export const EXTRACTION_WAIT_TIMEOUT_MS = DEFAULT_SESSION_MEMORY_CONFIG.extractionWaitTimeoutMs;
-/** Age past which an in-progress extraction is treated as stale and not waited on
- *  (parity: the reference's `EXTRACTION_STALE_THRESHOLD_MS`). See {@link SessionMemoryConfig.extractionStaleThresholdMs}. */
-export const EXTRACTION_STALE_THRESHOLD_MS = DEFAULT_SESSION_MEMORY_CONFIG.extractionStaleThresholdMs;
-
 export function validateMemoryEntry(entry: string): { valid: boolean; reason?: string } {
   if (!entry || entry.trim().length === 0) {
     return { valid: false, reason: 'empty' };

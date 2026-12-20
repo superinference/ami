@@ -203,25 +203,6 @@ export function getUserAgent(): string {
 }
 
 /**
- * Pre-flight Content-Length ceiling. If the server announces a body
- * larger than this we reject before downloading any bytes.
- */
-export const MAX_RESPONSE_BYTES = 50 * 1024 * 1024;
-
-/**
- * Content-Types that indicate executable or opaque binary payloads —
- * the tool should refuse to download these rather than letting them
- * reach the LLM context (or disk).
- */
-export const BLOCKED_CONTENT_TYPES = new Set([
-  'application/octet-stream',
-  'application/x-executable',
-  'application/x-sharedlib',
-  'application/x-mach-binary',
-  'application/vnd.microsoft.portable-executable',
-]);
-
-/**
  * Cloud metadata endpoints. Requests to these should be blocked even
  * when `isPrivateIP` / `BLOCKED_HOSTNAMES` wouldn't catch them (e.g.
  * ECS task-metadata at 169.254.170.2, IMDSv2 IPv6 at fd00:ec2::254).

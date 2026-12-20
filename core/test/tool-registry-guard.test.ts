@@ -1,11 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  detectToolConflict,
-  isReservedToolName,
-  RESERVED_TOOL_PREFIXES,
-  ToolRegistryGuard,
-} from '../src/tools/tool-registry-guard';
+import { detectToolConflict, RESERVED_TOOL_PREFIXES, ToolRegistryGuard } from '../src/tools/tool-registry-guard';
 
 describe('detectToolConflict', () => {
   it('returns null for a new tool with an empty registry', () => {
@@ -61,33 +56,6 @@ describe('detectToolConflict', () => {
     const conflict = detectToolConflict('bash', 'plugin-b', registry);
     assert.ok(conflict !== null);
     assert.ok(conflict.reason.includes('already registered'));
-  });
-});
-
-describe('isReservedToolName', () => {
-  it('recognizes exact match', () => {
-    assert.equal(isReservedToolName('bash'), true);
-    assert.equal(isReservedToolName('grep'), true);
-    assert.equal(isReservedToolName('glob'), true);
-    assert.equal(isReservedToolName('file_read'), true);
-  });
-
-  it('recognizes prefixed match with underscore', () => {
-    assert.equal(isReservedToolName('task_create'), true);
-    assert.equal(isReservedToolName('agent_spawn'), true);
-    assert.equal(isReservedToolName('file_edit_multi'), true);
-  });
-
-  it('returns false for unrelated names', () => {
-    assert.equal(isReservedToolName('my_tool'), false);
-    assert.equal(isReservedToolName('custom_grep_like'), false);
-    assert.equal(isReservedToolName('search'), false);
-  });
-
-  it('returns false for partial matches without underscore boundary', () => {
-    assert.equal(isReservedToolName('bashing'), false);
-    assert.equal(isReservedToolName('grepper'), false);
-    assert.equal(isReservedToolName('globbing'), false);
   });
 });
 

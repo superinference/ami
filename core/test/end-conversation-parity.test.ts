@@ -1,11 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  endConversationTool,
-  resetEndedConversations,
-  isConversationEnded,
-  countPendingWork,
-} from '../src/tools/end-conversation';
+import { endConversationTool, resetEndedConversations, countPendingWork } from '../src/tools/end-conversation';
 import type { ToolContext } from '../src/types';
 
 function ctx(overrides: Partial<ToolContext> = {}): ToolContext {
@@ -49,14 +44,7 @@ describe('end-conversation parity (additive superset)', () => {
       assert.equal(r2.metadata?.alreadyEnded, undefined);
     });
 
-    it('isConversationEnded reflects tracked state', async () => {
-      const c = ctx({ sessionId: 'sess-B' });
-      assert.equal(isConversationEnded(c), false);
-      await endConversationTool.execute({ reason: 'z' }, c);
-      assert.equal(isConversationEnded(c), true);
-      assert.equal(isConversationEnded(ctx()), false);
-    });
-  });
+      });
 
   // --- Fix 2: active-work guard ---
   describe('active-work guard', () => {
@@ -72,13 +60,7 @@ describe('end-conversation parity (additive superset)', () => {
       assert.match(r.output, /pending work/i);
     });
 
-    it('a blocked attempt does NOT mark the session ended', async () => {
-      const c = ctx({ sessionId: 'sess-C' });
-      await endConversationTool.execute({ reason: 'r', pendingWork: 1 }, c);
-      assert.equal(isConversationEnded(c), false);
-    });
-
-    it('counts still-running background processes from the ProcessManager', async () => {
+        it('counts still-running background processes from the ProcessManager', async () => {
       const pm = { runningCount: () => 2 } as unknown as ToolContext['processManager'];
       const c = ctx({ processManager: pm });
       const r = await endConversationTool.execute({ reason: 'r' }, c);

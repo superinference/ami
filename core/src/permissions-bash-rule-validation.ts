@@ -36,18 +36,6 @@ export const SAFE_ENV_VARS = new Set([
   'GO111MODULE', 'CGO_ENABLED', 'GOEXPERIMENT',
 ]);
 
-export function stripSafeEnvVars(command: string): string {
-  // eslint-disable-next-line security/detect-unsafe-regex
-  return command.replace(/^(\s*(?:\w+=\S+\s+)*)/g, (match) => {
-    const assignments = match.trim().split(/\s+/);
-    const unsafe = assignments.filter(a => {
-      const varName = a.split('=')[0];
-      return !SAFE_ENV_VARS.has(varName);
-    });
-    return unsafe.length > 0 ? unsafe.join(' ') + ' ' : '';
-  });
-}
-
 export function stripEnvVarPrefix(cmd: string, safeEnvOnly = false): string {
   // Allow-rule matching passes safeEnvOnly=true: only provably-harmless env vars
   // (SAFE_ENV_VARS) are stripped, so an escalation prefix like `PATH=/evil` or

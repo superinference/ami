@@ -207,17 +207,6 @@ export function installedCatalogModelIds(): string[] {
   return [...installed.keys()].sort();
 }
 
-/** Catalog rows grouped by `litellm_provider`. */
-export function catalogProvidersGrouped(): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  for (const [id, fact] of installed) {
-    const provider = fact.provider ?? 'unknown';
-    (out[provider] ??= []).push(id);
-  }
-  for (const key of Object.keys(out)) out[key].sort();
-  return out;
-}
-
 /** Installed by common/ from the provider_bridge section of common's static sync config. */
 let catalogProviderBridge: Record<string, readonly string[]> = {};
 

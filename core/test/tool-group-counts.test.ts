@@ -1,12 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  classifyToolGroupKind,
-  aggregateToolGroupCounts,
-  emptyToolGroupCounts,
-  hasNonMemoryOps,
-  isGitOpBashCommand,
-} from '../src/tool-group-counts';
+import { classifyToolGroupKind, isGitOpBashCommand } from '../src/tool-group-counts';
 
 describe('tool-group-counts: classifyToolGroupKind', () => {
   it('classifies read / search / list tools', () => {
@@ -108,67 +102,3 @@ describe('tool-group-counts: isGitOpBashCommand', () => {
   });
 });
 
-describe('tool-group-counts: aggregateToolGroupCounts', () => {
-  it('starts from a zeroed baseline', () => {
-    const z = emptyToolGroupCounts();
-    assert.deepEqual(aggregateToolGroupCounts([]), z);
-    assert.equal(z.mcpServerNames.length, 0);
-  });
-
-  it('accumulates per-kind counts across a run', () => {
-    const c = aggregateToolGroupCounts([
-      { name: 'file_read', input: { file_path: '/a' } },
-      { name: 'file_read', input: { file_path: '/b' } },
-      { name: 'grep', input: { pattern: 'x' } },
-      { name: 'list_dir', input: { path: '/' } },
-      { name: 'bash', input: { command: 'ls' } },
-      { name: 'bash', input: { command: 'git push' } },
-      { name: 'read_memory', input: {} },
-      { name: 'write_memory', input: {} },
-      { name: 'tool_search', input: {} },
-      { name: 'task', input: {} },
-    ]);
-    assert.equal(c.readCount, 2);
-    assert.equal(c.searchCount, 1);
-    assert.equal(c.listCount, 1);
-    assert.equal(c.bashCount, 1);
-    assert.equal(c.gitOpBashCount, 1);
-    assert.equal(c.memoryReadCount, 1);
-    assert.equal(c.memoryWriteCount, 1);
-    // absorbed + none add nothing
-    assert.equal(c.mcpCallCount, 0);
-  });
-
-  it('records distinct MCP server names in first-seen order', () => {
-    const c = aggregateToolGroupCounts([
-      { name: 'mcp__slack__post', input: {} },
-      { name: 'mcp__github__pr', input: {} },
-      { name: 'mcp__slack__read', input: {} },
-    ]);
-    assert.equal(c.mcpCallCount, 3);
-    assert.deepEqual(c.mcpServerNames, ['slack', 'github']);
-  });
-
-  it('counts memory searches via the injected predicate', () => {
-    const c = aggregateToolGroupCounts(
-      [{ name: 'grep', input: { path: '/x/memory/y' } }],
-      { isMemoryPath: (p) => p.includes('/memory/') },
-    );
-    assert.equal(c.memorySearchCount, 1);
-    assert.equal(c.searchCount, 0);
-  });
-});
-
-describe('tool-group-counts: hasNonMemoryOps', () => {
-  it('is true when there is any read/search/bash/mcp op', () => {
-    const c = emptyToolGroupCounts();
-    c.readCount = 1;
-    assert.equal(hasNonMemoryOps(c), true);
-  });
-  it('is false for a pure memory-ops group', () => {
-    const c = emptyToolGroupCounts();
-    c.memoryReadCount = 2;
-    c.memoryWriteCount = 1;
-    assert.equal(hasNonMemoryOps(c), false);
-  });
-});

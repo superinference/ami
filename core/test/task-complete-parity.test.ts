@@ -1,13 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  taskCompleteTool,
-  resetCompletedTasks,
-  isTaskCompleted,
-  normalizeTaskStatus,
-  VALID_TASK_STATUSES,
-} from '../src/tools/task-complete';
+import { taskCompleteTool, resetCompletedTasks, normalizeTaskStatus, VALID_TASK_STATUSES } from '../src/tools/task-complete';
 import type { ToolContext } from '../src/types';
 
 function ctx(overrides: Partial<ToolContext> = {}): ToolContext {
@@ -84,54 +78,7 @@ describe('taskCompleteTool parity (superset)', () => {
   });
 
   // ---- Gap 3: idempotent completion --------------------------------------
-  describe('idempotent completion', () => {
-    it('second completion on same session is a no-op ack', async () => {
-      const c = ctx({ sessionId: 'sess-1' });
-      const first = await taskCompleteTool.execute({ summary: 'one' }, c);
-      assert.ok(!first.metadata!.alreadyComplete);
-      assert.ok(isTaskCompleted(c));
-
-      const second = await taskCompleteTool.execute({ summary: 'two' }, c);
-      assert.equal(second.metadata!.alreadyComplete, true);
-      assert.match(second.output, /already marked complete/);
-      assert.equal(second.isError, false);
-    });
-
-    it('distinct taskIds in one session each complete once', async () => {
-      const c = ctx({ sessionId: 'sess-2' });
-      const a = await taskCompleteTool.execute({ summary: 'a', taskId: 'A' }, c);
-      const b = await taskCompleteTool.execute({ summary: 'b', taskId: 'B' }, c);
-      assert.ok(!a.metadata!.alreadyComplete);
-      assert.ok(!b.metadata!.alreadyComplete);
-      assert.ok(isTaskCompleted(c, 'A'));
-      assert.ok(isTaskCompleted(c, 'B'));
-
-      const aAgain = await taskCompleteTool.execute(
-        { summary: 'a2', taskId: 'A' },
-        c,
-      );
-      assert.equal(aAgain.metadata!.alreadyComplete, true);
-    });
-
-    it('bare context without sessionId never dedups (legacy single-shot)', async () => {
-      const c = ctx();
-      const first = await taskCompleteTool.execute({ summary: 'x' }, c);
-      const second = await taskCompleteTool.execute({ summary: 'y' }, c);
-      assert.ok(!first.metadata!.alreadyComplete);
-      assert.ok(!second.metadata!.alreadyComplete);
-      assert.equal(isTaskCompleted(c), false);
-    });
-
-    it('agentId scopes completion separately from the lead session', async () => {
-      const lead = ctx({ sessionId: 'sess-3' });
-      const sub = ctx({ sessionId: 'sess-3', agentId: 'agent-9' });
-      await taskCompleteTool.execute({ summary: 'lead' }, lead);
-      assert.ok(isTaskCompleted(lead));
-      assert.equal(isTaskCompleted(sub), false);
-    });
-  });
-
-  // ---- Gap 4: unknown / invalid id handling ------------------------------
+    // ---- Gap 4: unknown / invalid id handling ------------------------------
   describe('invalid taskId handling', () => {
     it('validateInput rejects an empty/whitespace taskId', async () => {
       const res = await taskCompleteTool.validateInput!(

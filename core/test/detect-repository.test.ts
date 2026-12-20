@@ -5,15 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 
-import {
-  parseGitRemote,
-  parseGitHubRepository,
-  detectCurrentRepository,
-  detectCurrentRepositoryWithHost,
-  getCachedRepository,
-  clearRepositoryCaches,
-  type ParsedRepository,
-} from '../src/detect-repository';
+import { parseGitRemote, detectCurrentRepository, detectCurrentRepositoryWithHost, resetRepositoryCaches, type ParsedRepository } from '../src/detect-repository';
 import { getRemoteOriginUrl } from '../src/utils/git';
 
 // ---------------------------------------------------------------------------
@@ -43,7 +35,7 @@ function setRemote(dir: string, url: string): void {
 }
 
 afterEach(() => {
-  clearRepositoryCaches();
+  resetRepositoryCaches();
   while (tmpDirs.length) {
     const d = tmpDirs.pop()!;
     try {
@@ -126,25 +118,6 @@ test('parseGitRemote: unrecognized input returns null', () => {
 // ---------------------------------------------------------------------------
 // parseGitHubRepository
 // ---------------------------------------------------------------------------
-test('parseGitHubRepository: URL -> owner/repo (github.com only)', () => {
-  assert.equal(parseGitHubRepository('https://github.com/owner/repo.git'), 'owner/repo');
-  assert.equal(parseGitHubRepository('git@github.com:owner/repo.git'), 'owner/repo');
-  // GHE host filtered out
-  assert.equal(parseGitHubRepository('git@ghe.corp.com:team/proj.git'), null);
-});
-
-test('parseGitHubRepository: plain owner/repo shorthand accepted', () => {
-  assert.equal(parseGitHubRepository('owner/repo'), 'owner/repo');
-  assert.equal(parseGitHubRepository('owner/repo.git'), 'owner/repo');
-  assert.equal(parseGitHubRepository('  owner/repo  '), 'owner/repo');
-});
-
-test('parseGitHubRepository: unrecognized -> null', () => {
-  assert.equal(parseGitHubRepository('justaword'), null);
-  assert.equal(parseGitHubRepository('a/b/c'), null);
-  assert.equal(parseGitHubRepository('ssh://git@host.com/a'), null);
-});
-
 // ---------------------------------------------------------------------------
 // getRemoteOriginUrl (shared reader added to utils/git)
 // ---------------------------------------------------------------------------
@@ -180,7 +153,7 @@ test('detectCurrentRepositoryWithHost: no remote -> null (negative cached)', () 
   setRemote(dir, 'https://github.com/acme/widget.git');
   assert.equal(detectCurrentRepositoryWithHost(dir), null);
 
-  clearRepositoryCaches();
+  resetRepositoryCaches();
   assert.deepEqual(detectCurrentRepositoryWithHost(dir), {
     host: 'github.com',
     owner: 'acme',
@@ -197,7 +170,7 @@ test('detectCurrentRepositoryWithHost: positive result is cached until cleared',
   setRemote(dir, 'https://github.com/acme/renamed.git');
   assert.equal(detectCurrentRepositoryWithHost(dir)?.name, 'widget');
 
-  clearRepositoryCaches();
+  resetRepositoryCaches();
   assert.equal(detectCurrentRepositoryWithHost(dir)?.name, 'renamed');
 });
 
@@ -223,20 +196,3 @@ test('detectCurrentRepository: github.com -> owner/name, GHE -> null', () => {
 // ---------------------------------------------------------------------------
 // getCachedRepository (sync, no spawn)
 // ---------------------------------------------------------------------------
-test('getCachedRepository: null before populate, owner/name after', () => {
-  const dir = makeRepo('https://github.com/acme/widget.git');
-  // Not populated yet.
-  assert.equal(getCachedRepository(dir), null);
-  // Populate the cache.
-  detectCurrentRepositoryWithHost(dir);
-  assert.equal(getCachedRepository(dir), 'acme/widget');
-  // Clearing drops the cached accessor result.
-  clearRepositoryCaches();
-  assert.equal(getCachedRepository(dir), null);
-});
-
-test('getCachedRepository: GHE host filtered even when cached', () => {
-  const dir = makeRepo('git@ghe.corp.com:team/proj.git');
-  detectCurrentRepositoryWithHost(dir);
-  assert.equal(getCachedRepository(dir), null);
-});

@@ -2,7 +2,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import type { ToolResult } from '../types';
-import { isCredentialPath } from './bash-security';
 import { expandPath } from '../utils/path';
 import { isSpecialFileStat } from '../path-safety';
 import { getErrnoCode } from '../utils/errno';
@@ -90,65 +89,6 @@ export function resolveFilePath(
     }
   }
   return { resolved };
-}
-
-/**
- * Read a file with lstat-based symlink verification to close the TOCTOU gap.
- * Validates the path is inside the workspace AND that the final target (after
- * any symlink chain) resolves within the workspace. Uses lstat right before
- * reading to reduce the window for a race.
- */
-export function safeReadFile(
-  filePath: string,
-  cwd: string,
-  allowedRoots: readonly string[] = [],
-): { content: string; encoding: FileEncoding; error?: undefined } | { error: ToolResult; content?: undefined; encoding?: undefined } {
-  const { resolved, error } = resolveFilePath(filePath, cwd, allowedRoots);
-  if (error) return { error };
-
-  try {
-    const stat = fs.lstatSync(resolved);
-    if (stat.isSymbolicLink()) {
-      const target = _toolUtilsHooks.realpathSync(resolved);
-      if (isCredentialPath(target)) {
-        return { error: { output: `Error: "${filePath}" is a symlink targeting a sensitive file: ${target}`, isError: true } };
-      }
-      if (!isWithinWorkspaceRoots(target, cwd, allowedRoots)) {
-        return { error: { output: `Error: "${filePath}" is a symlink resolving outside the workspace.`, isError: true } };
-      }
-    }
-
-    const buf = fs.readFileSync(resolved);
-    const { text, encoding } = decodeBuffer(buf);
-    return { content: text, encoding };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { error: { output: `Error: cannot read "${filePath}": ${msg}`, isError: true } };
-  }
-}
-
-/**
- * Get file metadata using lstat (does NOT follow symlinks).
- * Returns the raw lstat result so callers can distinguish regular files
- * from symlinks and detect symlink-escape attacks.
- */
-export function safeLstat(
-  filePath: string,
-  cwd: string,
-  allowedRoots: readonly string[] = [],
-): { stat: fs.Stats; error?: undefined } | { error: ToolResult; stat?: undefined } {
-  const resolved = path.isAbsolute(filePath) ? filePath : path.resolve(cwd, filePath);
-  if (!isWithinWorkspaceRoots(resolved, cwd, allowedRoots)) {
-    return { error: { output: `Error: path "${filePath}" is outside the workspace directory (cwd: ${cwd}).`, isError: true } };
-  }
-
-  try {
-    const stat = fs.lstatSync(resolved);
-    return { stat };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return { error: { output: `Error: cannot stat "${filePath}": ${msg}`, isError: true } };
-  }
 }
 
 /**
@@ -380,15 +320,3 @@ export function extractQuery(input: Record<string, unknown>): { query: string; e
   return { query: input.query as string };
 }
 
-/**
- * VCS working-copy markers. Git is handled separately (it is detected by walking
- * ANCESTORS, since a subdirectory of a repo is still "in" the repo); the rest are
- * checked in the given directory only. Mirrors the reference's `VCS_MARKERS`.
- */
-export const VCS_MARKERS: ReadonlyArray<readonly [marker: string, name: string]> = [
-  ['.hg', 'mercurial'],
-  ['.svn', 'svn'],
-  ['.p4config', 'perforce'],
-  ['.jj', 'jujutsu'],
-  ['.sl', 'sapling'],
-];

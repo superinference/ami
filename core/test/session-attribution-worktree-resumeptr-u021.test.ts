@@ -3,19 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  matchWorktreeForProjectDir,
-  sha256Hex,
-  recordFileContribution,
-  agentContributionRatio,
-  writeResumePointer,
-  readResumePointer,
-  clearResumePointer,
-  RESUME_POINTER_FILE,
-  RESUME_POINTER_TTL_MS,
-  SessionManager,
-  type FileAttributionState,
-} from '../src/session';
+import { matchWorktreeForProjectDir, sha256Hex, agentContributionRatio, writeResumePointer, readResumePointer, clearResumePointer, RESUME_POINTER_FILE, RESUME_POINTER_TTL_MS, SessionManager, type FileAttributionState } from '../src/session';
 import { projectSlug } from '../src/reference-journal';
 
 function tmp(prefix: string): string {
@@ -103,29 +91,6 @@ test('sha256Hex is a stable 64-char hex of the UTF-8 content', () => {
   const h = sha256Hex('abc');
   assert.equal(h, 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   assert.match(h, /^[0-9a-f]{64}$/);
-});
-
-test('recordFileContribution accumulates authored chars and refreshes hash/mtime (pure)', () => {
-  const s0: Record<string, FileAttributionState> = {};
-  const s1 = recordFileContribution(s0, '/a.ts', 'hello', 5, 100);
-  assert.equal(s1['/a.ts'].agentContribution, 5);
-  assert.equal(s1['/a.ts'].contentHash, sha256Hex('hello'));
-  assert.equal(s1['/a.ts'].mtime, 100);
-  // Input map not mutated.
-  assert.deepEqual(s0, {});
-
-  const s2 = recordFileContribution(s1, '/a.ts', 'hello world', 6, 200);
-  assert.equal(s2['/a.ts'].agentContribution, 11, 'contributions accumulate across edits');
-  assert.equal(s2['/a.ts'].contentHash, sha256Hex('hello world'));
-  assert.equal(s2['/a.ts'].mtime, 200);
-});
-
-test('recordFileContribution: a non-positive contribution refreshes hash/mtime without inflating', () => {
-  const s1 = recordFileContribution({}, '/a.ts', 'abcd', 4, 1);
-  const s2 = recordFileContribution(s1, '/a.ts', 'ab', -2, 2); // a delete-only edit
-  assert.equal(s2['/a.ts'].agentContribution, 4, 'count unchanged by a non-positive edit');
-  assert.equal(s2['/a.ts'].contentHash, sha256Hex('ab'), 'hash still refreshed to new content');
-  assert.equal(s2['/a.ts'].mtime, 2);
 });
 
 test('agentContributionRatio clamps to [0,1] and is 0 for an empty file', () => {

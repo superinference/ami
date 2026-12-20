@@ -23,12 +23,7 @@ import {
   resolveKeychainSecretRefs,
 } from '../src/mcp/secret-store';
 import { parseEnvIntInRange, SubagentLimiter } from '../src/subagent-limiter';
-import {
-  levenshteinDistance,
-  suggestPathUnderCwd,
-  suggestByBasename,
-  suggestPathCorrection,
-} from '../src/tools/path-suggest';
+import { levenshteinDistance, suggestPathUnderCwd, suggestPathCorrection } from '../src/tools/path-suggest';
 import {
   clearManagedConfigCache,
   fsHooks,
@@ -107,24 +102,6 @@ describe('subagent-limiter wave8', () => {
     lim.recordSpawn();
     lim.reset();
     assert.equal(lim.lifetimeCount, 0);
-  });
-});
-
-describe('path-suggest wave8 — levenshtein + under-cwd', () => {
-  it('levenshteinDistance and under-cwd / basename edges', () => {
-    assert.equal(levenshteinDistance('kitten', 'sitting'), 3);
-    assert.equal(levenshteinDistance('', 'abc'), 3);
-    assert.equal(levenshteinDistance('abc', ''), 3);
-    const d = mkTmp('ps-w8-');
-    fs.writeFileSync(path.join(d, 'Alpha.ts'), 'x');
-    fs.mkdirSync(path.join(d, 'subdir'));
-    fs.writeFileSync(path.join(d, 'subdir', 'Beta.ts'), 'x');
-    const under = suggestPathUnderCwd(path.join(d, 'Alfa.ts'), d);
-    assert.ok(under === undefined || typeof under === 'string');
-    const by = suggestByBasename(path.join(d, 'Beta.ts'), d);
-    assert.ok(Array.isArray(by));
-    const corr = suggestPathCorrection(path.join(d, 'Alfa.ts'), d);
-    assert.ok(corr && typeof corr.kind === 'string');
   });
 });
 

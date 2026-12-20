@@ -5,13 +5,6 @@ import { toApiProviderClass } from './model-capabilities';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, getBedrockRegionPrefix } from './bedrock';
 import { detectProvider } from './model-registry-detect-provider';
 
-/** There is no static previous-generation ladder. An unknown id has no downgrade. */
-export function suggestFamilyVersionFallback(modelId: string, available: string[] = []): string | undefined {
-  void modelId;
-  void available;
-  return undefined;
-}
-
 // ---------------------------------------------------------------------------
 // Model aliases — short, memorable family names accepted anywhere a model id is
 // expected. Mirrors the reference's canonical MODEL_ALIASES set
@@ -329,54 +322,6 @@ export function modelStringsSignature(config: ProviderConfig): string {
     getBedrockRegionPrefix() ?? '',
     getBedrockInferenceProfiles().join(','),
   ].join(':::');
-}
-
-/**
- * True when `modelName` begins with `prefix` at a SEGMENT BOUNDARY — the match
- * must reach the end of the name or a '-' separator. So "claude-opus-4-5"
- * matches "claude-opus-4-5-20251101" but NOT "claude-opus-4-50". Mirrors the reference
- * Code's prefixMatchesModel (utils/model/modelAllowlist.ts).
- */
-export function prefixMatchesModel(modelName: string, prefix: string): boolean {
-  if (!modelName.startsWith(prefix)) return false;
-  return modelName.length === prefix.length || modelName[prefix.length] === '-';
-}
-
-/**
- * True when `model` matches a version-prefix `entry` with segment-boundary
- * safety and 'claude-' shorthand: an entry like "opus-4-5" is auto-expanded to
- * "claude-opus-4-5" so it matches "claude-opus-4-5-20251101" while refusing
- * "claude-opus-4-50". Case-insensitive. Mirrors the reference's
- * modelMatchesVersionPrefix — the single boundary-aware matcher reused by the
- * validateModel suggestion path (and available to the engine allowlist check so
- * admins can pin a version family without accidentally matching a sibling).
- */
-export function modelMatchesVersionPrefix(model: string, entry: string): boolean {
-  const m = model.toLowerCase();
-  const e = entry.toLowerCase();
-  if (prefixMatchesModel(m, e)) return true;
-  if (!e.startsWith('claude-') && prefixMatchesModel(m, `claude-${e}`)) return true;
-  return false;
-}
-
-/**
- * Order candidate model ids by CLOSENESS to `target`, closest first. Closeness is
- * the absolute length delta (|id.length − target.length|) — the tightest
- * super/substring of the requested id — tie-broken by shorter id, then
- * case-insensitive lexicographic order for stable, deterministic output. Returns a
- * NEW array (never mutates the input). Used by {@link validateModel} to pick the
- * best "did you mean" suggestion from a match tier instead of the provider's
- * arbitrary list order.
- */
-export function rankClosestMatches(candidates: string[], target: string): string[] {
-  const t = target.length;
-  return [...candidates].sort((a, b) => {
-    const da = Math.abs(a.length - t);
-    const db = Math.abs(b.length - t);
-    if (da !== db) return da - db;
-    if (a.length !== b.length) return a.length - b.length;
-    return a.toLowerCase().localeCompare(b.toLowerCase());
-  });
 }
 
 // ---------------------------------------------------------------------------

@@ -1,18 +1,4 @@
-// Split from types.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 
-/**
- * Type-branded session id: a nominal `string` subtype so a raw string can't be silently
- * passed where a persisted session id is expected. It stays assignable TO `string`
- * (reads / pass-through / Map keys need no cast); only MINTING one from a raw string goes
- * through {@link asSessionId}. The brand symbol is unexported, so the type is truly
- * nominal. (round-2 "type-branded ids".)
- */
-export declare const SESSION_ID_BRAND: unique symbol;
-
-export type SessionId = string & { readonly [SESSION_ID_BRAND]: true };
-
-/** Mint a {@link SessionId} from a raw string (the single branding boundary). */
-export function asSessionId(id: string): SessionId { return id as SessionId; }
 
 /**
  * Type-branded agent id — a nominal `string` subtype so a free-text teammate name
@@ -24,10 +10,23 @@ export function asSessionId(id: string): SessionId { return id as SessionId; }
  */
 export declare const AGENT_ID_BRAND: unique symbol;
 
-export type AgentId = string & { readonly [AGENT_ID_BRAND]: true };
 
-/** Mint an {@link AgentId} from a raw string without validation (pass-through boundary). */
-export function asAgentId(id: string): AgentId { return id as AgentId; }
+/**
+ * Type-branded session id: a nominal `string` subtype so a raw string can't be silently
+ * passed where a persisted session id is expected. It stays assignable TO `string`
+ * (reads / pass-through / Map keys need no cast); only MINTING one from a raw string goes
+ * through {@link asSessionId}. The brand symbol is unexported, so the type is truly
+ * nominal. (round-2 "type-branded ids".)
+ */
+export declare const SESSION_ID_BRAND: unique symbol;
+// Split from types.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+
+export type SessionId = string & { readonly [SESSION_ID_BRAND]: true };
+
+/** Mint a {@link SessionId} from a raw string (the single branding boundary). */
+export function asSessionId(id: string): SessionId { return id as SessionId; }
+
+export type AgentId = string & { readonly [AGENT_ID_BRAND]: true };
 
 /** Validate and brand an agent id; returns `null` when `id` is not a well-formed
  *  agent id (empty, or containing whitespace / disallowed characters). */
@@ -107,15 +106,6 @@ export const THEME_LABELS: Record<Theme, string> = {
   'dark-ansi': 'Dark mode (ANSI colors only)',
   'light-ansi': 'Light mode (ANSI colors only)',
 };
-
-/**
- * The descriptive label for a theme name. A recognized {@link Theme} resolves to
- * its {@link THEME_LABELS} entry; any unknown string passes through unchanged so a
- * caller can label an arbitrary/custom value without a lookup miss.
- */
-export function describeTheme(theme: string): string {
-  return (THEME_LABELS as Record<string, string>)[theme] ?? theme;
-}
 
 /**
  * Channels for turn-completion notifications, as `/notify` and `AMI_NOTIFY_CHANNEL`

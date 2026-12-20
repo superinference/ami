@@ -11,7 +11,7 @@ import {
   startingModel,
 } from './model-facts';
 import type { ToolSet, ToolCallRepairFunction } from 'ai';
-import { resolveTemperature, fitOutputTokens, getModelMaxOutputTokens, getContextWindow, collectModelRecords, pickAdvertisedContextWindow, huggingfaceRepoCandidates, normalizeModelStringForAPI } from './model-capabilities';
+import { resolveTemperature, fitOutputTokens, getModelMaxOutputTokens, getContextWindow, collectModelRecords, pickAdvertisedContextWindow, huggingfaceRepoCandidates } from './model-capabilities';
 import { sanitizeToolCallIds, buildConversationCachePoints, healOrphanedToolCalls, stripUnavailableToolReferences, stripEmptyTextBlocks, stripExcessMediaItems, validateImagesForAPI, getPromptCachingEnabled, getStrictToolResultPairing, ToolPairingError } from './provider-transform';
 
 import './utils/tokens';
@@ -33,8 +33,8 @@ import { CANONICAL_MODEL_EQUIVALENTS, ENV_KEYS, KEY_PREFIXES, PROVIDER_BASE_URLS
 import type { CanonicalModelConfig, ProviderDescriptor, ProviderName } from './provider-interactive-auth-status';
 import { REQUEST_ID_HEADER, appendRequestIdToError, deepMergeRecords, dumpPromptsEnabled, getPromptDumpDir, openAIPromptCacheBody, resolveBedrockGateway, resolveExtraBodyFromEnv, withEagerToolStreaming, withExtraBody, withExtraHeaders, withGzipCompression } from './provider-with-eager-tool-streaming';
 import type { PromptDumpDeps } from './provider-with-eager-tool-streaming';
-import { CLAUDE_CODE_BETA, CONTEXT_MANAGEMENT_BETA, EXTENDED_CACHE_TTL_BETA, INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, PROMPT_CACHING_SCOPE_BETA, STRUCTURED_OUTPUTS_BETA, TOKEN_EFFICIENT_TOOLS_BETA, buildMetadataProviderOptions, experimentalBetasDisabled, fineGrainedToolStreamingEnabled, getExtraAnthropicBetas, mergeProviderOptionFragments, modelSupportsStructuredOutputs, resolveMetadataUserIdValue, structuredOutputsEnabled, supportsInterleavedThinking } from './provider-inject-anthropic-cache-control';
-import { TOKEN_COUNT_THINKING_BUDGET, buildAnthropicContextManagement, buildProxyConnectOptions, proxyTransportHooks, recordNetworkTrustDiagnostics, withAnthropicBetaHeader } from './provider-record-network-trust-diagnostics';
+import { CONTEXT_MANAGEMENT_BETA, EXTENDED_CACHE_TTL_BETA, INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, PROMPT_CACHING_SCOPE_BETA, STRUCTURED_OUTPUTS_BETA, TOKEN_EFFICIENT_TOOLS_BETA, buildMetadataProviderOptions, experimentalBetasDisabled, fineGrainedToolStreamingEnabled, getExtraAnthropicBetas, mergeProviderOptionFragments, modelSupportsStructuredOutputs, resolveMetadataUserIdValue, structuredOutputsEnabled, supportsInterleavedThinking } from './provider-inject-anthropic-cache-control';
+import { buildAnthropicContextManagement, buildProxyConnectOptions, proxyTransportHooks, recordNetworkTrustDiagnostics, withAnthropicBetaHeader } from './provider-record-network-trust-diagnostics';
 import type { CountTokensRequest } from './provider-record-network-trust-diagnostics';
 import { REDACTED_THINKING_PLACEHOLDER, convertMessages, convertToolsForSDK, extractCacheCreationSplit, extractCacheCreationTokens, extractCachedPromptTokens, extractReasoningTokens, extractRedactedThinkingData, getVertexRegionForModel, hoistSystemPrompt, markLastToolCacheControl, withDynamicBoundaryStrip } from './provider-convert-messages';
 import { BASE_DELAY_MS, EMPTY_STREAM_ERROR, MAX_RETRIES, RETRY_HEARTBEAT_INTERVAL_MS, buildAnthropicCacheControl, buildThinkingOptions, isEmptyStreamError, promptTokensForFit, resolveCacheTtl, resolvePromptCacheScope, resolvePromptCacheStrategy, sleepWithRetryHeartbeat, withVertexAnthropicCache } from './provider-build-thinking-options';
@@ -46,18 +46,17 @@ export { CANONICAL_MODEL_EQUIVALENTS, extractRetryAfterSeconds, getAWSRegion, id
 export type { CanonicalModelConfig, InteractiveAuthStatus, ProviderDescriptor } from './provider-interactive-auth-status';
 export { EXTRA_BODY_ENV_VARS, EXTRA_METADATA_ENV_VARS, METADATA_USER_ID_ENV_VARS, REQUEST_ID_HEADER, appendRequestIdToError, deepMergeRecords, dumpPromptsEnabled, getPromptDumpDir, isPlainRecord, normalizeToolChoice, openAIPromptCacheBody, resolveBedrockGateway, resolveExtraBodyFromEnv, resolveExtraMetadata, resolveMetadataUserId, withEagerToolStreaming, withExtraBody, withExtraHeaders, withGzipCompression } from './provider-with-eager-tool-streaming';
 export type { PromptDumpDeps } from './provider-with-eager-tool-streaming';
-export { CLAUDE_CODE_BETA, CONTEXT_MANAGEMENT_BETA, EXTENDED_CACHE_TTL_BETA, INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, PROMPT_CACHING_SCOPE_BETA, STRUCTURED_OUTPUTS_BETA, SYSTEM_PROMPT_DYNAMIC_BOUNDARY, TOKEN_EFFICIENT_TOOLS_BETA, buildMetadataProviderOptions, experimentalBetasDisabled, fineGrainedToolStreamingEnabled, getExtraAnthropicBetas, injectAnthropicCacheControl, isSafeBetaToken, mergeBetaTokens, mergeProviderOptionFragments, modelSupportsStructuredOutputs, resolveMetadataUserIdValue, structuredOutputsEnabled, supportsInterleavedThinking, toolDefinitionsToOpenAI, toolUseSummaryLabelEnabled } from './provider-inject-anthropic-cache-control';
+export { CONTEXT_MANAGEMENT_BETA, EXTENDED_CACHE_TTL_BETA, INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, PROMPT_CACHING_SCOPE_BETA, STRUCTURED_OUTPUTS_BETA, SYSTEM_PROMPT_DYNAMIC_BOUNDARY, TOKEN_EFFICIENT_TOOLS_BETA, buildMetadataProviderOptions, experimentalBetasDisabled, fineGrainedToolStreamingEnabled, getExtraAnthropicBetas, injectAnthropicCacheControl, isSafeBetaToken, mergeBetaTokens, mergeProviderOptionFragments, modelSupportsStructuredOutputs, resolveMetadataUserIdValue, structuredOutputsEnabled, supportsInterleavedThinking, toolDefinitionsToOpenAI, toolUseSummaryLabelEnabled } from './provider-inject-anthropic-cache-control';
 export type { AnthropicBetaDescriptor } from './provider-inject-anthropic-cache-control';
-export { API_CONTEXT_EDIT_ENV, API_CONTEXT_EDIT_MAX_INPUT_TOKENS_ENV, API_CONTEXT_EDIT_TARGET_INPUT_TOKENS_ENV, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS, DEFAULT_CONTEXT_EDIT_TARGET_INPUT_TOKENS, NETWORK_TRUST_DIAGNOSTIC_EVENT, TOKEN_COUNT_MAX_TOKENS, TOKEN_COUNT_THINKING_BUDGET, buildAnthropicContextManagement, buildProxyConnectOptions, describeAnthropicBetas, getAddressFamily, proxyResolvesHosts, proxyTransportHooks, recordNetworkTrustDiagnostics, withAnthropicBetaHeader } from './provider-record-network-trust-diagnostics';
+export { API_CONTEXT_EDIT_ENV, API_CONTEXT_EDIT_MAX_INPUT_TOKENS_ENV, API_CONTEXT_EDIT_TARGET_INPUT_TOKENS_ENV, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS, DEFAULT_CONTEXT_EDIT_TARGET_INPUT_TOKENS, NETWORK_TRUST_DIAGNOSTIC_EVENT, buildAnthropicContextManagement, buildProxyConnectOptions, describeAnthropicBetas, getAddressFamily, proxyResolvesHosts, proxyTransportHooks, recordNetworkTrustDiagnostics, withAnthropicBetaHeader } from './provider-record-network-trust-diagnostics';
 export type { CountTokensRequest } from './provider-record-network-trust-diagnostics';
 export { ALWAYS_ENABLE_EFFORT_ENV_VARS, REDACTED_THINKING_PLACEHOLDER, alwaysEnableEffort, convertMessages, convertToolsForSDK, extractCacheCreationSplit, extractCacheCreationTokens, extractCachedPromptTokens, extractReasoningTokens, extractRedactedThinkingData, getVertexRegionForModel, hoistSystemPrompt, markLastToolCacheControl, withDynamicBoundaryStrip } from './provider-convert-messages';
 export { DISABLE_ADAPTIVE_THINKING_ENV_VARS, DISABLE_THINKING_ENV_VARS, EMPTY_STREAM_ERROR, PROMPT_CACHE_SCOPES, PROMPT_CACHE_SCOPE_ENV, PROMPT_CACHE_STRATEGYS, PROMPT_CACHE_STRATEGY_ENV, PROMPT_CACHE_TTL_ENV, RETRY_HEARTBEAT_INTERVAL_MS, adaptiveThinkingDisabledByEnv, buildAnthropicCacheControl, buildRepairToolCall, buildThinkingOptions, isEmptyStreamError, requestThinkingBudget, resolveCacheTtl, resolvePromptCacheScope, resolvePromptCacheStrategy, sleepWithRetryHeartbeat, thinkingDisabledByEnv, withCacheSafeToolDeny, withVertexAnthropicCache } from './provider-build-thinking-options';
 export type { PromptCacheScope, PromptCacheStrategy } from './provider-build-thinking-options';
-export { CACHE_MISS_WARN_THRESHOLD, CONTEXT_OVERFLOW_SAFETY_BUFFER, CREDENTIAL_PATTERNS, DEFAULT_REQUEST_TIMEOUT_MS, FLOOR_OUTPUT_TOKENS, MAX_NON_STREAMING_TOKENS, MAX_RETRY_AFTER_MS, STREAM_STALL_THRESHOLD_MS, adjustParamsForNonStreaming, envApiTimeoutMs, formatSslError, formatTimeoutError, generateTextToStreamAdapter, identifyGateway, isSslError, isStaleConnectionError, nonStreamingFallbackEnabled, parseMaxTokensContextOverflowError, parseRetryAfterHeader, recoverMaxTokensFromContextOverflow, sanitizeErrorMessage, type ContextOverflowRetry } from './provider-generate-text-to-stream-adapter';
+export { CONTEXT_OVERFLOW_SAFETY_BUFFER, CREDENTIAL_PATTERNS, DEFAULT_REQUEST_TIMEOUT_MS, FLOOR_OUTPUT_TOKENS, MAX_NON_STREAMING_TOKENS, STREAM_STALL_THRESHOLD_MS, adjustParamsForNonStreaming, envApiTimeoutMs, formatSslError, formatTimeoutError, generateTextToStreamAdapter, identifyGateway, isSslError, isStaleConnectionError, nonStreamingFallbackEnabled, parseMaxTokensContextOverflowError, recoverMaxTokensFromContextOverflow, sanitizeErrorMessage, type ContextOverflowRetry } from './provider-generate-text-to-stream-adapter';
 export type { QuerySource } from './provider-generate-text-to-stream-adapter';
-export { PromptCacheTracker } from './provider-prompt-cache-tracker';
 export { isFirstPartyBaseUrl, requestIdHooks, endpointAcceptsClientRequestId, buildRequestIdHeader, resolveClientRequestId, PROVIDER_RESPONSE_REQUEST_ID_HEADERS, extractProviderRequestId, withRequestIdDebugTrace, serializedDumpWrite, withPromptDump, NETWORK_ENV_FLAGS } from './provider-fetch-instrumentation';
-export { resolveProxyForUrl, withProxyDispatcher, withFreshConnection, clearProxyAgentCache, proxyAgentCacheSize, resolveModel } from './provider-resolve-model';
+export { resolveProxyForUrl, withProxyDispatcher, withFreshConnection, clearProxyAgentCache, resolveModel } from './provider-resolve-model';
 
 /** One list, shared with the wire plan, of the slugs that use a first-party adapter. */
 const NATIVE_SDK_PROVIDERS = NATIVE_SDK_AMI_SLUGS;
@@ -207,17 +206,6 @@ async function loadModelRecords(config: ProviderConfig): Promise<Record<string, 
 }
 
 /**
- * Context window from the provider's model list.
- * Returns undefined when the server has no length, so the caller can try a
- * Hugging Face model card, then the proprietary table, then the default.
- */
-export async function fetchAdvertisedContextWindow(config: ProviderConfig): Promise<number | undefined> {
-  if (!config.model) return undefined;
-  const records = await loadModelRecords(config);
-  return pickAdvertisedContextWindow(records, config.model);
-}
-
-/**
  * Shared TTL + single-flight memoizer for the Hugging Face model-card lookup.
  * Concurrent cold-miss callers for the same (endpoint, repo, token) coalesce onto
  * ONE pair of fetches; a successful length is cached for the TTL. When either
@@ -284,116 +272,11 @@ export async function resolveContextWindow(config: ProviderConfig): Promise<numb
 
 // Providers that use native AI SDK packages (not OpenAI-compatible shim)
 
-/**
- * Test seam for request-id generation so tests can assert a deterministic id.
- * Defaults to crypto.randomUUID so production behavior is unchanged.
- */
-
-/**
- * The ONLY `anthropic-beta` tokens the Vertex `countTokens` endpoint accepts —
- * any other beta 400s there. Faithful port of the reference's
- * `VERTEX_COUNT_TOKENS_ALLOWED_BETAS` (constants/betas.ts). Used by
- * {@link filterCountTokensBetas} to PROACTIVELY strip incompatible betas before a
- * Vertex count request, rather than relying on a reactive 400-and-retry.
- */
-export const VERTEX_COUNT_TOKENS_ALLOWED_BETAS: ReadonlySet<string> = new Set([
-  CLAUDE_CODE_BETA,
-  INTERLEAVED_THINKING_BETA,
-  CONTEXT_MANAGEMENT_BETA,
-]);
-
-/**
- * Filter `betas` to those accepted on the token-counting endpoint for `provider`.
- * On a Vertex path (`anthropic-vertex` / `google-vertex`) only
- * {@link VERTEX_COUNT_TOKENS_ALLOWED_BETAS} survive (every other beta 400s on
- * Vertex `countTokens`); every other provider passes the full set through. This is
- * the proactive endpoint-scoped allowlist the reference applies before dispatch.
- */
-export function filterCountTokensBetas(
-  betas: string[],
-  provider: ProviderName | string | undefined,
-): string[] {
-  if (provider === 'anthropic-vertex' || provider === 'google-vertex') {
-    return betas.filter((b) => VERTEX_COUNT_TOKENS_ALLOWED_BETAS.has(b));
-  }
-  return betas;
-}
-
 import {
   computeAnthropicBetas,
 } from './provider-compute-anthropic-betas';
-export {
-  BEDROCK_EXTRA_PARAMS_BETAS, cachedModelBetaSetCount, clearBetasCaches,
-  computeAnthropicBetas, computeBedrockBetaExtraBody,
-} from './provider-compute-anthropic-betas';
+export { BEDROCK_EXTRA_PARAMS_BETAS, clearBetasCaches, computeAnthropicBetas, computeBedrockBetaExtraBody } from './provider-compute-anthropic-betas';
 
-
-/**
- * Count the exact input tokens for a request via Anthropic's `count_tokens`
- * endpoint, or `null` when the count is unavailable (non-OK response, missing
- * `input_tokens`, or a transport error) so the caller can fall back to the
- * heuristic. The outgoing `anthropic-beta` set comes from the single canonical
- * {@link computeAnthropicBetas} source, then is narrowed by
- * {@link filterCountTokensBetas} so a Vertex count never carries a beta that would
- * 400. Mirrors the reference's `countMessagesTokensWithAPI` (thinking budget,
- * dummy-message-when-empty, `input_tokens` extraction, and a bounded single
- * retry on a transient failure — see {@link CountTokensRequest.maxRetries}).
- */
-export async function countTokensWithAPI(
-  config: Pick<ProviderConfig, 'apiKey' | 'baseUrl' | 'model' | 'provider' | 'disableBetas'>,
-  req: CountTokensRequest,
-): Promise<number | null> {
-  const model = normalizeModelStringForAPI(stripOpenRouterPrefix(config.model || ''));
-  if (!model) return null;
-  const betas = filterCountTokensBetas(
-    computeAnthropicBetas(model, { includeCacheTtlBeta: false, disableBetas: config.disableBetas }),
-    config.provider,
-  );
-  const base = (config.baseUrl || 'https://api.anthropic.com').replace(/\/+$/, '');
-  const url = `${base}/v1/messages/count_tokens`;
-  const headers: Record<string, string> = {
-    'content-type': 'application/json',
-    'x-api-key': config.apiKey,
-    'anthropic-version': '2023-06-01',
-  };
-  if (betas.length > 0) headers['anthropic-beta'] = betas.join(',');
-  // An empty message list with tools still needs a dummy user message for an
-  // accurate tool token count (the reference parity).
-  const messages = req.messages.length > 0 ? req.messages : [{ role: 'user', content: 'foo' }];
-  const body: Record<string, unknown> = { model, messages };
-  if (req.tools && req.tools.length > 0) body.tools = req.tools;
-  if (req.thinking) body.thinking = { type: 'enabled', budget_tokens: TOKEN_COUNT_THINKING_BUDGET };
-  const fetchImpl = req.fetchImpl ?? globalThis.fetch;
-  // Graceful-degradation tier 1: a bounded retry on a *transient* failure before
-  // the caller degrades to its heuristic estimate. `maxRetries` extra attempts
-  // (default 1) cover a flaky 5xx / connection blip; a deterministic 4xx, a 200
-  // with a bad body, an abort, or a non-network throw short-circuits to null.
-  const maxRetries = Math.max(0, req.maxRetries ?? 1);
-  for (let attempt = 0; ; attempt++) {
-    if (req.signal?.aborted) return null;
-    try {
-      const res = await fetchImpl(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-        ...(req.signal ? { signal: req.signal } : {}),
-      });
-      if (!res.ok) {
-        // Retry only transient statuses (5xx + 408/409/429); a 400/401/403/404 is
-        // deterministic and re-sending it just loops, so give up immediately.
-        if (attempt < maxRetries && RETRYABLE_STATUS_CODES.has(res.status)) continue;
-        return null;
-      }
-      const data = (await res.json()) as { input_tokens?: unknown };
-      return typeof data.input_tokens === 'number' ? data.input_tokens : null;
-    } catch (err) {
-      // A transport-level blip (ECONNRESET / ETIMEDOUT / socket hang up) is
-      // transient and worth one bounded retry; a parse error or an abort is not.
-      if (attempt < maxRetries && !req.signal?.aborted && isNetworkError(err)) continue;
-      return null;
-    }
-  }
-}
 
 /**
  * Resolve the proxy URL to use for `url` from the standard proxy env vars, or

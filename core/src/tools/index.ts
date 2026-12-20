@@ -280,13 +280,7 @@ export { askUserQuestionTool } from './ask-user';
 export { gitCommitTool } from './git-commit';
 export { taskTrackerTool, resetTaskState } from './task-tracker';
 export { planModeTool } from './plan-mode';
-export {
-  taskCompleteTool,
-  resetCompletedTasks,
-  isTaskCompleted,
-  normalizeTaskStatus,
-  VALID_TASK_STATUSES,
-} from './task-complete';
+export { taskCompleteTool, resetCompletedTasks, normalizeTaskStatus, VALID_TASK_STATUSES } from './task-complete';
 export { taskOutputTool } from './task-output';
 export { taskKillTool } from './task-kill';
 export {
@@ -300,7 +294,7 @@ export {
   summarizeTasks,
 } from './task-list';
 export { skillTool } from './skill';
-export { cronCreateTool, getCronScheduler, resetCronScheduler, MAX_CRON_PROMPT_LEN, isSelfSchedulingPrompt, findDuplicateCronJob } from './cron-create';
+export { cronCreateTool, resetCronScheduler, MAX_CRON_PROMPT_LEN, isSelfSchedulingPrompt, findDuplicateCronJob } from './cron-create';
 export { cronDeleteTool } from './cron-delete';
 export { cronListTool } from './cron-list';
 export { cronGetTool } from './cron-get';
@@ -309,7 +303,7 @@ export { scheduleWakeupTool } from './schedule-wakeup';
 export { enterWorktreeTool } from './enter-worktree';
 export { exitWorktreeTool } from './exit-worktree';
 export { sendMessageTool } from './send-message';
-export { getMailbox, clearMailbox, resetAllMailboxes } from './send-message';
+export { clearMailbox, resetAllMailboxes } from './send-message';
 export { sleepTool } from './sleep';
 export { workflowTool, MAX_WORKFLOW_SCRIPT_BYTES, sanitizeWorkflowRunId, persistWorkflowRun, loadWorkflowRun, listWorkflowRuns, saveWorkflowScript } from './workflow';
 export type { WorkflowRunRecord, WorkflowRunListing } from './workflow';
@@ -325,47 +319,11 @@ export { surfaceAttachmentTool, formatAttachmentDelivery, expandAttachmentPath, 
 export type { SurfacedAttachment } from './surface-attachments';
 export { WorkflowRuntime, executeWorkflow, parseWorkflowMeta } from './workflow-runtime';
 export type { WorkflowMeta, AgentHandler, AgentOptions, WorkflowBudget, WorkflowContext, WorkflowResolver } from './workflow-runtime';
-export { parseBashAST, extractCommands, extractCommandsFromString, PARSE_ABORTED, getOutputRedirections, withoutOutputRedirections, getPipeSegments, hasActualOperatorNodes, resolveShellWord } from './bash-parser';
+export { parseBashAST, extractCommands, PARSE_ABORTED, getOutputRedirections, withoutOutputRedirections, getPipeSegments, hasActualOperatorNodes, resolveShellWord } from './bash-parser';
 export type { CommandNode, ParseBudget, OutputRedirection } from './bash-parser';
 export { parseSedEditCommand, applySedSubstitution } from './bash-sed-parser';
 export type { SedEditInfo } from './bash-sed-parser';
-export {
-  parsePowerShellCommand,
-  getParseTimeoutMs,
-  buildParseScript,
-  toUtf16LeBase64,
-  PARSE_SCRIPT_BODY,
-  WINDOWS_MAX_COMMAND_LENGTH,
-  MAX_COMMAND_LENGTH,
-  mapStatementType,
-  mapElementType,
-  classifyCommandName,
-  stripModulePrefix,
-  transformCommandAst,
-  transformExpressionElement,
-  transformRedirection,
-  transformStatement,
-  transformRawOutput,
-  COMMON_ALIASES,
-  resolveToCanonical,
-  getAllCommandNames,
-  getAllCommands,
-  getAllRedirections,
-  getVariablesByScope,
-  hasCommandNamed,
-  hasDirectoryChange,
-  isSingleCommand,
-  commandHasArg,
-  PS_TOKENIZER_DASH_CHARS,
-  isPowerShellParameter,
-  commandHasArgAbbreviation,
-  getPipelineSegments,
-  isNullRedirectionTarget,
-  getFileRedirections,
-  deriveSecurityFlags,
-  __setPwshRuntimeForTest,
-  __resetPwshRuntimeForTest,
-} from './powershell-parser';
+export { PARSE_SCRIPT_BODY, WINDOWS_MAX_COMMAND_LENGTH, MAX_COMMAND_LENGTH, mapElementType, stripModulePrefix, COMMON_ALIASES, resolveToCanonical } from './powershell-parser';
 export type {
   ParsedPowerShellCommand,
   ParsedStatement,
@@ -416,7 +374,7 @@ export {
   ADVISOR_TOOL_INSTRUCTIONS,
 } from './advisor';
 export { scoutTool } from './scout';
-export { endConversationTool, resetEndedConversations, isConversationEnded, countPendingWork } from './end-conversation';
+export { endConversationTool, resetEndedConversations, countPendingWork } from './end-conversation';
 export { testingPermissionTool, isTestingPermissionEnabled, TESTING_PERMISSION_TOOL_NAME, TESTING_PERMISSION_ENV } from './testing-permission';
 export {
   replTool,
@@ -433,41 +391,12 @@ export {
 } from './repl-tool';
 export { isReadOnlyBashCommand, BashResultCache } from './bash-cache';
 export { normalizeCommand, deobfuscateEnvExpansion, collapseWhitespace } from './command-normalize';
-export { sanitizeToolInput, validateRequiredFields, detectPromptInjection } from './input-sanitizer';
-export { levenshteinDistance, suggestSimilarPaths, suggestPathCorrection, suggestByBasename, suggestPathUnderCwd } from './path-suggest';
+export { sanitizeToolInput, detectPromptInjection } from './input-sanitizer';
+export { levenshteinDistance, suggestSimilarPaths, suggestPathCorrection, suggestPathUnderCwd } from './path-suggest';
 export type { PathSuggestionKind, PathCorrectionOptions, PathCorrectionResult, BasenameSearchOptions } from './path-suggest';
-export { detectToolConflict, isReservedToolName, ToolRegistryGuard, RESERVED_TOOL_PREFIXES } from './tool-registry-guard';
+export { detectToolConflict, ToolRegistryGuard, RESERVED_TOOL_PREFIXES } from './tool-registry-guard';
 export type { ToolConflict, ToolRegistryGuardOptions } from './tool-registry-guard';
-export {
-  capabilityEnabled,
-  featureFlagEnvName,
-  isFeatureEnabled,
-  subsystemEnabled,
-  WORKFLOW_SCRIPTS_FEATURE,
-  CRON_FEATURE,
-  AGENT_TEAMS_FEATURE,
-  LSP_FEATURE,
-  isTeammatesEnabled,
-  isLspEnabled,
-  isWorkflowScriptsEnabled,
-  isCronEnabled,
-  isTaskTrackerEnabled,
-  TASK_TRACKER_ENV,
-  TASK_TRACKER_FEATURE,
-  CLAUDE_ENABLE_TASKS_ENV,
-  AGENT_TEAMS_ENV,
-  AGENT_TEAMS_ON_FLAG,
-  AGENT_TEAMS_OFF_FLAG,
-  LSP_ENV,
-  WORKFLOW_SCRIPTS_ENV,
-  CRON_ENV,
-  DENY_TOOLS_ENV,
-  parseDeniedTools,
-  isToolDenied,
-  RESERVED_PREFIXES_ENV,
-  TRUSTED_SOURCES_ENV,
-  parseToolRegistryGuardOptions,
-} from './tool-gates';
+export { featureFlagEnvName, isFeatureEnabled, subsystemEnabled, WORKFLOW_SCRIPTS_FEATURE, CRON_FEATURE, AGENT_TEAMS_FEATURE, LSP_FEATURE, isTeammatesEnabled, isLspEnabled, isWorkflowScriptsEnabled, isCronEnabled, isTaskTrackerEnabled, TASK_TRACKER_ENV, TASK_TRACKER_FEATURE, CLAUDE_ENABLE_TASKS_ENV, AGENT_TEAMS_ENV, AGENT_TEAMS_ON_FLAG, AGENT_TEAMS_OFF_FLAG, LSP_ENV, WORKFLOW_SCRIPTS_ENV, CRON_ENV, DENY_TOOLS_ENV, parseDeniedTools, isToolDenied, RESERVED_PREFIXES_ENV, TRUSTED_SOURCES_ENV, parseToolRegistryGuardOptions } from './tool-gates';
 export {
   getToolCategory,
   isMcpTool,
@@ -501,10 +430,4 @@ export {
   valueFlagsForCommand,
 } from './command-spec-registry';
 export type { CommandArgument, CommandOption, CommandSpec } from './command-spec-registry';
-export {
-  toolSchemaCacheKey,
-  getToolSchemaCache,
-  clearToolSchemaCache,
-  memoizeToolSchema,
-  toolSchemaCacheStats,
-} from './tool-schema-cache';
+export { toolSchemaCacheKey, clearToolSchemaCache, memoizeToolSchema } from './tool-schema-cache';

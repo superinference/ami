@@ -9,7 +9,6 @@ import { validatePluginContents } from '../src/plugins-validate-plugin-contents'
 import { injectAnthropicCacheControl, SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from '../src/provider-inject-anthropic-cache-control';
 import { resolveExternalMemoryImportConsent, EXTERNAL_IMPORT_ROOTS_ENV } from '../src/memory-memory-diagnostic';
 import { writeModelCapabilitiesCache } from '../src/model-capabilities';
-import { agentMemoryScopeOptions } from '../src/skills';
 import { ToolRegistry } from '../src/tools/index';
 import { softFailTimedEnumeration } from '../src/tools/tool-gates';
 import { fetchZdrModelIds } from '../src/openrouter-zdr';
@@ -50,10 +49,7 @@ describe('configuration edges', () => {
     });
   });
 
-  it('always recommends a memory scope', () => {
-    assert.equal(agentMemoryScopeOptions(undefined)[0].recommended, true);
   });
-});
 
 describe('tool pool and enumeration', () => {
   it('treats a tool with no recorded source as built in', () => {

@@ -3,7 +3,6 @@ import { CLAUDE_MID, CLAUDE_TOP, GPT_MAIN, reasoningModel } from './helpers/cata
 import * as assert from 'node:assert/strict';
 
 import {
-  getDefaultThinkingLevel,
   cycleThinkingLevel,
   THINKING_LEVELS,
   type ThinkingLevel,
@@ -17,27 +16,6 @@ before(() => {
 // ---------------------------------------------------------------------------
 // getDefaultThinkingLevel — per-model `auto`/default level resolver (U051)
 // ---------------------------------------------------------------------------
-describe('getDefaultThinkingLevel (U051)', () => {
-  it('returns the Claude family default (medium) for a reasoning model', () => {
-    assert.equal(getDefaultThinkingLevel(CLAUDE_TOP), 'medium');
-    assert.equal(getDefaultThinkingLevel(CLAUDE_MID), 'medium');
-  });
-
-  it('uses medium for reasoning models without a row-level effort override', () => {
-    assert.equal(getDefaultThinkingLevel(reasoningModel('google')), 'medium');
-  });
-
-  it('returns off for a non-reasoning model (cannot think)', () => {
-    assert.equal(getDefaultThinkingLevel(GPT_MAIN), 'off');
-    assert.equal(getDefaultThinkingLevel('claude-haiku-4'), 'off');
-  });
-
-  it('returns off for an empty or unknown id', () => {
-    assert.equal(getDefaultThinkingLevel(''), 'off');
-    assert.equal(getDefaultThinkingLevel('totally-made-up-model'), 'off');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // cycleThinkingLevel — wraparound effort cycling with clamp-to-high (U051)
 // ---------------------------------------------------------------------------

@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { resolveFilePath, isSensitivePath, safeReadFile, safeLstat } from '../src/tools/tool-utils';
+import { resolveFilePath, isSensitivePath } from '../src/tools/tool-utils';
 import { verifyWriteTarget } from '../src/tools/file-edit';
 
 function makeTmp(): string {
@@ -168,113 +168,9 @@ describe('resolveFilePath — symlink TOCTOU', () => {
 // safeReadFile — lstat-based TOCTOU protection
 // ---------------------------------------------------------------------------
 
-describe('safeReadFile — TOCTOU protection', () => {
-  const dirs: string[] = [];
-  after(() => { dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })); });
-
-  it('reads a normal file inside cwd', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    fs.writeFileSync(path.join(cwd, 'hello.txt'), 'hello world');
-    const result = safeReadFile('hello.txt', cwd);
-    assert.equal(result.error, undefined);
-    assert.equal(result.content, 'hello world');
-    assert.equal(result.encoding, 'utf-8');
-  });
-
-  it('rejects symlink pointing outside cwd', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    const outside = makeTmp(); dirs.push(outside);
-    fs.writeFileSync(path.join(outside, 'secret.txt'), 'secret');
-    fs.symlinkSync(path.join(outside, 'secret.txt'), path.join(cwd, 'link.txt'));
-    const result = safeReadFile('link.txt', cwd);
-    assert.ok(result.error);
-    assert.ok(result.error!.isError);
-    assert.match(result.error!.output, /symlink/);
-  });
-
-  it('allows symlink pointing inside cwd', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    fs.writeFileSync(path.join(cwd, 'real.txt'), 'real content');
-    fs.symlinkSync(path.join(cwd, 'real.txt'), path.join(cwd, 'link.txt'));
-    const result = safeReadFile('link.txt', cwd);
-    assert.equal(result.error, undefined);
-    assert.equal(result.content, 'real content');
-  });
-
-  it('returns error for non-existent file', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    const result = safeReadFile('missing.txt', cwd);
-    assert.ok(result.error);
-    assert.ok(result.error!.isError);
-  });
-
-  it('rejects path outside cwd', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    const result = safeReadFile('/etc/hostname', cwd);
-    assert.ok(result.error);
-    assert.ok(result.error!.isError);
-  });
-
-  it('reads BOM-encoded files correctly', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    const bom = Buffer.from([0xEF, 0xBB, 0xBF]);
-    const text = Buffer.from('utf8 with bom', 'utf-8');
-    fs.writeFileSync(path.join(cwd, 'bom.txt'), Buffer.concat([bom, text]));
-    const result = safeReadFile('bom.txt', cwd);
-    assert.equal(result.error, undefined);
-    assert.equal(result.content, 'utf8 with bom');
-    assert.equal(result.encoding, 'utf-8-bom');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // safeLstat — non-following stat
 // ---------------------------------------------------------------------------
-
-describe('safeLstat — non-following stat', () => {
-  const dirs: string[] = [];
-  after(() => { dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })); });
-
-  it('returns stats for a regular file', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    fs.writeFileSync(path.join(cwd, 'file.txt'), 'data');
-    const result = safeLstat('file.txt', cwd);
-    assert.equal(result.error, undefined);
-    assert.ok(result.stat!.isFile());
-    assert.ok(!result.stat!.isSymbolicLink());
-  });
-
-  it('identifies symlinks without following', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    fs.writeFileSync(path.join(cwd, 'target.txt'), 'data');
-    fs.symlinkSync(path.join(cwd, 'target.txt'), path.join(cwd, 'link.txt'));
-    const result = safeLstat('link.txt', cwd);
-    assert.equal(result.error, undefined);
-    assert.ok(result.stat!.isSymbolicLink());
-  });
-
-  it('identifies directories', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    fs.mkdirSync(path.join(cwd, 'subdir'));
-    const result = safeLstat('subdir', cwd);
-    assert.equal(result.error, undefined);
-    assert.ok(result.stat!.isDirectory());
-  });
-
-  it('rejects paths outside cwd', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    const result = safeLstat('/etc/hostname', cwd);
-    assert.ok(result.error);
-    assert.ok(result.error!.isError);
-  });
-
-  it('returns error for non-existent path', () => {
-    const cwd = makeTmp(); dirs.push(cwd);
-    const result = safeLstat('ghost.txt', cwd);
-    assert.ok(result.error);
-    assert.ok(result.error!.isError);
-  });
-});
 
 describe('verifyWriteTarget — pre-write symlink TOCTOU guard', () => {
   const dirs: string[] = [];

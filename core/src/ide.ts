@@ -53,11 +53,6 @@ export const JETBRAINS_IDE_DIR_MAP: Readonly<Record<JetBrainsIdeType, readonly s
   androidstudio: ['AndroidStudio'],
 });
 
-/** All supported JetBrains IDE identifiers, in config-table order. */
-export const SUPPORTED_JETBRAINS_IDES: readonly JetBrainsIdeType[] = Object.freeze(
-  Object.keys(JETBRAINS_IDE_DIR_MAP) as JetBrainsIdeType[],
-);
-
 /**
  * Type guard: is `name` a supported JetBrains IDE identifier? Case-insensitive,
  * mirroring the reference's `ideName.toLowerCase()` lookup.

@@ -42,8 +42,6 @@ import {
   CREDENTIAL_PATTERNS,
   isNetworkError,
   isSslError,
-  parseRetryAfterHeader,
-  MAX_RETRY_AFTER_MS,
   DEFAULT_REQUEST_TIMEOUT_MS,
   stripOpenRouterPrefix,
 } from '../src/provider';
@@ -881,34 +879,6 @@ describe('isSslError', () => {
 // ---------------------------------------------------------------------------
 // parseRetryAfterHeader — numeric, clamps, HTTP-date (future + past), garbage.
 // ---------------------------------------------------------------------------
-describe('parseRetryAfterHeader', () => {
-  it('parses numeric seconds to ms', () => {
-    assert.equal(parseRetryAfterHeader('30'), 30_000);
-  });
-  it('clamps low numeric values up to the minimum', () => {
-    assert.equal(parseRetryAfterHeader('0'), 1_000);
-    assert.equal(parseRetryAfterHeader('-5'), 1_000);
-  });
-  it('clamps high numeric values down to the maximum', () => {
-    assert.equal(parseRetryAfterHeader('100000'), MAX_RETRY_AFTER_MS);
-  });
-  it('parses a future HTTP-date', () => {
-    const future = new Date(Date.now() + 30_000).toUTCString();
-    const ms = parseRetryAfterHeader(future);
-    assert.ok(ms >= 1_000 && ms <= 31_000, `got ${ms}`);
-  });
-  it('clamps a past HTTP-date to the minimum', () => {
-    const past = new Date(Date.now() - 60_000).toUTCString();
-    assert.equal(parseRetryAfterHeader(past), 1_000);
-  });
-  it('returns the default for null/empty/garbage', () => {
-    assert.equal(parseRetryAfterHeader(null), 60_000);
-    assert.equal(parseRetryAfterHeader(''), 60_000);
-    assert.equal(parseRetryAfterHeader('   '), 60_000);
-    assert.equal(parseRetryAfterHeader('garbage'), 60_000);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // withExtraHeaders — the three header-shape merge branches.
 // ---------------------------------------------------------------------------
@@ -1264,7 +1234,4 @@ describe('timeout constants', () => {
   it('DEFAULT_REQUEST_TIMEOUT_MS is 5 minutes', () => {
     assert.equal(DEFAULT_REQUEST_TIMEOUT_MS, 300_000);
   });
-  it('MAX_RETRY_AFTER_MS is 1 hour', () => {
-    assert.equal(MAX_RETRY_AFTER_MS, 3_600_000);
   });
-});

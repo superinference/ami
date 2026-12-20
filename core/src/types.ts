@@ -277,17 +277,17 @@ import type { Message } from './types-transcript-meta';
 import type { SandboxFilesystemConfig, SandboxNetworkConfig, SandboxSeccompConfig, ToolDefinition } from './types-tool-definition';
 import type { ProviderConfig, ThinkingConfig, UserQuestionOption } from './types-provider-config';
 import type { AutoModeConfig, EngineEvent } from './types-engine-event';
-export { CHAT_MODES, IMAGE_MEDIA_TYPES, INPUT_FORMATS, INSIGHT_CALLOUT_HEADER, NOTIFICATION_CHANNELS, OUTPUT_FORMATS, OUTPUT_STYLES, THEMES, THEME_LABELS, asAgentId, asSessionId, describeTheme, isSupportedImageMediaType, toAgentId } from './types-transcript-meta';
+export { CHAT_MODES, IMAGE_MEDIA_TYPES, INPUT_FORMATS, INSIGHT_CALLOUT_HEADER, NOTIFICATION_CHANNELS, OUTPUT_FORMATS, OUTPUT_STYLES, THEMES, THEME_LABELS, asSessionId, isSupportedImageMediaType, toAgentId } from './types-transcript-meta';
 export type { AgentId, AssistantMessage, ChatMode, DiffHunk, DocumentContent, GitDiffSummary, ImageContent, ImageMediaType, InputFormat, JsonSchemaProperty, Message, MessageOrigin, NotificationChannel, OutputFormat, OutputStyle, SessionId, SystemMessage, SystemMessageKind, TextContent, Theme, ThinkingBlock, ToolCallContent, ToolCallFunction, ToolInputSchema, ToolMessage, TranscriptMeta, UserMessage } from './types-transcript-meta';
 export { TOOL_GROUP_KINDS } from './types-tool-definition';
 export type { ChannelMessageMeta, SandboxFilesystemConfig, SandboxNetworkConfig, SandboxSeccompConfig, StreamingToolProgress, ToolAccessClassification, ToolDefinition, ToolGroupCounts, ToolGroupKind, ToolResult, ToolValidationResult } from './types-tool-definition';
 export { ENGINE_EVENT_TYPES, EXIT_REASONS, isSuccessfulExit, SERVICE_TIERS, SESSION_OPERATING_MODES, STREAM_CHUNK_TYPES, TASK_TERMINAL_STATUS, mergeSkillUsageStat, reconcileSessionMode } from './types-provider-config';
 export type { ExitReason, ProviderConfig, ServiceTier, SessionModeReconciliation, SessionOperatingMode, SkillUsageStat, StreamChunk, StreamChunkType, TaskTerminalStatus, TaskUsageSnapshot, ThinkingConfig, TodoItemView, UsageStats, UserQuestionAnnotation, UserQuestionOption } from './types-provider-config';
-export { AGENT_TURN_STOP_REASONS, MAX_LSP_RECOMMENDATION_IGNORED_COUNT, MIN_SLOW_PROGRESS_REVEAL_SECONDS, RETRY_ERROR_KINDS, SUBAGENT_ACTIVITYS, isLspRecommendationDisabled, resolveSentAt, sanitizeToolInputSummary, selectModelFacingOutput, selectUserFacingOutput, shouldEnablePromptSuggestion, shouldRenderGroupedToolUse, shouldRevealSlowProgress } from './types-engine-event';
+export { AGENT_TURN_STOP_REASONS, RETRY_ERROR_KINDS, SUBAGENT_ACTIVITYS, shouldEnablePromptSuggestion } from './types-engine-event';
 export type { AgentTurnStopReason, AutoModeConfig, EngineEvent, PromptSuggestionResolution, RetryErrorKind, SubagentActivity } from './types-engine-event';
-export { __validateNumericKnobForTest, buildSubsystems, isSuggestionMessage, nextTaskBudgetRemaining, resolveToolOpenWorld, shouldForcePermissionCheck, validateEngineConfig, validateSummarizeMetadata } from './types-validate-engine-config';
+export { __validateNumericKnobForTest, buildSubsystems, nextTaskBudgetRemaining, resolveToolOpenWorld, validateEngineConfig } from './types-validate-engine-config';
 export type { ContextFile, EngineSubmitOptions, ProviderSubsystem, SessionSubsystem, SummarizeMetadata, TaskBudget } from './types-validate-engine-config';
-export { AGENT_LIFECYCLE_STATES, COMPACT_DIFF_PREVIEW_WIDTH, DEFAULT_NOTIFICATION_TIMEOUT_MS, LEGAL_TRANSITIONS, NOTIFICATION_PRIORITYS, SLASH_COMMAND_LIFECYCLE_EVENT, SLASH_COMMAND_LIFECYCLE_STATES, VERBOSE_DIFF_PREVIEW_WIDTH, buildSlashCommandLifecycleEvent, describeSymlinkEdit, isInferenceConfigImmediate, planNotificationQueue, resolveDiffPreviewWidth, resolveNotificationTimeout, sanitizeEngineConfig, shouldShowWorkerBadge } from './types-delivery-hold';
+export { AGENT_LIFECYCLE_STATES, LEGAL_TRANSITIONS, NOTIFICATION_PRIORITYS, SLASH_COMMAND_LIFECYCLE_EVENT, SLASH_COMMAND_LIFECYCLE_STATES, buildSlashCommandLifecycleEvent, sanitizeEngineConfig } from './types-delivery-hold';
 export type { AgentLifecycleState, DeliveryHold, InferenceConfigImmediacy, NotificationPriority, ReplNotification, SlashCommandLifecycleEvent, SlashCommandLifecycleState, SpawnCreator, SpawnLineage, SymlinkEditDisclosure, WorkerAttribution } from './types-delivery-hold';
 export type { ThinkingLevel } from './model-capabilities';
 
@@ -742,8 +742,6 @@ export interface EngineConfig {
    *  inference-profile ARN), layered on top of the resolved model. Parity: `modelOverrides`. */
   modelOverrides?: Record<string, string>;
   /** Terminal notification channel for turn-completion alerts. Parity: NOTIFICATION_CHANNELS. */
-  /** Plugin ids never suggested for LSP recommendations. Parity: `lspRecommendationNeverPlugins`. */
-  lspRecommendationNeverPlugins?: string[];
   /** Hard off-switch for LSP-plugin recommendations. Parity: `lspRecommendationDisabled`. */
   lspRecommendationDisabled?: boolean;
   /** Running count of LSP recommendations the user has ignored. Once it reaches
@@ -761,12 +759,6 @@ export interface EngineConfig {
   /** Opt-in consent flag that suppresses the auto-mode (YOLO) permission-opt-in dialog on
    *  subsequent runs once the user has accepted it. Parity: `skipAutoPermissionPrompt`
    *  (components/AutoModeOptInDialog.tsx). */
-  /** Explicit column width for the inline diff preview shown in a file-edit permission
-   *  prompt. When unset, the width is derived from the verbose flag by
-   *  {@link resolveDiffPreviewWidth} ({@link VERBOSE_DIFF_PREVIEW_WIDTH} vs
-   *  {@link COMPACT_DIFF_PREVIEW_WIDTH}). Parity: the reference's
-   *  `NotebookEditPermissionRequest` `verbose ? 120 : 80` diff width. */
-  diffPreviewWidth?: number;
 }
 
 export interface PermissionSubsystem {

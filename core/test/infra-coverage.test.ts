@@ -11,7 +11,7 @@ import * as path from 'path';
 import * as os from 'os';
 
 // ── cron.ts ────────────────────────────────────────────────────────────────
-import { CronScheduler, resetScheduler, getScheduler, wrapPromptSafely } from '../src/cron';
+import { CronScheduler, resetScheduler, getScheduler } from '../src/cron';
 
 // ── process-manager.ts ─────────────────────────────────────────────────────
 import { ProcessManager } from '../src/process-manager';
@@ -33,16 +33,10 @@ import { MemoryManager, matchesPaths, parseFrontmatter } from '../src/memory';
 import { projectStateDir } from '../src/reference-journal';
 
 // ── model-registry.ts ──────────────────────────────────────────────────────
-import { detectProvider, listProviders, listModels, formatModelList } from '../src/model-registry';
+import { detectProvider, listProviders, listModels } from '../src/model-registry';
 
 // ── permissions.ts ─────────────────────────────────────────────────────────
-import {
-  PermissionManager,
-  normalizePermissionMode,
-  containsUnquotedExpansion,
-  stripSafeEnvVars,
-  detectHardlineCommand,
-} from '../src/permissions';
+import { PermissionManager, normalizePermissionMode, detectHardlineCommand } from '../src/permissions';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 function makeTmpDir(): string {
@@ -1468,67 +1462,6 @@ describe('listModels — static provider (lines 93-97)', () => {
 //   124-125 173-177 319-328 330-334 337-345 362-366 380-381
 //   406-408 431-437 486 488-489 491-492 499-507 536-539
 // =========================================================================
-
-describe('containsUnquotedExpansion (lines 171-180)', () => {
-  it('detects $VAR in unquoted context', () => {
-    assert.equal(containsUnquotedExpansion('echo $HOME'), true);
-  });
-
-  it('detects ${VAR} in unquoted context', () => {
-    assert.equal(containsUnquotedExpansion('echo ${HOME}'), true);
-  });
-
-  it('detects $(cmd) in unquoted context', () => {
-    assert.equal(containsUnquotedExpansion('echo $(whoami)'), true);
-  });
-
-  it('detects glob * in unquoted context', () => {
-    assert.equal(containsUnquotedExpansion('ls *.ts'), true);
-  });
-
-  it('detects ? glob in unquoted context', () => {
-    assert.equal(containsUnquotedExpansion('ls file?.ts'), true);
-  });
-
-  it('detects bracket expressions', () => {
-    assert.equal(containsUnquotedExpansion('ls [abc]'), true);
-  });
-
-  it('does not detect variables inside double quotes', () => {
-    assert.equal(containsUnquotedExpansion('"$HOME"'), false);
-  });
-
-  it('does not detect variables inside single quotes', () => {
-    assert.equal(containsUnquotedExpansion("'$HOME'"), false);
-  });
-
-  it('returns false for plain command', () => {
-    assert.equal(containsUnquotedExpansion('echo hello world'), false);
-  });
-});
-
-describe('stripSafeEnvVars (lines 249-259)', () => {
-  it('strips known safe env vars', () => {
-    const result = stripSafeEnvVars('NODE_ENV=test ls');
-    assert.equal(result.trim(), 'ls');
-  });
-
-  it('keeps unknown/dangerous env vars', () => {
-    const result = stripSafeEnvVars('SECRET_KEY=abc ls');
-    assert.ok(result.includes('SECRET_KEY=abc'));
-  });
-
-  it('strips multiple safe env vars', () => {
-    const result = stripSafeEnvVars('NODE_ENV=test LANG=en_US.UTF-8 ls');
-    assert.equal(result.trim(), 'ls');
-  });
-
-  it('keeps mix of safe and unsafe', () => {
-    const result = stripSafeEnvVars('NODE_ENV=test API_KEY=secret ls');
-    assert.ok(!result.includes('NODE_ENV'));
-    assert.ok(result.includes('API_KEY=secret'));
-  });
-});
 
 describe('PermissionManager — bypassPermissions mode (lines 520-532)', () => {
   it('allows non-path tools in bypass mode', async () => {

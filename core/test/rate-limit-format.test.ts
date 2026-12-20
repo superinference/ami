@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { formatResetTime, formatRateLimitReset } from '../src/rate-limit-parser';
+import { formatResetTime } from '../src/rate-limit-parser';
 
 describe('formatResetTime', () => {
   it('returns undefined for missing/zero timestamp', () => {
@@ -31,22 +31,3 @@ describe('formatResetTime', () => {
   });
 });
 
-describe('formatRateLimitReset', () => {
-  it('renders from a RateLimitInfo resetAt', () => {
-    const resetAt = new Date(Date.now() + 90 * 60 * 1000);
-    const out = formatRateLimitReset({
-      retryAfterMs: null, remainingRequests: null, remainingTokens: null,
-      resetAt, resetAtTokens: null, limitRequests: null, limitTokens: null,
-    });
-    assert.ok(out);
-    assert.match(out!, /(am|pm)/i);
-  });
-
-  it('returns undefined when there is no reset information', () => {
-    const out = formatRateLimitReset({
-      retryAfterMs: null, remainingRequests: null, remainingTokens: null,
-      resetAt: null, resetAtTokens: null, limitRequests: null, limitTokens: null,
-    });
-    assert.equal(out, undefined);
-  });
-});

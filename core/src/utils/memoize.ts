@@ -77,65 +77,6 @@ function keyFor(args: unknown[]): string {
 }
 
 /**
- * Memoize a synchronous function with a stale-while-revalidate (write-through)
- * policy:
- *   - fresh entry  → return it immediately;
- *   - stale entry  → return the stale value AND recompute in the background
- *                    (guarded by a per-entry `refreshing` flag so N concurrent
- *                    callers trigger only ONE refresh);
- *   - cold miss    → block, compute, cache, return.
- *
- * The background refresh is identity-guarded: it only writes/deletes its own
- * entry (`cache.get(key) === cached`), so a concurrent `cache.clear()` + cold
- * miss that stored a newer entry is never clobbered by the in-flight stale
- * refresh. A refresh that throws deletes the entry (self-correcting on the next
- * call) rather than persisting wrong data for a full TTL.
- */
-export function memoizeWithTTL<Args extends unknown[], Result>(
-  f: (...args: Args) => Result,
-  cacheLifetimeMs: number = DEFAULT_CACHE_LIFETIME_MS,
-): MemoizedFunction<Args, Result> {
-  const cache = new Map<string, CacheEntry<Result>>();
-
-  const memoized = (...args: Args): Result => {
-    const key = keyFor(args);
-    const cached = cache.get(key);
-    const now = Date.now();
-
-    // Cold miss: block + compute.
-    if (!cached) {
-      const value = f(...args);
-      cache.set(key, { value, timestamp: now, refreshing: false });
-      return value;
-    }
-
-    // Stale and not already refreshing: serve stale, refresh in the background.
-    if (now - cached.timestamp > cacheLifetimeMs && !cached.refreshing) {
-      cached.refreshing = true;
-      // Defer to a microtask so the refresh never blocks the caller. Both arms
-      // are identity-guarded against a concurrent clear()+cold-miss.
-      Promise.resolve()
-        .then(() => {
-          const newValue = f(...args);
-          if (cache.get(key) === cached) {
-            cache.set(key, { value: newValue, timestamp: Date.now(), refreshing: false });
-          }
-        })
-        .catch((e) => {
-          logError('memoize', errorMessage(e));
-          if (cache.get(key) === cached) cache.delete(key);
-        });
-      return cached.value;
-    }
-
-    return cache.get(key)!.value;
-  };
-
-  memoized.cache = { clear: () => cache.clear() };
-  return memoized;
-}
-
-/**
  * Memoize an async function with the same stale-while-revalidate policy as
  * {@link memoizeWithTTL}, plus in-flight cold-miss dedup (single-flight): a
  * per-key `inFlight` Promise map so N concurrent cold-miss callers for the same

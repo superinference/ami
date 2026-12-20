@@ -7,27 +7,41 @@ import { isEnvTruthy } from './analytics';
 import { sha256Hex } from './session-session';
 import type { FileAttributionState } from './session-session';
 
-/**
- * Record that the agent authored `contributedChars` characters of `filePath`, whose
- * new full content is `content` (last modified at `mtime`), returning the UPDATED
- * attribution map (input not mutated — pure). The file's `agentContribution`
- * ACCUMULATES across edits; `contentHash`/`mtime` are refreshed to the latest
- * content so a later external edit (different hash) is detectable. A non-positive
- * `contributedChars` still refreshes the hash/mtime without inflating the count
- * (an edit that only deletes text contributes no authored characters). Parity:
- * the reference's per-edit FileAttributionState update.
- */
-export function recordFileContribution(
-  states: Record<string, FileAttributionState>,
-  filePath: string,
-  content: string,
-  contributedChars: number,
-  mtime: number,
-): Record<string, FileAttributionState> {
-  const next = { ...states };
-  applyFileContribution(next, filePath, content, contributedChars, mtime);
-  return next;
+/** Best-effort read of the command line for a live PID — used to detect PID
+ *  reuse (a dead holder's PID reassigned to an unrelated program). Returns null
+ *  when the command cannot be determined (then the caller trusts the PID check). */
+export function getProcessCommand(pid: number): string | null {
+  if (pid <= 1) return null;
+  try {
+    const cmd =
+      process.platform === 'win32'
+        ? `powershell.exe -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \\"ProcessId=${pid}\\").CommandLine"`
+        : `ps -o command= -p ${pid}`;
+    const out = childExecSync(cmd, { encoding: 'utf-8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return out || null;
+  } catch {
+    return null;
+  }
 }
+
+
+export function isPidAlive(pid: number): boolean {
+  // PID 0 targets the caller's own process group (process.kill(0,0) would
+  // spuriously succeed) and PID 1 is init/systemd (always alive, never a
+  // legitimate lock holder) — a corrupt/sentinel value must never be read as a
+  // live holder, or the lock could never be reclaimed.
+  if (pid <= 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err: any) {
+    if (err?.code === 'ESRCH') return false;
+    // EPERM means the process exists but we can't signal it
+    if (err?.code === 'EPERM') return true;
+    return false;
+  }
+}
+
 
 /**
  * MUTATING in-place variant of {@link recordFileContribution}: accumulate the
@@ -80,67 +94,6 @@ export interface FileChange {
   toolCallId?: string;
   originalContent?: string;
   size?: number;
-}
-
-export class SessionDiffTracker {
-  private _changes: FileChange[] = [];
-  private _maxChanges: number;
-  private _seenPaths = new Set<string>();
-
-  constructor(maxChanges: number = 10_000) {
-    this._maxChanges = maxChanges;
-  }
-
-  recordChange(change: FileChange): boolean {
-    if (this._changes.length >= this._maxChanges) return false;
-    this._changes.push(change);
-    this._seenPaths.add(change.path);
-    return true;
-  }
-
-  getChanges(): readonly FileChange[] {
-    return this._changes;
-  }
-
-  getChangesForPath(filePath: string): FileChange[] {
-    return this._changes.filter(c => c.path === filePath);
-  }
-
-  getModifiedPaths(): string[] {
-    return [...this._seenPaths];
-  }
-
-  getChangeCount(): number {
-    return this._changes.length;
-  }
-
-  getChangesSince(timestamp: number): FileChange[] {
-    return this._changes.filter(c => c.timestamp >= timestamp);
-  }
-
-  getChangesByType(type: FileChange['type']): FileChange[] {
-    return this._changes.filter(c => c.type === type);
-  }
-
-  hasChanges(): boolean {
-    return this._changes.length > 0;
-  }
-
-  getSummary(): { creates: number; modifies: number; deletes: number; renames: number; uniquePaths: number } {
-    let creates = 0, modifies = 0, deletes = 0, renames = 0;
-    for (const c of this._changes) {
-      if (c.type === 'create') creates++;
-      else if (c.type === 'modify') modifies++;
-      else if (c.type === 'delete') deletes++;
-      else if (c.type === 'rename') renames++;
-    }
-    return { creates, modifies, deletes, renames, uniquePaths: this._seenPaths.size };
-  }
-
-  clear(): void {
-    this._changes = [];
-    this._seenPaths.clear();
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -239,40 +192,6 @@ export interface SessionLockDeps {
    *  {@link lockHolderActive}. Injectable so the guard is testable without a real
    *  WSL kernel. Defaults to {@link isWSL}. */
   isWsl: () => boolean;
-}
-
-export function isPidAlive(pid: number): boolean {
-  // PID 0 targets the caller's own process group (process.kill(0,0) would
-  // spuriously succeed) and PID 1 is init/systemd (always alive, never a
-  // legitimate lock holder) — a corrupt/sentinel value must never be read as a
-  // live holder, or the lock could never be reclaimed.
-  if (pid <= 1) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err: any) {
-    if (err?.code === 'ESRCH') return false;
-    // EPERM means the process exists but we can't signal it
-    if (err?.code === 'EPERM') return true;
-    return false;
-  }
-}
-
-/** Best-effort read of the command line for a live PID — used to detect PID
- *  reuse (a dead holder's PID reassigned to an unrelated program). Returns null
- *  when the command cannot be determined (then the caller trusts the PID check). */
-export function getProcessCommand(pid: number): string | null {
-  if (pid <= 1) return null;
-  try {
-    const cmd =
-      process.platform === 'win32'
-        ? `powershell.exe -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \\"ProcessId=${pid}\\").CommandLine"`
-        : `ps -o command= -p ${pid}`;
-    const out = childExecSync(cmd, { encoding: 'utf-8', timeout: 1000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return out || null;
-  } catch {
-    return null;
-  }
 }
 
 export function readLockPayload(lockPath: string): SessionLockPayload | null {
@@ -389,17 +308,6 @@ export function readSessionFence(sessionDir: string): number | null {
   if (!fs.existsSync(lockPath)) return null;
   const payload = readLockPayload(lockPath);
   return payload?.runtimeFence ?? null;
-}
-
-/**
- * True when `fence` is still the current owner fence for `sessionDir`. A record
- * that carries no fence (legacy / locking disabled) reads as current — there is
- * no newer owner to supersede the caller. A STRICTLY newer on-disk fence means a
- * takeover happened and the caller is stale.
- */
-export function isSessionFenceCurrent(sessionDir: string, fence: number): boolean {
-  const current = readSessionFence(sessionDir);
-  return current === null || current === fence;
 }
 
 /**

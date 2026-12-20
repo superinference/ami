@@ -7,7 +7,7 @@ import type { GitCommandClass, GitHeadInfo, WorktreeCleanupOptions, WorktreeClea
 import { copyDirRecursive, errnoCodeOf } from './worktree-manager-validate-worktree-git-file';
 export { AUTO_STASH_MESSAGE_PREFIX, GIT_COMMAND_CLASS, GIT_LOCK_CONTENTION_RETRY_DELAYS_MS, GIT_NO_PROMPT_ENV, GIT_READ_CMD_TIMEOUT_MS, MAX_WORKTREES, _tmuxHooks, bumpWorktreeMtime, createTmuxSessionForWorktree, flattenSlug, generateTmuxSessionName, gitTimeoutForClass, isGitLockContentionFailure, isSafeRefName, isValidGitSha, killTmuxSession, parsePRReference, retryOnGitLockContention, validateWorktreeSlug, worktreeBranchName } from './worktree-manager-parse-pr-reference';
 export type { GitCommandClass, GitHeadInfo, WorktreeCleanupOptions, WorktreeCleanupResult } from './worktree-manager-parse-pr-reference';
-export { findStaleWorktrees, symlinkLargeDirectories, validateWorktreeGitFile } from './worktree-manager-validate-worktree-git-file';
+export { symlinkLargeDirectories } from './worktree-manager-validate-worktree-git-file';
 
 // Global options that take a VALUE and so precede the subcommand (their value must
 // be skipped when scanning for the subcommand): `git -C <dir> status`, `git -c k=v …`.
@@ -312,27 +312,6 @@ export function resolveGitDir(startPath: string): string | null {
   const result = computeGitDir(key);
   resolveGitDirCache.set(key, result);
   return result;
-}
-
-/**
- * Read the current branch name for the repo at `cwd` WITHOUT a git subprocess,
- * correctly in a linked worktree where `.git` is a `gitdir:` pointer file
- * (parity: the reference's filesystem git-HEAD reader). Resolves the real git dir via
- * {@link resolveGitDir} before reading `HEAD`, so an agent/task running inside a
- * `.ami/worktrees/` worktree records its actual branch instead of an empty
- * string. Returns `''` on a detached HEAD, a non-repo, or any read failure.
- *
- * Defense-in-depth: the branch name is read directly off disk (`.git/HEAD`),
- * which is attacker-controlled in a cloned/downloaded repo, and then flows into
- * the journal's `gitBranch` field and the cross-agent spend-by-branch view. A
- * tampered HEAD (`ref: refs/heads/$(…)`, control chars, `..` traversal) must not
- * propagate, so the extracted ref is run through {@link isSafeRefName} and a
- * name that fails the allowlist reads as `''` — parity with the reference's filesystem
- * git reader, which validates every ref it reads from disk (gitFilesystem.ts).
- */
-export function readGitBranchFromDisk(cwd: string): string {
-  const head = readGitHeadFromDisk(cwd);
-  return head.type === 'branch' ? head.branch : '';
 }
 
 /**

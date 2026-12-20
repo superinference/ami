@@ -17,7 +17,6 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as nodePath from 'path';
 import { webFetchTool } from '../src/tools/web-fetch';
-import type { HttpGetResult } from '../src/tools/web-fetch';
 import type { ToolContext } from '../src/types';
 
 let tmp: string;

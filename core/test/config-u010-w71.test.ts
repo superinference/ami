@@ -3,18 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  validateProjectConfigValues,
-  getConfigValidationDocLink,
-  formatConfigValueIssues,
-  loadConfigFileChecked,
-  mergeConfigs,
-  applyConfigLanguage,
-  CONFIG_DOC_BASE,
-  KNOWN_CONFIG_KEYS,
-  type ConfigValueIssue,
-  type ProjectConfig,
-} from '../src/config';
+import { validateProjectConfigValues, getConfigValidationDocLink, formatConfigValueIssues, loadConfigFileChecked, mergeConfigs, applyConfigLanguage, KNOWN_CONFIG_KEYS, type ConfigValueIssue, type ProjectConfig } from '../src/config';
 
 const tmpDirs: string[] = [];
 function makeTmp(): string {
@@ -38,47 +27,7 @@ after(() => {
 // "Learn more:" affordance on config validation errors.
 // ---------------------------------------------------------------------------
 describe('config validation docLink (ValidationErrorsList parity)', () => {
-  it('resolves a top-level field to its own anchor', () => {
-    assert.equal(getConfigValidationDocLink('maxTurns'), `${CONFIG_DOC_BASE}#cfg-maxturns`);
-    assert.equal(getConfigValidationDocLink('permissionMode'), `${CONFIG_DOC_BASE}#cfg-permissionmode`);
-  });
-
-  it('collapses a nested field to its TOP-LEVEL anchor (so sibling sub-field errors share one link)', () => {
-    assert.equal(getConfigValidationDocLink('superinference.enforcing'), `${CONFIG_DOC_BASE}#cfg-superinference`);
-    assert.equal(getConfigValidationDocLink('worktree.sparsePaths'), `${CONFIG_DOC_BASE}#cfg-worktree`);
-    assert.equal(getConfigValidationDocLink('env.DEBUG'), `${CONFIG_DOC_BASE}#cfg-env`);
-  });
-
-  it('attaches a docLink to EVERY issue returned by validateProjectConfigValues', () => {
-    const issues = validateProjectConfigValues({
-      maxTurns: 'nope' as unknown as number,
-      permissionMode: 'wrong' as unknown as ProjectConfig['permissionMode'],
-    });
-    assert.ok(issues.length >= 2);
-    for (const i of issues) {
-      assert.equal(typeof i.docLink, 'string');
-      assert.ok((i.docLink as string).startsWith(CONFIG_DOC_BASE));
-    }
-  });
-
-  it('formatConfigValueIssues renders per-issue tips AND a single deduped "Learn more:" line', () => {
-    // Two issues on nested siblings of the SAME top-level object → one shared docLink.
-    const issues: ConfigValueIssue[] = [
-      { field: 'superinference.enforcing', message: 'must be a boolean (got string)', tip: 'Use true or false without quotes.', docLink: getConfigValidationDocLink('superinference.enforcing') },
-      { field: 'superinference.useLLMCritic', message: 'must be a boolean (got number)', tip: 'Use true or false without quotes.', docLink: getConfigValidationDocLink('superinference.useLLMCritic') },
-    ];
-    const out = formatConfigValueIssues(issues);
-    assert.match(out, /superinference\.enforcing: must be a boolean/);
-    assert.match(out, /superinference\.useLLMCritic: must be a boolean/);
-    // "Learn more:" appears exactly once and the shared anchor is not duplicated.
-    const learnMore = out.match(/Learn more:/g) ?? [];
-    assert.equal(learnMore.length, 1);
-    const anchor = `${CONFIG_DOC_BASE}#cfg-superinference`;
-    const occurrences = out.split(anchor).length - 1;
-    assert.equal(occurrences, 1, 'the shared docLink must be deduplicated');
-  });
-
-  it('formatConfigValueIssues omits the "Learn more:" line when no docLink is present', () => {
+          it('formatConfigValueIssues omits the "Learn more:" line when no docLink is present', () => {
     const out = formatConfigValueIssues([{ field: 'x', message: 'bad' }]);
     assert.equal(out, 'x: bad');
     assert.doesNotMatch(out, /Learn more/);

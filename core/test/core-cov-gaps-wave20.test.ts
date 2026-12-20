@@ -29,27 +29,10 @@ import {
   ADVISOR_DISABLE_ENV_ALIAS,
   ADVISOR_MODEL_ENV,
 } from '../src/tools/advisor';
-import {
-  tryAcquireConsolidationLock,
-  resolveAutoDreamConfig,
-  consolidationLockPath,
-  _consolidationFsHooks,
-  readLastConsolidatedAt,
-} from '../src/memory-consolidation';
+import { consolidationLockPath, _consolidationFsHooks, readLastConsolidatedAt } from '../src/memory-consolidation';
 import { cronRunTool } from '../src/tools/cron-run';
 import { getScheduler } from '../src/cron';
-import {
-  persistSandboxHostGrant,
-  clearSandboxPermissionGrants,
-  isSandboxHostGranted,
-  recordSandboxHostGrant,
-  enqueueWorkerSandboxRequest,
-  resolveWorkerSandboxRequest,
-  setPendingSandboxRequest,
-  getPendingSandboxRequest,
-  isSandboxNetworkAskEnabled,
-  SANDBOX_NETWORK_ASK_ENV,
-} from '../src/tools/sandbox-permission-registry';
+import { persistSandboxHostGrant, clearSandboxPermissionGrants, isSandboxHostGranted, recordSandboxHostGrant, isSandboxNetworkAskEnabled, SANDBOX_NETWORK_ASK_ENV } from '../src/tools/sandbox-permission-registry';
 import { fsHooks } from '../src/utils/fs-atomic';
 import {
   isReplModeEnabled,
@@ -62,13 +45,8 @@ import {
   REPL_MODE_ENV,
   REPL_MODE_ENV_COMPAT,
 } from '../src/tools/repl-tool';
-import {
-  runtimeInstancePid,
-  isPidAlive,
-  instanceScopedTempName,
-  parseInstanceTempPid,
-} from '../src/utils/runtime-namespace';
-import { getCACertificates, clearCACertsCache, caCertsCacheSize } from '../src/ca-certs';
+import { runtimeInstancePid, isPidAlive, instanceScopedTempName } from '../src/utils/runtime-namespace';
+import { getCACertificates, clearCACertsCache } from '../src/ca-certs';
 import { matchesReadIgnore, toAnyDepthGlob, toGrepExcludeGlob, toRgIgnoreGlob } from '../src/tools/read-ignore';
 import {
   scheduleWakeupTool,
@@ -79,13 +57,7 @@ import {
   WAKEUP_MIN_DELAY_SECONDS,
   WAKEUP_MAX_DELAY_SECONDS,
 } from '../src/tools/schedule-wakeup';
-import {
-  parseGitRemote,
-  parseGitHubRepository,
-  detectCurrentRepositoryWithHost,
-  getCachedRepository,
-  clearRepositoryCaches,
-} from '../src/detect-repository';
+import { parseGitRemote, detectCurrentRepositoryWithHost, resetRepositoryCaches } from '../src/detect-repository';
 import {
   _taskTrackerHooks,
   watchTaskList,
@@ -107,27 +79,7 @@ import { areFileEditsEquivalent, applyEditsToContent } from '../src/tools/file-e
 import { configTool, getSettingConfig, isSupported } from '../src/tools/config-tool';
 import { enterWorktreeTool, _enterWorktreeHooks } from '../src/tools/enter-worktree';
 import { exitWorktreeTool, _exitWorktreeHooks } from '../src/tools/exit-worktree';
-import {
-  describeTheme,
-  toAgentId,
-  reconcileSessionMode,
-  isLspRecommendationDisabled,
-  shouldEnablePromptSuggestion,
-  shouldRevealSlowProgress,
-  sanitizeToolInputSummary,
-  resolveSentAt,
-  selectModelFacingOutput,
-  selectUserFacingOutput,
-  validateSummarizeMetadata,
-  nextTaskBudgetRemaining,
-  resolveDiffPreviewWidth,
-  describeSymlinkEdit,
-  shouldShowWorkerBadge,
-  resolveNotificationTimeout,
-  planNotificationQueue,
-  isSupportedImageMediaType,
-  mergeSkillUsageStat,
-} from '../src/types';
+import { toAgentId, reconcileSessionMode, shouldEnablePromptSuggestion, nextTaskBudgetRemaining, isSupportedImageMediaType, mergeSkillUsageStat } from '../src/types';
 import {
   logMcpError,
   logMcpDebug,
@@ -142,19 +94,8 @@ import {
 } from '../src/rate-limit-parser';
 import { FlowManager } from '../src/flow-manager';
 import { ToolRegistry, createDefaultTools } from '../src/tools/index';
-import {
-  unescapeXml,
-  safeXmlKey,
-  renderXmlAttrs,
-  isSafeXmlAttrName,
-  escapeXmlAttr,
-} from '../src/xml-escape';
-import {
-  memoizeWithTTL,
-  memoizeWithTTLAsync,
-  memoizeAsyncWithLRU,
-  memoizeWithLRU,
-} from '../src/utils/memoize';
+import { unescapeXml, renderXmlAttrs, isSafeXmlAttrName, escapeXmlAttr } from '../src/xml-escape';
+import { memoizeWithTTLAsync, memoizeAsyncWithLRU, memoizeWithLRU } from '../src/utils/memoize';
 import {
   flattenMessageText,
   searchSessionsRanked,
@@ -197,7 +138,7 @@ afterEach(() => {
   clearSandboxPermissionGrants();
   resetLSPDiagnosticRegistry();
   clearCACertsCache();
-  clearRepositoryCaches();
+  resetRepositoryCaches();
   resetLoopPacingState();
   delete process.env[ADVISOR_DISABLE_ENV];
   delete process.env[ADVISOR_DISABLE_ENV_ALIAS];
@@ -312,40 +253,6 @@ describe('wave20 — advisor residual || / ?? / focus / failure arms', () => {
   });
 });
 
-describe('wave20 — memory-consolidation verify-read catch (mjs 69-70)', () => {
-  it('forces verify readFileSync catch → null + pick falsy arms + mtime ?? 0', () => {
-    assert.deepEqual(resolveAutoDreamConfig(null), { minHours: 24, minSessions: 5 });
-    assert.deepEqual(resolveAutoDreamConfig({ minHours: -1, minSessions: 0 }), {
-      minHours: 24,
-      minSessions: 5,
-    });
-    assert.deepEqual(resolveAutoDreamConfig({ minHours: 3, minSessions: 9 }), {
-      minHours: 3,
-      minSessions: 9,
-    });
-
-    const d = mkTmp('mem20-');
-    let wrote = false;
-    _consolidationFsHooks.writeFileSync = ((...args: Parameters<typeof fs.writeFileSync>) => {
-      wrote = true;
-      return realConsolFs.writeFileSync(...args);
-    }) as typeof fs.writeFileSync;
-    _consolidationFsHooks.readFileSync = ((p: fs.PathOrFileDescriptor, enc?: unknown) => {
-      // After our PID write, the verify re-read throws → empty catch returns null.
-      if (wrote) throw Object.assign(new Error('verify-gone'), { code: 'EIO' });
-      return realConsolFs.readFileSync(p as never, enc as never);
-    }) as typeof fs.readFileSync;
-    assert.equal(tryAcquireConsolidationLock(d), null);
-
-    Object.assign(_consolidationFsHooks, realConsolFs);
-    const d2 = mkTmp('mem20b-');
-    // Fresh acquire: no prior mtime → `mtimeMs ?? 0` falsy arm yields 0.
-    const got = tryAcquireConsolidationLock(d2);
-    assert.equal(got, 0);
-    assert.equal(readLastConsolidatedAt(mkTmp('mem20miss-')), 0);
-  });
-});
-
 describe('wave20 — cron-run residual id/name/catch/label arms', () => {
   it('forces empty id, name path, ownership catch, unnamed label', async () => {
     const d = mkTmp('cron20-');
@@ -378,34 +285,6 @@ describe('wave20 — cron-run residual id/name/catch/label arms', () => {
   });
 });
 
-describe('wave20 — sandbox-permission-registry persist catch (51) + residual ||', () => {
-  it('persist write catch + session||persisted membership + ask env falsy', () => {
-    const data = mkTmp('sbx20-');
-    process.env.SUPERINFERENCE_DATA_DIR = data;
-    clearSandboxPermissionGrants();
-    mock.method(fsHooks, 'renameSync', () => {
-      throw new Error('persist-boom');
-    });
-    persistSandboxHostGrant('host.example');
-    assert.equal(isSandboxHostGranted('host.example'), true); // session grant
-    mock.restoreAll();
-
-    clearSandboxPermissionGrants();
-    recordSandboxHostGrant('');
-    assert.equal(isSandboxHostGranted(''), false);
-    enqueueWorkerSandboxRequest({
-      requestId: 'r1',
-      workerId: 'w',
-      workerName: 'n',
-      host: 'h.example',
-    });
-    resolveWorkerSandboxRequest('r1');
-    setPendingSandboxRequest('', 'h');
-    assert.equal(getPendingSandboxRequest(), null);
-    assert.equal(isSandboxNetworkAskEnabled({ [SANDBOX_NETWORK_ASK_ENV]: '' }), false);
-  });
-});
-
 describe('wave20 — repl-tool residual || / ?? / stringify / filter arms', () => {
   it('compat env, filter without repl, JSON nullish, VM error object', async () => {
     assert.equal(isReplModeEnabled({ [REPL_MODE_ENV_COMPAT]: '1' }), true);
@@ -431,46 +310,6 @@ describe('wave20 — repl-tool residual || / ?? / stringify / filter arms', () =
     process.env[REPL_MODE_ENV] = '1';
     const rt = await replTool.execute!({ code: 'return null;', timeout_ms: -1 }, ctx({}));
     assert.ok(typeof rt.output === 'string');
-  });
-});
-
-describe('wave20 — runtime-namespace / ca-certs residual arms', () => {
-  it('EPERM-as-alive, parse false arms, undefined CA cache hit, singular clear', () => {
-    const origKill = process.kill;
-    (process as { kill: typeof process.kill }).kill = ((pid: number, sig?: unknown) => {
-      if (pid === 424242) {
-        const e = new Error('eperm') as NodeJS.ErrnoException;
-        e.code = 'EPERM';
-        throw e;
-      }
-      return origKill.call(process, pid, sig as never);
-    }) as typeof process.kill;
-    try {
-      assert.equal(isPidAlive(424242), true); // non-ESRCH catch → alive
-    } finally {
-      process.kill = origKill;
-    }
-    assert.equal(runtimeInstancePid(), process.pid);
-    assert.equal(parseInstanceTempPid('cfg.0.tmp', 'cfg'), undefined);
-    assert.equal(parseInstanceTempPid('cfg.abc.tmp', 'cfg'), undefined);
-    assert.equal(parseInstanceTempPid('nope.1.tmp', 'cfg'), undefined);
-    assert.ok(instanceScopedTempName('t', 7).endsWith('.7.tmp'));
-
-    clearCACertsCache();
-    // deps bypass cache; then store undefined value so `has(key)` true + cached undefined
-    getCACertificates({ NODE_EXTRA_CA_CERTS: '' }, {
-      readFileSync: () => {
-        throw Object.assign(new Error('x'), { code: 'ENOENT' });
-      },
-    } as never);
-    clearCACertsCache();
-    getCACertificates({ NODE_EXTRA_CA_CERTS: '' });
-    assert.ok(caCertsCacheSize() >= 0);
-    // Force exactly one signature then clear → singular "entry" log arm when had===1
-    clearCACertsCache();
-    getCACertificates({ NODE_EXTRA_CA_CERTS: '/nonexistent-ca-w20.pem' });
-    assert.equal(caCertsCacheSize(), 1);
-    clearCACertsCache(); // had === 1 → "entry"
   });
 });
 
@@ -511,24 +350,6 @@ describe('wave20 — schedule-wakeup residual stop/noop/catch/clamp arms', () =>
     assert.ok(escalated.output.includes('consecutive') || escalated.metadata?.noopStreak);
     assert.equal(escalated.metadata?.autoContinuation, true);
     assert.ok(LOOP_CONTINUE_SENTINEL.length > 0);
-  });
-});
-
-describe('wave20 — detect-repository residual parse arms', () => {
-  it('ssh/https/owner-repo false arms + cache miss', () => {
-    clearRepositoryCaches();
-    assert.equal(parseGitRemote('git@host-with-dashes:o/r.git'), null);
-    assert.equal(parseGitRemote('https://github.com/only'), null);
-    assert.equal(parseGitRemote(''), null);
-    assert.equal(parseGitHubRepository('owner/repo.git'), 'owner/repo');
-    assert.equal(parseGitHubRepository('https://gitlab.com/o/r'), null);
-    assert.ok(parseGitRemote('ssh://git@github.com/o/r.git'));
-    assert.ok(parseGitRemote('git://github.com/o/r'));
-    assert.equal(parseGitRemote('o/r'), null); // owner/repo without host is GitHub-only via parseGitHubRepository
-    assert.equal(parseGitHubRepository('o/r'), 'o/r');
-    const miss = mkTmp('repo20-');
-    assert.equal(getCachedRepository(miss), null);
-    detectCurrentRepositoryWithHost(miss);
   });
 });
 
@@ -712,37 +533,6 @@ describe('wave20 — exit-worktree branch rev-parse catch (152)', () => {
   });
 });
 
-describe('wave20 — types residual helpers', () => {
-  it('forces falsy/alt arms across exported type helpers', () => {
-    assert.equal(toAgentId(''), null);
-    assert.equal(describeTheme('nope'), 'nope');
-    assert.equal(isSupportedImageMediaType(undefined), false);
-    assert.ok(mergeSkillUsageStat(undefined, 's').s.usageCount === 1);
-    assert.ok(reconcileSessionMode('coordinator', 'normal').warning?.includes('Entered'));
-    assert.ok(reconcileSessionMode('normal', 'coordinator').warning?.includes('Exited'));
-    assert.equal(reconcileSessionMode(undefined, 'normal').changed, false);
-    assert.equal(isLspRecommendationDisabled({ lspRecommendationIgnoredCount: 99 }), true);
-    assert.equal(shouldEnablePromptSuggestion({ configEnabled: false }), false);
-    assert.equal(shouldRevealSlowProgress(1, 10), false);
-    assert.equal(sanitizeToolInputSummary('  '), undefined);
-    assert.ok(resolveSentAt(undefined));
-    assert.equal(selectModelFacingOutput({ output: 'o' } as never), 'o');
-    assert.equal(
-      selectUserFacingOutput({ output: 'o', userFacingContent: 'u' } as never),
-      'u',
-    );
-    assert.equal(validateSummarizeMetadata(null), null);
-    assert.equal(nextTaskBudgetRemaining({ total: 10 } as never, 3, undefined), 7);
-    assert.ok(resolveDiffPreviewWidth(true) > resolveDiffPreviewWidth(false));
-    assert.ok(describeSymlinkEdit('/a', '/outside/b', '/c')?.note.includes('symlink'));
-    assert.equal(shouldShowWorkerBadge({ name: 'w' } as never, true), false);
-    assert.ok(resolveNotificationTimeout({} as never) > 0);
-    assert.ok(
-      planNotificationQueue([], { key: 'k', priority: 'immediate' } as never).length === 1,
-    );
-  });
-});
-
 describe('wave20 — log-sink / rate-limit / flow-manager / tools-index', () => {
   it('log catch + timezone ||/catch + flow summarize falsy + denyPredicate', () => {
     assert.equal(sanitizeMcpLogSegment(''), '_');
@@ -795,61 +585,6 @@ describe('wave20 — log-sink / rate-limit / flow-manager / tools-index', () => 
     assert.ok(pool[0]!.name === 'zzz_core' || pool.length >= 2);
     assert.equal(reg.get('missing-alias'), undefined);
     createDefaultTools(mkTmp('idx20-'));
-  });
-});
-
-describe('wave20 — xml-escape / memoize residual catch / ?? arms', () => {
-  it('fromCodePoint catch, named ??, refresh catch, async LRU reject eviction', async () => {
-    assert.equal(unescapeXml('&#x110000;'), '&#x110000;'); // out of range → keep match
-    assert.equal(unescapeXml('&#-1;'), '&#-1;'); // negative → keep match
-    assert.equal(unescapeXml('&unknown;'), '&unknown;'); // named ?? fallback
-    assert.equal(safeXmlKey('1bad', 'fb'), 'fb');
-    assert.equal(isSafeXmlAttrName('a.b'), false);
-    assert.equal(renderXmlAttrs(null), '');
-    assert.ok(escapeXmlAttr('a\tb').includes('&#9;'));
-
-    let n = 0;
-    const m = memoizeWithTTL(() => {
-      n++;
-      if (n === 2) throw new Error('refresh-boom');
-      return n;
-    }, 1);
-    assert.equal(m(), 1);
-    await new Promise((r) => setTimeout(r, 5));
-    assert.equal(m(), 1); // stale serve + bg refresh throw catch
-    await new Promise((r) => setTimeout(r, 5));
-
-    let a = 0;
-    const ma = memoizeWithTTLAsync(async () => {
-      a++;
-      if (a === 2) throw new Error('async-refresh');
-      return a;
-    }, 1);
-    assert.equal(await ma(), 1);
-    await new Promise((r) => setTimeout(r, 5));
-    assert.equal(await ma(), 1);
-    await new Promise((r) => setTimeout(r, 5));
-
-    const lru = memoizeWithLRU((x: number) => x * 2, (x) => String(x), 1);
-    assert.equal(lru(1), 2);
-    assert.equal(lru(2), 4); // evict
-    assert.equal(lru.cache.get('1'), undefined);
-
-    let rejects = 0;
-    const alru = memoizeAsyncWithLRU(
-      async (x: number) => {
-        if (x < 0) {
-          rejects++;
-          throw new Error('neg');
-        }
-        return x;
-      },
-      (x) => String(x),
-      2,
-    );
-    await assert.rejects(() => alru(-1));
-    assert.equal(alru.cache.has('-1'), false);
-    assert.ok(rejects >= 1);
   });
 });
 

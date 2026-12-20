@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as os from 'os';
 import * as path from 'path';
-import { expandPath, isPathSafe, toRelativePath } from '../src/utils/path';
+import { expandPath } from '../src/utils/path';
 
 // ---------------------------------------------------------------------------
 // expandPath — additional edge cases
@@ -44,50 +44,7 @@ describe('expandPath – additional edge cases', () => {
 // isPathSafe — additional edge cases
 // ---------------------------------------------------------------------------
 
-describe('isPathSafe – additional edge cases', () => {
-  it('path equal to cwd is safe', () => {
-    assert.ok(isPathSafe('/home/user/project', '/home/user/project'));
-  });
-
-  it('child of cwd is safe', () => {
-    assert.ok(isPathSafe('/home/user/project/src/file.ts', '/home/user/project'));
-  });
-
-  it('sibling of cwd (outside cwd but inside home) is safe', () => {
-    const home = os.homedir();
-    const cwd = path.join(home, 'project1');
-    const sibling = path.join(home, 'project2', 'file.txt');
-    assert.ok(isPathSafe(sibling, cwd));
-  });
-
-  it('system path outside cwd and home is unsafe', () => {
-    const home = os.homedir();
-    if (!'/etc'.startsWith(home)) {
-      assert.equal(isPathSafe('/etc/shadow', '/opt/myapp'), false);
-    }
-  });
-});
-
 // ---------------------------------------------------------------------------
 // toRelativePath — additional edge cases
 // ---------------------------------------------------------------------------
 
-describe('toRelativePath – additional edge cases', () => {
-  it('path inside cwd returns relative', () => {
-    const result = toRelativePath('/home/user/project/src/app.ts', '/home/user/project');
-    assert.equal(result, path.join('src', 'app.ts'));
-  });
-
-  it('path that is cwd returns empty string', () => {
-    const result = toRelativePath('/home/user/project', '/home/user/project');
-    assert.equal(result, '');
-  });
-
-  it('path outside cwd returns absolute', () => {
-    const home = os.homedir();
-    if (!'/var/log'.startsWith(home)) {
-      const result = toRelativePath('/var/log/syslog', '/opt/project');
-      assert.ok(path.isAbsolute(result));
-    }
-  });
-});

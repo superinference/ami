@@ -1,5 +1,5 @@
 // Split from send-message.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { ToolResult, DeliveryHold } from '../types';
+import { ToolResult } from '../types';
 import type { AgentMessage } from './send-message-agent-message';
 
 /**
@@ -229,26 +229,6 @@ export const MAX_MAILBOX = 1000;
  * so it only engages on a pathological/abusive payload.
  */
 export const MAX_MESSAGE_CHARS = 100_000;
-
-/**
- * Render a {@link DeliveryHold} into a one-line, honest "Queued. …" receipt naming
- * WHY the message waits, so the sender can reason about the peer's state. Mirrors
- * Orca's describeMailboxDeliveryHold per-kind wording.
- */
-export function describeDeliveryHold(recipient: string, hold: DeliveryHold): string {
-  switch (hold.kind) {
-    case 'busy':
-      return `Queued. ${recipient} is busy (running, not settled at its prompt); it will pick this up at its next tool round.`;
-    case 'blocked':
-      return `Queued. ${recipient} is blocked (${hold.reason}); delivery is held until that clears.`;
-    case 'detached':
-      return `Queued. ${recipient} is not attached/online yet; delivery waits until it comes up.`;
-    case 'failed-turn':
-      return `Queued. ${recipient}'s last turn failed; delivery waits for its next turn rather than being dropped.`;
-    case 'unreachable':
-      return `Queued. No live agent answers to "${hold.recipient}" (check the name); delivery waits in case it comes online.`;
-  }
-}
 
 /**
  * Machine-readable error code carried on every input-SHAPE validation rejection of

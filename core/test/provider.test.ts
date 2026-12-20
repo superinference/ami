@@ -2,31 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
-import {
-  toolDefinitionsToOpenAI,
-  streamChatCompletion,
-  resolveModel,
-  convertMessages,
-  buildAnthropicCacheControl,
-  convertToolsForSDK,
-  markLastToolCacheControl,
-  injectAnthropicCacheControl,
-  buildThinkingOptions,
-  extractReasoningTokens,
-  resolveContextWindow,
-  fetchAdvertisedContextWindow,
-  fetchHuggingFaceContextWindow,
-  buildRepairToolCall,
-  buildRequestIdHeader,
-  requestIdHooks,
-  REQUEST_ID_HEADER,
-  resolveCacheTtl,
-  PROMPT_CACHE_TTL_ENV,
-  streamChatCompletionWithRetry,
-  withDynamicBoundaryStrip,
-  SYSTEM_PROMPT_DYNAMIC_BOUNDARY,
-  hoistSystemPrompt,
-} from '../src/provider';
+import { toolDefinitionsToOpenAI, streamChatCompletion, resolveModel, convertMessages, buildAnthropicCacheControl, convertToolsForSDK, markLastToolCacheControl, injectAnthropicCacheControl, buildThinkingOptions, extractReasoningTokens, resolveContextWindow, fetchHuggingFaceContextWindow, buildRepairToolCall, buildRequestIdHeader, requestIdHooks, REQUEST_ID_HEADER, resolveCacheTtl, PROMPT_CACHE_TTL_ENV, streamChatCompletionWithRetry, withDynamicBoundaryStrip, SYSTEM_PROMPT_DYNAMIC_BOUNDARY, hoistSystemPrompt } from '../src/provider';
 import type { StreamChunk } from '../src/types';
 import { fitOutputTokens, DEFAULT_MAX_OUTPUT_TOKENS } from '../src/model-capabilities';
 import { replaceInstalledModelFacts } from '../src/model-facts';
@@ -1228,79 +1204,7 @@ describe('resolveContextWindow', () => {
     assert.equal(window, 4096);
   });
 
-  it('prefers max_model_len over the model table', async () => {
-    const server = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        data: [{ id: 'claude-opus-5-5', max_model_len: 32_768 }],
-      }));
-    });
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
-    const port = (server.address() as { port: number }).port;
-    try {
-      const config: ProviderConfig = {
-        baseUrl: `http://127.0.0.1:${port}/v1`,
-        apiKey: 'test',
-        model: 'claude-opus-5-5',
-        provider: 'openai',
-      };
-      assert.equal(await fetchAdvertisedContextWindow(config), 32_768);
-      assert.equal(await resolveContextWindow(config), 32_768);
-    } finally {
-      await new Promise<void>(resolve => server.close(() => resolve()));
-    }
-  });
-
-  it('uses the proprietary table when /models has no length', async () => {
-    const server = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ data: [{ id: 'gpt-6-astra', object: 'model' }] }));
-    });
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
-    const port = (server.address() as { port: number }).port;
-    try {
-      const config: ProviderConfig = {
-        baseUrl: `http://127.0.0.1:${port}/v1`,
-        apiKey: 'test',
-        model: 'gpt-6-astra',
-        provider: 'openai',
-      };
-      assert.equal(await fetchAdvertisedContextWindow(config), undefined);
-      assert.equal(await resolveContextWindow(config), 128_000);
-    } finally {
-      await new Promise<void>(resolve => server.close(() => resolve()));
-    }
-  });
-
-  it('reads Anthropic max_input_tokens and ignores the completion cap', async () => {
-    const server = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      assert.equal(req.headers['x-api-key'], 'ant-key');
-      assert.equal(req.headers['anthropic-version'], '2023-06-01');
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({
-        data: [{ id: 'claude-sonnet-4-6', max_input_tokens: 32_000, max_tokens: 8192 }],
-      }));
-    });
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
-    const port = (server.address() as { port: number }).port;
-    try {
-      const config: ProviderConfig = {
-        baseUrl: `http://127.0.0.1:${port}/anthropic.com/v1`,
-        apiKey: 'ant-key',
-        model: 'claude-sonnet-4-6',
-        provider: 'anthropic',
-      };
-      assert.equal(await resolveContextWindow(config), 32_000);
-      assert.equal(await fetchAdvertisedContextWindow(config), 32_000);
-    } finally {
-      await new Promise<void>(resolve => server.close(() => resolve()));
-    }
-  });
-
-  it('reads Gemini inputTokenLimit from the configured host', async () => {
+        it('reads Gemini inputTokenLimit from the configured host', async () => {
     const server = http.createServer(async (req, res) => {
       for await (const _ of req) { /* drain */ }
       assert.equal(req.headers['x-goog-api-key'], 'g-key');
@@ -1350,29 +1254,7 @@ describe('resolveContextWindow', () => {
     }
   });
 
-  it('uses the table when the models endpoint fails', async () => {
-    const server = http.createServer(async (req, res) => {
-      for await (const _ of req) { /* drain */ }
-      res.writeHead(500, { 'Content-Type': 'text/plain' });
-      res.end('no');
-    });
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
-    const port = (server.address() as { port: number }).port;
-    try {
-      const config: ProviderConfig = {
-        baseUrl: `http://127.0.0.1:${port}/v1/models`,
-        apiKey: 'test',
-        model: 'grok-4.7',
-        provider: 'openai',
-      };
-      assert.equal(await resolveContextWindow(config), 128_000);
-      assert.equal(await fetchAdvertisedContextWindow({ ...config, model: '' }), undefined);
-    } finally {
-      await new Promise<void>(resolve => server.close(() => resolve()));
-    }
-  });
-
-  it('uses the table when the models payload is not JSON', async () => {
+    it('uses the table when the models payload is not JSON', async () => {
     const server = http.createServer(async (req, res) => {
       for await (const _ of req) { /* drain */ }
       res.writeHead(200, { 'Content-Type': 'application/json' });

@@ -7,14 +7,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  isValidCatalogName,
-  isValidGitRef,
-  resolveSkillUrl,
-  validateCatalogIndex,
-  isSkillSourceAllowed,
-  MAX_TAGS_PER_SKILL,
-} from '../src/skill-catalog';
+import { isValidCatalogName, isValidGitRef, resolveSkillUrl, validateCatalogIndex, MAX_TAGS_PER_SKILL } from '../src/skill-catalog';
 
 // ---------------------------------------------------------------------------
 // isValidCatalogName
@@ -198,42 +191,3 @@ describe('validateCatalogIndex metadata', () => {
 // isSkillSourceAllowed — supply-chain allow/deny host policy
 // ---------------------------------------------------------------------------
 
-describe('isSkillSourceAllowed', () => {
-  it('allows everything with no policy or an empty policy', () => {
-    assert.equal(isSkillSourceAllowed('https://evil.test/x'), true);
-    assert.equal(isSkillSourceAllowed('https://evil.test/x', {}), true);
-    assert.equal(isSkillSourceAllowed('https://evil.test/x', { allow: [], deny: [] }), true);
-  });
-
-  it('blocks a denied host (deny takes precedence over allow)', () => {
-    assert.equal(
-      isSkillSourceAllowed('https://evil.test/x', { deny: ['evil.test'] }),
-      false,
-    );
-    assert.equal(
-      isSkillSourceAllowed('https://evil.test/x', { allow: ['evil.test'], deny: ['evil.test'] }),
-      false,
-    );
-  });
-
-  it('with a non-empty allow list, only matching hosts pass', () => {
-    const policy = { allow: ['raw.githubusercontent.com'] };
-    assert.equal(isSkillSourceAllowed('https://raw.githubusercontent.com/o/r/main', policy), true);
-    assert.equal(isSkillSourceAllowed('https://elsewhere.test/x', policy), false);
-  });
-
-  it('supports *.suffix wildcard patterns (incl. apex)', () => {
-    const policy = { allow: ['*.example.com'] };
-    assert.equal(isSkillSourceAllowed('https://cdn.example.com/x', policy), true);
-    assert.equal(isSkillSourceAllowed('https://example.com/x', policy), true);
-    assert.equal(isSkillSourceAllowed('https://evil-example.com/x', policy), false);
-  });
-
-  it('is case-insensitive on the hostname', () => {
-    assert.equal(isSkillSourceAllowed('https://EVIL.Test/x', { deny: ['evil.test'] }), false);
-  });
-
-  it('fails closed on an unparseable URL when a policy is active', () => {
-    assert.equal(isSkillSourceAllowed('not a url', { allow: ['x.test'] }), false);
-  });
-});

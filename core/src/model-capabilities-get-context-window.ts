@@ -21,15 +21,6 @@ export const THINKING_LEVEL_DESCRIPTIONS: Record<ThinkingLevel, string> = {
   max: 'Maximum capability with the deepest reasoning',
 };
 
-/**
- * The human-readable description for a thinking level, or undefined when the
- * level is not a recognized {@link ThinkingLevel}. Keeps callers (slash-command
- * handlers, help text) from re-deriving the copy and drifting out of sync.
- */
-export function getThinkingLevelDescription(level: string): string | undefined {
-  return (THINKING_LEVEL_DESCRIPTIONS as Record<string, string>)[level];
-}
-
 // The reasoning-EFFORT scale for code review / subagents (distinct from THINKING_LEVELS:
 // no 'off', adds 'xhigh'). Canonical source for /review --effort, the band's effort chip,
 // and the --introspect manifest, so a hardcoded subset can't drift (audit #14).
@@ -80,16 +71,6 @@ export const DEFAULT_CONTEXT_WINDOW = 128_000;
  * installed separately and wins over this map. There is no built-in family table.
  */
 export const CONTEXT_WINDOWS: Record<string, number> = {};
-
-/**
- * Detect the Anthropic 1M-context beta marker on a model id: the bracketed
- * `[1m]` form or a trailing `-1m`/`_1m`. Such a variant has a 1M window even
- * when its base id is a 200k key (U4) — otherwise the substring match below
- * would under-report it as 200k and trip compaction far too early.
- */
-export function hasOneMillionMarker(modelId: string): boolean {
-  return /\[1m\]|[-_]1m\b/i.test(modelId);
-}
 
 /**
  * Resolve a skill's `model:` override against the session's current model,

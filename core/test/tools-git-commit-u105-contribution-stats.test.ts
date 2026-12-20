@@ -4,11 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { execFileSync } from 'child_process';
-import {
-  recordAgentFileContribution,
-  recordUserPrompt,
-  getSessionPromptCount,
-} from '../src/tools/attribution-store';
+import { recordAgentFileContribution, recordUserPrompt } from '../src/tools/attribution-store';
 import {
   gitCommitTool,
   buildAttributionNote,
@@ -131,23 +127,6 @@ describe('aggregateAgentContributionPercent', () => {
       ]),
       100,
     );
-  });
-});
-
-describe('recordUserPrompt / getSessionPromptCount', () => {
-  it('starts at zero and counts each recorded prompt for a session', () => {
-    const sid = 'sess-' + Math.random().toString(36).slice(2);
-    assert.equal(getSessionPromptCount(sid), 0);
-    recordUserPrompt(sid);
-    recordUserPrompt(sid);
-    recordUserPrompt(sid);
-    assert.equal(getSessionPromptCount(sid), 3);
-  });
-
-  it('shares a global bucket for an undefined session id', () => {
-    const before = getSessionPromptCount(undefined);
-    recordUserPrompt(undefined);
-    assert.equal(getSessionPromptCount(undefined), before + 1);
   });
 });
 

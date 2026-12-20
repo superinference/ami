@@ -2,14 +2,7 @@
 import { STOP_FAILURE_ERROR_CLASSES } from './error-classifier';
 import { PERMISSION_TOOL_ALIASES, wildcardMatch } from './permissions';
 import { memoizeWithLRU } from './utils/memoize';
-import {
-  DEFAULT_HOOK_SHELL,
-  DEVICE_WRITE_RE,
-  ERR_HTTP_HOOK_BLOCKED_ADDRESS,
-  MAX_HOOK_COMMAND_LENGTH,
-  SYSTEM_CHMOD_RE,
-  formatShellPrefixCommand,
-} from './hooks-event-concurrency-limiter';
+import { DEFAULT_HOOK_SHELL, ERR_HTTP_HOOK_BLOCKED_ADDRESS, formatShellPrefixCommand } from './hooks-event-concurrency-limiter';
 import type { ResolveHookShellOpts } from './hooks-event-concurrency-limiter';
 import {
   SAMPLING_ORIGINS,
@@ -42,40 +35,6 @@ export const MAX_HOOK_COMMAND_OUTPUT_BYTES = 8 * 1024 * 1024;
  *  in-memory cap, mirroring TaskOutput's "Output truncated" notice. */
 export function hookOutputTruncationNotice(stream: 'stdout' | 'stderr'): string {
   return `\n[hook ${stream} truncated - exceeded ${MAX_HOOK_COMMAND_OUTPUT_BYTES} bytes]`;
-}
-
-export const BLOCKED_HOOK_COMMANDS: ReadonlySet<string> = new Set([
-  'rm -rf /',
-  'mkfs',
-  'dd if=',
-  ':(){',
-  'fork bomb',
-  'shutdown',
-  'reboot',
-  'init 0',
-  'init 6',
-  'halt',
-]);
-
-export function validateHookCommand(command: string): { valid: boolean; reason?: string } {
-  if (!command || !command.trim()) {
-    return { valid: false, reason: 'Hook command must not be empty' };
-  }
-  if (command.length > MAX_HOOK_COMMAND_LENGTH) {
-    return { valid: false, reason: `Hook command exceeds maximum length of ${MAX_HOOK_COMMAND_LENGTH} characters` };
-  }
-  for (const blocked of BLOCKED_HOOK_COMMANDS) {
-    if (command.includes(blocked)) {
-      return { valid: false, reason: `Hook command contains blocked pattern: ${blocked}` };
-    }
-  }
-  if (DEVICE_WRITE_RE.test(command)) {
-    return { valid: false, reason: 'Hook command must not write to device files' };
-  }
-  if (SYSTEM_CHMOD_RE.test(command)) {
-    return { valid: false, reason: 'Hook command must not chmod 777 system directories' };
-  }
-  return { valid: true };
 }
 
 /** Interpreter selectors a command hook (or the default-shell override) may name. */

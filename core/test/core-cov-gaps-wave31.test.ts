@@ -10,15 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  stripInvalidXmlChars,
-  escapeXmlText,
-  escapeXmlAttr,
-  unescapeXml,
-  safeXmlKey,
-  isSafeXmlAttrName,
-  renderXmlAttrs,
-} from '../src/xml-escape';
+import { stripInvalidXmlChars, escapeXmlText, escapeXmlAttr, unescapeXml, isSafeXmlAttrName, renderXmlAttrs } from '../src/xml-escape';
 import {
   MemoryManager,
   memoryFileSlug,
@@ -27,18 +19,7 @@ import {
   FRONTMATTER_MAX_LINES,
   MAX_INDEX_ENTRY_CHARS,
 } from '../src/memory';
-import {
-  buildSuggestionIgnore,
-  suggestSimilarPaths,
-  suggestPathCorrection,
-  suggestByBasename,
-  suggestPathUnderCwd,
-  levenshteinDistance,
-  clampCount,
-  isENOENT,
-  logScanError,
-  PATH_SUGGESTION_KINDS,
-} from '../src/tools/path-suggest';
+import { buildSuggestionIgnore, suggestSimilarPaths, suggestPathCorrection, suggestPathUnderCwd, levenshteinDistance, clampCount, isENOENT, logScanError, PATH_SUGGESTION_KINDS } from '../src/tools/path-suggest';
 import {
   IncrementalContextTracker,
   classifyGitOperation,
@@ -52,12 +33,7 @@ import {
   recordSandboxHostGrant,
 } from '../src/tools/sandbox-permission-registry';
 import { getCACertificates, clearCACertsCache } from '../src/ca-certs';
-import {
-  runtimeInstancePid,
-  isPidAlive,
-  instanceScopedTempName,
-  parseInstanceTempPid,
-} from '../src/utils/runtime-namespace';
+import { runtimeInstancePid, isPidAlive, instanceScopedTempName } from '../src/utils/runtime-namespace';
 
 const TEMP = path.join(os.tmpdir(), 'ami-cov-w31');
 
@@ -69,30 +45,6 @@ function mkTmp(prefix: string): string {
 afterEach(() => {
   clearSandboxPermissionGrants();
   clearCACertsCache();
-});
-
-describe('wave31 — xml-escape lone surrogate both alternatives', () => {
-  it('strips lone high and lone low surrogates; keeps astral pairs', () => {
-    // Lone high surrogate (U+D800) not followed by low
-    const high = stripInvalidXmlChars('a\uD800b');
-    assert.ok(!high.includes('\uD800'));
-    // Lone low surrogate (U+DC00) not preceded by high
-    const low = stripInvalidXmlChars('a\uDC00b');
-    assert.ok(!low.includes('\uDC00'));
-    // Well-formed pair (emoji) preserved
-    const ok = stripInvalidXmlChars('ok😀ok');
-    assert.ok(ok.includes('😀') || ok.includes('ok'));
-    // C0 illegal
-    assert.equal(stripInvalidXmlChars('a\u0000b\u0008c'), 'abc');
-    void escapeXmlText('<>&"\'');
-    void escapeXmlAttr('<>&"\'');
-    void unescapeXml('&lt;&gt;&amp;&quot;&apos;');
-    void safeXmlKey('1x');
-    void safeXmlKey('good');
-    void isSafeXmlAttrName('a:b');
-    void isSafeXmlAttrName('bad name');
-    void renderXmlAttrs({ a: '1', '': 'x', ' ': 'y' });
-  });
 });
 
 describe('wave31 — memory non-clobber + index helpers', () => {
@@ -135,53 +87,6 @@ describe('wave31 — memory non-clobber + index helpers', () => {
   });
 });
 
-describe('wave31 — path-suggest function residual dump', () => {
-  it('calls every export with edge inputs', () => {
-    assert.equal(isENOENT({ code: 'ENOENT' }), true);
-    assert.equal(isENOENT('x'), false);
-    logScanError('w31', '/nope', { code: 'ENOENT' });
-    logScanError('w31', '/nope', new Error('e'));
-    logScanError('w31', '/nope', 'str');
-    assert.equal(levenshteinDistance('ab', 'abc'), 1);
-    assert.equal(clampCount(Infinity), 0);
-    assert.ok(PATH_SUGGESTION_KINDS.length >= 1);
-
-    const d = mkTmp('ps31-');
-    fs.writeFileSync(path.join(d, 'ReadMe.md'), '1');
-    fs.mkdirSync(path.join(d, 'sub'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'sub', 'deep.ts'), '1');
-    const ignoreFn = buildSuggestionIgnore(d);
-    assert.equal(ignoreFn('.env'), true); // dotfile arm
-    assert.equal(typeof ignoreFn('ReadMe.md'), 'boolean');
-    assert.equal(typeof ignoreFn('secret-config.json'), 'boolean');
-    // no-root ignore: empty dir outside project
-    const orphan = mkTmp('ps31-orphan-');
-    const ignoreOrphan = buildSuggestionIgnore(orphan);
-    assert.equal(ignoreOrphan('x.ts'), false);
-    void suggestSimilarPaths(path.join(d, 'ReadMee.md'), d, 5, 2);
-    // exact-case
-    const r1 = suggestPathCorrection(path.join(d, 'readme.md'), d);
-    assert.ok(typeof r1.kind === 'string');
-    // exists
-    assert.equal(suggestPathCorrection(path.join(d, 'ReadMe.md'), d).kind, 'none');
-    // missing-dir
-    fs.mkdirSync(path.join(d, 'alpha'), { recursive: true });
-    fs.writeFileSync(path.join(d, 'alpha', 'f.ts'), '1');
-    void suggestPathCorrection(path.join(d, 'alfa', 'f.ts'), d, { maxDistance: 2 });
-    // parent unreadable
-    void suggestPathCorrection(path.join(d, 'no', 'such', 'x.ts'), d);
-    void suggestByBasename('deep.ts', d, { maxDepth: 5, maxDistance: 0 });
-    void suggestByBasename('depp.ts', d, { maxDepth: 3, maxDistance: 2 });
-    // under-cwd
-    const parent = path.dirname(d);
-    const leaf = 'w31-recovered.txt';
-    fs.writeFileSync(path.join(d, leaf), '1');
-    void suggestPathUnderCwd(path.join(parent, leaf), d);
-    void suggestPathUnderCwd(path.join(d, leaf), d);
-    void suggestPathUnderCwd('/tmp/outside-w31-xyz', d);
-  });
-});
-
 describe('wave31 — analytics IncrementalContext + tracker opts', () => {
   it('drives tracker arms and AnalyticsTracker construction opts', () => {
     const tr = new IncrementalContextTracker();
@@ -214,43 +119,3 @@ describe('wave31 — analytics IncrementalContext + tracker opts', () => {
   });
 });
 
-describe('wave31 — ansi-to-svg + sandbox + ca + runtime keep-alives', () => {
-  it('forces default vs explicit option arms and tiny B1 helpers', () => {
-    // no 2nd arg (options default)
-    assert.ok(ansiToSvg('hi').includes('<svg'));
-    // empty options object
-    assert.ok(ansiToSvg('hi', {}).includes('<svg'));
-    // all explicit
-    assert.ok(
-      ansiToSvg('\x1b[1mB\x1b[0m\n\x1b[31mR\x1b[0m\n\n', {
-        fontFamily: 'x',
-        fontSize: 10,
-        lineHeight: 12,
-        paddingX: 1,
-        paddingY: 1,
-        backgroundColor: DEFAULT_SVG_BACKGROUND,
-        borderRadius: 0,
-      }).includes('svg'),
-    );
-    // empty text spans / trim
-    assert.ok(ansiToSvg('\x1b[0m\x1b[0m').includes('<svg'));
-
-    const data = mkTmp('sbx31-');
-    process.env.SUPERINFERENCE_DATA_DIR = data;
-    clearSandboxPermissionGrants();
-    recordSandboxHostGrant('Ex.Com');
-    assert.equal(isSandboxHostGranted('ex.com'), true);
-    persistSandboxHostGrant('y.com');
-    assert.equal(isSandboxHostGranted('y.com'), true);
-
-    clearCACertsCache();
-    getCACertificates({});
-    clearCACertsCache();
-    assert.equal(runtimeInstancePid(), process.pid);
-    assert.equal(isPidAlive(process.pid), true);
-    assert.equal(isPidAlive(2 ** 30), false);
-    assert.ok(instanceScopedTempName('w31').includes(String(process.pid)));
-    assert.equal(parseInstanceTempPid(`w31.${process.pid}.tmp`, 'w31'), process.pid);
-    assert.ok(parseInstanceTempPid('bad', 'w31') == null);
-  });
-});

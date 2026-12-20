@@ -4,7 +4,7 @@ import { log as coreLog } from './logger';
 import './env-protection';
 import { mergeSkillUsageStat, type SkillUsageStat } from './types';
 import { withFileLockSync, type FileLockSyncOptions } from './utils/file-lock';
-import { instanceScopedTempName, parseInstanceTempPid, isPidAlive, runtimeInstancePid } from './utils/runtime-namespace';
+import { instanceScopedTempName } from './utils/runtime-namespace';
 import './utils/treeify';
 import './tools/tool-gates';
 import './tools/workflow-size';
@@ -21,13 +21,13 @@ import type { ConfigServiceOptions } from './config-config-service-options';
 import { applyConfigEnv, configEnvHooks, mergeConfigs, normalizeTrustPath } from './config-merge-configs';
 import type { ApplyConfigEnvResult } from './config-merge-configs';
 import { applyConfigAnthropicBetas, applyConfigAutoCompact, applyConfigBackgroundTasks, applyConfigCopyOnSelect, applyConfigFeatureFlags, applyConfigFullscreen, applyConfigGitignore, applyConfigIdleNotifThreshold, applyConfigPlansDirectory, applyConfigSpinnerVerbs, applyConfigSyntaxHighlighting, applyConfigTerminalProgress, applyConfigTurnDuration, applyConfigVerbose, applyConfigWorkflowSize } from './config-apply-config-feature-flags';
-import { DEPRECATED_CONFIG_KEY_MIGRATIONS, insertIntoJsoncArray, migrateConfigKey } from './config-validate-bounded-int-env-var';
+import { DEPRECATED_CONFIG_KEY_MIGRATIONS, migrateConfigKey } from './config-validate-bounded-int-env-var';
 import type { ConfigKeyMigration } from './config-validate-bounded-int-env-var';
-import { CONFIG_BACKUP_INFIX, CONFIG_BACKUP_MIN_INTERVAL_MS, CONFIG_FILE_MODE, CONFIG_WRITE_DISPLAY_THRESHOLD, LOCAL_CONFIG_GITIGNORE_RULE, MAX_CONFIG_BACKUPS, PROJECT_ONBOARDING_SEEN_CAP, SKILL_USAGE_DEBOUNCE_MS, backupTimestamp } from './config-resolve-tool-output-max-chars';
+import { CONFIG_BACKUP_INFIX, CONFIG_BACKUP_MIN_INTERVAL_MS, CONFIG_FILE_MODE, CONFIG_WRITE_DISPLAY_THRESHOLD, MAX_CONFIG_BACKUPS, SKILL_USAGE_DEBOUNCE_MS, backupTimestamp } from './config-resolve-tool-output-max-chars';
 import type { ConfigFileValidation, ResetConfigResult, UpdateConfigResult } from './config-resolve-tool-output-max-chars';
 export { CONFIG_SOURCES, CONFIG_SOURCE_NAMES, JSON_SYNTAX_RECOVERY_HINT, MANAGED_CONFIG_ALLOW_UNTRUSTED_ENV, ManagedConfigError, getConfigSourceName, getGlobalConfigPath, getLocalConfigPath, getProjectConfigPath, isMcpAllowedServerEntry, isWorldWritable, normalizeStatusLine, stripBom, stripJsoncComments, stripJsoncTrailingCommas } from './config-strip-jsonc-comments';
 export type { ConfigSource, ConfigValueIssue, McpAllowedServerEntry, StatusLineConfig } from './config-strip-jsonc-comments';
-export { CONFIG_DOC_BASE, CONFIG_SCHEMA_URL, buildConfigDiagnosticsTree, formatConfigDiagnosticsTree, formatConfigValueIssues, getConfigValidationDocLink, getConfigValidationTip } from './config-config-diagnostic';
+export { CONFIG_SCHEMA_URL, buildConfigDiagnosticsTree, formatConfigDiagnosticsTree, formatConfigValueIssues, getConfigValidationDocLink, getConfigValidationTip } from './config-config-diagnostic';
 export type { ConfigDiagnostic, ConfigJSONSchema, ConfigSchemaProperty, ConfigTipKind } from './config-config-diagnostic';
 export { CONFIG_WATCH_DEBOUNCE_MS, FLAG_SETTINGS_ENV, INTERNAL_WRITE_WINDOW_MS, isSpecialFileStats, isUncConfigPath, salvageManagedConfig, validateProjectConfigValues } from './config-validate-project-config-values';
 export type { ActiveConfigSource, ConfigChangeListener } from './config-validate-project-config-values';
@@ -36,9 +36,9 @@ export type { ConfigServiceOptions } from './config-config-service-options';
 export { CONFIG_ENV_TIERS, applyConfigEnv, configEnvHooks, mergeConfigs, normalizeTrustPath } from './config-merge-configs';
 export type { ApplyConfigEnvResult, ConfigEnvLayers } from './config-merge-configs';
 export { FAST_MODE_BETA, FORCE_ALT_SCREEN_ENV, NOTIFY_THRESHOLD_ENV, NO_ALT_SCREEN_ENV, NO_COPY_ON_SELECT_ENV, NO_PROGRESS_ENV, REDACT_THINKING_BETA, SHOW_TURN_DURATION_ENV, SPINNER_VERBS_ENV, SYNTAX_HIGHLIGHT_ENV, VERBOSE_ENV, applyConfigAnthropicBetas, applyConfigAutoCompact, applyConfigBackgroundTasks, applyConfigCopyOnSelect, applyConfigFeatureFlags, applyConfigFullscreen, applyConfigGitignore, applyConfigIdleNotifThreshold, applyConfigLanguage, applyConfigPlansDirectory, applyConfigSpinnerVerbs, applyConfigSyntaxHighlighting, applyConfigTerminalProgress, applyConfigTurnDuration, applyConfigVerbose, applyConfigWorkflowSize } from './config-apply-config-feature-flags';
-export { DEFAULT_TOOL_OUTPUT_MAX_CHARS, DEPRECATED_CONFIG_KEY_MIGRATIONS, TOOL_OUTPUT_MAX_CHARS_ENV, areUnsandboxedCommandsAllowed, findTopLevelArrayBrackets, hasAutoModeOptIn, isPrStatusFooterEnabled, isVoiceModeEnabled, migrateConfigKey, omitWhenEqualsDefault, pickCompanyAnnouncement, resolveAdditionalDirectories, resolveDefaultShell, resolveDiffTool, shouldShowClearContextOnPlanAccept, toPersistableEffort, validateBoundedIntEnvVar } from './config-validate-bounded-int-env-var';
+export { DEFAULT_TOOL_OUTPUT_MAX_CHARS, DEPRECATED_CONFIG_KEY_MIGRATIONS, TOOL_OUTPUT_MAX_CHARS_ENV, migrateConfigKey, resolveAdditionalDirectories, validateBoundedIntEnvVar } from './config-validate-bounded-int-env-var';
 export type { BoundedIntOptions, BoundedIntResult, BoundedIntStatus, ConfigKeyMigration } from './config-validate-bounded-int-env-var';
-export { CONFIG_BACKUP_MIN_INTERVAL_MS, CONFIG_FILE_MODE, CONFIG_WRITE_DISPLAY_THRESHOLD, CONFIG_WRITE_TIMEOUT_MS, LOCAL_CONFIG_GITIGNORE_RULE, MAX_CONFIG_BACKUPS, PROJECT_ONBOARDING_SEEN_CAP, SKILL_USAGE_DEBOUNCE_MS, TOOL_OUTPUT_MAX_UPPER_LIMIT, UPDATE_CONFIG_REASONS, resolveToolOutputMaxChars, findMostRecentConfigBackup, listConfigBackups } from './config-resolve-tool-output-max-chars';
+export { CONFIG_BACKUP_MIN_INTERVAL_MS, CONFIG_FILE_MODE, CONFIG_WRITE_DISPLAY_THRESHOLD, MAX_CONFIG_BACKUPS, SKILL_USAGE_DEBOUNCE_MS, TOOL_OUTPUT_MAX_UPPER_LIMIT, UPDATE_CONFIG_REASONS, resolveToolOutputMaxChars, findMostRecentConfigBackup, listConfigBackups } from './config-resolve-tool-output-max-chars';
 export type { ConfigFileValidation, ResetConfigResult, UpdateConfigReason, UpdateConfigResult } from './config-resolve-tool-output-max-chars';
 import { parseJsonc, clearJsoncParseCache } from './config-parse-jsonc';
 import { fsHooks, jsonHooks } from './config-fs-hooks';
@@ -70,6 +70,15 @@ import {
   loadConfigFile,
 } from './config-load-file-checked';
 import { listConfigBackups } from './config-resolve-tool-output-max-chars';
+
+/**
+ * The config frozen once at session startup. A running session reads session-stable knobs
+ * from this snapshot so a mid-session config edit cannot change the running session's
+ * behavior (parity: the reference's `captureTeammateModeSnapshot` / `getTeammateModeFromSnapshot`).
+ * It is DELIBERATELY not invalidated by {@link resetConfigCache} — freezing is the point.
+ */
+let sessionConfigSnapshot: ProjectConfig | null = null;
+
 
 /**
  * Project-level configuration that can be stored in
@@ -2122,33 +2131,6 @@ export function applyConfigStartupKnobs(
 }
 
 /**
- * Milliseconds after which a cached {@link ProjectConfig.exampleFiles} list is considered
- * stale (one week). Parity: the reference's `ONE_WEEK_IN_MS` staleness window in
- * `refreshExampleCommands`.
- */
-export const EXAMPLE_FILES_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-
-/**
- * The cached frequently-modified example files, resolved off the already-MERGED
- * {@link ProjectConfig} with a staleness check. Parity: the reference's `exampleFiles` +
- * `exampleFilesGeneratedAt` read in `refreshExampleCommands` — a cache older than
- * {@link EXAMPLE_FILES_TTL_MS} (relative to `nowMs`, default `Date.now()`) is treated as
- * expired and returns `[]` so the caller refreshes it; a never-generated cache (no
- * timestamp) is likewise treated as expired. An empty `[]` is returned (never `undefined`)
- * so callers can branch on `.length`.
- */
-export function getCachedExampleFiles(
-  config: ProjectConfig | null | undefined,
-  nowMs: number = Date.now(),
-): string[] {
-  const files = config?.exampleFiles;
-  if (!Array.isArray(files) || files.length === 0) return [];
-  const generatedAt = config?.exampleFilesGeneratedAt ?? 0;
-  if (nowMs - generatedAt > EXAMPLE_FILES_TTL_MS) return [];
-  return files;
-}
-
-/**
  * Apply every registered {@link DEPRECATED_CONFIG_KEY_MIGRATIONS} to the config at
  * `configPath` in ONE lock-safe read-modify-write (via {@link saveGlobalConfig}'s
  * underlying {@link updateConfigFile}). Each rename is {@link migrateConfigKey}-guarded
@@ -2175,40 +2157,6 @@ export function runConfigKeyMigrations(
   });
   return migrated;
 }
-
-/**
- * Append `newItem` to a JSONC ARRAY file's content while PRESERVING existing comments
- * and formatting (parity: the reference's `addItemToJSONCArray`, which uses jsonc-parser
- * `modify()`+`applyEdits` with `isArrayInsertion`). AMI's object config writes go
- * through {@link safeWriteConfig} (a full `JSON.stringify` rewrite that STRIPS comments);
- * this is the array-append counterpart that does NOT clobber comments. Cases mirror the
- * reference:
- *   - empty/whitespace content → a fresh single-element array;
- *   - content parses to an empty array → the item becomes index 0;
- *   - content parses to a non-empty array → the item is appended after the last element;
- *   - content is valid JSON but NOT an array → replaced with a fresh single-element array;
- *   - unparseable / the array brackets cannot be located → fall back to a full
- *     `JSON.stringify` of `[...parsed, newItem]` (or `[newItem]`).
- * The insertion edits the raw text around the array's own brackets (string/comment-aware
- * bracket matching), so sibling comments survive; only an empty array's INTERIOR comment
- * is not retained (the array is reformatted). Two-space indentation, matching AMI's
- * {@link safeWriteConfig} house style.
- */
-export function addItemToJSONCArray(content: string, newItem: unknown): string {
-  const fresh = () => JSON.stringify([newItem], null, 2) + '\n';
-  try {
-    if (!content || content.trim() === '') return fresh();
-    const clean = stripBom(content);
-    const parsed = parseJsonc(clean);
-    if (!Array.isArray(parsed)) return fresh();
-    const edited = insertIntoJsoncArray(clean, parsed.length === 0, newItem);
-    if (edited === null) return JSON.stringify([...parsed, newItem], null, 2) + '\n';
-    return edited;
-  } catch {
-    return fresh();
-  }
-}
-
 
 export function validateConfigJson(content: string): { valid: boolean; error?: string } {
   let parsed: unknown;
@@ -2364,16 +2312,6 @@ function writeFileDurable(filePath: string, content: string, mode: number, prese
 
 /** Number of successful writes to the GLOBAL config file this process. */
 let globalConfigWriteCount = 0;
-
-/**
- * How many times the GLOBAL config (`~/.ami/config.json`) has been written this
- * process. Introspection surface over config churn (parity: the reference's
- * getGlobalConfigWriteCount) — a value at/over {@link CONFIG_WRITE_DISPLAY_THRESHOLD}
- * signals a likely write loop before it damages the file.
- */
-export function getGlobalConfigWriteCount(): number {
-  return globalConfigWriteCount;
-}
 
 /** Count a successful global-config write + warn once on crossing the threshold. */
 function recordGlobalConfigWrite(target: string): void {
@@ -2687,59 +2625,6 @@ export function markPreferenceShown(name: string): boolean {
 }
 
 /**
- * The release-notes/changelog VERSION the user has already seen
- * ({@link ProjectConfig.lastReleaseNotesSeen}). Reads the passed-in config when given
- * (e.g. the merged config) and otherwise the GLOBAL config; a non-string / blank value
- * is normalized to `undefined`. Best-effort: any read failure yields `undefined` so a
- * missing store never blocks the what's-new banner decision.
- */
-export function getLastReleaseNotesSeen(
-  config?: ProjectConfig | null,
-): string | undefined {
-  const v = (config ?? loadGlobalConfig())?.lastReleaseNotesSeen;
-  return typeof v === 'string' && v.trim() ? v : undefined;
-}
-
-/**
- * Whether a one-time "what's new" release-notes banner should be shown for
- * `currentVersion` — i.e. the persisted {@link ProjectConfig.lastReleaseNotesSeen}
- * differs from it (parity: the reference's `config.lastReleaseNotesSeen !== VERSION` gate
- * in `LogoV2.tsx`). A blank `currentVersion` is never "unseen" (no version to compare
- * against). Reads the passed-in config when given, otherwise the GLOBAL config.
- */
-export function hasUnseenReleaseNotes(
-  currentVersion: string,
-  config?: ProjectConfig | null,
-): boolean {
-  if (!currentVersion || !currentVersion.trim()) return false;
-  return getLastReleaseNotesSeen(config) !== currentVersion;
-}
-
-/**
- * Record that the user has seen the release notes for `version` by persisting it as
- * {@link ProjectConfig.lastReleaseNotesSeen} in the GLOBAL config via the lock-safe
- * {@link saveGlobalConfig}, so the what's-new banner is surfaced at most once per release
- * (parity: the reference writing `lastReleaseNotesSeen = VERSION` after the banner is
- * shown). Concurrency-safe: the updater re-reads the fresh value and returns the same
- * reference (no write) when it already matches. Returns `true` iff the value was newly
- * persisted; `false` when `version` is empty, it was already current, there is no
- * writable global path, or the best-effort write failed.
- */
-export function markReleaseNotesSeen(version: string): boolean {
-  if (!version || !version.trim()) return false;
-  try {
-    const result = saveGlobalConfig(current =>
-      current.lastReleaseNotesSeen === version
-        ? current
-        : { ...current, lastReleaseNotesSeen: version },
-    );
-    return result?.written ?? false;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Read the persisted notice seen-count map ({@link ProjectConfig.noticeSeenCounts}) from
  * the GLOBAL config, or `{}` when none exists / the path is unavailable. Best-effort.
  */
@@ -2799,179 +2684,9 @@ export function recordNoticeSeen(name: string, maxCount: number): boolean {
 // Project-scoped guarded writers (the project/local analogs of saveGlobalConfig)
 // ---------------------------------------------------------------------------
 
-/**
- * Lock-safe functional read-modify-write of a PROJECT config file
- * (`<cwd>/.ami/config.json`) — the project-scoped analog of {@link saveGlobalConfig},
- * reusing the one canonical {@link updateConfigFile} path (atomic temp+rename, fresh
- * re-read under a cross-process lock, same-reference no-op). Parity: the reference's
- * `saveCurrentProjectConfig(updater)` used for durable per-project state
- * (`lastSessionMetrics`, the onboarding fatigue counters).
- */
-export function saveProjectConfig(
-  cwd: string,
-  updater: (current: ProjectConfig) => ProjectConfig,
-  lockOptions: FileLockSyncOptions = {},
-): UpdateConfigResult {
-  return updateConfigFile(getProjectConfigPath(cwd), updater, lockOptions);
-}
-
-/**
- * Ensure the per-user LOCAL config file (`.ami/config.local.json`) is listed in the
- * project's `.gitignore`, so a user-specific override is never accidentally committed
- * (parity: the reference's `addFileGlobRuleToGitignore` fired when it writes
- * `settings.local.json`). Idempotent: the rule is matched as a whole line (ignoring
- * surrounding whitespace and an optional leading slash) so it is never appended twice.
- * Best-effort — any read/write failure is swallowed (a missing gitignore write must
- * never block the config write). Returns `true` iff the rule was newly appended.
- */
-export function ensureLocalConfigGitignored(cwd: string): boolean {
-  const gitignorePath = path.join(cwd, '.gitignore');
-  const rule = LOCAL_CONFIG_GITIGNORE_RULE;
-  try {
-    let existing = '';
-    try {
-      existing = fsHooks.readFileSync(gitignorePath, 'utf-8') as string;
-    } catch {
-      existing = ''; // absent .gitignore → create it with just the rule
-    }
-    const alreadyListed = existing
-      .split(/\r?\n/)
-      .map(l => l.trim())
-      .some(l => l === rule || l === '/' + rule);
-    if (alreadyListed) return false;
-    const needsLeadingNl = existing.length > 0 && !existing.endsWith('\n');
-    fsHooks.writeFileSync(gitignorePath, `${existing}${needsLeadingNl ? '\n' : ''}${rule}\n`, 'utf-8');
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Lock-safe functional read-modify-write of the per-user LOCAL config file
- * (`<cwd>/.ami/config.local.json`) via {@link updateConfigFile}; on a successful write it
- * fire-and-forgets {@link ensureLocalConfigGitignored} so the local override is auto-added
- * to `.gitignore` (parity: the reference auto-gitignoring `settings.local.json` on write).
- */
-export function saveLocalConfig(
-  cwd: string,
-  updater: (current: ProjectConfig) => ProjectConfig,
-  lockOptions: FileLockSyncOptions = {},
-): UpdateConfigResult {
-  const result = updateConfigFile(getLocalConfigPath(cwd), updater, lockOptions);
-  if (result.written) ensureLocalConfigGitignored(cwd);
-  return result;
-}
-
 // ---------------------------------------------------------------------------
 // Durable last-session metrics rollup (parity: the reference's StatsProvider exit flush)
 // ---------------------------------------------------------------------------
-
-/**
- * Read the previous session's persisted metric rollup ({@link ProjectConfig.lastSessionMetrics})
- * from the PROJECT config, or `{}` when none exists / the path is unavailable. Corrupt
- * entries (non-finite / negative) are dropped so a bad counter never flows downstream.
- * Best-effort: any read failure yields `{}`.
- */
-export function readLastSessionMetrics(cwd: string): Record<string, number> {
-  // loadProjectConfig never throws (tier loader catches I/O).
-  const m = loadProjectConfig(cwd)?.lastSessionMetrics;
-  if (!m || typeof m !== 'object') return {};
-  const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(m)) {
-    if (typeof v === 'number' && Number.isFinite(v) && v >= 0) out[k] = v;
-  }
-  return out;
-}
-
-/**
- * Persist an aggregated metric snapshot as {@link ProjectConfig.lastSessionMetrics} in the
- * PROJECT config via the lock-safe {@link saveProjectConfig}, carrying the session's rollup
- * forward for the next launch. Parity: the reference's StatsProvider `process.on('exit')`
- * flush — which writes ONLY a NON-EMPTY snapshot (`Object.keys(metrics).length > 0`), so an
- * empty map is a no-op here too. Returns `true` iff the snapshot was newly persisted;
- * `false` on an empty/invalid map or a best-effort write failure.
- */
-export function saveLastSessionMetrics(cwd: string, metrics: Record<string, number>): boolean {
-  if (!metrics || typeof metrics !== 'object') return false;
-  const entries = Object.entries(metrics).filter(
-    ([, v]) => typeof v === 'number' && Number.isFinite(v) && v >= 0,
-  );
-  if (entries.length === 0) return false; // parity: skip the empty-snapshot flush
-  try {
-    const snapshot: Record<string, number> = Object.fromEntries(entries);
-    const result = saveProjectConfig(cwd, current => ({ ...current, lastSessionMetrics: snapshot }));
-    return result.written;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The persisted per-project onboarding seen-count ({@link ProjectConfig.projectOnboardingSeenCount}).
- * A missing / non-numeric / negative value normalizes to `0`. Best-effort.
- */
-export function getProjectOnboardingSeenCount(cwd: string): number {
-  // loadProjectConfig never throws (tier loader catches I/O).
-  const n = loadProjectConfig(cwd)?.projectOnboardingSeenCount;
-  return typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
-}
-
-/**
- * Whether the per-project onboarding affordance should still be shown — i.e. it has NOT
- * been completed, its seen-count is below {@link PROJECT_ONBOARDING_SEEN_CAP}, and this is
- * not a demo environment (parity: the reference's `shouldShowProjectOnboarding`). Best-effort:
- * a read failure is treated as "do not nag".
- */
-export function shouldShowProjectOnboarding(cwd: string): boolean {
-  if (process.env.IS_DEMO) return false;
-  // loadProjectConfig never throws (tier loader catches I/O).
-  const cfg = loadProjectConfig(cwd);
-  if (cfg?.hasCompletedProjectOnboarding === true) return false;
-  const raw = cfg?.projectOnboardingSeenCount;
-  const seen = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-  return seen < PROJECT_ONBOARDING_SEEN_CAP;
-}
-
-/**
- * Increment the persisted per-project onboarding seen-count via the lock-safe
- * {@link saveProjectConfig}, capped at {@link PROJECT_ONBOARDING_SEEN_CAP} so it never grows
- * unbounded (parity: the reference's `incrementProjectOnboardingSeenCount`). The increment is
- * computed from the FRESH on-disk value inside the updater; at the cap the updater returns
- * the same reference (no write). Returns `true` iff the count was advanced.
- */
-export function incrementProjectOnboardingSeenCount(cwd: string): boolean {
-  try {
-    const result = saveProjectConfig(cwd, current => {
-      const raw = current.projectOnboardingSeenCount;
-      const cur = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-      if (cur >= PROJECT_ONBOARDING_SEEN_CAP) return current; // capped — no write
-      return { ...current, projectOnboardingSeenCount: cur + 1 };
-    });
-    return result.written;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Mark the per-project onboarding complete (sets {@link ProjectConfig.hasCompletedProjectOnboarding})
- * via the lock-safe {@link saveProjectConfig}, permanently suppressing the nudge (parity:
- * the reference's `maybeMarkProjectOnboardingComplete`). Concurrency-safe: when the flag is
- * already set the updater returns the same reference (no write). Returns `true` iff newly set.
- */
-export function maybeMarkProjectOnboardingComplete(cwd: string): boolean {
-  try {
-    const result = saveProjectConfig(cwd, current =>
-      current.hasCompletedProjectOnboarding === true
-        ? current
-        : { ...current, hasCompletedProjectOnboarding: true },
-    );
-    return result.written;
-  } catch {
-    return false;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // deepLinkTerminal preference (parity: terminalLauncher.ts)
@@ -3011,188 +2726,11 @@ export function saveDeepLinkTerminal(name: string): boolean {
 // Interaction-recency deferral for background work (parity: backgroundHousekeeping.ts)
 // ---------------------------------------------------------------------------
 
-/**
- * Default delay (ms) before an interactivity-aware slow background operation first runs /
- * is re-checked (parity: the reference's `DELAY_VERY_SLOW_OPERATIONS_THAT_HAPPEN_EVERY_SESSION`
- * = 10 min). Overridable per-config via {@link ProjectConfig.backgroundSlowOpDelayMs}.
- */
-export const BACKGROUND_SLOW_OP_DELAY_MS = 10 * 60 * 1000;
-
-/**
- * Default "user recently interacted" recency window (ms): while the last interaction is
- * within this window, heavy background work is deferred so it never competes with an
- * actively typing user (parity: the reference's 1-minute
- * `getLastInteractionTime() > Date.now() - 1000*60` guard). Overridable per-config via
- * {@link ProjectConfig.backgroundInteractionRecencyMs}.
- */
-export const BACKGROUND_INTERACTION_RECENCY_MS = 60 * 1000;
-
-/**
- * Resolve the effective slow-op deferral delay (ms): the config override when it is a
- * finite non-negative number, else {@link BACKGROUND_SLOW_OP_DELAY_MS}.
- */
-export function resolveBackgroundSlowOpDelayMs(config?: ProjectConfig | null): number {
-  const v = config?.backgroundSlowOpDelayMs;
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : BACKGROUND_SLOW_OP_DELAY_MS;
-}
-
-/**
- * Resolve the effective interaction-recency window (ms): the config override when it is a
- * finite non-negative number, else {@link BACKGROUND_INTERACTION_RECENCY_MS}.
- */
-export function resolveBackgroundInteractionRecencyMs(config?: ProjectConfig | null): number {
-  const v = config?.backgroundInteractionRecencyMs;
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : BACKGROUND_INTERACTION_RECENCY_MS;
-}
-
-/**
- * Whether a slow background operation should be DEFERRED because the user interacted
- * recently — i.e. the session is interactive AND the last interaction is within the
- * recency window (parity: the reference's
- * `getIsInteractive() && getLastInteractionTime() > Date.now() - 1000*60` guard that
- * reschedules slow ops so they never compete with an actively typing user). A
- * non-interactive session, or an absent/invalid last-interaction timestamp, never defers.
- */
-export function shouldDeferBackgroundWork(opts: {
-  lastInteractionMs: number | null | undefined;
-  interactive?: boolean;
-  now?: number;
-  recencyMs?: number;
-}): boolean {
-  if (opts.interactive === false) return false;
-  const last = opts.lastInteractionMs;
-  if (typeof last !== 'number' || !Number.isFinite(last)) return false;
-  const now = typeof opts.now === 'number' ? opts.now : Date.now();
-  const recencyMs =
-    typeof opts.recencyMs === 'number' && Number.isFinite(opts.recencyMs) && opts.recencyMs >= 0
-      ? opts.recencyMs
-      : BACKGROUND_INTERACTION_RECENCY_MS;
-  return last > now - recencyMs;
-}
-
 // ---------------------------------------------------------------------------
 // Session-startup config snapshot (parity: teammateModeSnapshot.ts)
 // ---------------------------------------------------------------------------
 
-/**
- * The config frozen once at session startup. A running session reads session-stable knobs
- * from this snapshot so a mid-session config edit cannot change the running session's
- * behavior (parity: the reference's `captureTeammateModeSnapshot` / `getTeammateModeFromSnapshot`).
- * It is DELIBERATELY not invalidated by {@link resetConfigCache} — freezing is the point.
- */
-let sessionConfigSnapshot: ProjectConfig | null = null;
-
-/**
- * Freeze the session-stable config snapshot ONCE at startup from the (already
- * waterfall-merged, CLI-override-applied) config. A second call is a no-op that preserves
- * the first frozen value, so later runtime config edits never mutate the running session's
- * view (parity: the reference capturing the snapshot once). Use {@link repointConfigSnapshot}
- * to deliberately re-point it. Returns a defensive clone of the frozen snapshot.
- */
-export function captureConfigSnapshot(config: ProjectConfig): ProjectConfig {
-  if (sessionConfigSnapshot === null) {
-    sessionConfigSnapshot = structuredClone(config);
-  }
-  return structuredClone(sessionConfigSnapshot);
-}
-
-/** Whether a session-startup config snapshot has been captured. */
-export function hasConfigSnapshot(): boolean {
-  return sessionConfigSnapshot !== null;
-}
-
-/**
- * The frozen session-startup config snapshot (a defensive clone), or `null` when none has
- * been captured yet.
- */
-export function getConfigSnapshot(): ProjectConfig | null {
-  return sessionConfigSnapshot === null ? null : structuredClone(sessionConfigSnapshot);
-}
-
-/**
- * Deliberately REPLACE the frozen snapshot with a new config — the entry point for a UI
- * setting change that must take effect mid-session. The new value is passed in directly
- * (not re-read) to avoid a read-after-write race (parity: the reference's
- * `clearCliTeammateModeOverride(newMode)` passing the new value directly). Returns a clone.
- */
-export function repointConfigSnapshot(config: ProjectConfig): ProjectConfig {
-  sessionConfigSnapshot = structuredClone(config);
-  return structuredClone(sessionConfigSnapshot);
-}
-
 /** Drop the frozen snapshot (test isolation / explicit session teardown). */
-export function clearConfigSnapshot(): void {
+export function resetConfigSnapshot(): void {
   sessionConfigSnapshot = null;
-}
-
-/**
- * Read a session-stable knob from the frozen snapshot. When no snapshot has been captured
- * yet, a defensive LAZY-CAPTURE branch logs an initialization-order warning and captures
- * from `liveConfig` before reading (parity: the reference's lazy-capture fallback that logs
- * an init bug then re-captures); with no `liveConfig` to fall back to it returns `undefined`.
- */
-export function getSnapshotConfigValue<K extends keyof ProjectConfig>(
-  key: K,
-  liveConfig?: ProjectConfig | null,
-): ProjectConfig[K] | undefined {
-  if (sessionConfigSnapshot === null) {
-    if (!liveConfig) return undefined;
-    coreLog('config', 'config snapshot read before capture — lazily capturing (startup-order bug)');
-    captureConfigSnapshot(liveConfig);
-  }
-  const v = sessionConfigSnapshot![key];
-  return v === undefined ? undefined : structuredClone(v);
-}
-
-/**
- * Recover or discard orphaned atomic-write temp files left beside `filePath` by a
- * crashed {@link safeWriteConfig}. Scans the containing directory for both the
- * PID-scoped `<base>.<pid>.tmp` scratch files this writer now produces AND any
- * legacy un-scoped `<base>.tmp` orphan.
- *
- * Crucially, a PID-scoped orphan whose owner is a DIFFERENT, still-live process is
- * an IN-FLIGHT write by a concurrent AMI instance — it is left untouched so this
- * instance's recovery sweep never clobbers another instance's pending save. Only
- * reclaimable orphans (a dead owner PID, this process's own leftover, or a legacy
- * un-scoped temp) are promoted (if they hold valid config) or deleted (if corrupt).
- *
- * Returns `true` when at least one matching temp was found (recovered, deleted, or
- * intentionally skipped as live), `false` when none exist.
- */
-export function cleanupStaleConfigTmp(filePath: string): boolean {
-  const dir = path.dirname(filePath);
-  const baseName = path.basename(filePath);
-  let entries: string[];
-  try {
-    entries = fsHooks.readdirSync(dir) as string[];
-  } catch {
-    return false;
-  }
-  const ownPid = runtimeInstancePid();
-  let found = false;
-  for (const entry of entries) {
-    const ownerPid = parseInstanceTempPid(entry, baseName);
-    if (ownerPid === undefined) continue; // not a temp of this file
-    found = true;
-    // A different, still-live owner is mid-write — never reclaim its scratch file.
-    if (ownerPid !== null && ownerPid !== ownPid && isPidAlive(ownerPid)) continue;
-    const tmpPath = path.join(dir, entry);
-    try {
-      const content = fsHooks.readFileSync(tmpPath, 'utf-8') as string;
-      const validation = validateConfigJson(content);
-      if (validation.valid) {
-        try {
-          fsHooks.renameSync(tmpPath, filePath);
-        } catch {
-          fsHooks.writeFileSync(filePath, content, 'utf-8');
-          fsHooks.unlinkSync(tmpPath);
-        }
-      } else {
-        fsHooks.unlinkSync(tmpPath);
-      }
-    } catch {
-      try { fsHooks.unlinkSync(tmpPath); } catch { /* best effort */ }
-    }
-  }
-  return found;
 }

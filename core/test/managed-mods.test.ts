@@ -1,20 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  isModAllowed,
-  isModBlockedByPolicy,
-  isLocalOrInlineSource,
-  isMarketplaceAllowlisted,
-  getManagedPluginNames,
-  resolveModEnabled,
-  parseModId,
-  normalizeModName,
-  modNamesMatch,
-  validateModId,
-  ManagedModsEnforcer,
-  type ModInfo,
-  type ManagedModsPolicy,
-} from '../src/managed-mods';
+import { isModAllowed, isModBlockedByPolicy, isLocalOrInlineSource, isMarketplaceAllowlisted, getManagedPluginNames, resolveModEnabled, parseModId, ManagedModsEnforcer, type ModInfo, type ManagedModsPolicy } from '../src/managed-mods';
 
 const builtinMod: ModInfo = { name: 'core-tool', id: 'core-tool@builtin', tier: 'builtin' };
 const managedMod: ModInfo = { name: 'org-tool', id: 'org-tool@managed', tier: 'managed' };
@@ -421,75 +407,6 @@ describe('parseModId', () => {
 
   it('handles id with only leading @', () => {
     assert.deepStrictEqual(parseModId('@onlyscope'), { name: '@onlyscope', marketplace: '' });
-  });
-});
-
-describe('normalizeModName', () => {
-  it('lowercases', () => {
-    assert.equal(normalizeModName('MyPlugin'), 'myplugin');
-  });
-
-  it('collapses separators', () => {
-    assert.equal(normalizeModName('my--plugin__name'), 'my_plugin_name');
-  });
-
-  it('strips special chars', () => {
-    assert.equal(normalizeModName('my.plugin!v2'), 'my_plugin_v2');
-  });
-
-  it('handles empty string', () => {
-    assert.equal(normalizeModName(''), '');
-  });
-});
-
-describe('modNamesMatch', () => {
-  it('matches equivalent names', () => {
-    assert.equal(modNamesMatch('my-plugin', 'my_plugin'), true);
-  });
-
-  it('matches case-insensitive', () => {
-    assert.equal(modNamesMatch('MyPlugin', 'myplugin'), true);
-  });
-
-  it('rejects different names', () => {
-    assert.equal(modNamesMatch('plugin-a', 'plugin-b'), false);
-  });
-});
-
-describe('validateModId', () => {
-  it('accepts normal IDs', () => {
-    assert.ok(validateModId('my-mod@npm'));
-    assert.ok(validateModId('simple-plugin'));
-    assert.ok(validateModId('@scope/pkg@npm'));
-  });
-
-  it('rejects __proto__', () => {
-    assert.equal(validateModId('__proto__'), false);
-  });
-
-  it('rejects constructor in path', () => {
-    assert.equal(validateModId('foo/constructor'), false);
-  });
-
-  it('rejects prototype in id', () => {
-    assert.equal(validateModId('pkg@prototype'), false);
-  });
-
-  it('rejects toString', () => {
-    assert.equal(validateModId('toString'), false);
-  });
-
-  it('rejects valueOf', () => {
-    assert.equal(validateModId('valueOf'), false);
-  });
-
-  it('rejects hasOwnProperty', () => {
-    assert.equal(validateModId('hasOwnProperty'), false);
-  });
-
-  it('accepts IDs containing but not matching dangerous strings', () => {
-    assert.ok(validateModId('my-prototype-tool'));
-    assert.ok(validateModId('constructors'));
   });
 });
 

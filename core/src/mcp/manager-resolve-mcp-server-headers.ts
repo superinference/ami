@@ -338,46 +338,6 @@ export function detectWindowsNpxWrapperWarning(
   return null;
 }
 
-export function validateMcpToolSchema(schema: unknown): { valid: boolean; error?: string } {
-  if (schema === null || schema === undefined) {
-    return { valid: false, error: 'Schema is null or undefined' };
-  }
-  if (typeof schema !== 'object' || Array.isArray(schema)) {
-    return { valid: false, error: 'Schema must be a non-array object' };
-  }
-  const s = schema as Record<string, unknown>;
-  // A root that is only a composition (`anyOf`/`oneOf`/`allOf`, no `type`) describes an object too; it is
-  // normalised to `type: 'object'` by sanitizeMcpToolSchema instead of losing every parameter.
-  const composition = s.type === undefined && (['anyOf', 'oneOf', 'allOf'] as const).some((k) => Array.isArray(s[k]));
-  if (s.type !== 'object' && !composition) {
-    return { valid: false, error: `Schema root type must be 'object', got '${String(s.type)}'` };
-  }
-  if (s.properties !== undefined) {
-    if (typeof s.properties !== 'object' || s.properties === null || Array.isArray(s.properties)) {
-      return { valid: false, error: 'Schema properties must be a non-array object' };
-    }
-  }
-  if (s.required !== undefined) {
-    if (!Array.isArray(s.required)) {
-      return { valid: false, error: 'Schema required must be an array' };
-    }
-    for (const item of s.required) {
-      if (typeof item !== 'string') {
-        return { valid: false, error: `Schema required items must be strings, got ${typeof item}` };
-      }
-    }
-    if (s.properties !== undefined) {
-      const props = s.properties as Record<string, unknown>;
-      for (const key of s.required as string[]) {
-        if (!(key in props)) {
-          return { valid: false, error: `Required key '${key}' is not defined in properties` };
-        }
-      }
-    }
-  }
-  return { valid: true };
-}
-
 /**
  * Expand `${VAR}`, `${VAR:-default}`, and bare `$VAR` references in a string.
  * Returns the expanded string plus the names of referenced variables that were

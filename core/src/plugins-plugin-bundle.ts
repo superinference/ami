@@ -240,52 +240,6 @@ export function resolvePluginManifestHooks(
 }
 
 /**
- * Canonical dedup key for an MCP server: its stdio `command` + `args`, or its
- * `url`. Two servers with the same key launch the same thing and are duplicates.
- */
-export function mcpServerKey(server: PluginMcpServer): string {
-  if (typeof server.url === 'string' && server.url.trim() !== '') return `url:${server.url.trim()}`;
-  const cmd = typeof server.command === 'string' ? server.command.trim() : '';
-  const args = Array.isArray(server.args) ? server.args.map(a => String(a)).join(' ') : '';
-  return `cmd:${cmd} ${args}`.trim();
-}
-
-/**
- * Merge plugin-contributed MCP servers across bundles, SUPPRESSING duplicates by
- * launch target (the reference parity: types/plugin.ts `mcp-server-suppressed-duplicate`).
- * `existing` names already-configured servers (name → config) that a plugin server
- * must not shadow. Entries are merged in order; the first occurrence of a given
- * {@link mcpServerKey} wins and every later same-target server is dropped with a
- * typed {@link PluginError} naming what it duplicated. Returns the deduped map plus
- * the suppression errors so a consumer can surface the transparency message.
- */
-export function mergePluginMcpServers(
-  contributions: Array<{ plugin: string; source: string; servers: Record<string, PluginMcpServer> }>,
-  existing: Record<string, PluginMcpServer> = {},
-): { servers: Record<string, PluginMcpServer>; errors: PluginError[] } {
-  const servers: Record<string, PluginMcpServer> = {};
-  const errors: PluginError[] = [];
-  const keyOwner = new Map<string, string>();
-  for (const [name, cfg] of Object.entries(existing)) {
-    servers[name] = cfg;
-    keyOwner.set(mcpServerKey(cfg), name);
-  }
-  for (const { plugin, source, servers: contributed } of contributions) {
-    for (const [serverName, cfg] of Object.entries(contributed)) {
-      const key = mcpServerKey(cfg);
-      const owner = keyOwner.get(key);
-      if (owner !== undefined) {
-        errors.push({ type: 'mcp-server-suppressed-duplicate', source, plugin, serverName, duplicateOf: owner === serverName ? `plugin:${plugin}` : owner });
-        continue;
-      }
-      keyOwner.set(key, serverName);
-      servers[serverName] = cfg;
-    }
-  }
-  return { servers, errors };
-}
-
-/**
  * Resolve a manifest field declaring ADDITIONAL component locations (the reference parity:
  * `commandsPaths` / `skillsPaths`): a string, or an array of strings, each a
  * relative path hardened against `..`/symlink escape. Returns the existing,

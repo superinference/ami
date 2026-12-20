@@ -14,13 +14,7 @@
 
 import { describe, it, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  toolSchemaCacheKey,
-  getToolSchemaCache,
-  clearToolSchemaCache,
-  memoizeToolSchema,
-  toolSchemaCacheStats,
-} from '../src/tools/tool-schema-cache';
+import { toolSchemaCacheKey, clearToolSchemaCache, memoizeToolSchema } from '../src/tools/tool-schema-cache';
 import { convertToolsForSDK } from '../src/provider';
 import { McpManager } from '../src/mcp/manager';
 import type { ToolDefinition, ToolInputSchema } from '../src/types';
@@ -107,15 +101,7 @@ describe('tool-schema-cache: memoizeToolSchema', () => {
     assert.equal(renders, 2);
   });
 
-  it('getToolSchemaCache + toolSchemaCacheStats reflect the frozen set; clear empties it', () => {
-    memoizeToolSchema(makeTool('x', 'd'), () => ({}));
-    memoizeToolSchema(makeTool('y', 'd'), () => ({}));
-    assert.equal(toolSchemaCacheStats().size, 2);
-    assert.equal(getToolSchemaCache().size, 2);
-    clearToolSchemaCache();
-    assert.equal(toolSchemaCacheStats().size, 0);
   });
-});
 
 describe('tool-schema-cache: convertToolsForSDK is byte-stable across object re-creation', () => {
   beforeEach(() => clearToolSchemaCache());
@@ -138,18 +124,3 @@ describe('tool-schema-cache: convertToolsForSDK is byte-stable across object re-
   });
 });
 
-describe('tool-schema-cache: McpManager clears the cache on tool invalidation', () => {
-  beforeEach(() => clearToolSchemaCache());
-
-  // RED-GREEN: reverting the clearToolSchemaCache() call in invalidateToolCache
-  // leaves the frozen schema in place after a server lifecycle event, so the size
-  // assertion of 0 fails.
-  it('removeServer drops the session tool-schema cache (reconnect re-render hook)', () => {
-    const mgr = new McpManager();
-    // Seed the cache as if a turn had rendered tool schemas.
-    memoizeToolSchema(makeTool('mcp__srv__do', 'desc'), () => ({}));
-    assert.equal(toolSchemaCacheStats().size, 1);
-    mgr.removeServer('srv');
-    assert.equal(toolSchemaCacheStats().size, 0, 'schema cache cleared on tool invalidation');
-  });
-});

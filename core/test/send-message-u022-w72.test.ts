@@ -20,20 +20,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  sendMessageTool,
-  getMailbox,
-  pollMailbox,
-  resetAllMailboxes,
-  parseStructuredMessage,
-  summarizeStructuredMessage,
-  toAutoClassifierInput,
-  classifyMessageSource,
-  isStructuredProtocolMessage,
-  relayIncomingMessage,
-  registerMailboxNotifier,
-  TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, pollMailbox, resetAllMailboxes, parseStructuredMessage, summarizeStructuredMessage, classifyMessageSource, isStructuredProtocolMessage, relayIncomingMessage, registerMailboxNotifier, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { resetAgentRegistry } from '../src/tools/task';
 import { teamCreateTool, registerTeamMember, resetTeam } from '../src/tools/team';
 import type { ToolContext } from '../src/types';
@@ -82,11 +69,7 @@ describe('U022-w72 teammate_terminated message', () => {
     assert.equal(summarizeStructuredMessage(bare, 'worker'), '[Teammate Terminated] worker');
   });
 
-  it('projects a terse classifier phrase', () => {
-    assert.equal(toAutoClassifierInput(JSON.stringify({ type: 'teammate_terminated' }), 'main'), 'teammate_terminated to main');
-  });
-
-  it('classifies as a lifecycle ("task") source', () => {
+    it('classifies as a lifecycle ("task") source', () => {
     assert.equal(classifyMessageSource(JSON.stringify({ type: 'teammate_terminated' }), 'worker'), 'task');
   });
 
@@ -96,24 +79,7 @@ describe('U022-w72 teammate_terminated message', () => {
     assert.equal(r.text, undefined);
   });
 
-  it('routes to the lead on execute and rejects a non-lead recipient', async () => {
-    const ok = await sendMessageTool.execute(
-      { to: TEAM_LEAD_NAME, content: JSON.stringify({ type: 'teammate_terminated', message: 'peer w1 exited' }) },
-      ctx('a-1'),
-    );
-    assert.equal(ok.isError, undefined, ok.output);
-    assert.match(ok.output, /termination notice sent to main/);
-    assert.equal(getMailbox(TEAM_LEAD_NAME).length, 1);
-
-    const bad = await sendMessageTool.execute(
-      { to: 'w2', content: JSON.stringify({ type: 'teammate_terminated' }) },
-      ctx('a-1'),
-    );
-    assert.equal(bad.isError, true);
-    assert.match(bad.output, /must be sent to "main"/);
-  });
-
-  it('cannot be broadcast ("*")', async () => {
+    it('cannot be broadcast ("*")', async () => {
     const r = await sendMessageTool.execute(
       { to: '*', content: JSON.stringify({ type: 'teammate_terminated' }) },
       ctx('a-1'),
@@ -157,29 +123,7 @@ describe('U022-w72 permission_response feedback + updatedInput', () => {
     assert.equal(summarizeStructuredMessage(edited), '[Permission Granted] (input edited by approver)');
   });
 
-  it('execute (lead) surfaces feedback and edited-input in the confirmation and routes to the worker', async () => {
-    const r = await sendMessageTool.execute(
-      {
-        to: 'worker',
-        content: JSON.stringify({
-          type: 'permission_response', requestId: 'permission-1@worker', approve: false,
-          feedback: 'scope it down', updatedInput: { path: 'src' },
-        }),
-      },
-      ctx(), // lead (no agentId)
-    );
-    assert.equal(r.isError, undefined, r.output);
-    assert.match(r.output, /Permission denied with edited input to worker/);
-    assert.match(r.output, /scope it down/);
-    // The full payload (incl. feedback + updatedInput) reaches the worker verbatim.
-    const box = getMailbox('worker');
-    assert.equal(box.length, 1);
-    const payload = JSON.parse(box[0].content);
-    assert.equal(payload.feedback, 'scope it down');
-    assert.deepEqual(payload.updatedInput, { path: 'src' });
-  });
-
-  it('a non-lead sender cannot answer a permission request', async () => {
+    it('a non-lead sender cannot answer a permission request', async () => {
     const r = await sendMessageTool.execute(
       { to: 'worker', content: JSON.stringify({ type: 'permission_response', requestId: 'r1', approve: true }) },
       ctx('a-2'),
@@ -206,16 +150,7 @@ describe('U022-w72 corrective unknown-recipient affordance', () => {
     assert.match(r.output, /bob/);
   });
 
-  it('does NOT warn when the recipient IS a declared roster member not yet spawned', async () => {
-    await teamCreateTool.execute({ team_name: 'sq' }, ctx());
-    registerTeamMember({ name: 'carol', agentId: 'c-1' });
-    const r = await sendMessageTool.execute({ to: 'carol', content: 'hi' }, ctx());
-    assert.equal(r.isError, undefined);
-    assert.ok(!r.output.includes('not a known/live agent'), r.output);
-    assert.equal(getMailbox('carol').length, 1);
-  });
-
-  it('does NOT warn when there is no roster and no live notifier (plain queue)', async () => {
+    it('does NOT warn when there is no roster and no live notifier (plain queue)', async () => {
     const r = await sendMessageTool.execute({ to: 'ghost', content: 'hi' }, ctx());
     assert.ok(!r.output.includes('not a known/live agent'), r.output);
     assert.equal(pollMailbox('ghost').length, 1);

@@ -13,16 +13,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  getDockerAvailability,
-  isDockerAvailable,
-  describeDockerUnavailable,
-  annotateStderrWithSandboxFailures,
-  wrapWithDocker,
-  _resetDockerAvailableCache,
-  DOCKER_PROBE_TIMEOUT_MS,
-  DOCKER_SANDBOX_TMPDIR,
-} from '../src/tools/docker-sandbox';
+import { getDockerAvailability, describeDockerUnavailable, annotateStderrWithSandboxFailures, wrapWithDocker, _resetDockerAvailableCache, DOCKER_PROBE_TIMEOUT_MS, DOCKER_SANDBOX_TMPDIR } from '../src/tools/docker-sandbox';
 import { shellHooks } from '../src/utils/shell';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
@@ -138,22 +129,6 @@ describe('getDockerAvailability — cancellation + overridable timeout', () => {
     });
     getDockerAvailability({ timeoutMs: 1234 });
     assert.equal(seen, 1234);
-  });
-});
-
-describe('isDockerAvailable — boolean accessor', () => {
-  it('delegates to getDockerAvailability and returns a boolean', () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('ok'));
-    assert.equal(isDockerAvailable(), true);
-  });
-
-  it('threads probe options through (already-aborted => false)', () => {
-    let calls = 0;
-    mock.method(shellHooks, 'execSync', () => { calls++; return Buffer.from('ok'); });
-    const ac = new AbortController();
-    ac.abort();
-    assert.equal(isDockerAvailable({ signal: ac.signal }), false);
-    assert.equal(calls, 0);
   });
 });
 

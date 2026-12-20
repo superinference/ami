@@ -12,7 +12,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { MemoryManager, parseFrontmatter } from '../src/memory';
 import { projectStateDir, ndjsonSafeStringify } from '../src/reference-journal';
-import { SessionManager, safeAppendTranscript } from '../src/session';
+import { SessionManager } from '../src/session';
 import type { Session } from '../src/session';
 
 let tmpDir: string;
@@ -86,11 +86,4 @@ describe('NDJSON-safe serialization (U+2028/U+2029)', () => {
     const loaded = mgr.load('sep');
     assert.equal((loaded!.messages[0] as { content: string }).content, 'before after');
   });
-  it('a transcript append with U+2029 is one line', () => {
-    const p = path.join(tmpDir, 't.jsonl');
-    safeAppendTranscript(p, { type: 'x', timestamp: 1, text: 'a b' });
-    const raw = fs.readFileSync(p, 'utf-8');
-    assert.equal(raw.split('\n').filter(Boolean).length, 1, 'single record → single line');
-    assert.ok(!raw.includes(' '));
   });
-});

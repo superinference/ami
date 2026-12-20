@@ -14,20 +14,19 @@
 import './skill-catalog';
 import './utils/tokens';
 import { escapeRegExp } from './utils/string';
-import { AGENT_COLORS, AGENT_ISOLATION_MODES, AGENT_MEMORY_SCOPES, EFFORT_LEVELS, SYSTEM_PROMPT_MODES, isValidEffort, parseAgentColor, parseBooleanFlag, parseIsolationMode, parseMemoryScope } from './skills-validate-skill-args';
+import { AGENT_COLORS, AGENT_ISOLATION_MODES, AGENT_MEMORY_SCOPES, EFFORT_LEVELS, SYSTEM_PROMPT_MODES, parseAgentColor, parseBooleanFlag, parseIsolationMode, parseMemoryScope } from './skills-validate-skill-args';
 import type { AgentMemoryScope, AgentSource } from './skills-validate-skill-args';
-import { AGENT_PERMISSION_MODES, BUBBLE_PERMISSION_MODE, parseSystemPromptMode, validateAgentType } from './skills-agent-definition';
+import { AGENT_PERMISSION_MODES, BUBBLE_PERMISSION_MODE, validateAgentType } from './skills-agent-definition';
 import type { AgentDefinition, AgentValidationResult } from './skills-agent-definition';
-import { agentMemoryScopeDisplay } from './skills-resolve-skill-name';
 import { mcpToolNamespacePrefix } from './skills-classify-agent-mcp-server-specs';
-export { AGENT_COLORS, AGENT_ISOLATION_MODES, AGENT_MEMORY_SCOPES, AGENT_SOURCES, EFFORT_LEVELS, MAX_SKILL_ARG_NAMES, MAX_SKILL_ARG_NAME_LENGTH, MAX_SKILL_ARG_TOTAL_CHARS, MAX_SKILL_ARG_VALUE_LENGTH, SKILL_KINDS, SYSTEM_PROMPT_MODES, coerceDescriptionToString, getAgentSourceDisplayName, isValidEffort, parseAgentColor, parseAgentSkills, parseAllowedAgentTypes, parseBackgroundFlag, parseBooleanFlag, parseEffort, parseIsolationMode, parseMemoryScope, sanitizeSkillArgs, validateSkillArgs } from './skills-validate-skill-args';
+export { AGENT_COLORS, AGENT_ISOLATION_MODES, AGENT_MEMORY_SCOPES, AGENT_SOURCES, EFFORT_LEVELS, MAX_SKILL_ARG_NAMES, MAX_SKILL_ARG_NAME_LENGTH, MAX_SKILL_ARG_TOTAL_CHARS, MAX_SKILL_ARG_VALUE_LENGTH, SKILL_KINDS, SYSTEM_PROMPT_MODES, coerceDescriptionToString, getAgentSourceDisplayName, parseAgentColor, parseAgentSkills, parseAllowedAgentTypes, parseBackgroundFlag, parseBooleanFlag, parseEffort, parseIsolationMode, parseMemoryScope, sanitizeSkillArgs, validateSkillArgs } from './skills-validate-skill-args';
 export type { AgentColorName, AgentIsolationMode, AgentMemoryScope, AgentSource, AgentSourceSelector, EffortLevel, SkillKind, SystemPromptMode } from './skills-validate-skill-args';
-export { AGENT_PERMISSION_MODES, BUBBLE_PERMISSION_MODE, DEFAULT_SKILL_PROGRESS_MESSAGE, REDACTED_SKILL_ARGS, SKILL_LOADING_PROGRESS_MESSAGE, agentPluginRoot, canSpawnAgentType, defaultProgressMessage, filterAgentsByMcpRequirements, hasRequiredMcpServers, parseArgumentNames, parseSkillAliases, parseSystemPromptMode, requiredEnvSatisfied, resolveAgentSystemPrompt, validateAgentType, validateSkillName } from './skills-agent-definition';
+export { AGENT_PERMISSION_MODES, BUBBLE_PERMISSION_MODE, REDACTED_SKILL_ARGS, agentPluginRoot, parseArgumentNames, parseSkillAliases, requiredEnvSatisfied, validateAgentType, validateSkillName } from './skills-agent-definition';
 export type { AgentDefinition, AgentValidationResult } from './skills-agent-definition';
-export { FRONTMATTER_SHELLS, PRELOADED_SKILLS_HEADING, formatSkillUpdates, getSkillFile, isSkillEnabled, isStanceSkill, isValidSkillImprovement, missingSkillArgumentMessage, parseSkillUpdates, progressMessageForKind, skillProgressMessage } from './skills-skill-definition';
+export { FRONTMATTER_SHELLS, PRELOADED_SKILLS_HEADING, getSkillFile, isSkillEnabled, isStanceSkill, missingSkillArgumentMessage } from './skills-skill-definition';
 export type { FrontmatterShell, PreloadedSkillsResult, SkillDefinition, SkillImprovementSuggestion, SkillManagerLike, SkillUpdate } from './skills-skill-definition';
-export { DEFAULT_SHELL, agentFileNameMismatch, agentMemoryScopeDisplay, applySkillTemplateVariables, buildPreloadedSkillsBlock, estimateSkillFrontmatterTokens, formatAgentMemoryDimension, formatToolNameList, isBuiltInAgent, isSkillAvailableNonInteractive, isSkillHidden, isSkillImmediate, parseShellFrontmatter, progressiveArgumentHint, redactSkillArgs, resolveSkillName, resolveSkillPrompt, shellForExecution, skillKind, skillPluginRoot, skillUserFacingName } from './skills-resolve-skill-name';
-export { allowlistGrantsBash, buildInlineReference, classifyAgentMcpServerSpecs, formatAgentSkillsList, getFilesForLanguage, isBashToolAllowRule, mcpToolNamespacePrefix, requiredMcpServerReadiness, resolveAgentModelDisplay, scopedToolAllowRules } from './skills-classify-agent-mcp-server-specs';
+export { buildPreloadedSkillsBlock, estimateSkillFrontmatterTokens, formatAgentMemoryDimension, isBuiltInAgent, isSkillAvailableNonInteractive, isSkillHidden, redactSkillArgs, resolveSkillName, skillKind, skillPluginRoot, skillUserFacingName } from './skills-resolve-skill-name';
+export { allowlistGrantsBash, classifyAgentMcpServerSpecs, formatAgentSkillsList, isBashToolAllowRule, mcpToolNamespacePrefix, requiredMcpServerReadiness, resolveAgentModelDisplay, scopedToolAllowRules } from './skills-classify-agent-mcp-server-specs';
 export type { AgentMcpServerSpec, ClassifiedAgentMcpServers, McpServerReadiness, RawAgentMcpServers } from './skills-classify-agent-mcp-server-specs';
 export { isMcpToolOfServer } from './skills-is-mcp-tool-of-server';
 
@@ -70,31 +69,6 @@ export const SAFE_SKILL_PROPERTIES: ReadonlySet<string> = new Set([
   'hooks',
 ]);
 
-/**
- * True when a skill/command object carries ONLY {@link SAFE_SKILL_PROPERTIES}
- * (parity with the reference's `skillHasOnlySafeProperties`). A property outside
- * the allowlist is tolerated only when it has no meaningful value (`undefined`,
- * `null`, an empty array, or an empty object); any meaningful unlisted value
- * returns `false` so the caller routes the skill through the permission gate.
- */
-export function skillHasOnlySafeProperties(command: Record<string, unknown>): boolean {
-  for (const key of Object.keys(command)) {
-    if (SAFE_SKILL_PROPERTIES.has(key)) continue;
-    const value = command[key];
-    if (value === undefined || value === null) continue;
-    if (Array.isArray(value) && value.length === 0) continue;
-    if (
-      typeof value === 'object' &&
-      !Array.isArray(value) &&
-      Object.keys(value as object).length === 0
-    ) {
-      continue;
-    }
-    return false;
-  }
-  return true;
-}
-
 /** The permission modes an agent/skill FILE frontmatter may legally DECLARE: every
  *  real engine mode ({@link AGENT_PERMISSION_MODES}) PLUS the {@link BUBBLE_PERMISSION_MODE}
  *  sentinel. This is the validation set for a declared `permission-mode:` (distinct
@@ -103,117 +77,6 @@ export function skillHasOnlySafeProperties(command: Record<string, unknown>): bo
 export const AGENT_DECLARABLE_PERMISSION_MODES = [
   ...AGENT_PERMISSION_MODES, BUBBLE_PERMISSION_MODE,
 ] as const;
-
-/**
- * Validate a (possibly partial / untrusted) agent definition, surfacing
- * structured errors + warnings instead of silently dropping or mis-loading it.
- *
- * Hard errors (→ `valid: false`): a missing/empty `name`, or a missing/empty
- * `systemPrompt` body.
- *
- * Warnings (non-fatal): an invalid `permissionMode`; a `model` not in
- * `opts.knownModels` (when provided); and any entry of `tools` / `disallowedTools`
- * not in `opts.knownTools` (when provided) — a typo'd tool name would otherwise
- * silently widen or misconfigure the allowlist that constrains what the subagent
- * may execute. Tool/model allowlists are optional so this stays a pure core
- * building block: the caller (common/) supplies the live tool + model sets.
- */
-export function validateAgentDefinition(
-  raw: Partial<AgentDefinition>,
-  opts?: {
-    knownTools?: readonly string[];
-    knownModels?: readonly string[];
-    knownSkills?: readonly string[];
-    knownAgentTypes?: readonly string[];
-  },
-): AgentValidationResult {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-
-  if (typeof raw.name !== 'string' || raw.name.trim().length === 0) {
-    errors.push('Agent definition is missing a name');
-  } else {
-    // Present but malformed name (bad charset / too short / too long): a non-fatal
-    // warning so an on-disk agent still loads, while the author sees the problem.
-    // A `/agents create` flow uses validateAgentType directly to reject it inline.
-    const nameError = validateAgentType(raw.name.trim());
-    if (nameError) warnings.push(nameError);
-  }
-  if (typeof raw.systemPrompt !== 'string' || raw.systemPrompt.trim().length === 0) {
-    errors.push('Agent definition has an empty body (system prompt)');
-  }
-
-  if (
-    raw.permissionMode !== undefined &&
-    !(AGENT_DECLARABLE_PERMISSION_MODES as readonly string[]).includes(raw.permissionMode)
-  ) {
-    warnings.push(
-      `Unknown permission mode "${raw.permissionMode}" (valid: ${AGENT_DECLARABLE_PERMISSION_MODES.join(', ')})`,
-    );
-  }
-
-  if (
-    opts?.knownModels &&
-    raw.model !== undefined &&
-    raw.model !== 'inherit' &&
-    !opts.knownModels.includes(raw.model)
-  ) {
-    warnings.push(`Unknown model "${raw.model}"`);
-  }
-
-  if (opts?.knownTools) {
-    const known = new Set(opts.knownTools);
-    for (const tool of raw.tools ?? []) {
-      if (!known.has(tool)) warnings.push(`Unknown tool in allowlist: "${tool}"`);
-    }
-    for (const tool of raw.disallowedTools ?? []) {
-      if (!known.has(tool)) warnings.push(`Unknown tool in disallowed list: "${tool}"`);
-    }
-  }
-
-  if (raw.color !== undefined && parseAgentColor(raw.color) === undefined) {
-    warnings.push(`Unknown color "${raw.color}" (valid: ${AGENT_COLORS.join(', ')}, or "automatic")`);
-  }
-  if (raw.memory !== undefined && parseMemoryScope(raw.memory) === undefined) {
-    warnings.push(`Unknown memory scope "${raw.memory}" (valid: ${AGENT_MEMORY_SCOPES.join(', ')})`);
-  }
-  if (raw.isolation !== undefined && parseIsolationMode(raw.isolation) === undefined) {
-    warnings.push(`Unknown isolation mode "${raw.isolation}" (valid: ${AGENT_ISOLATION_MODES.join(', ')})`);
-  }
-  if (raw.effort !== undefined && !isValidEffort(raw.effort)) {
-    warnings.push(`Invalid effort "${raw.effort}" (valid: ${EFFORT_LEVELS.join(', ')}, or a non-negative integer)`);
-  }
-  if (raw.systemPromptMode !== undefined && parseSystemPromptMode(raw.systemPromptMode) === undefined) {
-    warnings.push(`Unknown systemPromptMode "${raw.systemPromptMode}" (valid: ${SYSTEM_PROMPT_MODES.join(', ')})`);
-  }
-  if (raw.descriptionColor !== undefined && parseAgentColor(raw.descriptionColor) === undefined) {
-    warnings.push(`Unknown descriptionColor "${raw.descriptionColor}" (valid: ${AGENT_COLORS.join(', ')}, or "automatic")`);
-  }
-  if (raw.omitClaudeMd !== undefined && parseBooleanFlag(raw.omitClaudeMd).invalid) {
-    warnings.push(`Invalid omitClaudeMd "${raw.omitClaudeMd}" (expected true/false)`);
-  }
-  if (raw.planModeRequired !== undefined && parseBooleanFlag(raw.planModeRequired).invalid) {
-    warnings.push(`Invalid planModeRequired "${raw.planModeRequired}" (expected true/false)`);
-  }
-  if (raw.hooks !== undefined && !Array.isArray(raw.hooks)) {
-    warnings.push('Invalid hooks (expected an array of hook config entries)');
-  }
-
-  if (opts?.knownSkills && raw.skills) {
-    const known = new Set(opts.knownSkills);
-    for (const skill of raw.skills) {
-      if (!known.has(skill)) warnings.push(`Unknown preload skill: "${skill}"`);
-    }
-  }
-  if (opts?.knownAgentTypes && raw.allowedAgentTypes) {
-    const known = new Set(opts.knownAgentTypes);
-    for (const type of raw.allowedAgentTypes) {
-      if (!known.has(type)) warnings.push(`Unknown allowed agent type: "${type}"`);
-    }
-  }
-
-  return { valid: errors.length === 0, errors, warnings };
-}
 
 /**
  * Namespace a server's advertised BARE tool names into the model-facing
@@ -331,51 +194,6 @@ export function substituteNamedArgPlaceholders(
 // ---------------------------------------------------------------------------
 
 /**
- * Agent provenance tokens whose definitions are READ-ONLY (not user-editable) in
- * the `/agents` editor (parity with the reference's AgentsMenu `isEditable`, which
- * excludes `built-in`, `plugin`, the policy-managed source, and the CLI-flag-injected
- * source). Kept as a STRING set — not {@link AgentSource}-typed — so a forward-added
- * non-editable tier stays non-editable; a `user`/`project`/`local` agent is editable
- * (an author-owned file), while a `managed` (enterprise/policy) or `flag` (per-run CLI)
- * agent is not.
- */
-export const AGENT_NONEDITABLE_SOURCES: ReadonlySet<string> = new Set([
-  'built-in', 'plugin', 'flag', 'managed',
-]);
-
-/**
- * True when an agent definition may be EDITED through the `/agents` editor (parity
- * with the reference's AgentsMenu `isEditable = source !== 'built-in' && source !==
- * 'plugin' && source !== 'flagSettings'`). An agent with no (or an unknown-blank)
- * source is treated as non-editable so an unprovenanced definition is never offered
- * for in-place editing; every known source outside {@link AGENT_NONEDITABLE_SOURCES}
- * is editable.
- */
-export function isAgentEditable(agent: Pick<AgentDefinition, 'source'>): boolean {
-  const src = agent.source;
-  if (typeof src !== 'string' || src.length === 0) return false;
-  return !AGENT_NONEDITABLE_SOURCES.has(src);
-}
-
-/**
- * The COMPOSITE identity of an agent — its canonical {@link AgentDefinition.name}
- * AND its {@link AgentDefinition.source} (parity with the reference's AgentsMenu,
- * which keys dedup + selection by `(agentType, source)` rather than name alone, so
- * two same-named agents from different sources stay distinct instead of one
- * silently shadowing the other in a selection/dedup set). An absent source
- * defaults to `'built-in'`. The two parts are joined with a NUL so no name/source
- * value can forge a collision.
- */
-export function agentIdentityKey(
-  agent: Pick<AgentDefinition, 'name' | 'source'>,
-): string {
-  const source = typeof agent.source === 'string' && agent.source.length > 0
-    ? agent.source
-    : 'built-in';
-  return `${agent.name}\u0000${source}`;
-}
-
-/**
  * The recommended persistent-memory {@link AgentMemoryScope} for an agent given
  * WHERE it lives (parity with the reference's MemoryStep, which recommends the scope
  * matching the agent's location). A `'user'`-sourced agent recommends `'user'`
@@ -398,31 +216,6 @@ export interface AgentMemoryScopeOption {
   value: AgentMemoryScope | 'none';
   label: string;
   recommended: boolean;
-}
-
-/**
- * The ordered agent-memory-scope options for the creation wizard, given the agent's
- * source/location (parity with the reference's MemoryStep option list): the
- * location-matched {@link recommendedAgentMemoryScope} FIRST — flagged recommended
- * and labelled `… (Recommended)` — then the `'none'` (no persistent memory)
- * opt-out, then every remaining {@link AGENT_MEMORY_SCOPES} entry in declaration
- * order. Each scope's descriptive label is sourced from the single
- * {@link agentMemoryScopeDisplay} map so wording never diverges.
- */
-export function agentMemoryScopeOptions(
-  source: AgentSource | undefined,
-): AgentMemoryScopeOption[] {
-  const recommended = recommendedAgentMemoryScope(source);
-  const label = (scope: AgentMemoryScope): string => agentMemoryScopeDisplay(scope) ?? scope;
-  const options: AgentMemoryScopeOption[] = [
-    { value: recommended, label: `${label(recommended)} (Recommended)`, recommended: true },
-    { value: 'none', label: 'None (no persistent memory)', recommended: false },
-  ];
-  for (const scope of AGENT_MEMORY_SCOPES) {
-    if (scope === recommended) continue;
-    options.push({ value: scope, label: label(scope), recommended: false });
-  }
-  return options;
 }
 
 /**

@@ -21,13 +21,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  isWithinWorkspaceRoots,
-  resolveFilePath,
-  resolveSearchPath,
-  safeReadFile,
-  safeLstat,
-} from '../src/tools/tool-utils';
+import { isWithinWorkspaceRoots, resolveFilePath, resolveSearchPath } from '../src/tools/tool-utils';
 
 let BASE = '';
 let CWD = '';
@@ -86,23 +80,14 @@ describe('resolveFilePath — file read guard honors granted roots', () => {
     const r = resolveFilePath(path.join(SIBLING, 'secret.txt'), CWD, [SKILL]);
     assert.ok(r.error);
   });
-  it('safeReadFile returns the skill file content once the root is granted', () => {
-    const r = safeReadFile(path.join(SKILL, 'skills/SKILL.md'), CWD, [SKILL]);
-    assert.equal(r.error, undefined);
-    assert.match(r.content!, /skill guidance/);
   });
-});
 
 describe('resolveSearchPath / safeLstat — glob & stat guards honor granted roots', () => {
   it('DENY then ALLOW: out-of-cwd search root flips with the grant', () => {
     assert.ok(resolveSearchPath(SKILL, CWD).error, 'blocked without grant');
     assert.equal(resolveSearchPath(SKILL, CWD, [SKILL]).error, undefined, 'allowed with grant');
   });
-  it('safeLstat: out-of-cwd stat is blocked without, allowed with, the grant', () => {
-    assert.ok(safeLstat(path.join(SKILL, 'skills'), CWD).error);
-    assert.equal(safeLstat(path.join(SKILL, 'skills'), CWD, [SKILL]).error, undefined);
   });
-});
 
 describe('symlink-escape stays blocked even with grants (corner, defense-in-depth)', () => {
   it('a symlink inside cwd that resolves to an UNGRANTED dir is rejected via symlink', () => {

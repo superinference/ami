@@ -103,9 +103,6 @@ export function isToolPairingError(lowerMsg: string): boolean {
 /** Usage-policy URL cited in a refusal notice. */
 export const AUP_POLICY_URL = 'https://www.anthropic.com/legal/aup';
 
-/** Kept for stable imports; refusals no longer name a hardcoded fallback model. */
-export const REFUSAL_FALLBACK_MODEL = '';
-
 export function getRefusalMessage(_model: string, nonInteractive = false): string {
   void _model;
   const base = nonInteractive
@@ -117,15 +114,6 @@ export function getRefusalMessage(_model: string, nonInteractive = false): strin
 // ---------------------------------------------------------------------------
 // Per-model-family fallback suggestion — name a concrete model to switch to
 // ---------------------------------------------------------------------------
-
-/**
- * There is no static previous-generation ladder. Callers fall back to a generic
- * "/model" prompt when this returns undefined.
- */
-export function suggestFallbackModel(model: string): string | undefined {
-  if (typeof model !== 'string') return undefined;
-  return undefined;
-}
 
 // ---------------------------------------------------------------------------
 // Media-size rejections — actionable PDF / image / request-too-large messages

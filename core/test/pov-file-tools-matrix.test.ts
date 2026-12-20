@@ -3,15 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  safeReadFile,
-  safeLstat,
-  FILE_ENCODINGS,
-  detectEncoding,
-  decodeBuffer,
-  encodeText,
-  type FileEncoding,
-} from '../src/tools/tool-utils';
+import { FILE_ENCODINGS, detectEncoding, decodeBuffer, encodeText, type FileEncoding } from '../src/tools/tool-utils';
 import { fuzzyFindAndReplace } from '../src/tools/fuzzy-match';
 import { fileEditTool } from '../src/tools/file-edit';
 import type { ToolContext } from '../src/types';
@@ -89,141 +81,9 @@ describe('FILE_ENCODINGS + encode/decode round-trips', () => {
 // safeReadFile — encodings, missing file, empty file, containment
 // ---------------------------------------------------------------------------
 
-describe('safeReadFile', () => {
-  it('reads a plain UTF-8 file with utf-8 encoding', () => {
-    const p = fixture('plain.txt', 'alpha\nbeta\n');
-    const r = safeReadFile(p, tmpDir);
-    assert.equal(r.error, undefined);
-    assert.equal(r.content, 'alpha\nbeta\n');
-    assert.equal(r.encoding, 'utf-8');
-  });
-
-  it('strips the BOM from a UTF-8-BOM file and reports utf-8-bom', () => {
-    const p = fixture('bom.txt', encodeText('bom content', 'utf-8-bom'));
-    const r = safeReadFile(p, tmpDir);
-    assert.equal(r.content, 'bom content');
-    assert.equal(r.encoding, 'utf-8-bom');
-  });
-
-  it('decodes a UTF-16LE file', () => {
-    const text = 'utf16 ☃ sample';
-    const p = fixture('le.txt', encodeText(text, 'utf-16le'));
-    const r = safeReadFile(p, tmpDir);
-    assert.equal(r.content, text);
-    assert.equal(r.encoding, 'utf-16le');
-  });
-
-  it('decodes a UTF-16BE file (byte-swapped)', () => {
-    const text = 'big endian ✓';
-    const p = fixture('be.txt', encodeText(text, 'utf-16be'));
-    const r = safeReadFile(p, tmpDir);
-    assert.equal(r.content, text);
-    assert.equal(r.encoding, 'utf-16be');
-  });
-
-  it('reads an empty file as empty utf-8 content', () => {
-    const p = fixture('empty.txt', '');
-    const r = safeReadFile(p, tmpDir);
-    assert.equal(r.content, '');
-    assert.equal(r.encoding, 'utf-8');
-  });
-
-  it('errors on a missing file', () => {
-    const r = safeReadFile(path.join(tmpDir, 'does-not-exist.txt'), tmpDir);
-    assert.equal(r.content, undefined);
-    assert.ok(r.error?.isError);
-    assert.ok(r.error!.output.includes('cannot read'));
-  });
-
-  it('errors on a path outside the workspace', () => {
-    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'si-outside-')));
-    try {
-      fs.writeFileSync(path.join(outside, 'secret.txt'), 'secret');
-      const r = safeReadFile(path.join(outside, 'secret.txt'), tmpDir);
-      assert.ok(r.error?.isError);
-      assert.ok(r.error!.output.includes('outside the workspace'));
-    } finally {
-      fs.rmSync(outside, { recursive: true, force: true });
-    }
-  });
-
-  it('allows reading from a permission-granted allowedRoot outside cwd', () => {
-    const granted = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'si-granted-')));
-    try {
-      const gp = path.join(granted, 'resource.txt');
-      fs.writeFileSync(gp, 'granted body');
-      const r = safeReadFile(gp, tmpDir, [granted]);
-      assert.equal(r.error, undefined);
-      assert.equal(r.content, 'granted body');
-    } finally {
-      fs.rmSync(granted, { recursive: true, force: true });
-    }
-  });
-
-  it('blocks a symlink pointing outside the workspace', () => {
-    const outside = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'si-symtarget-')));
-    try {
-      const target = path.join(outside, 'target.txt');
-      fs.writeFileSync(target, 'escaped');
-      const link = path.join(tmpDir, 'link.txt');
-      fs.symlinkSync(target, link);
-      const r = safeReadFile(link, tmpDir);
-      assert.ok(r.error?.isError);
-      assert.ok(r.error!.output.includes('symlink'));
-    } finally {
-      fs.rmSync(outside, { recursive: true, force: true });
-    }
-  });
-});
-
 // ---------------------------------------------------------------------------
 // safeLstat — regular file, directory, symlink (no follow), missing, outside
 // ---------------------------------------------------------------------------
-
-describe('safeLstat', () => {
-  it('stats a regular file', () => {
-    const p = fixture('reg.txt', 'data');
-    const r = safeLstat(p, tmpDir);
-    assert.equal(r.error, undefined);
-    assert.ok(r.stat!.isFile());
-    assert.equal(r.stat!.size, 4);
-  });
-
-  it('stats a directory', () => {
-    const d = path.join(tmpDir, 'sub');
-    fs.mkdirSync(d);
-    const r = safeLstat(d, tmpDir);
-    assert.ok(r.stat!.isDirectory());
-  });
-
-  it('does NOT follow a symlink (reports it as a symlink)', () => {
-    const real = fixture('real.txt', 'x');
-    const link = path.join(tmpDir, 'sl.txt');
-    fs.symlinkSync(real, link);
-    const r = safeLstat(link, tmpDir);
-    assert.ok(r.stat!.isSymbolicLink());
-    assert.ok(!r.stat!.isFile());
-  });
-
-  it('errors on a missing path', () => {
-    const r = safeLstat(path.join(tmpDir, 'nope'), tmpDir);
-    assert.ok(r.error?.isError);
-    assert.ok(r.error!.output.includes('cannot stat'));
-  });
-
-  it('errors on a path outside the workspace', () => {
-    const r = safeLstat('/etc/hostname', tmpDir);
-    assert.ok(r.error?.isError);
-    assert.ok(r.error!.output.includes('outside the workspace'));
-  });
-
-  it('resolves a relative path against cwd', () => {
-    fixture('rel.txt', 'hi');
-    const r = safeLstat('rel.txt', tmpDir);
-    assert.equal(r.error, undefined);
-    assert.ok(r.stat!.isFile());
-  });
-});
 
 // ---------------------------------------------------------------------------
 // file-edit apply — exact / fuzzy strategies via fileEditTool.execute,

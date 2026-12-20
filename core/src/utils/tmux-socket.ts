@@ -170,11 +170,6 @@ let tmuxAvailable = false;
 let initPromise: Promise<string | null> | null = null;
 let teardownRegistered = false;
 
-/** Cached tmux-availability status (false until {@link checkTmuxAvailable} has run). */
-export function isTmuxAvailable(): boolean {
-  return availabilityChecked && tmuxAvailable;
-}
-
 /**
  * Probe tmux availability once and cache it for the process lifetime (parity
  * with the reference's cached `checkTmuxAvailable`). When tmux is absent, bash

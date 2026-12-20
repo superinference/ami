@@ -1,13 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  validateAgentType,
-  validateSkillName,
-  parseSystemPromptMode,
-  SYSTEM_PROMPT_MODES,
-  validateAgentDefinition,
-  type AgentDefinition,
-} from '../src/skills';
+import { validateAgentType, validateSkillName, SYSTEM_PROMPT_MODES, type AgentDefinition } from '../src/skills';
 import {
   taskTool,
   resetAgentRegistry,
@@ -62,49 +55,11 @@ describe('parseSystemPromptMode / SYSTEM_PROMPT_MODES', () => {
     assert.ok(SYSTEM_PROMPT_MODES === TASK_SYSTEM_PROMPT_MODES);
   });
 
-  it('normalizes known modes case-insensitively', () => {
-    assert.equal(parseSystemPromptMode('append'), 'append');
-    assert.equal(parseSystemPromptMode('  Replace '), 'replace');
-    assert.equal(parseSystemPromptMode('DEFAULT'), 'default');
-  });
-
-  it('returns undefined for unknown / non-string values', () => {
-    assert.equal(parseSystemPromptMode('prepend'), undefined);
-    assert.equal(parseSystemPromptMode(''), undefined);
-    assert.equal(parseSystemPromptMode(42), undefined);
-    assert.equal(parseSystemPromptMode(undefined), undefined);
-  });
-});
+    });
 
 // ---------------------------------------------------------------------------
 // validateAgentDefinition wiring for the new fields
 // ---------------------------------------------------------------------------
-describe('validateAgentDefinition — name + systemPromptMode', () => {
-  const base: Partial<AgentDefinition> = { name: 'reviewer', systemPrompt: 'You review code.' };
-
-  it('stays warning-free for a minimal valid definition', () => {
-    const r = validateAgentDefinition(base);
-    assert.equal(r.valid, true);
-    assert.equal(r.warnings.length, 0);
-  });
-
-  it('warns (non-fatally) on a malformed name but still loads', () => {
-    const r = validateAgentDefinition({ ...base, name: 'bad name!' });
-    assert.equal(r.valid, true);
-    assert.ok(r.warnings.some((w) => /only letters, numbers, and hyphens/.test(w)));
-  });
-
-  it('warns on an unknown systemPromptMode but stays valid', () => {
-    const r = validateAgentDefinition({ ...base, systemPromptMode: 'prepend' as never });
-    assert.equal(r.valid, true);
-    assert.ok(r.warnings.some((w) => w.includes('systemPromptMode')));
-  });
-
-  it('accepts a valid systemPromptMode with no warning', () => {
-    assert.equal(validateAgentDefinition({ ...base, systemPromptMode: 'append' }).warnings.length, 0);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Integration through the real task tool (engine factory stubbed) — F2 + F5
 // ---------------------------------------------------------------------------

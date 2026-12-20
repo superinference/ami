@@ -59,17 +59,6 @@ export function setCache(url: string, content: string): void {
   cacheTotalBytes += sizeBytes;
 }
 
-/**
- * Evict ALL cached fetched web-page content and reset the byte accounting.
- * Wired into the /clear session-reset handler (the reference parity: clearSessionCaches)
- * so a fresh conversation never reuses stale fetched pages — a bounded-memory
- * boundary and a cross-session data-retention hygiene guard.
- */
-export function clearWebFetchCache(): void {
-  fetchCache.clear();
-  cacheTotalBytes = 0;
-}
-
 export const webFetchTool: ToolDefinition = {
   name: 'web_fetch',
   summary: 'Fetches a public web page and returns its content.',

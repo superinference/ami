@@ -3,33 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  PLUGIN_CAPABILITIES,
-  isPluginCapability,
-  canonicalizePluginCapabilities,
-  PLUGIN_CAPABILITY_CONSENT,
-  describePluginConsent,
-  gatePluginHostCall,
-  PLUGIN_EXECUTION_TIERS,
-  pluginTierAllows,
-  derivePluginExecutionTier,
-  computePluginConsentFingerprint,
-  pluginUpdateAccessGrowth,
-  pluginUpdateGrowsAccess,
-  hashPluginTree,
-  pluginTreeHashMatches,
-  verifyPluginTreeHash,
-  isAllowedPluginCloneUrl,
-  parsePluginKillList,
-  findKilledPlugin,
-  isPluginKillListTooFarInFuture,
-  PLUGIN_KILL_LIST_FUTURE_SKEW_MS,
-  emptyPluginLockfile,
-  parsePluginLockfile,
-  upsertPluginLock,
-  removePluginLock,
-  type PluginLockEntry,
-} from '../src/plugins';
+import { PLUGIN_CAPABILITIES, isPluginCapability, canonicalizePluginCapabilities, PLUGIN_CAPABILITY_CONSENT, gatePluginHostCall, PLUGIN_EXECUTION_TIERS, derivePluginExecutionTier, computePluginConsentFingerprint, hashPluginTree, pluginTreeHashMatches, verifyPluginTreeHash, parsePluginKillList, findKilledPlugin, isPluginKillListTooFarInFuture, PLUGIN_KILL_LIST_FUTURE_SKEW_MS, emptyPluginLockfile, parsePluginLockfile, upsertPluginLock, type PluginLockEntry } from '../src/plugins';
 
 const fp = computePluginConsentFingerprint;
 
@@ -51,12 +25,6 @@ test('isPluginCapability discriminates the closed enum', () => {
   assert.equal(isPluginCapability('read-files'), true);
   assert.equal(isPluginCapability('arbitrary'), false);
   assert.equal(isPluginCapability(5), false);
-});
-
-test('every capability has a consent string; describePluginConsent renders ordered lines', () => {
-  for (const c of PLUGIN_CAPABILITIES) assert.equal(typeof PLUGIN_CAPABILITY_CONSENT[c], 'string');
-  const lines = describePluginConsent(['run-commands', 'read-files']);
-  assert.deepEqual(lines, [PLUGIN_CAPABILITY_CONSENT['read-files'], PLUGIN_CAPABILITY_CONSENT['run-commands']]);
 });
 
 // ---------------------------------------------------------------------------
@@ -106,13 +74,6 @@ test('derivePluginExecutionTier is risk-proportional', () => {
   assert.equal(derivePluginExecutionTier({ hasMain: true, hasSkills: true }), 'trusted-worker');
 });
 
-test('pluginTierAllows respects the ordering', () => {
-  assert.equal(pluginTierAllows('hooks', 'declarative'), true);
-  assert.equal(pluginTierAllows('declarative', 'hooks'), false);
-  assert.equal(pluginTierAllows('data', 'data'), true);
-  assert.equal(PLUGIN_EXECUTION_TIERS[0], 'data');
-});
-
 // ---------------------------------------------------------------------------
 // Consent fingerprint + update growth
 // ---------------------------------------------------------------------------
@@ -124,24 +85,6 @@ test('consent fingerprint is order-independent and reach-sensitive', () => {
   assert.notEqual(a, c);
   const d = computePluginConsentFingerprint({ capabilities: ['network', 'read-files'], tier: 'trusted-worker' });
   assert.notEqual(a, d);
-});
-
-test('pluginUpdateGrowsAccess: content-only update keeps approval; widened reach re-prompts', () => {
-  const installed = { capabilities: ['read-files' as const], tier: 'declarative' as const };
-  // Same reach — no growth.
-  assert.equal(pluginUpdateGrowsAccess(installed, { capabilities: ['read-files'], tier: 'declarative' }), false);
-  // New capability.
-  const g1 = pluginUpdateAccessGrowth(installed, { capabilities: ['read-files', 'network'], tier: 'declarative' });
-  assert.deepEqual(g1.capabilities, ['network']);
-  assert.equal(g1.tier, null);
-  assert.equal(pluginUpdateGrowsAccess(installed, { capabilities: ['read-files', 'network'], tier: 'declarative' }), true);
-  // Higher tier.
-  const g2 = pluginUpdateAccessGrowth(installed, { capabilities: ['read-files'], tier: 'hooks' });
-  assert.deepEqual(g2.capabilities, []);
-  assert.equal(g2.tier, 'hooks');
-  assert.equal(pluginUpdateGrowsAccess(installed, { capabilities: ['read-files'], tier: 'hooks' }), true);
-  // Narrowing — no growth.
-  assert.equal(pluginUpdateGrowsAccess({ capabilities: ['read-files', 'network'], tier: 'hooks' }, installed), false);
 });
 
 // ---------------------------------------------------------------------------
@@ -214,25 +157,6 @@ test('verifyPluginTreeHash / pluginTreeHashMatches catch tampering and legacy pr
 // ---------------------------------------------------------------------------
 // Supply-chain: clone-URL allowlist
 // ---------------------------------------------------------------------------
-test('isAllowedPluginCloneUrl permits anonymous https and ssh, rejects risky forms', () => {
-  assert.equal(isAllowedPluginCloneUrl('https://github.com/owner/repo.git'), true);
-  assert.equal(isAllowedPluginCloneUrl('git@github.com:owner/repo.git'), true);
-  assert.equal(isAllowedPluginCloneUrl('ssh://git@github.com/owner/repo.git'), true);
-  // Password embedded.
-  assert.equal(isAllowedPluginCloneUrl('https://user:pass@github.com/x/y.git'), false);
-  // https with a username is rejected (anonymous only).
-  assert.equal(isAllowedPluginCloneUrl('https://user@github.com/x/y.git'), false);
-  // http / git / file schemes are rejected (stricter than validateGitSource).
-  assert.equal(isAllowedPluginCloneUrl('http://github.com/x/y.git'), false);
-  assert.equal(isAllowedPluginCloneUrl('git://github.com/x/y.git'), false);
-  assert.equal(isAllowedPluginCloneUrl('file:///tmp/x'), false);
-  // Option-injection user / dotty host.
-  assert.equal(isAllowedPluginCloneUrl('-oProxyCommand=sh@github.com:x/y'), false);
-  assert.equal(isAllowedPluginCloneUrl('git@..:x/y'), false);
-  assert.equal(isAllowedPluginCloneUrl(''), false);
-  assert.equal(isAllowedPluginCloneUrl(42 as unknown as string), false);
-});
-
 // ---------------------------------------------------------------------------
 // Supply-chain: kill-list
 // ---------------------------------------------------------------------------
@@ -274,27 +198,3 @@ test('parsePluginKillList rejects malformed envelopes and future lists', () => {
 // ---------------------------------------------------------------------------
 // Supply-chain: lockfile
 // ---------------------------------------------------------------------------
-test('lockfile upsert/remove/parse round-trips and enforces key integrity', () => {
-  const entry: PluginLockEntry = {
-    pluginKey: 'my-plugin',
-    version: '1.0.0',
-    source: 'https://github.com/owner/repo.git',
-    resolvedCommit: 'a'.repeat(40),
-    contentHash: 'b'.repeat(64),
-    consentFingerprint: fp({ capabilities: ['read-files'], tier: 'declarative' }),
-    installedAt: 123,
-  };
-  let lock = upsertPluginLock(emptyPluginLockfile(), entry);
-  assert.deepEqual(parsePluginLockfile(lock).plugins['my-plugin'], entry);
-  // Round-trip through JSON.
-  assert.deepEqual(parsePluginLockfile(JSON.parse(JSON.stringify(lock))).plugins['my-plugin'], entry);
-  lock = removePluginLock(lock, 'my-plugin');
-  assert.deepEqual(lock.plugins, {});
-  // Key-integrity: a record whose pluginKey disagrees with its map key is dropped.
-  const bad = parsePluginLockfile({ version: 1, plugins: { 'a': { ...entry, pluginKey: 'b' } } });
-  assert.deepEqual(bad.plugins, {});
-  // Invalid content hash dropped; corrupt envelope -> empty.
-  const badHash = parsePluginLockfile({ version: 1, plugins: { 'a': { ...entry, pluginKey: 'a', contentHash: 'zz' } } });
-  assert.deepEqual(badHash.plugins, {});
-  assert.deepEqual(parsePluginLockfile({ version: 9 }), emptyPluginLockfile());
-});

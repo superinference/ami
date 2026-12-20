@@ -41,8 +41,6 @@ export function resolveToolOutputMaxChars(declaredMaxChars: number, configured?:
 // Config file safety — atomic writes, stale .tmp cleanup, JSON validation
 // ---------------------------------------------------------------------------
 
-export const CONFIG_WRITE_TIMEOUT_MS = 5000;
-
 /**
  * Default POSIX mode for a NEWLY-created config file: owner read/write only (0o600). * A config file can hold a provider base-URL override, an `env` block, MCP/credential-
  * adjacent knobs; an unprivileged co-user on the same host must not be able to read it.
@@ -171,15 +169,7 @@ export interface UpdateConfigResult {
  */
 export const SKILL_USAGE_DEBOUNCE_MS = 60_000;
 
-/** The .gitignore rule auto-registered for the per-user local config file. */
-export const LOCAL_CONFIG_GITIGNORE_RULE = '.ami/config.local.json';
-
 // ---------------------------------------------------------------------------
 // Per-project onboarding hint-fatigue control (parity: projectOnboardingState.ts)
 // ---------------------------------------------------------------------------
 
-/**
- * The seen-count cap after which the per-project onboarding nudge stops showing
- * (parity: the reference's `projectOnboardingSeenCount >= 4` guard).
- */
-export const PROJECT_ONBOARDING_SEEN_CAP = 4;

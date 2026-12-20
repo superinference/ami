@@ -39,15 +39,6 @@ export function resolveScratchpadDir(env: NodeJS.ProcessEnv = process.env): stri
 }
 
 /**
- * Whether the scratchpad carve-out is active (a dir is configured). AMI's equivalent
- * of the reference's `isScratchpadEnabled()` feature gate — here the gate IS "did the
- * operator point us at a scratchpad dir".
- */
-export function isScratchpadEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return resolveScratchpadDir(env) !== null;
-}
-
-/**
  * True when `absolutePath` is the scratchpad dir itself or a descendant of it.
  *
  * SECURITY: the candidate is `path.normalize`d first so a traversal payload

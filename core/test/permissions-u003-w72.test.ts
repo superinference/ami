@@ -3,12 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  detectPathExpansionHazard,
-  pathExpansionHazardReason,
-  containsUnquotedExpansion,
-  PermissionManager,
-} from '../src/permissions';
+import { detectPathExpansionHazard, pathExpansionHazardReason, PermissionManager } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
 // U003-w72 — TOCTOU path-expansion hardening + robust unquoted-expansion walker
@@ -126,37 +121,3 @@ describe('PermissionManager.classifyReadAccess — expansion-hazard paths are ga
   });
 });
 
-describe('containsUnquotedExpansion — quote-state walker + special parameters', () => {
-  it('preserves the existing variable/glob/substitution detections', () => {
-    assert.equal(containsUnquotedExpansion('echo $HOME'), true);
-    assert.equal(containsUnquotedExpansion('echo ${HOME}'), true);
-    assert.equal(containsUnquotedExpansion('echo $(whoami)'), true);
-    assert.equal(containsUnquotedExpansion('ls *.ts'), true);
-    assert.equal(containsUnquotedExpansion('cat file?.txt'), true);
-    assert.equal(containsUnquotedExpansion('ls [abc]'), true);
-  });
-
-  it('tolerates quoted expansions (single and double)', () => {
-    assert.equal(containsUnquotedExpansion('echo "$HOME"'), false);
-    assert.equal(containsUnquotedExpansion("echo '$HOME'"), false);
-    assert.equal(containsUnquotedExpansion('echo "$HOME is safe"'), false);
-    assert.equal(containsUnquotedExpansion("echo 'literal *'"), false);
-    assert.equal(containsUnquotedExpansion('echo hello world'), false);
-  });
-
-  it('now flags the special parameters the old regex missed', () => {
-    for (const cmd of ['echo $?', 'echo $$', 'echo $@', 'echo $*', 'echo $#', 'echo $!', 'echo $1', 'echo $-']) {
-      assert.equal(containsUnquotedExpansion(cmd), true, `${cmd} should be flagged`);
-    }
-  });
-
-  it('treats a backslash-escaped `\\$` as a literal (not an expansion)', () => {
-    assert.equal(containsUnquotedExpansion('echo \\$HOME'), false);
-  });
-
-  it('is not desynced by a single-quoted backslash before a later expansion', () => {
-    // In bash `\` is literal inside single quotes, so the quote closes correctly
-    // and the trailing unquoted $VAR is still detected.
-    assert.equal(containsUnquotedExpansion("echo '\\' $VAR"), true);
-  });
-});

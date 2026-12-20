@@ -2,15 +2,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  expandPath,
-  isPathSafe,
-  toRelativePath,
-  isPathWithin,
-  abbreviateHome,
-  displayPath,
-  stripTrailingSep,
-} from '../src/utils/path';
+import { expandPath, isPathWithin, abbreviateHome, stripTrailingSep } from '../src/utils/path';
 
 // ===========================================================================
 // Core-parity additions for utils/path.ts.
@@ -25,26 +17,6 @@ import {
 // RED: revert isDescendant to compare against `parent` directly (no
 //      stripTrailingSep) -> these assertions fail.
 // ---------------------------------------------------------------------------
-describe('containment — trailing-separator hardening', () => {
-  it('isPathSafe treats a cwd with a trailing slash the same as without', () => {
-    // Before the fix, "/home/user/project" is NOT a descendant of
-    // "/home/user/project/" and (if outside home) would be flagged unsafe.
-    assert.equal(isPathSafe('/opt/app', '/opt/app/'), true);
-    assert.equal(isPathSafe('/opt/app', '/opt/app'), true);
-  });
-
-  it('toRelativePath resolves to empty for cwd itself even with trailing slash', () => {
-    assert.equal(toRelativePath('/opt/app', '/opt/app/'), '');
-  });
-
-  it('a true sibling is still rejected (no prefix false-positive)', () => {
-    const home = os.homedir();
-    if (!'/opt/app2'.startsWith(home)) {
-      assert.equal(isPathSafe('/opt/app2', '/opt/app'), false);
-    }
-  });
-});
-
 // ---------------------------------------------------------------------------
 // GAP 2: stripTrailingSep helper.
 // RED: remove/stub stripTrailingSep -> fails to import or returns wrong value.
@@ -135,40 +107,6 @@ describe('abbreviateHome', () => {
 // RED: remove displayPath -> import fails; stub returning input -> assertions
 //      fail.
 // ---------------------------------------------------------------------------
-describe('displayPath', () => {
-  it('renders a path inside cwd as a relative path', () => {
-    assert.equal(
-      displayPath('/opt/app/src/app.ts', '/opt/app'),
-      path.join('src', 'app.ts'),
-    );
-  });
-
-  it('renders the cwd itself as "."', () => {
-    assert.equal(displayPath('/opt/app', '/opt/app'), '.');
-  });
-
-  it('renders a path outside cwd but inside home with a tilde', () => {
-    const home = os.homedir();
-    const cwd = path.join(home, 'proj');
-    const target = path.join(home, 'other', 'f.ts');
-    assert.equal(displayPath(target, cwd), '~' + path.sep + path.join('other', 'f.ts'));
-  });
-
-  it('renders a path outside both cwd and home as absolute', () => {
-    const home = os.homedir();
-    if (!'/var/data/x'.startsWith(home) && !'/var/data/x'.startsWith('/opt/app')) {
-      const result = displayPath('/var/data/x', '/opt/app', home);
-      assert.ok(path.isAbsolute(result));
-      assert.equal(result, path.normalize('/var/data/x'));
-    }
-  });
-
-  it('expands tilde/relative inputs before display', () => {
-    const home = os.homedir();
-    assert.equal(displayPath('~/proj/a.ts', path.join(home, 'proj')), 'a.ts');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Regression: existing behavior preserved (expandPath unchanged).
 // ---------------------------------------------------------------------------

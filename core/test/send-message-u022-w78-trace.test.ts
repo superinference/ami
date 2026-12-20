@@ -1,12 +1,7 @@
 import { test, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ToolContext } from '../src/types';
-import {
-  sendMessageTool,
-  resetAllMailboxes,
-  receiveMessage,
-  registerMailboxNotifier,
-} from '../src/tools/send-message';
+import { sendMessageTool, resetAllMailboxes, registerMailboxNotifier } from '../src/tools/send-message';
 import { __resetLoggerForTest } from '../src/logger';
 
 // U022 (w78) — Gated per-transition lifecycle diagnostic trace for the teammate
@@ -78,16 +73,6 @@ test('opt-in is OFF at the default (debug) level — no mailbox trace', async ()
   process.env.AMI_DEBUG_LOG_LEVEL = 'debug'; // default; verbose traces are filtered
   await sendMessageTool.execute({ to: 'worker', content: 'quiet please' }, makeCtx());
   assert.doesNotMatch(out(), /teammate-mailbox/);
-});
-
-test('waiter hand-off delivery is traced distinctly from a queued delivery', async () => {
-  process.env.AMI_DEBUG_LOG_LEVEL = 'verbose';
-  const p = receiveMessage('listener');
-  await sendMessageTool.execute({ to: 'listener', content: 'for a waiter' }, makeCtx());
-  const msg = await p;
-  assert.equal(msg.content, 'for a waiter');
-  assert.match(out(), /\[teammate-mailbox\] deliver/);
-  assert.match(out(), /waiter/);
 });
 
 test('shutdown handshake: open then idempotent-skip are both traced', async () => {

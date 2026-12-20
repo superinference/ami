@@ -109,19 +109,3 @@ export class RespawnThrottle {
   }
 }
 
-/** Thrown (or surfaced as a reason) when the throttle refuses a respawn. */
-export class CrashLoopError extends Error {
-  readonly code = 'crash_loop';
-  readonly attemptsInWindow: number;
-  readonly retryAfterMs: number;
-  constructor(admission: Extract<RespawnAdmission, { allowed: false }>, subject = 'process') {
-    super(
-      `The ${subject} has failed to start ${admission.attemptsInWindow} times in a row; ` +
-        `refusing to respawn it for another ${Math.ceil(admission.retryAfterMs / 1000)}s. ` +
-        'It will not restart until the underlying failure is fixed.',
-    );
-    this.name = 'CrashLoopError';
-    this.attemptsInWindow = admission.attemptsInWindow;
-    this.retryAfterMs = admission.retryAfterMs;
-  }
-}

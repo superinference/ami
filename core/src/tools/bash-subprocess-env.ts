@@ -18,6 +18,10 @@ import {
 } from './bash-build-bash-input-schema';
 import { MIN_OUTPUT_LENGTH, MAX_OUTPUT_LENGTH, parseEnvMs } from './bash-strip-redundant-cd-prefix';
 
+/** Test seam: forget the memoized python-shim decision. */
+export function _resetPythonShimCache(): void { cachedPythonShimDir = undefined; }
+
+
 /**
  * Enforced upper bound for the bash output cap (parity: the reference's
  * BASH_MAX_OUTPUT_UPPER_LIMIT). AMI keeps its deliberately generous 200k default
@@ -185,9 +189,6 @@ export function describeSubprocessEnvIsolation(): {
 
 // Cache the resolved shim dir for the process (undefined = not yet computed, null = not applicable).
 let cachedPythonShimDir: string | null | undefined;
-/** Test seam: forget the memoized python-shim decision. */
-export function _resetPythonShimCache(): void { cachedPythonShimDir = undefined; }
-
 /**
  * Many modern distros ship only `python3` (no `python` symlink), so an agent that runs
  * `python foo.py` hits `bash: python: command not found` and the task fails unverified (ui#25).

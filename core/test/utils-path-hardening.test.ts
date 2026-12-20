@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as os from 'os';
 import * as fs from 'fs';
 import * as path from 'path';
-import { expandPath, isPathSafe, toRelativePath, realpathNFC } from '../src/utils/path';
+import { expandPath, realpathNFC } from '../src/utils/path';
 
 // ===========================================================================
 // expandPath hardening — the reference path-utility parity (all additive).
@@ -30,15 +30,7 @@ describe('expandPath — NUL-byte rejection', () => {
     assert.throws(() => expandPath('file.txt', '/home/user\0/project'), /null bytes/);
   });
 
-  it('isPathSafe refuses a NUL-truncated path instead of judging it lexically safe', () => {
-    // Without the guard the "/project\0/../../etc" truncates at the kernel to
-    // "/project" and would be judged a safe descendant.
-    assert.throws(
-      () => isPathSafe('/home/user/project\0/../../../etc/shadow', '/home/user/project'),
-      /null bytes/,
-    );
   });
-});
 
 // ---------------------------------------------------------------------------
 // GAP: input type validation with a descriptive TypeError.
@@ -95,14 +87,7 @@ describe('expandPath — Unicode NFC normalization', () => {
     assert.notEqual(result, path.normalize('/tmp/' + decomposed));
   });
 
-  it('makes the containment boundary canonical across equivalent encodings', () => {
-    const cwd = '/home/user/' + decomposed;
-    const child = '/home/user/' + composed + '/src/app.ts';
-    // Visually-identical dir, different byte encoding — must still be "within".
-    assert.equal(isPathSafe(child, cwd), true);
-    assert.equal(toRelativePath(child, cwd), path.join('src', 'app.ts'));
   });
-});
 
 // ---------------------------------------------------------------------------
 // GAP: empty / whitespace-only path short-circuits to the normalized cwd.

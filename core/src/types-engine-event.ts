@@ -314,25 +314,6 @@ export interface AutoModeConfig {
 // LSP-plugin recommendation gating (parity: utils/plugins/lspRecommendation.ts)
 // ---------------------------------------------------------------------------
 
-/** After this many ignored LSP recommendations, suggestions auto-disable.
- *  Parity: lspRecommendation.ts `MAX_IGNORED_COUNT = 5`. */
-export const MAX_LSP_RECOMMENDATION_IGNORED_COUNT = 5;
-
-/**
- * Whether LSP-plugin recommendations are currently suppressed for a config.
- * Disabled when the user explicitly turned them off, OR they have ignored at
- * least {@link MAX_LSP_RECOMMENDATION_IGNORED_COUNT} recommendations. Pure —
- * mirrors the reference's `isLspRecommendationsDisabled()`.
- */
-export function isLspRecommendationDisabled(
-  config: Pick<EngineConfig, 'lspRecommendationDisabled' | 'lspRecommendationIgnoredCount'>,
-): boolean {
-  return (
-    config.lspRecommendationDisabled === true ||
-    (config.lspRecommendationIgnoredCount ?? 0) >= MAX_LSP_RECOMMENDATION_IGNORED_COUNT
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Inline prompt-suggestion default resolution (parity:
 // services/PromptSuggestion/promptSuggestion.ts `shouldEnablePromptSuggestion`)
@@ -371,58 +352,3 @@ export function shouldEnablePromptSuggestion(resolution: PromptSuggestionResolut
 // in the cli layer, these only derive/validate data.
 // ---------------------------------------------------------------------------
 
-/** Minimum wall-clock seconds an in-flight command must have been running before a
- *  live "(elapsed · N lines)" progress suffix is revealed, so brief commands never
- *  flicker a timer. Parity: the reference's 2-second slow-command reveal threshold
- *  (components/messages/CollapsedReadSearchContent.tsx). */
-export const MIN_SLOW_PROGRESS_REVEAL_SECONDS = 2;
-
-/** Whether a running tool call has been slow enough to reveal its live elapsed/line
- *  progress affordance. `undefined`/unmeasured elapsed ⇒ not revealed. Pure; mirrors
- *  the reference's `elapsedTimeSeconds >= 2` gate for the ticking progress suffix. */
-export function shouldRevealSlowProgress(
-  elapsedSeconds: number | undefined,
-  thresholdSeconds: number = MIN_SLOW_PROGRESS_REVEAL_SECONDS,
-): boolean {
-  return typeof elapsedSeconds === 'number' && elapsedSeconds >= thresholdSeconds;
-}
-
-/** Normalize a {@link EngineEvent}'s `toolInputSummary` (a `user_question` field): a
- *  `null`, `undefined`, or whitespace-only value collapses to `undefined` so a
- *  renderer can treat "no summary" uniformly; otherwise the trimmed text is returned.
- *  Parity: the reference's PromptDialog `toolInputSummary?: string | null` handling. */
-export function sanitizeToolInputSummary(summary: string | null | undefined): string | undefined {
-  if (summary == null) return undefined;
-  const trimmed = summary.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
-
-/** Resolve a {@link ToolResult.sentAt} emit timestamp: keep an already-stamped value
- *  (so a resumed/replayed result shows its ORIGINAL time), otherwise stamp `nowIso`
- *  (defaulting to the current clock). This enforces the "optional for replay, stamped
- *  once at execution" invariant in one place. Parity: the reference's BriefTool
- *  `sentAt = new Date().toISOString()` captured at execution and preserved on resume. */
-export function resolveSentAt(existing: string | undefined, nowIso: string = new Date().toISOString()): string {
-  return existing ?? nowIso;
-}
-
-/** The MODEL-facing output for a {@link ToolResult}: always the terse `output`
- *  (the model never re-ingests a decoupled user-facing payload). Parity: the reference's
- *  `mapToolResultToToolResultBlockParam` returning only the receipt. */
-export function selectModelFacingOutput(result: Pick<ToolResult, 'output'>): string {
-  return result.output;
-}
-
-/** The USER-facing output for a {@link ToolResult}: the decoupled
- *  {@link ToolResult.userFacingContent} when set, else the plain `output`. Parity:
- *  the reference's BriefTool `output.data` (UI) vs the model receipt. */
-export function selectUserFacingOutput(result: Pick<ToolResult, 'output' | 'userFacingContent'>): string {
-  return result.userFacingContent ?? result.output;
-}
-
-/** Whether a tool opts into grouped (collapsed) rendering of consecutive calls.
- *  Absent field ⇒ `false` (render each call individually). Parity: the reference's per-tool
- *  `renderGroupedToolUse` opt-in. */
-export function shouldRenderGroupedToolUse(tool: Pick<ToolDefinition, 'renderGroupedToolUse'>): boolean {
-  return tool.renderGroupedToolUse === true;
-}

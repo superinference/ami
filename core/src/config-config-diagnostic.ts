@@ -4,7 +4,7 @@ import { isMcpAllowedServerEntry } from './config-strip-jsonc-comments';
 import type { ConfigSource, ConfigValueIssue } from './config-strip-jsonc-comments';
 import type { ProjectConfig } from './config';
 import { PERMISSION_MODES } from './permission-modes';
-import { DOCS_URL, SITE_LINKS, configKeyDocUrl } from './site-links';
+import { SITE_LINKS, configKeyDocUrl } from './site-links';
 
 /** A problem found while loading a config file (distinct from "file absent"). */
 export interface ConfigDiagnostic {
@@ -295,12 +295,6 @@ export function getConfigValidationTip(field: string, ctx: ConfigTipKind): strin
       }
   }
 }
-
-/**
- * The page of the generated reference that documents every config key (see
- * site-links.ts, the one source for the site's URLs).
- */
-export const CONFIG_DOC_BASE = DOCS_URL;
 
 /**
  * Resolve the documentation URL for a config `field` so a validation diagnostic can

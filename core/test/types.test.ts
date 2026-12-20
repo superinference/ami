@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildSubsystems, EXIT_REASONS, STREAM_CHUNK_TYPES, OUTPUT_STYLES, ENGINE_EVENT_TYPES, OUTPUT_FORMATS, INPUT_FORMATS, CHAT_MODES, THEMES, NOTIFICATION_CHANNELS, asSessionId, asAgentId, toAgentId, mergeSkillUsageStat } from '../src/types';
+import { buildSubsystems, EXIT_REASONS, STREAM_CHUNK_TYPES, OUTPUT_STYLES, ENGINE_EVENT_TYPES, OUTPUT_FORMATS, INPUT_FORMATS, CHAT_MODES, THEMES, NOTIFICATION_CHANNELS, asSessionId, toAgentId, mergeSkillUsageStat } from '../src/types';
 import type { SkillUsageStat } from '../src/types';
 import type {
   EngineConfig, SessionId, AgentId, NotificationChannel, ToolDefinition, ToolContext, ToolValidationResult,
@@ -141,13 +141,7 @@ describe('type-branded SessionId', () => {
 });
 
 describe('type-branded AgentId', () => {
-  it('asAgentId is runtime-identity (unvalidated mint boundary)', () => {
-    assert.equal(asAgentId('agent-1'), 'agent-1');
-    const id: AgentId = asAgentId('a1');
-    assert.equal(typeof id, 'string');
-  });
-
-  it('toAgentId validates the format: brands well-formed ids, null for malformed', () => {
+    it('toAgentId validates the format: brands well-formed ids, null for malformed', () => {
     assert.equal(toAgentId('agent_7.worker-2'), 'agent_7.worker-2');
     assert.equal(toAgentId('A9'), 'A9');
     // Free-text teammate names with spaces / leading punctuation are NOT agent ids.
@@ -157,14 +151,7 @@ describe('type-branded AgentId', () => {
     assert.equal(toAgentId('has/slash'), null);
   });
 
-  it('the AgentId brand is nominal (compile-time regression guard)', () => {
-    const id: AgentId = asAgentId('a');
-    // @ts-expect-error a raw string must NOT be assignable to an AgentId.
-    const bad: AgentId = 'raw';
-    const ok: string = id; // AgentId IS assignable to string (subtype).
-    assert.ok([bad, ok].every(v => typeof v === 'string'));
   });
-});
 
 describe('NOTIFICATION_CHANNELS', () => {
   it('lists the 8 channels /notify accepts', () => {
@@ -269,7 +256,6 @@ describe('EngineConfig parity knobs (compile-time shape)', () => {
       subagentDefaultModel: 'fast-model',
       modelOverrides: { 'claude-opus-4-8': 'arn:aws:bedrock:…' },
       notificationChannel: 'kitty',
-      lspRecommendationNeverPlugins: ['py-lsp'],
       lspRecommendationDisabled: true,
       copyFullResponse: true,
       streamingToolExecution: true,

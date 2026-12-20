@@ -2,7 +2,6 @@
 import { canonicalGitRoot, projectSlug, resolveConfigDir } from './reference-journal';
 import * as path from 'path';
 import type { AgentMemoryScope } from './skills';
-import { MEMORY_INDEX_FILENAME } from './memory-memory-diagnostic';
 import { AGENT_MEMORY_DIRNAME, AGENT_MEMORY_LOCAL_DIRNAME, AGENT_REMOTE_MEMORY_DIR_ENV } from './memory-parse-frontmatter';
 
 /**
@@ -51,16 +50,6 @@ export function getAgentMemoryDir(
     case 'local':
       return localAgentMemoryDir(dirName, gitRoot, env);
   }
-}
-
-/** Absolute path to an agent type's MEMORY.md entrypoint for `scope`. */
-export function getAgentMemoryEntrypoint(
-  agentType: string,
-  scope: AgentMemoryScope,
-  cwd: string,
-  env: NodeJS.ProcessEnv = process.env,
-): string {
-  return path.join(getAgentMemoryDir(agentType, scope, cwd, env), MEMORY_INDEX_FILENAME);
 }
 
 export const AGENT_MEMORY_SCOPE_NOTE: Record<AgentMemoryScope, string> = {

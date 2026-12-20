@@ -1,5 +1,4 @@
 import * as os from 'node:os';
-import { inspect } from 'node:util';
 import { capitalize } from './utils/string';
 import { LEADING_BOUNDARY, REDACT_PLACEHOLDER, SECRET_RULES } from './credential-guard-redact-placeholder';
 import type { CompiledRule } from './credential-guard-redact-placeholder';
@@ -164,30 +163,6 @@ export function maskSecretValue(value: string, options: RedactOptions = {}): str
   return REDACT_PLACEHOLDER;
 }
 
-export function containsCredential(text: string): boolean {
-  if (!text || text.length < 10) return false;
-  if (CREDENTIAL_PATTERNS.some(pattern => {
-    pattern.lastIndex = 0;
-    return pattern.test(text);
-  })) return true;
-  // Explicit `x-api-key` header value (unconditional).
-  HEADER_SECRET_RE.lastIndex = 0;
-  if (HEADER_SECRET_RE.test(text)) return true;
-  // Credentials in a URL's userinfo (`user:password@`).
-  URL_CRED_RE.lastIndex = 0;
-  if (URL_CRED_RE.test(text)) return true;
-  // Prefixed UPPER_SNAKE env-var secret (unconditional).
-  ENV_SECRET_ASSIGN_RE.lastIndex = 0;
-  if (ENV_SECRET_ASSIGN_RE.test(text)) return true;
-  // Secret value assigned to a secret-ish key.
-  SECRET_ASSIGN_RE.lastIndex = 0;
-  let m: RegExpExecArray | null;
-  while ((m = SECRET_ASSIGN_RE.exec(text)) !== null) {
-    if (assignedSecretShouldRedact(m[1], m[3])) return true;
-  }
-  return false;
-}
-
 export function redactCredentials(text: string, options: RedactOptions = {}): string {
   if (!text || text.length < 10) return text;
   let result = text;
@@ -286,82 +261,9 @@ export function findCredentials(text: string): CredentialMatch[] {
   return found.sort((a, b) => a.start - b.start);
 }
 
-export class CredentialGuard {
-  private _detections: Array<{ type: string; source: string; timestamp: number }> = [];
-  private _maxDetections = 1000;
-
-  scan(text: string, source: string): boolean {
-    const creds = findCredentials(text);
-    if (creds.length === 0) return false;
-    for (const cred of creds) {
-      if (this._detections.length < this._maxDetections) {
-        this._detections.push({ type: cred.type, source, timestamp: Date.now() });
-      }
-    }
-    return true;
-  }
-
-  redact(text: string): string {
-    return redactCredentials(text);
-  }
-
-  getDetections(): ReadonlyArray<{ type: string; source: string; timestamp: number }> {
-    return this._detections;
-  }
-
-  getDetectionCount(): number {
-    return this._detections.length;
-  }
-
-  clear(): void {
-    this._detections = [];
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Redact-by-construction secret wrapper
 // ---------------------------------------------------------------------------
-
-/**
- * A leak-proof-by-construction holder for a secret value (API key, OAuth/refresh
- * token, provisioning secret). The raw value lives in a private field and is only
- * reachable via the single explicit `reveal()` escape hatch — used right at the
- * HTTP/header-injection boundary. Every implicit stringification path
- * (`String(x)`, template literals, `JSON.stringify`, `util.inspect`/`console.log`)
- * returns `REDACT_PLACEHOLDER`, so accidentally logging or serializing a
- * token-bearing object cannot leak it. This complements the after-the-fact text
- * scrubbing done by `redactCredentials`: here the value is never exposed to begin
- * with.
- */
-export class RedactedSecret {
-  readonly #value: string;
-
-  constructor(value: string) {
-    this.#value = value;
-  }
-
-  /** The single explicit escape hatch — reveal the raw secret for actual use. */
-  reveal(): string {
-    return this.#value;
-  }
-
-  /** `true` iff the wrapped value is empty, without revealing it. */
-  isEmpty(): boolean {
-    return this.#value.length === 0;
-  }
-
-  toString(): string {
-    return REDACT_PLACEHOLDER;
-  }
-
-  toJSON(): string {
-    return REDACT_PLACEHOLDER;
-  }
-
-  [inspect.custom](): string {
-    return REDACT_PLACEHOLDER;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Local-path / PII normalization

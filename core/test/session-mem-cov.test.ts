@@ -5,17 +5,8 @@ import * as os from 'os';
 import * as path from 'path';
 import * as http from 'http';
 
-import {
-  SessionManager,
-  SessionDiffTracker,
-  assertPathWithin,
-  safeCharSlice,
-  isPidAlive,
-  acquireSessionLock,
-  isSessionLocked,
-  type Session,
-  type FileChange,
-} from '../src/session';
+import { SessionManager, assertPathWithin, safeCharSlice, acquireSessionLock, type Session, type FileChange } from '../src/session';
+import { isPidAlive } from '../src/session-session-diff-tracker';
 import { SessionMemoryExtractor } from '../src/session-memory';
 import { MemoryManager } from '../src/memory';
 import { projectStateDir } from '../src/reference-journal';
@@ -272,42 +263,6 @@ describe('SessionManager.loadLatest — resilience', () => {
 // ===========================================================================
 // session.ts — SessionDiffTracker
 // ===========================================================================
-describe('SessionDiffTracker — full surface', () => {
-  it('records, queries, summarizes, and clears', () => {
-    const t = new SessionDiffTracker();
-    assert.equal(t.hasChanges(), false);
-    assert.deepEqual(t.getChanges(), []);
-    assert.deepEqual(t.getModifiedPaths(), []);
-
-    const mk = (p: string, type: FileChange['type'], ts: number): FileChange => ({ path: p, type, timestamp: ts });
-    assert.equal(t.recordChange(mk('/a', 'create', 100)), true);
-    assert.equal(t.recordChange(mk('/a', 'modify', 200)), true);
-    assert.equal(t.recordChange(mk('/b', 'delete', 300)), true);
-    assert.equal(t.recordChange(mk('/c', 'rename', 400)), true);
-
-    assert.equal(t.hasChanges(), true);
-    assert.equal(t.getChangeCount(), 4);
-    assert.equal(t.getChanges().length, 4);
-    assert.deepEqual(t.getModifiedPaths().sort(), ['/a', '/b', '/c']);
-    assert.equal(t.getChangesForPath('/a').length, 2);
-    assert.equal(t.getChangesSince(300).length, 2);
-    assert.equal(t.getChangesByType('create').length, 1);
-    assert.deepEqual(t.getSummary(), { creates: 1, modifies: 1, deletes: 1, renames: 1, uniquePaths: 3 });
-
-    t.clear();
-    assert.equal(t.hasChanges(), false);
-    assert.equal(t.getChangeCount(), 0);
-    assert.deepEqual(t.getModifiedPaths(), []);
-  });
-
-  it('rejects changes once max is reached', () => {
-    const t = new SessionDiffTracker(1);
-    assert.equal(t.recordChange({ path: '/a', type: 'create', timestamp: 1 }), true);
-    assert.equal(t.recordChange({ path: '/b', type: 'create', timestamp: 2 }), false);
-    assert.equal(t.getChangeCount(), 1);
-  });
-});
-
 // ===========================================================================
 // session.ts — PID liveness + session lock defensive paths
 // ===========================================================================
@@ -361,35 +316,7 @@ describe('acquireSessionLock / isSessionLocked — defensive paths', () => {
     assert.doesNotThrow(() => lock.release());
   });
 
-  it('isSessionLocked returns false when the lock path is unreadable (a directory)', () => {
-    const dir = mkTmp();
-    fs.mkdirSync(path.join(dir, '.session.lock'));
-    // existsSync true, but readFileSync on a directory throws EISDIR -> catch -> false.
-    assert.equal(isSessionLocked(dir), false);
-  });
-
-  it('isSessionLocked returns false when there is no lock file', () => {
-    assert.equal(isSessionLocked(mkTmp()), false);
-  });
-
-  it('a second acquire by the same live process is re-entrant with a no-op release', () => {
-    // FUNCTIONAL (labeled): same-process re-acquire is re-entrant (acquired, fresh:false),
-    // not a block — parity with the reference's AcquireResult. The no-op release must not
-    // remove the lock the original fresh handle still owns.
-    const dir = mkTmp();
-    const first = acquireSessionLock(dir);
-    assert.equal(first.acquired, true);
-    assert.equal(first.fresh, true);
-    const second = acquireSessionLock(dir); // held by this (alive) process
-    assert.equal(second.acquired, true);
-    assert.equal(second.fresh, false);
-    assert.equal(second.pid, process.pid);
-    assert.doesNotThrow(() => second.release()); // no-op release
-    assert.equal(isSessionLocked(dir), true); // original handle still owns it
-    first.release();
-  });
-
-  it('rethrows a non-EEXIST write failure (unwritable session dir)', () => {
+        it('rethrows a non-EEXIST write failure (unwritable session dir)', () => {
     if (IS_ROOT) return; // root bypasses directory permissions
     const dir = mkTmp();
     fs.mkdirSync(dir, { recursive: true });

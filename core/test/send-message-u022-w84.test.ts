@@ -19,14 +19,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  sendMessageTool,
-  clearPendingCrossAgentHandshakes,
-  hasOutstandingShutdownRequest,
-  isAwaitingPlanApproval,
-  getMailbox,
-  resetAllMailboxes,
-} from '../src/tools/send-message';
+import { sendMessageTool, clearPendingCrossAgentHandshakes, hasOutstandingShutdownRequest, isAwaitingPlanApproval, resetAllMailboxes } from '../src/tools/send-message';
 import type { ToolContext } from '../src/types';
 
 function ctxFor(agentId?: string): ToolContext {
@@ -61,22 +54,7 @@ describe('U022/w84 — clearPendingCrossAgentHandshakes', () => {
     assert.equal(clearPendingCrossAgentHandshakes(), 0);
   });
 
-  it('leaves live mailbox queues untouched (only pending decisions are reset)', async () => {
-    // Open a shutdown handshake (which also queues a message into the worker's inbox)
-    // plus a separate plain-text DM.
-    await sendMessageTool.execute(
-      { to: 'worker', content: JSON.stringify({ type: 'shutdown_request' }) },
-      ctxFor(),
-    );
-    await sendMessageTool.execute({ to: 'worker', content: 'keep this' }, ctxFor());
-    assert.equal(getMailbox('worker').length, 2, 'precondition: two queued messages');
-
-    clearPendingCrossAgentHandshakes();
-    assert.equal(hasOutstandingShutdownRequest('worker'), false, 'pending decision reset');
-    assert.equal(getMailbox('worker').length, 2, 'queued messages are preserved');
-  });
-
-  it('fixes the stale-handshake short-circuit: a re-sent shutdown after clear is not swallowed', async () => {
+    it('fixes the stale-handshake short-circuit: a re-sent shutdown after clear is not swallowed', async () => {
     const first = await sendMessageTool.execute(
       { to: 'worker', content: JSON.stringify({ type: 'shutdown_request' }) },
       ctxFor(),

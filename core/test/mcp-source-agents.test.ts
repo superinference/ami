@@ -15,11 +15,7 @@
 
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  McpManager,
-  groupMcpServersBySourceAgent,
-  type McpServerStatus,
-} from '../src/mcp/manager';
+import { McpManager, type McpServerStatus } from '../src/mcp/manager';
 
 function serverConfig(): { command: string } {
   return { command: 'node -e "process.exit(0)"' };
@@ -76,31 +72,3 @@ describe('McpManager source-agent provenance', () => {
   });
 });
 
-describe('groupMcpServersBySourceAgent', () => {
-  const mk = (name: string, sourceAgents?: string[]): McpServerStatus => ({
-    name,
-    state: 'ready',
-    serverInfo: null,
-    toolCount: 0,
-    resourceCount: 0,
-    uptime: null,
-    ...(sourceAgents ? { sourceAgents } : {}),
-  });
-
-  it('groups servers under every declaring agent, sorted and de-duplicated', () => {
-    const groups = groupMcpServersBySourceAgent([
-      mk('zeta', ['reviewer']),
-      mk('alpha', ['reviewer', 'architect']),
-      mk('beta', ['architect']),
-      mk('orphan'),
-    ]);
-    assert.deepEqual(groups, [
-      { agent: 'architect', servers: [mk('alpha', ['reviewer', 'architect']), mk('beta', ['architect'])] },
-      { agent: 'reviewer', servers: [mk('alpha', ['reviewer', 'architect']), mk('zeta', ['reviewer'])] },
-    ]);
-  });
-
-  it('returns an empty array when no server carries source agents', () => {
-    assert.deepEqual(groupMcpServersBySourceAgent([mk('a'), mk('b')]), []);
-  });
-});

@@ -1,6 +1,6 @@
 import { describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { compactTestLog, foldToolOutputForPrompt, isTestRunnerCommand, looksLikeSuiteLog } from '../src/tools/test-log';
+import { compactTestLog, isTestRunnerCommand, looksLikeSuiteLog } from '../src/tools/test-log';
 
 describe('compactTestLog', () => {
   it('recognizes test runners and leaves other commands alone', () => {
@@ -30,25 +30,7 @@ describe('compactTestLog', () => {
     assert.equal(text.includes('"Action":"pass"'), false);
   });
 
-  it('drops spaced and single-line pass events', () => {
-    const spaced = [
-      ...Array.from({ length: 10 }, (_, i) => `{"Action": "pass", "Test": "TestOk${i}"}`),
-      '{"Action": "output", "Test": "TestBLPModel", "Output": "panic: nil pointer"}',
-      '{"Action": "fail", "Test": "TestBLPModel"}',
-    ].join('\n');
-    const spacedText = compactTestLog(spaced);
-    assert.equal(spacedText.includes('TestOk0'), false);
-    assert.match(spacedText, /TestBLPModel/);
-
-    const blob = Array.from({ length: 30 }, (_, i) => `{"Action":"pass","Test":"TestOk${i}"}`).join('')
-      + '{"Action":"fail","Test":"TestBLPModel"}';
-    const blobText = foldToolOutputForPrompt(blob);
-    assert.equal(blobText.includes('TestOk0'), false);
-    assert.match(blobText, /TestBLPModel/);
-    assert.ok(blobText.length < 13_000);
-  });
-
-  it('caps a long failure list', () => {
+    it('caps a long failure list', () => {
     const lines = [];
     for (let i = 0; i < 400; i++) {
       lines.push(`{"Action":"fail","Test":"TestFail${i}","Output":"${'x'.repeat(80)}"}`);

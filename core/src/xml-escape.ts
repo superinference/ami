@@ -115,17 +115,6 @@ export function unescapeXml(value: string): string {
 }
 
 /**
- * Guard an attribute NAME/KEY coming from an untrusted source: only allow a
- * conservative XML-name charset so a malicious key cannot inject extra
- * attributes or close the tag. Returns a safe fallback when the key is empty or
- * contains disallowed characters.
- */
-export function safeXmlKey(key: string, fallback = 'unknown'): string {
-  const k = String(key);
-  return /^[A-Za-z_][\w.-]*$/.test(k) ? k : fallback;
-}
-
-/**
  * The ONE canonical charset for an UNTRUSTED XML attribute NAME: a plain
  * identifier (letter/underscore start, then word chars only). Deliberately
  * STRICTER than {@link safeXmlKey}'s XML-name charset — it forbids `.`/`-`/`:` —

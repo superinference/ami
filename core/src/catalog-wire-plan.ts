@@ -173,5 +173,3 @@ export function catalogSessionMatchesApiFamily(
   return fromUrl?.provider === cat;
 }
 
-/** @deprecated Use {@link OPENAI_COMPAT_AMI_SLUGS}. */
-export const OPENAI_COMPAT_DETECTED_PROVIDERS = OPENAI_COMPAT_AMI_SLUGS;

@@ -4,12 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { ProcessManager, type TaskMessage } from '../src/process-manager';
-import {
-  collectAncestorPids,
-  readParentPidMap,
-  ANCESTOR_WALK_TIMEOUT_MS,
-  shellHooks,
-} from '../src/utils/shell';
+import { shellHooks } from '../src/utils/shell';
 
 // ---------------------------------------------------------------------------
 // U031 / w80: three confirmed parity gaps for process management —
@@ -53,77 +48,6 @@ after(() => {
 // ---------------------------------------------------------------------------
 // Gap 2 — collectAncestorPids / readParentPidMap (bounded + timed + no-throw)
 // ---------------------------------------------------------------------------
-
-describe('collectAncestorPids (POSIX)', () => {
-  function mockPosixTable(table: string): void {
-    mock.method(shellHooks, 'platform', () => 'linux' as NodeJS.Platform);
-    mock.method(shellHooks, 'execSync', (() => table) as typeof shellHooks.execSync);
-  }
-
-  it('walks the parent chain from immediate parent to furthest, stopping at init', () => {
-    // 100 -> 90 -> 80 -> (ppid 1 = init, stop)
-    mockPosixTable('  100  90\n   90  80\n   80   1\n 9999   1\n');
-    assert.deepEqual(collectAncestorPids(100), [90, 80]);
-  });
-
-  it('caps the walk at maxDepth even for a long chain', () => {
-    mockPosixTable('100 90\n90 80\n80 70\n70 60\n60 50\n50 2\n');
-    assert.deepEqual(collectAncestorPids(100, 2), [90, 80]);
-  });
-
-  it('breaks a ppid cycle via the visited-set (no infinite loop)', () => {
-    // 100 -> 90 -> 100 (cycle)
-    mockPosixTable('100 90\n90 100\n');
-    assert.deepEqual(collectAncestorPids(100, 10), [90]);
-  });
-
-  it('returns [] for a pid <= 1, a non-integer pid, or maxDepth <= 0', () => {
-    mockPosixTable('100 90\n90 2\n');
-    assert.deepEqual(collectAncestorPids(1), []);
-    assert.deepEqual(collectAncestorPids(0), []);
-    assert.deepEqual(collectAncestorPids(1.5), []);
-    assert.deepEqual(collectAncestorPids(100, 0), []);
-  });
-
-  it('returns [] when the start pid is absent from the table', () => {
-    mockPosixTable('200 100\n100 2\n');
-    assert.deepEqual(collectAncestorPids(999), []);
-  });
-
-  it('no-throws to [] on an exec failure and on an empty table', () => {
-    mock.method(shellHooks, 'platform', () => 'linux' as NodeJS.Platform);
-    mock.method(shellHooks, 'execSync', (() => { throw new Error('ps unavailable'); }) as typeof shellHooks.execSync);
-    assert.deepEqual(collectAncestorPids(100), []);
-    mock.restoreAll();
-    mockPosixTable('   \n\n');
-    assert.deepEqual(collectAncestorPids(100), []);
-  });
-
-  it('passes the hard per-read timeout to execSync (default = ANCESTOR_WALK_TIMEOUT_MS)', () => {
-    mock.method(shellHooks, 'platform', () => 'linux' as NodeJS.Platform);
-    let seenTimeout: number | undefined;
-    mock.method(shellHooks, 'execSync', ((_cmd: string, opts: { timeout?: number }) => {
-      seenTimeout = opts?.timeout;
-      return '100 2\n';
-    }) as unknown as typeof shellHooks.execSync);
-    collectAncestorPids(100);
-    assert.equal(seenTimeout, ANCESTOR_WALK_TIMEOUT_MS);
-    readParentPidMap(1234);
-    assert.equal(seenTimeout, 1234);
-  });
-});
-
-describe('readParentPidMap (Windows column order)', () => {
-  it('parses wmic ParentProcessId,ProcessId columns (child -> parent)', () => {
-    mock.method(shellHooks, 'platform', () => 'win32' as NodeJS.Platform);
-    // wmic prints the header then `<ParentProcessId>  <ProcessId>` rows.
-    mock.method(shellHooks, 'execSync', (() => 'ParentProcessId  ProcessId\n90  100\n80  90\n') as typeof shellHooks.execSync);
-    const map = readParentPidMap();
-    assert.equal(map.get(100), 90);
-    assert.equal(map.get(90), 80);
-    assert.deepEqual(collectAncestorPids(100, 10), [90, 80]);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // Gap 1 — per-task message buffer + foreground sync

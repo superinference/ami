@@ -5,15 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 import * as crypto from 'crypto';
-import {
-  getGitBranch,
-  normalizeGitRemoteUrl,
-  getRepoRemoteHash,
-  findRemoteBase,
-  resolveRef,
-  isShallowClone,
-  getIsClean,
-} from '../src/utils/git';
+import { getGitBranch, normalizeGitRemoteUrl, findRemoteBase, resolveRef, isShallowClone, getIsClean } from '../src/utils/git';
 
 /** Deterministic, prompt-free git invocation inside a throwaway repo. */
 function git(cwd: string, ...args: string[]): string {
@@ -70,14 +62,6 @@ test('getGitBranch: returns the branch for a normal repo, undefined when detache
   }
 });
 
-test('git helpers degrade safely when the directory cannot be entered (spawn error)', () => {
-  // runGit returns null -> each helper takes its "git unavailable" branch.
-  assert.equal(getRepoRemoteHash(MISSING_DIR), null);
-  assert.equal(findRemoteBase(MISSING_DIR), null);
-  assert.equal(isShallowClone(MISSING_DIR), false);
-  assert.equal(getIsClean(MISSING_DIR), false);
-});
-
 // ---------------------------------------------------------------------------
 // normalizeGitRemoteUrl (pure)
 // ---------------------------------------------------------------------------
@@ -121,44 +105,6 @@ test('normalizeGitRemoteUrl: local git-proxy legacy + enterprise special-casing'
 // ---------------------------------------------------------------------------
 // getRepoRemoteHash
 // ---------------------------------------------------------------------------
-
-test('getRepoRemoteHash: stable across protocol, null without a remote / non-git', () => {
-  const repo = mkRepo();
-  try {
-    commit(repo, 'a');
-    // No origin yet.
-    assert.equal(getRepoRemoteHash(repo), null);
-
-    git(repo, 'remote', 'add', 'origin', 'git@github.com:owner/repo.git');
-    const h = getRepoRemoteHash(repo);
-    const expected = crypto.createHash('sha256').update('github.com/owner/repo').digest('hex').slice(0, 16);
-    assert.equal(h, expected);
-    assert.equal(h!.length, 16);
-
-    // HTTPS clone of the SAME repo yields the SAME hash.
-    git(repo, 'remote', 'set-url', 'origin', 'https://github.com/owner/repo.git');
-    assert.equal(getRepoRemoteHash(repo), expected);
-  } finally {
-    fs.rmSync(repo, { recursive: true, force: true });
-  }
-  const plain = nonGit();
-  try {
-    assert.equal(getRepoRemoteHash(plain), null);
-  } finally {
-    fs.rmSync(plain, { recursive: true, force: true });
-  }
-});
-
-test('getRepoRemoteHash: unparseable remote url -> null', () => {
-  const repo = mkRepo();
-  try {
-    commit(repo, 'a');
-    git(repo, 'remote', 'add', 'origin', 'not-a-valid-url');
-    assert.equal(getRepoRemoteHash(repo), null);
-  } finally {
-    fs.rmSync(repo, { recursive: true, force: true });
-  }
-});
 
 // ---------------------------------------------------------------------------
 // findRemoteBase

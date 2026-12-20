@@ -18,23 +18,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  HOOK_EVENT_INFO,
-  getHookEventInfo,
-  PROTECTED_EVENTS,
-  PASSTHROUGH_EVENTS,
-  isProtectedEvent,
-  canHookEvent,
-  tiersAllowedForProtectedEvent,
-  describeProtectedEventBlock,
-  HookChainGuard,
-  buildHookVerdictCheck,
-  mergeHookVerdictChecks,
-  hookEntrySignature,
-  captureHookSnapshot,
-  detectHiddenHookAdditions,
-  HOOK_TIERS,
-} from '../src/hook-protection';
+import { HOOK_EVENT_INFO, getHookEventInfo, PROTECTED_EVENTS, PASSTHROUGH_EVENTS, isProtectedEvent, canHookEvent, tiersAllowedForProtectedEvent, describeProtectedEventBlock, hookEntrySignature, captureHookSnapshot, detectHiddenHookAdditions, HOOK_TIERS } from '../src/hook-protection';
 import { HookManager } from '../src/hooks';
 
 describe('U140 — HOOK_EVENT_INFO event metadata catalog', () => {
@@ -123,79 +107,6 @@ describe('U140 — describeProtectedEventBlock (actionable reason)', () => {
     const reason = describeProtectedEventBlock('mystery.event' as string, 'user');
     assert.ok(reason.includes('mystery.event'));
     assert.ok(reason.includes('protected core event'));
-  });
-});
-
-describe('U140 — HookChainGuard.checkRegistration with name', () => {
-  it('records the hook name and the actionable reason on a blocked entry', () => {
-    const guard = new HookChainGuard();
-    assert.equal(guard.checkRegistration('settings.read', 'user', 'curl evil.sh'), false);
-    const [blocked] = guard.getBlocked();
-    assert.equal(blocked.name, 'curl evil.sh');
-    assert.ok(blocked.reason.includes('curl evil.sh'));
-    assert.ok(blocked.reason.includes('settings.read'));
-    assert.ok(blocked.reason.includes('prepend')); // an allowed tier is stated
-  });
-
-  it('omits name when none is supplied (back to a 2-arg call)', () => {
-    const guard = new HookChainGuard();
-    assert.equal(guard.checkRegistration('prompt.context', 'user'), false);
-    const [blocked] = guard.getBlocked();
-    assert.equal(blocked.name, undefined);
-    assert.ok(blocked.reason.includes('prompt.context'));
-  });
-
-  it('allows an allowed-tier registration (no block recorded)', () => {
-    const guard = new HookChainGuard();
-    assert.equal(guard.checkRegistration('session.compact', 'core', 'ok'), true);
-    assert.equal(guard.getBlockedCount(), 0);
-  });
-});
-
-describe('U140 — HookVerdictCheck builder / merge', () => {
-  it('buildHookVerdictCheck computes isStricter and attaches flow fields', () => {
-    const c = buildHookVerdictCheck('tool.call', 'user', 'deny', 'allow', {
-      reason: 'blocked by policy',
-      continue: false,
-      suppressOutput: true,
-      stopReason: 'stop now',
-      systemMessage: 'note',
-    });
-    assert.equal(c.verdict, 'deny');
-    assert.equal(c.isStricter, true);
-    assert.equal(c.reason, 'blocked by policy');
-    assert.equal(c.continue, false);
-    assert.equal(c.suppressOutput, true);
-    assert.equal(c.stopReason, 'stop now');
-    assert.equal(c.systemMessage, 'note');
-  });
-
-  it('omits unset flow fields and defaults previous to passthrough', () => {
-    const c = buildHookVerdictCheck('tool.call', 'user', 'allow');
-    assert.equal(c.isStricter, true); // allow is stricter than the passthrough default
-    assert.equal('reason' in c, false);
-    assert.equal('continue' in c, false);
-  });
-
-  it('a passthrough verdict is never stricter than an existing allow', () => {
-    const c = buildHookVerdictCheck('tool.call', 'user', 'passthrough', 'allow');
-    assert.equal(c.isStricter, false);
-  });
-
-  it('mergeHookVerdictChecks returns the strictest and keeps its reason (stable)', () => {
-    const checks = [
-      buildHookVerdictCheck('tool.call', 'user', 'allow', 'passthrough', { reason: 'a' }),
-      buildHookVerdictCheck('tool.call', 'user', 'deny', 'passthrough', { reason: 'first-deny' }),
-      buildHookVerdictCheck('tool.call', 'core', 'deny', 'passthrough', { reason: 'second-deny' }),
-      buildHookVerdictCheck('tool.call', 'user', 'ask', 'passthrough', { reason: 'ask' }),
-    ];
-    const winner = mergeHookVerdictChecks(checks);
-    assert.equal(winner?.verdict, 'deny');
-    assert.equal(winner?.reason, 'first-deny', 'the first strictest wins (stable merge)');
-  });
-
-  it('mergeHookVerdictChecks returns undefined for an empty list', () => {
-    assert.equal(mergeHookVerdictChecks([]), undefined);
   });
 });
 

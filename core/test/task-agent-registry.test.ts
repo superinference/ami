@@ -1,17 +1,6 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  resetAgentRegistry,
-  recordAgentMeta,
-  getAgentMeta,
-  getAgentByName,
-  getAgentNameById,
-  resolveAgentLabel,
-  resolveResumeTarget,
-  uniqueAgentName,
-  agentNameRegistry,
-  agentSessionRegistry,
-} from '../src/tools/task-agent-registry';
+import { resetAgentRegistry, recordAgentMeta, getAgentByName, getAgentNameById, resolveAgentLabel, resolveResumeTarget, uniqueAgentName, agentNameRegistry, agentSessionRegistry } from '../src/tools/task-agent-registry';
 
 describe('task-agent-registry — label + resume resolution', () => {
   beforeEach(() => resetAgentRegistry());
@@ -33,14 +22,7 @@ describe('task-agent-registry — label + resume resolution', () => {
     assert.equal(resolveResumeTarget('missing'), undefined);
   });
 
-  it('recordAgentMeta stores only defined fields', () => {
-    recordAgentMeta('agent-2', { agentType: 'explore', permissionMode: 'plan' });
-    assert.deepEqual(getAgentMeta('agent-2'), { agentType: 'explore', permissionMode: 'plan' });
-    recordAgentMeta('agent-2', { description: 'Run scout' });
-    assert.deepEqual(getAgentMeta('agent-2'), { description: 'Run scout' });
-  });
-
-  it('uniqueAgentName reclaims a terminal holder', () => {
+    it('uniqueAgentName reclaims a terminal holder', () => {
     agentNameRegistry.set('scout', 'agent-old');
     assert.equal(uniqueAgentName('scout', () => true), 'scout');
     agentNameRegistry.set('scout', 'agent-live');

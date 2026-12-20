@@ -5,17 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  PermissionManager,
-  normalizePermissionMode,
-  PolicyMemo,
-  verdictRank,
-  stripSafeEnvVars,
-  containsUnquotedExpansion,
-  containsShellSubstitution,
-  detectCommandChaining,
-  detectHardlineCommand,
-} from '../src/permissions';
+import { PermissionManager, normalizePermissionMode, PolicyMemo, verdictRank, containsShellSubstitution, detectCommandChaining, detectHardlineCommand } from '../src/permissions';
 import type { PermissionRule } from '../src/permissions';
 
 function makeTempDir(): string {
@@ -259,23 +249,6 @@ describe('classifyBashCommand — script one-liner language arms', () => {
 // ---------------------------------------------------------------------------
 // stripSafeEnvVars — safe-only prefix stripped; unsafe prefix preserved
 // ---------------------------------------------------------------------------
-
-describe('stripSafeEnvVars', () => {
-  it('strips a prefix of only whitelisted env vars', () => {
-    assert.equal(stripSafeEnvVars('NODE_ENV=production ls -la'), 'ls -la');
-  });
-  it('preserves an unsafe (non-whitelisted) env var prefix', () => {
-    assert.equal(stripSafeEnvVars('SECRET_TOKEN=abc ls'), 'SECRET_TOKEN=abc ls');
-  });
-  it('keeps only the unsafe assignments from a mixed prefix', () => {
-    assert.equal(stripSafeEnvVars('NODE_ENV=prod SECRET=xyz run'), 'SECRET=xyz run');
-  });
-  it('does not drop a command that has no env prefix (empty-match path)', () => {
-    // No assignments to strip: the anchored match is empty; the stripped result
-    // still contains the full command (a harmless leading space may be added).
-    assert.equal(stripSafeEnvVars('echo hello').trim(), 'echo hello');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // classifyBashCommandCore — destructive/unsafe decision arms
@@ -892,22 +865,6 @@ describe('isPathAllowed — non-absolute escape', () => {
 // ---------------------------------------------------------------------------
 // containsUnquotedExpansion / containsShellSubstitution (exported predicates)
 // ---------------------------------------------------------------------------
-
-describe('containsUnquotedExpansion', () => {
-  it('detects an unquoted variable', () => {
-    assert.equal(containsUnquotedExpansion('echo $HOME'), true);
-  });
-  it('detects an unquoted glob', () => {
-    assert.equal(containsUnquotedExpansion('ls *.ts'), true);
-  });
-  it('detects an unquoted bracket expression', () => {
-    assert.equal(containsUnquotedExpansion('ls file[0-9]'), true);
-  });
-  it('ignores expansions inside quotes', () => {
-    assert.equal(containsUnquotedExpansion('echo "$HOME is safe"'), false);
-    assert.equal(containsUnquotedExpansion("echo 'literal *'"), false);
-  });
-});
 
 describe('containsShellSubstitution', () => {
   it('detects $VAR / $() but tolerates globs', () => {

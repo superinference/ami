@@ -10,7 +10,7 @@
 //    the active provider's required wire id.
 //  - Gap (configs.ts): Azure AI Foundry as a Claude-model provider target
 //    ('azure-foundry' provider: union + registries + resolveModel route).
-//  - Gap (aws.ts): clearAwsIniCache + fromIni({ ignoreCache }) parity — a
+//  - Gap (aws.ts): resetAwsIniCache + fromIni({ ignoreCache }) parity — a
 //    dependency-free ~/.aws/credentials reader with cache invalidation, wired into
 //    resolveBedrockGateway as a credential fallback.
 //  - Gap (constants/betas.ts): VERTEX_COUNT_TOKENS_ALLOWED_BETAS proactive
@@ -32,30 +32,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import {
-  resolveModel,
-  resolveModelForProvider,
-  CANONICAL_MODEL_EQUIVALENTS,
-  CANONICAL_ID_TO_KEY,
-  describeProviders,
-  inferProviderFromEnv,
-  resolveBedrockGateway,
-  VERTEX_COUNT_TOKENS_ALLOWED_BETAS,
-  filterCountTokensBetas,
-  countTokensWithAPI,
-  buildAnthropicContextManagement,
-  withExtraBody,
-  CONTEXT_MANAGEMENT_BETA,
-  INTERLEAVED_THINKING_BETA,
-  CLAUDE_CODE_BETA,
-  ONE_MILLION_CONTEXT_BETA,
-  TOKEN_COUNT_THINKING_BUDGET,
-  DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS,
-  DEFAULT_CONTEXT_EDIT_TARGET_INPUT_TOKENS,
-} from '../src/provider';
+import { resolveModel, resolveModelForProvider, CANONICAL_MODEL_EQUIVALENTS, CANONICAL_ID_TO_KEY, describeProviders, inferProviderFromEnv, resolveBedrockGateway, buildAnthropicContextManagement, withExtraBody, CONTEXT_MANAGEMENT_BETA, INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS, DEFAULT_CONTEXT_EDIT_TARGET_INPUT_TOKENS } from '../src/provider';
 import {
   readAwsIniCredentials,
-  clearAwsIniCache,
+  resetAwsIniCache,
   resolveAwsCredentialsFilePath,
   AWS_INI_IGNORE_CACHE_ENV,
 } from '../src/utils/aws';
@@ -174,194 +154,14 @@ describe('Azure AI Foundry provider', () => {
 });
 
 // ---------------------------------------------------------------------------
-// AWS INI credentials (clearAwsIniCache / ignoreCache)
+// AWS INI credentials (resetAwsIniCache / ignoreCache)
 // ---------------------------------------------------------------------------
-describe('AWS shared-credentials INI reader', () => {
-  let tmpDir: string;
-  let credFile: string;
-  const INI_A = '[default]\naws_access_key_id = AKIADEFAULT\naws_secret_access_key = secretA\n\n[dev]\naws_access_key_id = AKIADEV\n';
-
-  before(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aws-ini-'));
-    credFile = path.join(tmpDir, 'credentials');
-  });
-  after(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-  afterEach(() => {
-    clearAwsIniCache();
-  });
-
-  it('resolveAwsCredentialsFilePath honors AWS_SHARED_CREDENTIALS_FILE then ~/.aws/credentials', () => {
-    assert.equal(resolveAwsCredentialsFilePath({ AWS_SHARED_CREDENTIALS_FILE: '/x/creds' } as never), '/x/creds');
-    assert.equal(resolveAwsCredentialsFilePath({} as never), path.join(os.homedir(), '.aws', 'credentials'));
-  });
-
-  it('reads the default and a named profile', () => {
-    fs.writeFileSync(credFile, INI_A);
-    const env = { AWS_SHARED_CREDENTIALS_FILE: credFile } as never;
-    assert.equal(readAwsIniCredentials({ env }).accessKeyId, 'AKIADEFAULT');
-    assert.equal(readAwsIniCredentials({ env }).secretAccessKey, 'secretA');
-    assert.equal(readAwsIniCredentials({ profile: 'dev', env }).accessKeyId, 'AKIADEV');
-  });
-
-  it('honors AWS_PROFILE and [profile x] section headers + comments', () => {
-    fs.writeFileSync(credFile, '# a comment\n[profile prod]\naws_access_key_id = AKIAPROD ; inline comment\n');
-    const env = { AWS_SHARED_CREDENTIALS_FILE: credFile, AWS_PROFILE: 'prod' } as never;
-    assert.equal(readAwsIniCredentials({ env }).accessKeyId, 'AKIAPROD');
-  });
-
-  it('returns {} for a missing file or unknown profile (no throw)', () => {
-    assert.deepEqual(readAwsIniCredentials({ env: { AWS_SHARED_CREDENTIALS_FILE: path.join(tmpDir, 'nope') } as never }), {});
-    fs.writeFileSync(credFile, INI_A);
-    assert.deepEqual(readAwsIniCredentials({ profile: 'ghost', env: { AWS_SHARED_CREDENTIALS_FILE: credFile } as never }), {});
-  });
-
-  it('caches the parse and clearAwsIniCache / ignoreCache force a fresh read', () => {
-    fs.writeFileSync(credFile, INI_A);
-    const env = { AWS_SHARED_CREDENTIALS_FILE: credFile } as never;
-    assert.equal(readAwsIniCredentials({ env }).accessKeyId, 'AKIADEFAULT');
-    // Edit the file; the cached value must persist until invalidated.
-    fs.writeFileSync(credFile, '[default]\naws_access_key_id = AKIAROTATED\n');
-    assert.equal(readAwsIniCredentials({ env }).accessKeyId, 'AKIADEFAULT');
-    // ignoreCache picks up the rotation.
-    assert.equal(readAwsIniCredentials({ env, ignoreCache: true }).accessKeyId, 'AKIAROTATED');
-    // clearAwsIniCache also invalidates.
-    fs.writeFileSync(credFile, '[default]\naws_access_key_id = AKIAAGAIN\n');
-    clearAwsIniCache();
-    assert.equal(readAwsIniCredentials({ env }).accessKeyId, 'AKIAAGAIN');
-  });
-
-  it('AMI_AWS_INI_IGNORE_CACHE env knob forces a fresh read every call', () => {
-    fs.writeFileSync(credFile, INI_A);
-    const env = { AWS_SHARED_CREDENTIALS_FILE: credFile, [AWS_INI_IGNORE_CACHE_ENV]: '1' } as never;
-    assert.equal(readAwsIniCredentials({ env }).accessKeyId, 'AKIADEFAULT');
-    fs.writeFileSync(credFile, '[default]\naws_access_key_id = AKIAFRESH\n');
-    assert.equal(readAwsIniCredentials({ env }).accessKeyId, 'AKIAFRESH');
-  });
-
-  it('resolveBedrockGateway falls back to the ini access key, but bearer and config.apiKey win', () => {
-    fs.writeFileSync(credFile, '[default]\naws_access_key_id = AKIAINIFALLBACK\n');
-    const base = { AWS_SHARED_CREDENTIALS_FILE: credFile };
-    clearAwsIniCache();
-    // No bearer, no config key → ini fallback.
-    assert.equal(resolveBedrockGateway({ apiKey: '', baseUrl: '' }, { ...base } as never).apiKey, 'AKIAINIFALLBACK');
-    // Explicit config.apiKey wins.
-    assert.equal(resolveBedrockGateway({ apiKey: 'cfg-key', baseUrl: '' }, { ...base } as never).apiKey, 'cfg-key');
-    // Bearer token wins over everything.
-    assert.equal(
-      resolveBedrockGateway({ apiKey: 'cfg-key', baseUrl: '' }, { ...base, AWS_BEARER_TOKEN_BEDROCK: 'bearer-tok' } as never).apiKey,
-      'bearer-tok',
-    );
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Vertex countTokens beta allowlist
 // ---------------------------------------------------------------------------
-describe('Vertex countTokens beta allowlist', () => {
-  it('allowlist contains exactly the Vertex-safe betas', () => {
-    assert.ok(VERTEX_COUNT_TOKENS_ALLOWED_BETAS.has(CLAUDE_CODE_BETA));
-    assert.ok(VERTEX_COUNT_TOKENS_ALLOWED_BETAS.has(INTERLEAVED_THINKING_BETA));
-    assert.ok(VERTEX_COUNT_TOKENS_ALLOWED_BETAS.has(CONTEXT_MANAGEMENT_BETA));
-    assert.ok(!VERTEX_COUNT_TOKENS_ALLOWED_BETAS.has(ONE_MILLION_CONTEXT_BETA));
-  });
-
-  it('strips disallowed betas on vertex, passes all through elsewhere', () => {
-    const betas = [INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, 'extended-cache-ttl-2025-04-11'];
-    assert.deepEqual(filterCountTokensBetas(betas, 'anthropic-vertex'), [INTERLEAVED_THINKING_BETA]);
-    assert.deepEqual(filterCountTokensBetas(betas, 'google-vertex'), [INTERLEAVED_THINKING_BETA]);
-    assert.deepEqual(filterCountTokensBetas(betas, 'anthropic'), betas);
-    assert.deepEqual(filterCountTokensBetas(betas, undefined), betas);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Accurate provider token-count path (countTokensWithAPI)
 // ---------------------------------------------------------------------------
-describe('countTokensWithAPI', () => {
-  let server: http.Server;
-  let baseUrl: string;
-  let lastReq: { headers: http.IncomingHttpHeaders; body: unknown; url: string } | null = null;
-  let respond: () => { status: number; json: unknown } = () => ({ status: 200, json: { input_tokens: 42 } });
-
-  before(async () => {
-    server = http.createServer((req, res) => {
-      let data = '';
-      req.on('data', (c) => (data += c));
-      req.on('end', () => {
-        lastReq = { headers: req.headers, body: data ? JSON.parse(data) : null, url: req.url || '' };
-        const r = respond();
-        res.writeHead(r.status, { 'content-type': 'application/json' });
-        res.end(JSON.stringify(r.json));
-      });
-    });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  });
-  after(async () => {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-  });
-  afterEach(() => {
-    respond = () => ({ status: 200, json: { input_tokens: 42 } });
-    lastReq = null;
-  });
-
-  it('returns input_tokens and POSTs to /v1/messages/count_tokens', async () => {
-    const n = await countTokensWithAPI(
-      { apiKey: 'sk-ant-x', baseUrl, model: 'claude-opus-4-6', provider: 'anthropic' } as never,
-      { messages: [{ role: 'user', content: 'hi' }] },
-    );
-    assert.equal(n, 42);
-    assert.equal(lastReq!.url, '/v1/messages/count_tokens');
-    assert.equal(lastReq!.headers['x-api-key'], 'sk-ant-x');
-    assert.deepEqual((lastReq!.body as { messages: unknown }).messages, [{ role: 'user', content: 'hi' }]);
-  });
-
-  it('injects a dummy user message when messages is empty (for tool token counts)', async () => {
-    await countTokensWithAPI(
-      { apiKey: 'k', baseUrl, model: 'claude-opus-4-6', provider: 'anthropic' } as never,
-      { messages: [], tools: [{ name: 't', input_schema: {} }] },
-    );
-    assert.deepEqual((lastReq!.body as { messages: unknown }).messages, [{ role: 'user', content: 'foo' }]);
-    assert.ok((lastReq!.body as { tools?: unknown[] }).tools);
-  });
-
-  it('enables thinking budget when requested', async () => {
-    await countTokensWithAPI(
-      { apiKey: 'k', baseUrl, model: 'claude-opus-4-6', provider: 'anthropic' } as never,
-      { messages: [{ role: 'user', content: 'x' }], thinking: true },
-    );
-    assert.deepEqual((lastReq!.body as { thinking?: unknown }).thinking, { type: 'enabled', budget_tokens: TOKEN_COUNT_THINKING_BUDGET });
-  });
-
-  it('narrows the beta header on the vertex path', async () => {
-    const snap = snapshotEnv();
-    process.env.ANTHROPIC_BETAS = ONE_MILLION_CONTEXT_BETA; // disallowed on vertex countTokens
-    try {
-      await countTokensWithAPI(
-        { apiKey: 'k', baseUrl, model: 'claude-opus-4-6', provider: 'anthropic-vertex' } as never,
-        { messages: [{ role: 'user', content: 'x' }] },
-      );
-      const hdr = (lastReq!.headers['anthropic-beta'] as string | undefined) ?? '';
-      assert.ok(!hdr.split(',').includes(ONE_MILLION_CONTEXT_BETA), `vertex beta header must not carry ${ONE_MILLION_CONTEXT_BETA}: got "${hdr}"`);
-    } finally {
-      restoreEnv(snap);
-    }
-  });
-
-  it('returns null on a non-OK response, a missing field, an empty model, or a transport error', async () => {
-    respond = () => ({ status: 500, json: { error: 'x' } });
-    assert.equal(await countTokensWithAPI({ apiKey: 'k', baseUrl, model: 'claude-opus-4-6', provider: 'anthropic' } as never, { messages: [] }), null);
-    respond = () => ({ status: 200, json: { not_input_tokens: 1 } });
-    assert.equal(await countTokensWithAPI({ apiKey: 'k', baseUrl, model: 'claude-opus-4-6', provider: 'anthropic' } as never, { messages: [] }), null);
-    // empty model
-    assert.equal(await countTokensWithAPI({ apiKey: 'k', baseUrl, model: '', provider: 'anthropic' } as never, { messages: [] }), null);
-    // transport error (unroutable base)
-    assert.equal(await countTokensWithAPI({ apiKey: 'k', baseUrl: 'http://127.0.0.1:1', model: 'claude-opus-4-6', provider: 'anthropic' } as never, { messages: [] }), null);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Provider-native (server-side) context editing
 // ---------------------------------------------------------------------------

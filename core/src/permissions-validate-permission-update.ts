@@ -394,19 +394,6 @@ export function matchConfigFolderRoot(
   return null;
 }
 
-/**
- * Resolve whether `filePath` lives inside the agent's own config folder (project or
- * global), returning the {@link ConfigFolderScope} or `null`. Mirrors the reference's
- * `isInClaudeFolder` / `isInGlobalClaudeFolder`; used to offer a config-folder-scoped
- * "allow editing own settings this session" grant at permission-decision time.
- */
-export function resolveConfigFolderScope(
-  filePath: string,
-  cwd: string = process.cwd(),
-): ConfigFolderScope | null {
-  return matchConfigFolderRoot(filePath, cwd)?.scope ?? null;
-}
-
 /** Config folders that host a `skills/` subdir. `.ami-plugin` is excluded — plugin
  *  bundles are not user-authored skills, so they get no skill-scoped grant. */
 export const SKILL_CONFIG_FOLDER_NAMES = ['.ami', '.claude'] as const;

@@ -16,17 +16,7 @@ import { describe, it, afterEach } from 'node:test';
 import { replaceInstalledModelFacts } from '../src/model-facts';
 import * as assert from 'node:assert/strict';
 
-import {
-  supportsOneMillionContextBeta,
-  getContextWindow,
-  getModelMaxOutputTokens,
-  getMaxOutputTokens,
-  registerModelCapabilities,
-  clearDynamicCapabilities,
-  discoverFromModelList,
-  DEFAULT_MAX_OUTPUT_TOKENS,
-  MAX_OUTPUT_TOKENS_UPPER_LIMIT,
-} from '../src/model-capabilities';
+import { supportsOneMillionContextBeta, getContextWindow, getModelMaxOutputTokens, getMaxOutputTokens, clearDynamicCapabilities, discoverFromModelList, DEFAULT_MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS_UPPER_LIMIT } from '../src/model-capabilities';
 import { streamChatCompletion } from '../src/provider';
 import type { ProviderConfig, Message, StreamChunk } from '../src/types';
 
@@ -86,31 +76,13 @@ describe('U051: getModelMaxOutputTokens — default vs upperLimit ladder', () =>
     });
   });
 
-  it('a capability-advertised cap (>=4096) raises the ceiling and clamps the default', () => {
-    // Advertised 16k < the family default of 64k -> default clamps down to 16k.
-    registerModelCapabilities('cap-model', {
-      reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
-      requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
-      maxOutputTokens: 16_000,
-    });
-    assert.deepEqual(getModelMaxOutputTokens('cap-model'), { default: 16_000, upperLimit: 16_000 });
-  });
-
-  it('a live /models output cap (>=4096) raises the ceiling for the pair', () => {
+    it('a live /models output cap (>=4096) raises the ceiling for the pair', () => {
     replaceInstalledModelFacts({ 'vllm-served': {} });
     discoverFromModelList([{ id: 'vllm-served', max_output_tokens: 20_000 }]);
     assert.deepEqual(getModelMaxOutputTokens('vllm-served'), { default: 20_000, upperLimit: 20_000 });
   });
 
-  it('honors a small registered cap', () => {
-    registerModelCapabilities('tiny-cap', {
-      reasoning: false, defaultThinkingLevel: 'off', supportsAdaptiveThinking: false,
-      requiresTemperatureOne: false, temperatureMustBeUnset: false, maxThinkingBudget: 0,
-      maxOutputTokens: 2_000,
-    });
-    assert.deepEqual(getModelMaxOutputTokens('tiny-cap'), { default: 2_000, upperLimit: 2_000 });
   });
-});
 
 describe('U051: getMaxOutputTokens (ceiling) stays consistent with the ladder', () => {
   afterEach(() => clearDynamicCapabilities());

@@ -1,6 +1,5 @@
 // Split from git.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { execSync, spawnSync } from 'child_process';
-import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -212,24 +211,6 @@ export function getRemoteOriginUrl(cwd: string): string | null {
   const res = runGit(cwd, ['config', '--get', 'remote.origin.url']);
   if (!res || res.code !== 0) return null;
   return res.stdout || null;
-}
-
-/**
- * Return a stable, PII-free repository identity for `cwd`: the first 16 chars of
- * the SHA-256 of the {@link normalizeGitRemoteUrl normalized} `origin` remote
- * URL, or `null` when `cwd` has no git `origin` remote (or git is unavailable).
- *
- * The hash is identical across SSH and HTTPS clones of the same repo and never
- * exposes the real owner/repo name, so it is safe to use as a per-repo state key
- * or to log in place of the raw remote URL.
- */
-export function getRepoRemoteHash(cwd: string): string | null {
-  const url = getRemoteOriginUrl(cwd);
-  if (url === null) return null;
-  // An empty / unparseable remote URL falls through to the null return below.
-  const normalized = normalizeGitRemoteUrl(url);
-  if (!normalized) return null;
-  return crypto.createHash('sha256').update(normalized).digest('hex').slice(0, 16);
 }
 
 /**

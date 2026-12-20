@@ -4,17 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  loadCommands,
-  isCommandEnabled,
-  isCommandHidden,
-  getCommandDisplayName,
-  redactSensitiveCommandArgs,
-  registerCommandAliases,
-  REDACTED_COMMAND_ARGS,
-  type CommandDefinition,
-  type CommandScanDiagnostics,
-} from '../src/plugins';
+import { loadCommands, isCommandEnabled, isCommandHidden, redactSensitiveCommandArgs, registerCommandAliases, REDACTED_COMMAND_ARGS, type CommandDefinition, type CommandScanDiagnostics } from '../src/plugins';
 
 // ---------------------------------------------------------------------------
 // U029 — per-command enablement / visibility / sensitivity gates + alias
@@ -58,13 +48,6 @@ test('isCommandHidden defaults to false and honors an explicit true', () => {
 });
 
 // --- getCommandDisplayName --------------------------------------------------
-
-test('getCommandDisplayName falls back to name and honors displayName', () => {
-  assert.equal(getCommandDisplayName({ name: 'plug:deploy' }), 'plug:deploy');
-  assert.equal(getCommandDisplayName({ name: 'plug:deploy', displayName: 'Deploy' }), 'Deploy');
-  // Blank displayName is ignored (falls back to the lookup name).
-  assert.equal(getCommandDisplayName({ name: 'plug:deploy', displayName: '  ' }), 'plug:deploy');
-});
 
 // --- redactSensitiveCommandArgs --------------------------------------------
 

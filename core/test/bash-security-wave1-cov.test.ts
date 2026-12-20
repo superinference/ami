@@ -9,35 +9,7 @@
 
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  validateBraceExpansion,
-  validateBackslashEscapedOperators,
-  stripSafeHeredocSubstitutions,
-  extractCommandPaths,
-  extractOptionValuePaths,
-  detectDangerousDd,
-  detectDangerousRm,
-  detectNuclearCommand,
-  validateBashSecurity,
-  detectContainerEscape,
-  detectDataExfiltration,
-  detectSessionTranscriptWrite,
-  validateASTCommands,
-  validateCarriageReturn,
-  validateQuotedNewline,
-  detectZshRegexConditional,
-  validateInvisibleUnicode,
-  detectCredentialPathWrite,
-  validateCommentQuoteDesync,
-  validateObfuscatedFlags,
-  validateDangerousVariables,
-  validateBacktickInjection,
-  validateMidWordHash,
-  validateShellMetacharsInCommands,
-  validateRedirections,
-  validateBackslashEscapedWhitespace,
-  extractQuotedContent,
-} from '../src/tools/bash-security';
+import { validateBraceExpansion, validateBackslashEscapedOperators, stripSafeHeredocSubstitutions, extractCommandPaths, extractOptionValuePaths, detectDangerousDd, detectDangerousRm, detectNuclearCommand, validateBashSecurity, detectContainerEscape, detectDataExfiltration, detectSessionTranscriptWrite, validateASTCommands, validateCarriageReturn, validateQuotedNewline, validateInvisibleUnicode, detectCredentialPathWrite, validateCommentQuoteDesync, validateObfuscatedFlags, validateDangerousVariables, validateBacktickInjection, validateMidWordHash, validateShellMetacharsInCommands, validateRedirections, validateBackslashEscapedWhitespace, extractQuotedContent } from '../src/tools/bash-security';
 
 // ---------------------------------------------------------------------------
 // validateBraceExpansion — excess-close + quoted-brace-in-context branches
@@ -543,26 +515,6 @@ describe('validateQuotedNewline — single-quote newline branches', () => {
 // ---------------------------------------------------------------------------
 // detectZshRegexConditional — command substitution in [[ =~ ]] RHS
 // ---------------------------------------------------------------------------
-
-describe('detectZshRegexConditional', () => {
-  it('blocks command substitution in the regex RHS', () => {
-    const r = detectZshRegexConditional('[[ $x =~ $(id) ]]');
-    assert.equal(r.blocked, true);
-  });
-
-  it('blocks backtick substitution in the regex RHS', () => {
-    const r = detectZshRegexConditional('[[ $x =~ `id` ]]');
-    assert.equal(r.blocked, true);
-  });
-
-  it('allows a plain regex conditional', () => {
-    assert.equal(detectZshRegexConditional('[[ $x =~ ^foo$ ]]').blocked, false);
-  });
-
-  it('ignores commands with no [[ =~ ]]', () => {
-    assert.equal(detectZshRegexConditional('echo hi').blocked, false);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // validateBraceExpansion / stripSafeHeredocSubstitutions — escaped + edge
@@ -1109,12 +1061,6 @@ describe('commandTargetsCredentialPath — raw-token fallback', () => {
 describe('detectBase64ShellPipe — empty trailing pipe segment', () => {
   it('does not throw / blocks nothing for a dangling trailing pipe', () => {
     assert.equal(detectBase64ShellPipe('base64 -d foo | ').blocked, false);
-  });
-});
-
-describe('detectZshRegexConditional — malformed conditional', () => {
-  it('returns not-blocked when the [[ =~ ]] has no closing ]]', () => {
-    assert.equal(detectZshRegexConditional('[[ $x =~ foo').blocked, false);
   });
 });
 

@@ -1,43 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  CLM_ALLOWED_TYPES,
-  normalizeTypeName,
-  isClmAllowedType,
-  detectUnsafeTypeCast,
-  CODE_EXEC_CMDLETS,
-  MODULE_LOADING_CMDLETS,
-  WMI_CIM_CMDLETS,
-  ALIAS_HIJACK_CMDLETS,
-  ENV_WRITE_CMDLETS,
-  detectUnsafeNewObject,
-  detectStartProcessElevation,
-  detectRuntimeStateHijack,
-  detectEnvVarManipulation,
-  detectDangerousPsCmdlets,
-  detectStopParsingToken,
-  detectDangerousPowerShellCommand,
-  NETWORK_CMDLETS,
-  FILEPATH_EXECUTION_CMDLETS,
-  DANGEROUS_SCRIPT_BLOCK_CMDLETS,
-  ARG_GATED_CMDLETS,
-  POWERSHELL_NEVER_SUGGEST,
-  isPowerShellNeverSuggest,
-  COMMON_SWITCHES,
-  COMMON_VALUE_PARAMS,
-  COMMON_PARAMETERS,
-  SAFE_SCRIPT_BLOCK_CMDLETS,
-  SCHEDULED_TASK_CMDLETS,
-  detectFilePathExecution,
-  detectForEachMemberName,
-  detectScheduledTask,
-  detectInvokeItem,
-  detectScriptBlockInjection,
-  detectDynamicCommandName,
-  detectInvokeExpression,
-  POWERSHELL_ACCEPT_EDITS_WRITE_CMDLETS,
-  isAcceptEditsPowerShellWrite,
-} from '../src/tools/powershell-security';
+import { CLM_ALLOWED_TYPES, normalizeTypeName, isClmAllowedType, detectUnsafeTypeCast, CODE_EXEC_CMDLETS, MODULE_LOADING_CMDLETS, WMI_CIM_CMDLETS, ALIAS_HIJACK_CMDLETS, ENV_WRITE_CMDLETS, detectUnsafeNewObject, detectStartProcessElevation, detectRuntimeStateHijack, detectEnvVarManipulation, detectDangerousPsCmdlets, detectStopParsingToken, detectDangerousPowerShellCommand, NETWORK_CMDLETS, FILEPATH_EXECUTION_CMDLETS, DANGEROUS_SCRIPT_BLOCK_CMDLETS, ARG_GATED_CMDLETS, POWERSHELL_NEVER_SUGGEST, isPowerShellNeverSuggest, COMMON_SWITCHES, COMMON_VALUE_PARAMS, COMMON_PARAMETERS, SCHEDULED_TASK_CMDLETS, detectFilePathExecution, detectForEachMemberName, detectScheduledTask, detectInvokeItem, detectScriptBlockInjection, detectDynamicCommandName, detectInvokeExpression, POWERSHELL_ACCEPT_EDITS_WRITE_CMDLETS, isAcceptEditsPowerShellWrite } from '../src/tools/powershell-security';
 import { validateBashSecurity, detectPowerShellExecution } from '../src/tools/bash-security';
 
 // ---------------------------------------------------------------------------
@@ -764,13 +727,7 @@ describe('detectScriptBlockInjection', () => {
     assert.equal(detectScriptBlockInjection('Enter-PSSession host; Invoke-Command { ls }').blocked, true);
   });
 
-  it('exposes SAFE_SCRIPT_BLOCK_CMDLETS and does not flag safe filtering blocks', () => {
-    assert.equal(SAFE_SCRIPT_BLOCK_CMDLETS.has('where-object'), true);
-    assert.equal(SAFE_SCRIPT_BLOCK_CMDLETS.has('foreach-object'), false);
-    assert.equal(detectScriptBlockInjection('gps | Where-Object { $_.CPU -gt 1 }').blocked, false);
-  });
-
-  it('does not fire without a script block or on POSIX brace groups', () => {
+    it('does not fire without a script block or on POSIX brace groups', () => {
     assert.equal(detectScriptBlockInjection('Invoke-Command host').blocked, false);
     // bash brace group with no dangerous PS cmdlet must not misfire.
     assert.equal(detectScriptBlockInjection('echo {a,b,c}').blocked, false);

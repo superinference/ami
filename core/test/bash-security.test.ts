@@ -1,46 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  validateBashSecurity,
-  validateControlCharacters,
-  validateCarriageReturn,
-  validateIFSInjection,
-  validateProcEnvironAccess,
-  validateObfuscatedFlags,
-  validateUnicodeWhitespace,
-  validateBraceExpansion,
-  validateDangerousVariables,
-  validateZshDangerousCommands,
-  validateBackslashEscapedOperators,
-  validateNewlines,
-  stripHeredocBodies,
-  extractQuotedContent,
-  stripSafeRedirections,
-  isEscapedAtPosition,
-  stripSafeWrappers,
-  validateSedDangerous,
-  CHECK_IDS,
-  sanitizeToolOutput,
-  stripOsc8Hyperlinks,
-  detectGitCredentialTheft,
-  detectDnsExfiltration,
-  detectPersistenceCommands,
-  detectDangerousDd,
-  detectBase64ShellPipe,
-  detectPrivilegeEscalation,
-  detectContainerEscape,
-  detectPackageManagerHijack,
-  detectNetworkManipulation,
-  detectDataExfiltration,
-  detectEscapeObfuscation,
-  validateProcessSubstitution,
-  detectAliasRedefinition,
-  detectSourceExecution,
-  detectGitWorktreeEscape,
-  detectNuclearCommand,
-  detectPs4TraceRce,
-  MAX_SUBCOMMANDS_FOR_SECURITY_CHECK,
-} from '../src/tools/bash-security';
+import { validateBashSecurity, validateControlCharacters, validateCarriageReturn, validateIFSInjection, validateProcEnvironAccess, validateObfuscatedFlags, validateUnicodeWhitespace, validateBraceExpansion, validateDangerousVariables, validateZshDangerousCommands, validateBackslashEscapedOperators, validateNewlines, stripHeredocBodies, extractQuotedContent, stripSafeRedirections, isEscapedAtPosition, stripSafeWrappers, validateSedDangerous, CHECK_IDS, sanitizeToolOutput, detectGitCredentialTheft, detectDnsExfiltration, detectPersistenceCommands, detectDangerousDd, detectBase64ShellPipe, detectPrivilegeEscalation, detectContainerEscape, detectPackageManagerHijack, detectNetworkManipulation, detectDataExfiltration, detectEscapeObfuscation, validateProcessSubstitution, detectAliasRedefinition, detectSourceExecution, detectGitWorktreeEscape, detectNuclearCommand, detectPs4TraceRce, MAX_SUBCOMMANDS_FOR_SECURITY_CHECK } from '../src/tools/bash-security';
 import { detectDetachedGitDiscard } from '../src/tools/bash';
 
 // ---------------------------------------------------------------------------
@@ -857,32 +817,6 @@ describe('sanitizeToolOutput', () => {
 // ---------------------------------------------------------------------------
 // stripOsc8Hyperlinks (standalone)
 // ---------------------------------------------------------------------------
-
-describe('stripOsc8Hyperlinks', () => {
-  it('returns empty/falsy input unchanged', () => {
-    assert.equal(stripOsc8Hyperlinks(''), '');
-  });
-
-  it('strips OSC8 link with ST terminator', () => {
-    const input = '\x1b]8;;https://example.com\x1b\\Example\x1b]8;;\x1b\\';
-    assert.equal(stripOsc8Hyperlinks(input), 'Example');
-  });
-
-  it('strips OSC8 link with BEL terminator', () => {
-    const input = '\x1b]8;;https://example.com\x07Example\x1b]8;;\x07';
-    assert.equal(stripOsc8Hyperlinks(input), 'Example');
-  });
-
-  it('strips multiple OSC8 links', () => {
-    const input = '\x1b]8;;http://a\x07A\x1b]8;;\x07 and \x1b]8;;http://b\x07B\x1b]8;;\x07';
-    assert.equal(stripOsc8Hyperlinks(input), 'A and B');
-  });
-
-  it('leaves non-OSC8 text untouched', () => {
-    const input = 'just normal text with [brackets]';
-    assert.equal(stripOsc8Hyperlinks(input), input);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // detectGitCredentialTheft

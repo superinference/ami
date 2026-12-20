@@ -173,13 +173,6 @@ export const PS_TABLE_CMD = 'ps -A -o pid=,ppid=';
 
 /**
  * Default hard timeout (ms) for the single process-table read backing the
- * ancestor walk (parity with the reference's getAncestorPidsAsync 3000ms cap), so a
- * hung `ps`/`wmic` can never stall the caller.
- */
-export const ANCESTOR_WALK_TIMEOUT_MS = 3000;
-
-/**
- * Default hard timeout (ms) for the single process-table read backing the
  * DESCENDANT walk ({@link collectProcessTree}) used by {@link killTree} (parity
  * with the reference's getChildPids 1000ms cap), so a hung `ps` during a
  * kill/cleanup/shutdown can never stall the kill path. On timeout the read

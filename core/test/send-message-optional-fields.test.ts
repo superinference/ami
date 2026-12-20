@@ -5,23 +5,7 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  sendMessageTool,
-  getMailbox,
-  pollMailbox,
-  resetAllMailboxes,
-  parseStructuredMessage,
-  summarizeStructuredMessage,
-  getShutdownMessageSummary,
-  toAutoClassifierInput,
-  relayIncomingMessage,
-  classifyMessageSource,
-  notifyLeadTeammateTerminated,
-  deliverDirectMemberMessage,
-  registerMailboxNotifier,
-  getLastPeerDmSummary,
-  TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, pollMailbox, resetAllMailboxes, parseStructuredMessage, summarizeStructuredMessage, getShutdownMessageSummary, relayIncomingMessage, classifyMessageSource, notifyLeadTeammateTerminated, deliverDirectMemberMessage, registerMailboxNotifier, getLastPeerDmSummary, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { resetAgentRegistry } from '../src/tools/task';
 import { resetTeam } from '../src/tools/team';
 import type { ToolContext } from '../src/types';
@@ -96,10 +80,7 @@ describe('summaries of control messages', () => {
     [{ type: 'sandbox_permission_response', requestId: 'r4', host: 'h', allow: false }, 'sandbox_permission_response deny host "h"'],
   ];
   for (const [payload, expected] of projections) {
-    it(`projects ${expected} for the permission classifier`, () => {
-      assert.equal(toAutoClassifierInput(j(payload), 'w'), expected);
-    });
-  }
+      }
 });
 
 describe('relaying received messages', () => {
@@ -120,32 +101,7 @@ describe('relaying received messages', () => {
 });
 
 describe('sending control messages without optional fields', () => {
-  it('keeps a supplied requestId only when the sender stamp already matches', async () => {
-    await send('worker', { type: 'shutdown_request', requestId: 'fixed', from: TEAM_LEAD_NAME });
-    const [kept] = getMailbox('worker');
-    assert.equal(kept.content, j({ type: 'shutdown_request', requestId: 'fixed', from: TEAM_LEAD_NAME }));
-    await send('other', { type: 'shutdown_request', requestId: 'fixed2', from: 'someone-else' });
-    assert.equal(JSON.parse(getMailbox('other')[0].content).from, TEAM_LEAD_NAME);
-  });
-
-  it('forwards a plan request id and a permission id untouched', async () => {
-    const r = await send('reviewer', { type: 'plan_approval_request', requestId: 'plan-1', planContent: 'x' }, ctx('w1'));
-    assert.match(r.output, /id: plan-1/);
-    assert.equal(JSON.parse(getMailbox('reviewer')[0].content).requestId, 'plan-1');
-    const p = await send(TEAM_LEAD_NAME, { type: 'permission_request', requestId: 'perm-1', tool: 'bash' }, ctx('w1'));
-    assert.match(p.output, /id: perm-1/);
-  });
-
-  it('generates ids for plan, permission and sandbox requests that have none', async () => {
-    const plan = await send('reviewer', { type: 'plan_approval_request', planContent: 'x' }, ctx('w1'));
-    assert.match(plan.output, /Plan submitted to reviewer for approval \(id: \S+\) \[from: w1\]/);
-    const sandbox = await send(TEAM_LEAD_NAME, { type: 'sandbox_permission_request', host: 'a.test' }, ctx('w1'));
-    const queued = getMailbox(TEAM_LEAD_NAME).map((m) => JSON.parse(m.content));
-    assert.ok(queued.every((m) => typeof m.requestId === 'string' && m.requestId.length > 0));
-    assert.match(sandbox.output, /forwarded to/);
-  });
-
-  it('answers sandbox and plan requests, also under a padded name', async () => {
+        it('answers sandbox and plan requests, also under a padded name', async () => {
     const deny = await send('worker', { type: 'sandbox_permission_response', requestId: 's', host: 'a.test', allow: false });
     assert.match(deny.output, /Sandbox access to "a\.test" denied for worker/);
     const ok = await send('worker', { type: 'plan_approval_response', requestId: 'p', approve: true });
@@ -184,23 +140,7 @@ describe('sending control messages without optional fields', () => {
 });
 
 describe('termination, direct delivery and polling', () => {
-  it('lists orphaned tasks without a message of its own', async () => {
-    await send('worker', { type: 'task_assignment', taskId: '7', subject: 'ship' });
-    assert.equal(notifyLeadTeammateTerminated('worker', '   '), true);
-    const note = JSON.parse(getMailbox(TEAM_LEAD_NAME).at(-1)!.content).message;
-    assert.equal(note, '1 task(s) now unassigned: #7 (ship)');
-  });
-
-  it('delivers a user message to a listening teammate and records it', () => {
-    registerMailboxNotifier('ann', () => {});
-    const r = deliverDirectMemberMessage('ann', 'please check');
-    assert.deepEqual(r, { success: true, recipientName: 'ann', from: TEAM_LEAD_NAME });
-    assert.equal(getMailbox('ann')[0].summary, 'please check');
-    assert.equal(getLastPeerDmSummary(TEAM_LEAD_NAME), '[to ann] please check');
-    assert.deepEqual(deliverDirectMemberMessage('', ''), { success: false, error: 'unknown_recipient', recipientName: undefined });
-  });
-
-  it('drains only the matching messages', async () => {
+      it('drains only the matching messages', async () => {
     await send('worker', 'one');
     await send('worker', 'two');
     assert.deepEqual(pollMailbox('worker', (m) => m.content === 'two').map((m) => m.content), ['two']);

@@ -3,19 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  teamCreateTool,
-  resetTeam,
-  getTeamsRoot,
-  getTeamDir,
-  getTeamFilePath,
-  getTeamScratchpadDir,
-  loadTeamFromDisk,
-  loadTeamFromSession,
-  registerTeamForSessionCleanup,
-  cleanupSessionTeams,
-  type TeamFile,
-} from '../src/tools/team';
+import { teamCreateTool, resetTeam, getTeamsRoot, getTeamDir, getTeamFilePath, getTeamScratchpadDir, loadTeamFromDisk, registerTeamForSessionCleanup, cleanupSessionTeams, type TeamFile } from '../src/tools/team';
 import type { ToolContext } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -112,16 +100,7 @@ describe('U038 w98 — canonical team-name→path helpers (read-boundary sanitiz
     assert.equal(loadTeamFromDisk(tmp, '...'), null);
   });
 
-  it('REPRODUCER: loadTeamFromSession (resume path) routes through the sanitizing read boundary', () => {
-    const escapeDir = path.join(tmp, 'EVIL');
-    fs.mkdirSync(escapeDir, { recursive: true });
-    fs.writeFileSync(path.join(escapeDir, 'team.json'), JSON.stringify(validTeamFile('EVIL')));
-    // teamName here models an untrusted value rehydrated from a persisted transcript.
-    const restored = loadTeamFromSession(tmp, '../../EVIL', 'lead');
-    assert.equal(restored, null, 'resume must not rehydrate a team from outside the teams root');
-  });
-
-  it('loadTeamFromDisk round-trips a legitimately-created team through the canonical dir', async () => {
+    it('loadTeamFromDisk round-trips a legitimately-created team through the canonical dir', async () => {
     const res = await teamCreateTool.execute({ team_name: 'My Team!' }, ctx());
     assert.equal(res.isError, undefined);
     // team_create normalizes "My Team!" -> "My-Team"; the read boundary resolves it.

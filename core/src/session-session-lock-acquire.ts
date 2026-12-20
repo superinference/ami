@@ -5,13 +5,12 @@ import * as path from 'path';
 import { fsHooks, OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from './utils/fs-atomic';
 import { type ProcessIdentity, readProcessStartTimeMsSync, probeProcessIdentitySync, isSafeToSteal, isProvenAlive, mintSpawnToken } from './utils/process-identity';
 import { isWSL } from './utils/env';
+import { getProcessCommand, isPidAlive } from './session-session-diff-tracker';
 import {
   LOCK_RETRY_DEFAULT_DELAY_MS,
   LOCK_RETRY_MAX_DELAY_MS,
   SESSION_LOCK_FILE,
   formatSessionLockConflict,
-  getProcessCommand,
-  isPidAlive,
   isSessionLockingDisabled,
   nextFenceAfter,
   readLockPayload,
@@ -274,19 +273,6 @@ export function acquireSessionLock(
   }
 }
 
-export function isSessionLocked(
-  sessionDir: string,
-  depsOverride?: Partial<SessionLockDeps>,
-): boolean {
-  if (isSessionLockingDisabled()) return false;
-  const deps: SessionLockDeps = { ...DEFAULT_LOCK_DEPS, ...depsOverride };
-  const lockPath = path.join(sessionDir, SESSION_LOCK_FILE);
-  if (!fs.existsSync(lockPath)) return false;
-  const payload = readLockPayload(lockPath);
-  if (!payload) return false;
-  return lockHolderActive(payload, deps);
-}
-
 /**
  * Check the session lock for `sessionDir` WITHOUT acquiring it, yet still perform
  * stale-PID recovery: a lock whose holder is dead / a reused PID / a cross-host
@@ -328,87 +314,3 @@ export function checkSessionLock(
   return { kind: 'free' };
 }
 
-/**
- * Diagnostics for the session lock in `sessionDir`: returns a {@link LockInfo}
- * snapshot, or `null` when no lock file exists or it is corrupt/unparseable.
- * Read-only — never acquires, reclaims, or deletes. Parity: the reference's per-lock
- * diagnostics read.
- */
-export function getSessionLockInfo(
-  sessionDir: string,
-  depsOverride?: Partial<SessionLockDeps>,
-): LockInfo | null {
-  const deps: SessionLockDeps = { ...DEFAULT_LOCK_DEPS, ...depsOverride };
-  const lockPath = path.join(sessionDir, SESSION_LOCK_FILE);
-  if (!fs.existsSync(lockPath)) return null;
-  const payload = readLockPayload(lockPath);
-  if (!payload) return null;
-  return {
-    path: lockPath,
-    pid: payload.pid,
-    startedAt: payload.startedAt,
-    execPath: payload.execPath,
-    ageMs: deps.now() - payload.startedAt,
-    active: lockHolderActive(payload, deps),
-    self: payload.pid === process.pid,
-  };
-}
-
-/**
- * Bulk lock introspection across several session directories: returns a
- * {@link LockInfo} for every dir that currently holds a (parseable) lock, skipping
- * dirs with no/corrupt lock. Per-dir errors are isolated so one unreadable dir
- * never aborts the sweep. Parity: the reference's `getAllLockInfo` bulk diagnostics.
- */
-export function getAllLockInfo(
-  sessionDirs: string[],
-  depsOverride?: Partial<SessionLockDeps>,
-): LockInfo[] {
-  const out: LockInfo[] = [];
-  for (const dir of sessionDirs) {
-    try {
-      const info = getSessionLockInfo(dir, depsOverride);
-      if (info) out.push(info);
-    } catch { /* best effort — skip an unreadable dir */ }
-  }
-  return out;
-}
-
-/**
- * Bulk reclaim stale session locks across a set of session directories, returning
- * the number swept. For each dir's `.session.lock`: a corrupt/unparseable lock,
- * or one whose holder is no longer active ({@link lockHolderActive} — a dead,
- * sentinel, reused, or cross-host-expired PID), is UNLINKED so a crashed/abandoned
- * session can't wedge `--resume` for that directory forever. A lock currently held
- * by THIS process ({@link isSessionLockHeldLocally}) is never swept, and per-dir
- * errors are isolated so one unreadable dir never aborts the sweep.
- *
- * This is the proactive counterpart to the lazy reclaim in {@link acquireSessionLock}
- * (which only reclaims when a NEW acquire hits the same dir): it garbage-collects
- * orphaned locks in dirs that are never re-acquired. Parity: the reference's
- * `cleanupStaleLocks(locksDir)` directory sweep, adapted to AMI's one-lock-per-
- * session-dir model (callers pass {@link SessionManager.listProjectSessionDirs}).
- */
-export function cleanupStaleLocks(
-  sessionDirs: string[],
-  depsOverride?: Partial<SessionLockDeps>,
-): number {
-  const deps: SessionLockDeps = { ...DEFAULT_LOCK_DEPS, ...depsOverride };
-  let cleaned = 0;
-  for (const dir of sessionDirs) {
-    try {
-      const lockPath = path.join(dir, SESSION_LOCK_FILE);
-      if (!fs.existsSync(lockPath)) continue;
-      // Never sweep a lock this process still owns.
-      if (isSessionLockHeldLocally(dir)) continue;
-      const payload = readLockPayload(lockPath);
-      if (payload && lockHolderActive(payload, deps)) continue; // live, verified holder
-      // Corrupt/unparseable OR dead-holder lock → reclaim.
-      try {
-        fsHooks.unlinkSync(lockPath);
-        cleaned++;
-      } catch { /* raced away — already gone */ }
-    } catch { /* per-dir error isolated — never abort the sweep */ }
-  }
-  return cleaned;
-}

@@ -3,18 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  SESSION_LOCK_FILE,
-  acquireSessionLock,
-  readSessionFence,
-  isSessionFenceCurrent,
-  assertSessionFence,
-  SessionFenceError,
-  evaluateSessionAcquisition,
-  safeAppendTranscript,
-  type SessionLockDeps,
-  type SessionLockPayload,
-} from '../src/session';
+import { SESSION_LOCK_FILE, acquireSessionLock, readSessionFence, assertSessionFence, SessionFenceError, type SessionLockDeps, type SessionLockPayload } from '../src/session';
 
 function tmpDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'sess-fence-'));
@@ -111,15 +100,7 @@ describe('session ownership — fail-closed takeover (the behavior change)', () 
 });
 
 describe('session ownership — fence read/assert helpers', () => {
-  it('readSessionFence / isSessionFenceCurrent reflect the on-disk fence', () => {
-    const dir = tmpDir();
-    seedLock(dir, { pid: process.pid, runtimeFence: 5 });
-    assert.equal(readSessionFence(dir), 5);
-    assert.equal(isSessionFenceCurrent(dir, 5), true);
-    assert.equal(isSessionFenceCurrent(dir, 4), false);
-  });
-
-  it('readSessionFence is null when there is no lock', () => {
+    it('readSessionFence is null when there is no lock', () => {
     assert.equal(readSessionFence(tmpDir()), null);
   });
 
@@ -137,73 +118,5 @@ describe('session ownership — fence read/assert helpers', () => {
     }
   });
 
-  it('assertSessionFence is a no-op for a legacy lock without a fence', () => {
-    const dir = tmpDir();
-    const lockPath = path.join(dir, SESSION_LOCK_FILE);
-    fs.writeFileSync(lockPath, JSON.stringify({ pid: process.pid, startedAt: Date.now(), execPath: '/x' }));
-    assert.equal(readSessionFence(dir), null);
-    assert.doesNotThrow(() => assertSessionFence(dir, 123));
-    assert.equal(isSessionFenceCurrent(dir, 123), true);
-  });
-});
-
-describe('session ownership — evaluateSessionAcquisition (fail closed)', () => {
-  const payload = (fence: number): SessionLockPayload => ({
-    pid: 10, startedAt: 0, execPath: '/x', runtimeFence: fence,
   });
 
-  it('grants fence 1 on a null (unrecorded) owner', () => {
-    assert.deepEqual(
-      evaluateSessionAcquisition({ payload: null, expectedFence: 0, probe: { outcome: 'exited' } }),
-      { decision: 'granted', nextFence: 1 },
-    );
-  });
-
-  it('refuses on a fence mismatch (CAS stale)', () => {
-    const d = evaluateSessionAcquisition({ payload: payload(5), expectedFence: 4, probe: { outcome: 'exited' } });
-    assert.deepEqual(d, { decision: 'refused', reason: 'fenceStale' });
-  });
-
-  it('refuses a verified-live owner', () => {
-    const d = evaluateSessionAcquisition({ payload: payload(5), expectedFence: 5, probe: { outcome: 'live', matchedOn: ['spawn-token'] } });
-    assert.deepEqual(d, { decision: 'refused', reason: 'ownerAlive' });
-  });
-
-  it('refuses an unverifiable owner (indeterminate ⇒ ownerUnproven)', () => {
-    const d = evaluateSessionAcquisition({ payload: payload(5), expectedFence: 5, probe: { outcome: 'indeterminate', reason: 'x' } });
-    assert.deepEqual(d, { decision: 'refused', reason: 'ownerUnproven' });
-  });
-
-  it('grants (advancing the fence) only when the owner is provably gone', () => {
-    const d = evaluateSessionAcquisition({ payload: payload(5), expectedFence: 5, probe: { outcome: 'identity-mismatch', field: 'process-start-time' } });
-    assert.deepEqual(d, { decision: 'granted', nextFence: 6 });
-  });
-});
-
-describe('session ownership — safeAppendTranscript fence assert', () => {
-  it('appends when the held fence is still current', () => {
-    const dir = tmpDir();
-    seedLock(dir, { pid: process.pid, runtimeFence: 2 });
-    const transcript = path.join(dir, 't.jsonl');
-    safeAppendTranscript(transcript, { v: 1 }, { sessionDir: dir, expectedFence: 2 });
-    assert.equal(fs.readFileSync(transcript, 'utf-8').trim(), JSON.stringify({ v: 1 }));
-  });
-
-  it('rejects (throws) and writes nothing when a newer owner took over', () => {
-    const dir = tmpDir();
-    seedLock(dir, { pid: process.pid, runtimeFence: 3 }); // new owner advanced to 3
-    const transcript = path.join(dir, 't.jsonl');
-    assert.throws(
-      () => safeAppendTranscript(transcript, { v: 2 }, { sessionDir: dir, expectedFence: 2 }),
-      SessionFenceError,
-    );
-    assert.equal(fs.existsSync(transcript), false); // superseded write never landed
-  });
-
-  it('appends normally with no ownership argument (back-compat)', () => {
-    const dir = tmpDir();
-    const transcript = path.join(dir, 't.jsonl');
-    safeAppendTranscript(transcript, { v: 3 });
-    assert.ok(fs.readFileSync(transcript, 'utf-8').includes('"v":3'));
-  });
-});

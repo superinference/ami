@@ -3,13 +3,8 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  SESSION_LOCK_FILE,
-  isPidAlive,
-  acquireSessionLock,
-  isSessionLocked,
-  checkSessionLock,
-} from '../src/session';
+import { SESSION_LOCK_FILE, acquireSessionLock, checkSessionLock } from '../src/session';
+import { isPidAlive } from '../src/session-session-diff-tracker';
 
 function tmpDir(): string {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sess-lock-pid-'));
@@ -62,13 +57,7 @@ describe('session lock reclaim with a sentinel PID (end-to-end, real default dep
     assert.equal(fs.existsSync(path.join(dir, SESSION_LOCK_FILE)), false);
   });
 
-  it('isSessionLocked reports a fresh pid-1 lock as NOT locked (reclaimable)', () => {
-    const dir = tmpDir();
-    writeLock(dir, 1, Date.now());
-    assert.equal(isSessionLocked(dir), false);
-  });
-
-  it('checkSessionLock recovers a fresh pid-0 lock and reports {free}', () => {
+    it('checkSessionLock recovers a fresh pid-0 lock and reports {free}', () => {
     const dir = tmpDir();
     const lockPath = writeLock(dir, 0, Date.now());
     assert.deepEqual(checkSessionLock(dir), { kind: 'free' });

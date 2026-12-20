@@ -18,25 +18,25 @@ import type { PluginLoadFailure } from './plugins-validate-plugin-contents';
 import { isPluginAvailable, parseCommandsMetadata, parsePluginRequirements, resolveManifestPathList, resolvePluginManifestHooks } from './plugins-plugin-bundle';
 import type { PluginBundle } from './plugins-plugin-bundle';
 import { loadPluginSettings, parseInlineMcpServers, parseManifestLspServers, parsePluginChannels, validateManifestHooks, validatePluginChannels, validateServerDeclarations } from './plugins-plugin-capabilities';
-import { PLUGIN_KILL_LIST_ENTRY_LIMIT, isSafePluginCloneAuthority } from './plugins-hash-plugin-tree';
+import { PLUGIN_KILL_LIST_ENTRY_LIMIT } from './plugins-hash-plugin-tree';
 import type { PluginKillList, PluginKillListEntry } from './plugins-hash-plugin-tree';
 export { COMMAND_SHELLS, GIT_NO_PROMPT_ENV, assertPathWithinBase, buildGitCloneArgs, evaluatePluginHint, formatPluginHintNote, isEmbeddedShellCommandAllowed, isScpLikeGitSource, parseCommandShell, parseGitRef, parsePluginHintTags, parsePluginIdentifier, redactUrlCredentials, resolvePluginDir, stripPluginHintTags } from './plugins-is-embedded-shell-command-allowed';
 export type { AmiPluginHint, CommandMetadata, CommandShell, GitSourceValidation, PluginHintGateOptions, PluginRecommendation, PluginRecommendationHint, PluginRequirements, PluginSettings } from './plugins-is-embedded-shell-command-allowed';
-export { COMMAND_SOURCES, COMMAND_TYPES, REDACTED_COMMAND_ARGS, buildPluginRecommendation, getCommandDisplayName, isCommandEnabled, isCommandHidden, isCommandModelListable, isImmediateCommand, redactSensitiveCommandArgs, registerCommandAliases } from './plugins-command-definition';
+export { COMMAND_SOURCES, COMMAND_TYPES, REDACTED_COMMAND_ARGS, isCommandEnabled, isCommandHidden, isCommandModelListable, redactSensitiveCommandArgs, registerCommandAliases } from './plugins-command-definition';
 export type { CommandDefinition, CommandSource, CommandType, ManifestHooksOptions, PluginCommandsMetadataContext } from './plugins-command-definition';
 export { DEFAULT_COMMAND_DESCRIPTION, VALID_INSTALL_SCOPES, deriveCommandDescription, isInstallScope } from './plugins-derive-command-description';
 export type { CommandScanDiagnostics, InstallScope } from './plugins-derive-command-description';
-export { PLUGIN_EDITABLE_SCOPES, PLUGIN_OPTIONS_FILE, USER_CONFIG_OPTION_TYPES, isPersistablePluginScope, resolvePluginEditableScopes } from './plugins-plugin-user-config-option';
+export { PLUGIN_EDITABLE_SCOPES, PLUGIN_OPTIONS_FILE, USER_CONFIG_OPTION_TYPES } from './plugins-plugin-user-config-option';
 export type { ExtendedPluginScope, PersistablePluginScope, PluginChannel, PluginOptionSchema, PluginOptionValue, PluginOptionValues, PluginScopeSource, PluginUserConfigOption, PluginValidationIssue, PluginValidationResult, UserConfigOptionType } from './plugins-plugin-user-config-option';
-export { PLUGIN_COMPONENTS, buildPluginOptionEnv, buildPluginOptionPrefill, formatPluginPathTraversalWarning, getPluginErrorMessage, getUnconfiguredPluginOptions, mergePluginErrors, pluginErrorKey, readPluginOptionValues, substituteUserConfigValues, validatePluginHooks, validatePluginOptionValues } from './plugins-validate-plugin-option-values';
+export { PLUGIN_COMPONENTS, buildPluginOptionEnv, formatPluginPathTraversalWarning, getPluginErrorMessage, readPluginOptionValues, substituteUserConfigValues, validatePluginHooks } from './plugins-validate-plugin-option-values';
 export type { PluginComponent, PluginError } from './plugins-validate-plugin-option-values';
 export { PLUGIN_ID_PREFIXS, generatePluginId, hashPluginSubdirPath, isENOENT, isNamespaceSafeName, loadCommands, normalizePluginSubdirPath, sanitizePluginIdSegment, validatePluginContents } from './plugins-validate-plugin-contents';
 export type { PluginIdPrefix, PluginLoadFailure, PluginMcpServer } from './plugins-validate-plugin-contents';
-export { isPluginAvailable, mergePluginMcpServers, resolvePluginManifestHooks } from './plugins-plugin-bundle';
+export { isPluginAvailable, resolvePluginManifestHooks } from './plugins-plugin-bundle';
 export type { PluginAvailabilityContext, PluginBundle } from './plugins-plugin-bundle';
-export { PLUGIN_CAPABILITIES, PLUGIN_CAPABILITY_CONSENT, PLUGIN_GATE_ERROR_CODES, PLUGIN_HOST_METHOD_SPECS, canonicalizePluginCapabilities, describePluginConsent, isPluginCapability, parsePluginSettings } from './plugins-plugin-capabilities';
+export { PLUGIN_CAPABILITIES, PLUGIN_CAPABILITY_CONSENT, PLUGIN_GATE_ERROR_CODES, PLUGIN_HOST_METHOD_SPECS, canonicalizePluginCapabilities, isPluginCapability, parsePluginSettings } from './plugins-plugin-capabilities';
 export type { PluginCapability, PluginGateDecision, PluginGateErrorCode, PluginGateSubject, PluginHostMethodSpec } from './plugins-plugin-capabilities';
-export { DEFAULT_PLUGIN_TREE_HASH_IGNORE, PLUGIN_COMMIT_PATTERN, PLUGIN_CONTENT_HASH_PATTERN, PLUGIN_EXECUTION_TIERS, PLUGIN_KILL_LIST_ENTRY_LIMIT, computePluginConsentFingerprint, derivePluginExecutionTier, emptyPluginLockfile, findKilledPlugin, gatePluginHostCall, hashPluginTree, parsePluginLockfile, pluginTierAllows, pluginTreeHashMatches, pluginUpdateAccessGrowth, pluginUpdateGrowsAccess, removePluginLock, upsertPluginLock, verifyPluginTreeHash } from './plugins-hash-plugin-tree';
+export { DEFAULT_PLUGIN_TREE_HASH_IGNORE, PLUGIN_COMMIT_PATTERN, PLUGIN_CONTENT_HASH_PATTERN, PLUGIN_EXECUTION_TIERS, PLUGIN_KILL_LIST_ENTRY_LIMIT, computePluginConsentFingerprint, derivePluginExecutionTier, emptyPluginLockfile, findKilledPlugin, gatePluginHostCall, hashPluginTree, parsePluginLockfile, pluginTreeHashMatches, upsertPluginLock, verifyPluginTreeHash } from './plugins-hash-plugin-tree';
 export type { PluginAccessGrowth, PluginAccessProfile, PluginExecutionSubject, PluginExecutionTier, PluginIntegrityResult, PluginKillList, PluginKillListEntry, PluginLockEntry, PluginLockfile, PluginTreeHashOptions } from './plugins-hash-plugin-tree';
 /** URL schemes we allow to back a clone. `file:` is a legitimate local-clone URL
  *  (distinct from the `file::` transport helper, which is blocked above); the
@@ -132,65 +132,6 @@ function validateManifestMetadata(obj: Record<string, unknown>, errors: PluginVa
     errors.push({ path: 'keywords', message: 'Plugin "keywords" must be an array of strings (e.g., ["cli", "git"]).' });
   }
   validateManifestDependencies(obj.dependencies, errors);
-}
-
-/** Tokens a plugin `boolean` option value coerces to `true` (the reference parity:
- *  isEnvTruthy's allow-list). NOTE: this is a DIFFERENT contract from core's
- *  env-flag {@link isEnvTruthy} (a deny-list) — a plugin boolean option is
- *  truthy ONLY for an explicit affirmative token, so an unrecognized value is
- *  `false`, not `true`. */
-const PLUGIN_OPTION_TRUTHY = new Set(['1', 'true', 'yes', 'on']);
-
-/**
- * Coerce a plugin `boolean` option's string input to a boolean (the reference parity:
- * isEnvTruthy applied in buildFinalValues). Truthy only for an explicit
- * affirmative token ({@link PLUGIN_OPTION_TRUTHY}); every other value — including
- * blank and unrecognized text — is `false`.
- */
-export function coercePluginOptionBool(value: string): boolean {
-  return PLUGIN_OPTION_TRUTHY.has(value.trim().toLowerCase());
-}
-
-/**
- * Build the save payload from the raw string inputs the config dialog collected,
- * coercing each by its declared type (the reference parity: PluginOptionsDialog
- * `buildFinalValues`). The behavior-defining edge cases, matched exactly:
- *
- *   - A `sensitive` field left blank on RECONFIGURE (a value already exists in
- *     `initialValues`) is OMITTED — storage only writes keys it receives, so an
- *     omitted key keeps the existing secret instead of wiping it.
- *   - A `number` field left blank is OMITTED (`Number('')` is `0`, not `NaN`, so
- *     keeping it would smuggle a `0` past the required-field check).
- *   - A `number` field whose input is non-numeric falls back to the raw STRING
- *     (so {@link validatePluginOptionValues} can report a meaningful type error
- *     rather than storing `NaN`).
- *   - A `boolean` field is coerced via {@link coercePluginOptionBool}.
- *   - Everything else is stored as the entered string.
- */
-export function coercePluginOptionValues(
-  fields: string[],
-  collected: Record<string, string>,
-  schema: PluginOptionSchema,
-  initialValues?: PluginOptionValues,
-): PluginOptionValues {
-  const finalValues: PluginOptionValues = {};
-  for (const fieldKey of fields) {
-    const opt = schema[fieldKey];
-    const value = collected[fieldKey] ?? '';
-    if (opt?.sensitive === true && value === '' && initialValues?.[fieldKey] !== undefined) {
-      continue;
-    }
-    if (opt?.type === 'number') {
-      if (value.trim() === '') continue;
-      const num = Number(value);
-      finalValues[fieldKey] = Number.isNaN(num) ? value : num;
-    } else if (opt?.type === 'boolean') {
-      finalValues[fieldKey] = coercePluginOptionBool(value);
-    } else {
-      finalValues[fieldKey] = value;
-    }
-  }
-  return finalValues;
 }
 
 /**
@@ -453,37 +394,6 @@ export function discoverPlugins(dir: string): PluginBundle[] {
   return discoverPluginsDetailed(dir).bundles;
 }
 
-/**
- * A STRICTER clone-URL allowlist for plugin sources (Orca parity:
- * `isAllowedPluginGitUrl`). Beyond AMI's {@link validateGitSource} (which also
- * permits `http:`/`git:`/`file:` and bare shorthand), this accepts ONLY an
- * anonymous `https://` URL or an `ssh://` / scp-style `user@host:path` remote, and
- * rejects an embedded password, a `-`-leading user/host (ssh option injection), or a
- * `..` host. Use it to gate a lockfile-pinned or catalog-sourced clone to transports
- * that cannot run a transport-helper or leak credentials.
- */
-export function isAllowedPluginCloneUrl(value: string): boolean {
-  if (typeof value !== 'string') return false;
-  const url = value.trim();
-  if (url === '') return false;
-  const scp = /^([^\s@/:]+)@([A-Za-z0-9.-]+):[^\s]+$/.exec(url);
-  if (scp) {
-    return isSafePluginCloneAuthority(scp[1]!, scp[2]!);
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  if (!parsed.hostname || parsed.password || !isSafePluginCloneAuthority(parsed.username, parsed.hostname)) {
-    return false;
-  }
-  if (parsed.protocol === 'https:') {
-    return parsed.username.length === 0;
-  }
-  return parsed.protocol === 'ssh:';
-}
 /** Publisher/client clocks disagree by minutes, never days (Orca parity). */
 export const PLUGIN_KILL_LIST_FUTURE_SKEW_MS = 24 * 60 * 60 * 1000;
 

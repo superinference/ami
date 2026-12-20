@@ -237,19 +237,6 @@ export function extractDeclaredAssignments(node: CommandNode): DeclaredAssignmen
   return out;
 }
 
-export function extractCommandsFromString(
-  input: string,
-  budget?: ParseBudget,
-  env?: ParseEnv,
-): string[] {
-  const ast = parseBashAST(input, budget);
-  // No AST (empty/over-length) OR an aborted parse → nothing statically
-  // extractable. The abort case is surfaced as a hard block by the security
-  // gate (validateCompoundCommand), not here, so extraction stays total.
-  if (!ast || ast === PARSE_ABORTED) return [];
-  return extractCommands(ast, env);
-}
-
 /**
  * Does the parsed AST contain a REAL control operator — a `list` (`;`/`&&`/`||`/`&`)
  * or a `pipeline` (`|`) node — anywhere in the tree (including inside subshells /

@@ -153,18 +153,3 @@ export function pullImage(
   });
 }
 
-export function getImageInfo(runtime: string, image: string): ImageInfo {
-  try {
-    // execFileSync (no shell) — the image name is never passed through a shell (H66).
-    // timeout guards against a wedged daemon.
-    const out = execFileSync(
-      runtime,
-      ['image', 'inspect', '--format', '{{.Id}}|||{{.Size}}|||{{.Created}}', image],
-      { stdio: 'pipe', encoding: 'utf-8', timeout: probeTimeoutMs(), killSignal: 'SIGKILL' },
-    );
-    const [id, size, created] = out.trim().split('|||');
-    return { available: true, id, size, created };
-  } catch {
-    return { available: false };
-  }
-}

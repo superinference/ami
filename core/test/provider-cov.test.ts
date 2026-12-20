@@ -43,16 +43,7 @@ import {
   _fetchPricing,
 } from '../src/cost-tracker';
 import { RateLimitTracker } from '../src/rate-limiter';
-import {
-  detectProvider,
-  listProviders,
-  listModels,
-  listModelsDiagnostic,
-  refreshAdvertisedModelCapabilities,
-  diagnoseModelDiscovery,
-  validateModel,
-  formatModelList,
-} from '../src/model-registry';
+import { detectProvider, listProviders, listModels, listModelsDiagnostic, refreshAdvertisedModelCapabilities, diagnoseModelDiscovery, validateModel } from '../src/model-registry';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import { installedCatalogModelIds } from '../src/model-facts';
 
@@ -1122,12 +1113,7 @@ describe('model-registry — listProviders / formatModelList / validateModel', (
     assert.ok(openai && openai.models.length > 0);
   });
 
-  it('formatModelList renders a header + indented models, or an empty-state line', () => {
-    assert.match(formatModelList(['a', 'b'], 'openai'), /Available models \(openai, 2\):/);
-    assert.match(formatModelList([], 'openai'), /Could not retrieve/);
-  });
-
-  it('validateModel rejects unknown ids for providers with no catalog rows', async () => {
+    it('validateModel rejects unknown ids for providers with no catalog rows', async () => {
     const res = await validateModel({ provider: 'ollama', apiKey: '', baseUrl: '' }, 'anything');
     assert.equal(res.valid, false);
     assert.deepEqual(res.available, installedCatalogModelIds());

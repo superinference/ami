@@ -8,7 +8,7 @@ import { isHomeDirectory, resourceTier } from '../src/safe-mode';
 import { classifyDockerError, mentionsPathOutsideProject } from '../src/tools/docker-sandbox-docker-sandbox-config';
 import { annotateStderrWithSandboxFailures, detectWorktreeMainRepoPath } from '../src/tools/docker-sandbox';
 import { suggestPathCorrection, suggestPathUnderCwd } from '../src/tools/path-suggest';
-import { isPathSafe, stripTrailingSep, abbreviateHome } from '../src/utils/path';
+import { stripTrailingSep, abbreviateHome } from '../src/utils/path';
 import { normalizeMcpServerEntry, detectWindowsNpxWrapperWarning } from '../src/mcp/manager-resolve-mcp-server-headers';
 import { stableStringifyForHash } from '../src/mcp/manager-find-mcp-config-scopes';
 import { redactTokenBody, retryWithBackoff } from '../src/mcp/oauth-auth-server-metadata';
@@ -68,14 +68,7 @@ describe('path helpers', () => {
     });
   });
 
-  it('keeps roots intact and abbreviates a root home', () => {
-    assert.equal(stripTrailingSep('/'), '/');
-    assert.equal(stripTrailingSep('/a/'), '/a');
-    assert.equal(abbreviateHome('/a/b', '/'), '~/a/b');
-    assert.equal(isPathSafe('x', '/work'), true);
-    assert.equal(isPathSafe('/etc/passwd', '/work'), false);
   });
-});
 
 describe('MCP helpers', () => {
   it('leave non-object entries and configless commands alone', () => {

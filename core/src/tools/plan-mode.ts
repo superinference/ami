@@ -5,12 +5,16 @@ import { ToolDefinition, ToolResult, ToolContext } from '../types';
 import { generateWordSlug, generateShortWordSlug } from '../words';
 import { isEnvTruthy } from '../analytics';
 
-let _planModeActive = false;
-let _planFilePath: string | null = null;
 /** Last plan content submitted on exit — used as a fallback when a rejected
  *  plan must be re-rendered but the file is gone. */
 let _lastPlan: string | null = null;
 
+
+export function getPlanFilePath(): string | null { return _planFilePath; }
+
+
+let _planModeActive = false;
+let _planFilePath: string | null = null;
 /** Max retries when a slug-based plan filename collides before falling back. */
 export const MAX_SLUG_RETRIES = 5;
 /** Hard cap on how much plan content is echoed back into the context on exit. */
@@ -56,26 +60,6 @@ export function getPlanAgentCount(env: NodeJS.ProcessEnv = process.env): number 
     }
   }
   return PLAN_AGENT_COUNT_DEFAULT;
-}
-
-export function isPlanModeActive(): boolean { return _planModeActive; }
-export function setPlanModeActive(active: boolean): void { _planModeActive = active; }
-export function getPlanFilePath(): string | null { return _planFilePath; }
-/**
- * Recover the current plan content (fallback on rejection / read-back).
- *
- * Prefers the last plan submitted on exit (`_lastPlan`); when none has been
- * submitted in this plan session it falls back to reading the active plan file
- * from disk, so a plan that was written but not yet submitted — or that must be
- * re-rendered after a rejection — is never lost. Mirrors the reference's `getPlan()`,
- * which reads the plan file directly.
- */
-export function getPlan(): string | null {
-  if (_lastPlan !== null) return _lastPlan;
-  if (_planFilePath) {
-    try { return fs.readFileSync(_planFilePath, 'utf-8'); } catch { /* no file yet */ }
-  }
-  return null;
 }
 
 /** Memoized resolution of the plans directory, keyed by cwd + override, so the
@@ -129,11 +113,6 @@ export function getPlansDirectory(cwd: string, env: NodeJS.ProcessEnv = process.
   return resolved;
 }
 
-/** Test/reset seam: clear the memoized plans-directory resolutions. */
-export function clearPlansDirectoryCache(): void {
-  _plansDirCache.clear();
-}
-
 /** Per-session plan slug cache (SessionId -> word slug). A session reuses one
  *  stable, human-readable slug so repeated enter/exit cycles and the plan
  *  file name line up, mirroring the reference's getPlanSlugCache. */
@@ -154,16 +133,6 @@ export function getPlanSlug(sessionId: string, planDir: string): string {
   }
   _planSlugCache.set(sessionId, slug);
   return slug;
-}
-
-/** Forget a session's cached plan slug (e.g. on session end / fork). */
-export function clearPlanSlug(sessionId: string): void {
-  _planSlugCache.delete(sessionId);
-}
-
-/** Forget every cached plan slug (e.g. on /clear). */
-export function clearAllPlanSlugs(): void {
-  _planSlugCache.clear();
 }
 
 /**
@@ -433,3 +402,5 @@ export const planModeTool: ToolDefinition = {
     return { output: `Unknown action "${action}". Use enter, exit, or verify.`, isError: true };
   },
 };
+
+export function setPlanModeActiveForTest(active: boolean): void { _planModeActive = active; }

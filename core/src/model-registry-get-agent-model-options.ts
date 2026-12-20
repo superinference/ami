@@ -188,11 +188,3 @@ export interface ModelOverridesAffordance {
   description: string;
 }
 
-export function formatModelList(models: string[], provider: string): string {
-  if (models.length === 0) return 'Could not retrieve model list from provider.';
-
-  const lines = models.map(m => `  ${m}`);
-  const header = `Available models (${provider}, ${models.length}):`;
-
-  return `${header}\n${lines.join('\n')}`;
-}

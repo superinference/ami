@@ -1,33 +1,6 @@
 import { isEnvTruthy } from '../privacy-level';
 import type { ToolRegistryGuardOptions } from './tool-registry-guard';
 
-/**
- * PARITY (additive): centralized capability gates for conditional tool
- * registration. Mirrors the reference's feature-flag pattern — `tasks.ts`
- * conditionally registers task types behind `feature('WORKFLOW_SCRIPTS')` /
- * `feature('MONITOR_TOOL')`, `agentSwarmsEnabled.ts` exposes a single
- * `isAgentSwarmsEnabled()` gate checked everywhere teammates are referenced,
- * and `useLspInitializationNotification.tsx` only activates the LSP subsystem
- * "when ENABLE_LSP_TOOL is set".
- *
- * AMI keeps these subsystems ON by default (they are shipped, loved
- * differentiators — never dropped to match a reference's default-off), while
- * adding a single source-of-truth toggle so an operator can disable a whole
- * subsystem uniformly from ONE place instead of passing `--deny` per tool name.
- * This is purely additive: the default preserves AMI's always-on behavior.
- */
-
-/**
- * Parse a default-ON capability env flag. Unset or empty → enabled; an explicit
- * falsey token ('0'/'false'/'no'/'off') → disabled; any other value → enabled.
- * Reuses {@link isEnvTruthy} for the canonical falsey-token vocabulary so the
- * off-switch spelling matches every other AMI env flag.
- */
-export function capabilityEnabled(raw: string | undefined): boolean {
-  if (raw === undefined || raw.trim() === '') return true;
-  return isEnvTruthy(raw);
-}
-
 /** Env-var prefixes for a generic feature flag, most-specific (AMI-native) first,
  *  then the Claude Code-compatible alias — same dual-name convention as the
  *  DISABLE_NONESSENTIAL_TRAFFIC / DISABLE_BACKGROUND_TASKS pairs. */

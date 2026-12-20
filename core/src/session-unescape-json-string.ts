@@ -372,27 +372,6 @@ export function collectMeaningfulPrompts(messages: Message[]): { prompts: string
   return { prompts, commandFallback };
 }
 
-export function extractMeaningfulPreview(messages: Message[]): string {
-  const { prompts, commandFallback } = collectMeaningfulPrompts(messages);
-  if (prompts.length > 0) return prompts[0];
-  if (commandFallback) return commandFallback;
-  return '(no messages)';
-}
-
-/**
- * The most-recent meaningful user instruction (the LAST prompt), as opposed to
- * {@link extractMeaningfulPreview}'s FIRST. Shares {@link collectMeaningfulPrompts}
- * so the skip/normalization rules are identical. Returns `'(no messages)'` when no
- * meaningful user turn exists. Parity: the reference's lastPrompt (distinct from
- * firstPrompt) so the resume list can show what a session was last asked to do.
- */
-export function extractLastPrompt(messages: Message[]): string {
-  const { prompts, commandFallback } = collectMeaningfulPrompts(messages);
-  if (prompts.length > 0) return prompts[prompts.length - 1];
-  if (commandFallback) return commandFallback;
-  return '(no messages)';
-}
-
 /**
  * Derive a single-line title base from a transcript's first user message
  * (parity: the reference's `deriveFirstPrompt`). Finds the first non-sidechain `user`

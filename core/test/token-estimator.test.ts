@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import { estimateTokens, estimateToolCallTokens, estimateMessageTokens, estimateConversationTokens, estimateBlockTokens, estimateContentTokens, estimateTokensForFileType, charsPerTokenForFileType, IMAGE_DOCUMENT_TOKEN_ESTIMATE } from '../src/token-estimator';
+import { estimateTokens, estimateMessageTokens, estimateConversationTokens, estimateBlockTokens, estimateContentTokens, estimateTokensForFileType, charsPerTokenForFileType, IMAGE_DOCUMENT_TOKEN_ESTIMATE } from '../src/token-estimator';
 
 describe('estimateTokens', () => {
   it('returns 0 for empty string', () => {
@@ -30,32 +30,6 @@ describe('estimateTokens', () => {
     const unicode = '你好世界 🌍 こんにちは';
     const estimate = estimateTokens(unicode);
     assert.ok(estimate > 0);
-  });
-});
-
-describe('estimateToolCallTokens', () => {
-  it('estimates tokens for a simple tool call', () => {
-    const estimate = estimateToolCallTokens('file_read', { file_path: '/tmp/test.ts' });
-    assert.ok(estimate > 5);
-    assert.ok(estimate < 50);
-  });
-
-  it('larger input produces more tokens', () => {
-    const small = estimateToolCallTokens('bash', { command: 'ls' });
-    const large = estimateToolCallTokens('bash', { command: 'find . -name "*.ts" -type f -not -path "*/node_modules/*" | head -100' });
-    assert.ok(large > small);
-  });
-
-  it('serialized JSON input is charged at the dense (~2 char/token) ratio, not 4', () => {
-    const input = { a: 'x'.repeat(400) };
-    const serialized = JSON.stringify(input);
-    const got = estimateToolCallTokens('t', input);
-    // JSON ratio (2/token) must exceed what the generic 4/token estimate would give.
-    const genericBody = estimateTokens(serialized);
-    assert.ok(got - estimateTokens('t') - 10 > genericBody,
-      'dense-JSON estimate must exceed the generic 4-char/token estimate');
-    // And it matches the JSON-aware helper exactly.
-    assert.equal(got, estimateTokens('t') + estimateTokensForFileType(serialized, 'json') + 10);
   });
 });
 

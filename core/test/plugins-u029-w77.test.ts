@@ -4,15 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import {
-  discoverPlugins,
-  loadCommands,
-  validatePluginManifest,
-  resolvePluginManifestHooks,
-  buildPluginRecommendation,
-  type PluginBundle,
-  type CommandDefinition,
-} from '../src/plugins';
+import { discoverPlugins, loadCommands, validatePluginManifest, resolvePluginManifestHooks, type PluginBundle, type CommandDefinition } from '../src/plugins';
 
 // ---------------------------------------------------------------------------
 // U029 w77
@@ -219,31 +211,4 @@ describe('command plugin recommendation (Gap 9)', () => {
     assert.equal(cmd.recommendsPlugin, undefined);
   });
 
-  it('buildPluginRecommendation stamps sourceCommand (displayName preferred over name)', () => {
-    const hint = buildPluginRecommendation({
-      name: 'ns:deploy',
-      displayName: 'deploy',
-      recommendsPlugin: { pluginName: 'deployer', marketplaceName: 'acme', pluginDescription: 'd' },
-    });
-    assert.deepEqual(hint, {
-      pluginName: 'deployer',
-      marketplaceName: 'acme',
-      pluginDescription: 'd',
-      sourceCommand: 'deploy',
-    });
-  });
-
-  it('buildPluginRecommendation falls back to the lookup name when no displayName', () => {
-    const hint = buildPluginRecommendation({
-      name: 'deploy',
-      recommendsPlugin: { pluginName: 'deployer', marketplaceName: 'acme' },
-    });
-    assert.ok(hint);
-    assert.equal(hint!.sourceCommand, 'deploy');
-    assert.equal(hint!.pluginDescription, undefined);
-  });
-
-  it('buildPluginRecommendation returns undefined for a command with no recommendation', () => {
-    assert.equal(buildPluginRecommendation({ name: 'deploy' }), undefined);
-  });
-});
+      });

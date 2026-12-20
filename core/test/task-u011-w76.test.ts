@@ -3,11 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  getToolSearchOrReadInfo,
-  isReadOrSearchActivity,
-  collapseReadSearchRun,
-} from '../src/tools/tool-activity-class';
+import { isReadOrSearchActivity } from '../src/tools/tool-activity-class';
 import {
   SUBAGENT_MODEL_OPTIONS,
   buildSubagentModelParamDescription,
@@ -31,62 +27,10 @@ function ctx(overrides?: Partial<ToolContext>): ToolContext {
 // Gap U011/0 — per-activity read/search classification + collapse
 // ===========================================================================
 describe('tool-activity-class: getToolSearchOrReadInfo (native read/search classifier)', () => {
-  it('classifies native search tools as isSearch', () => {
-    for (const t of ['grep', 'glob', 'search_symbols', 'web_search']) {
-      assert.deepEqual(getToolSearchOrReadInfo(t), { isSearch: true, isRead: false }, t);
-    }
-  });
-
-  it('classifies native read tools as isRead', () => {
-    for (const t of ['file_read', 'list_dir', 'notebook_read', 'web_fetch']) {
-      assert.deepEqual(getToolSearchOrReadInfo(t), { isSearch: false, isRead: true }, t);
-    }
-  });
-
-  it('classifies mutations/other tools as neither (never collapsed)', () => {
-    for (const t of ['bash', 'file_edit', 'task', 'send_message', 'structured_output']) {
-      assert.deepEqual(getToolSearchOrReadInfo(t), { isSearch: false, isRead: false }, t);
-    }
-  });
-
-  it('delegates mcp__ tool names to the canonical MCP classifier (bare name)', () => {
-    assert.equal(getToolSearchOrReadInfo('mcp__srv__get_thing').isRead, true);
-    assert.equal(getToolSearchOrReadInfo('mcp__srv__search_tasks').isSearch, true);
-    // A two-segment mcp name (no explicit tool part) still resolves via the tail.
-    assert.equal(getToolSearchOrReadInfo('mcp__list_items').isRead, true);
-    // An MCP mutation is neither search nor read.
-    const w = getToolSearchOrReadInfo('mcp__srv__create_issue');
-    assert.equal(w.isSearch, false);
-    assert.equal(w.isRead, false);
-  });
-
-  it('isReadOrSearchActivity is the OR of the two flags', () => {
+          it('isReadOrSearchActivity is the OR of the two flags', () => {
     assert.equal(isReadOrSearchActivity('grep'), true);
     assert.equal(isReadOrSearchActivity('file_read'), true);
     assert.equal(isReadOrSearchActivity('bash'), false);
-  });
-});
-
-describe('tool-activity-class: collapseReadSearchRun', () => {
-  it('returns undefined for empty / single-op runs (nothing to fold)', () => {
-    assert.equal(collapseReadSearchRun([]), undefined);
-    assert.equal(collapseReadSearchRun(['grep']), undefined);
-    assert.equal(collapseReadSearchRun(['file_read']), undefined);
-  });
-
-  it('collapses a trailing run of >=2 consecutive read/search ops', () => {
-    assert.equal(collapseReadSearchRun(['grep', 'glob']), 'Reading/searching (2 ops)');
-    assert.equal(collapseReadSearchRun(['bash', 'grep', 'glob', 'file_read']), 'Reading/searching (3 ops)');
-  });
-
-  it('does not collapse when the most recent op is a mutation', () => {
-    assert.equal(collapseReadSearchRun(['grep', 'glob', 'bash']), undefined);
-    assert.equal(collapseReadSearchRun(['file_read', 'file_edit']), undefined);
-  });
-
-  it('counts only the trailing contiguous run, not earlier read/search ops', () => {
-    // bash breaks the run; only the trailing grep,glob (2) count.
-    assert.equal(collapseReadSearchRun(['grep', 'bash', 'grep', 'glob']), 'Reading/searching (2 ops)');
   });
 });
 

@@ -6,10 +6,7 @@ import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { buildUnifiedDiff, buildStructuredPatch } from '../src/tools/tool-utils';
 import { firstChangedLine, validateAmiSettingsSchema, collectPermissionRuleWarnings, validatePermissionSettingsEdit, isTeamMemoryTarget } from '../src/tools/file-edit-edit-modes';
-import {
-  enqueueWorkerSandboxRequest, resolveWorkerSandboxRequest, setPendingSandboxRequest, getPendingSandboxRequest,
-  clearSandboxPermissionGrants, persistSandboxHostGrant, isSandboxHostGranted, getWorkerSandboxRequestQueue,
-} from '../src/tools/sandbox-permission-registry';
+import { clearSandboxPermissionGrants, persistSandboxHostGrant, isSandboxHostGranted } from '../src/tools/sandbox-permission-registry';
 import { configTool } from '../src/tools/config-tool';
 import { grepTool } from '../src/tools/grep';
 import { configLockHooks } from '../src/config';
@@ -70,23 +67,7 @@ describe('edit validation helpers', () => {
 });
 
 describe('sandbox egress requests', () => {
-  it('rejects incomplete requests and unknown ids', () => {
-    assert.equal(enqueueWorkerSandboxRequest({} as never), false);
-    assert.equal(enqueueWorkerSandboxRequest({ requestId: 'r' } as never), false);
-    assert.equal(enqueueWorkerSandboxRequest({ requestId: 'r', host: 'a.test' } as never), true);
-    assert.equal(resolveWorkerSandboxRequest(undefined as never), undefined);
-    assert.equal(getWorkerSandboxRequestQueue().length, 1);
-  });
-
-  it('clears the pending marker when either half is missing', () => {
-    setPendingSandboxRequest('r', 'a.test');
-    setPendingSandboxRequest(undefined as never, 'a.test');
-    assert.equal(getPendingSandboxRequest(), null);
-    setPendingSandboxRequest('r', undefined as never);
-    assert.equal(getPendingSandboxRequest(), null);
-  });
-
-  it('keeps the grant for this run when it cannot be written down', () => {
+      it('keeps the grant for this run when it cannot be written down', () => {
     fs.writeFileSync(path.join(root, 'data'), 'a file, not a directory');
     assert.doesNotThrow(() => persistSandboxHostGrant('a.test'));
     assert.equal(isSandboxHostGranted('a.test'), true);

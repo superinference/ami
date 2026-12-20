@@ -5,13 +5,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import {
-  catalogProvidersGrouped,
-  mergeInstalledModelFacts,
-  replaceCatalogProviderBridge,
-  replaceInstalledModelFacts,
-  replaceLitellmProviderMeta,
-} from '../src/model-facts';
+import { mergeInstalledModelFacts, replaceCatalogProviderBridge, replaceInstalledModelFacts, replaceLitellmProviderMeta } from '../src/model-facts';
 import {
   formatCatalogApiSurface,
   openAiCompatUsesResponses,
@@ -22,9 +16,6 @@ import {
   litellmFamiliesForSession,
   resolveCatalogWirePlan,
 } from '../src/catalog-wire-plan';
-import { hasOneMillionMarker } from '../src/model-capabilities-get-context-window';
-import { catalogModelList } from '../src/model-registry-detect-provider';
-
 afterEach(() => {
   replaceInstalledModelFacts({});
   replaceCatalogProviderBridge({});
@@ -107,19 +98,6 @@ describe('catalog wire plan', () => {
     assert.equal(catalogSessionMatchesApiFamily('cohere', 'openai', 'https://proxy.example'), false);
     assert.deepEqual([...litellmFamiliesForSession('  ')], []);
     assert.ok(litellmFamiliesForSession('', 'https://api.deepseek.com').has('deepseek_fam'));
-  });
-});
-
-describe('catalog listings', () => {
-  it('groups ids by provider, sorted', () => {
-    mergeInstalledModelFacts({ b: { provider: 'p' }, a: { provider: 'p' }, z: {} });
-    assert.deepEqual(catalogProvidersGrouped(), { p: ['a', 'b'], unknown: ['z'] });
-  });
-
-  it('lists no models for an unmapped provider and detects the 1M marker', () => {
-    assert.deepEqual(catalogModelList('nobody'), []);
-    assert.equal(hasOneMillionMarker('claude-opus-4-6[1m]'), true);
-    assert.equal(hasOneMillionMarker('claude-opus-4-6'), false);
   });
 });
 

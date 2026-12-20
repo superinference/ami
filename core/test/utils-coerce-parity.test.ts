@@ -1,14 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  coerceBool,
-  coerceBoolStrict,
-  parseOptionalBool,
-  coerceNumber,
-  coerceString,
-  coerceArray,
-  coerceStringArray,
-} from '../src/utils/coerce';
+import { coerceBool, coerceBoolStrict, parseOptionalBool, coerceNumber } from '../src/utils/coerce';
 
 // Parity hardening for generic tool-input value coercion. Each block pins
 // behavior that discriminates the hardened helper from the naive inline pattern
@@ -142,77 +134,3 @@ describe('coerceNumber', () => {
   });
 });
 
-describe('coerceString', () => {
-  it('real strings pass through verbatim (no trim)', () => {
-    assert.equal(coerceString('hello'), 'hello');
-    assert.equal(coerceString('  spaced  '), '  spaced  ');
-    assert.equal(coerceString(''), '');
-  });
-
-  it('finite numbers, booleans, bigint stringify', () => {
-    assert.equal(coerceString(42), '42');
-    assert.equal(coerceString(0), '0');
-    assert.equal(coerceString(true), 'true');
-    assert.equal(coerceString(false), 'false');
-    assert.equal(coerceString(10n), '10');
-  });
-
-  // RED vs naive `String(x)`: String({})==="[object Object]",
-  // String([1,2])==="1,2", String(null)==="null", String(NaN)==="NaN".
-  it('objects, arrays, null, undefined, NaN/Infinity → fallback (not garbage)', () => {
-    assert.equal(coerceString({}), '');
-    assert.equal(coerceString({ a: 1 }), '');
-    assert.equal(coerceString([1, 2]), '');
-    assert.equal(coerceString(null), '');
-    assert.equal(coerceString(undefined), '');
-    assert.equal(coerceString(NaN), '');
-    assert.equal(coerceString(Infinity), '');
-  });
-
-  it('custom fallback is honored', () => {
-    assert.equal(coerceString(null, 'default'), 'default');
-    assert.equal(coerceString({}, 'x'), 'x');
-  });
-});
-
-describe('coerceArray', () => {
-  it('arrays pass through (same reference)', () => {
-    const a = [1, 2, 3];
-    assert.equal(coerceArray(a), a);
-    assert.deepEqual(coerceArray(['x']), ['x']);
-  });
-
-  // RED vs naive `x` passthrough: non-arrays must become the fallback.
-  it('non-arrays → fallback (default [])', () => {
-    assert.deepEqual(coerceArray(null), []);
-    assert.deepEqual(coerceArray(undefined), []);
-    assert.deepEqual(coerceArray('abc'), []);
-    assert.deepEqual(coerceArray(42), []);
-    assert.deepEqual(coerceArray({}), []);
-    assert.deepEqual(coerceArray(null, [9]), [9]);
-  });
-});
-
-describe('coerceStringArray', () => {
-  it('array of strings passes through', () => {
-    assert.deepEqual(coerceStringArray(['a', 'b']), ['a', 'b']);
-  });
-
-  // RED vs naive `x as string[]`: non-string elements must be dropped, not cast.
-  it('drops non-string elements (number/null/object/nested array)', () => {
-    assert.deepEqual(coerceStringArray(['a', 1, null, {}, ['b'], 'c']), ['a', 'c']);
-  });
-
-  // RED: a lone string wraps into a single-element array (string | string[] schemas).
-  it('wraps a lone string into a single-element array', () => {
-    assert.deepEqual(coerceStringArray('solo'), ['solo']);
-  });
-
-  it('non-array non-string → fallback (default [])', () => {
-    assert.deepEqual(coerceStringArray(null), []);
-    assert.deepEqual(coerceStringArray(undefined), []);
-    assert.deepEqual(coerceStringArray(42), []);
-    assert.deepEqual(coerceStringArray({}), []);
-    assert.deepEqual(coerceStringArray(null, ['fb']), ['fb']);
-  });
-});

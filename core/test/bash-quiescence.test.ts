@@ -1,11 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  classifyBashQuiescence,
-  detectBashBlockedPrompt,
-  lastNonEmptyLine,
-  BashQuiescenceTracker,
-} from '../src/tools/bash/quiescence';
+import { classifyBashQuiescence, detectBashBlockedPrompt, lastNonEmptyLine } from '../src/tools/bash/quiescence';
 
 describe('lastNonEmptyLine', () => {
   it('returns the last line with visible content', () => {
@@ -105,41 +100,3 @@ describe('classifyBashQuiescence', () => {
   });
 });
 
-describe('BashQuiescenceTracker', () => {
-  it('has no output clock until the first output', () => {
-    const t = new BashQuiescenceTracker(500);
-    assert.equal(t.hasOutputClock, false);
-    // With no clock, an empty tail settles to quiescent (not busy).
-    assert.deepEqual(t.evaluate('', 1000), { state: 'quiescent' });
-  });
-
-  it('reports streaming right after output, quiescent once quiet', () => {
-    const t = new BashQuiescenceTracker(500);
-    t.onOutput(1000);
-    assert.equal(t.hasOutputClock, true);
-    assert.deepEqual(t.evaluate('log line', 1100), { state: 'streaming' });
-    assert.deepEqual(t.evaluate('log line', 1700), { state: 'quiescent' });
-  });
-
-  it('detects a blocked prompt via the tracker', () => {
-    const t = new BashQuiescenceTracker(500);
-    t.onOutput(1000);
-    assert.deepEqual(t.evaluate('[sudo] password for me:', 1700), {
-      state: 'blocked-on-input',
-      reason: 'sudo-password',
-    });
-  });
-
-  it('honors the finished flag through the tracker', () => {
-    const t = new BashQuiescenceTracker(500);
-    t.onOutput(1000);
-    assert.deepEqual(t.evaluate('Password:', 1100, true), { state: 'quiescent' });
-  });
-
-  it('uses Date.now() by default for onOutput and evaluate', () => {
-    const t = new BashQuiescenceTracker(10_000);
-    t.onOutput();
-    // Default-now evaluate, immediately after output => streaming.
-    assert.deepEqual(t.evaluate('x'), { state: 'streaming' });
-  });
-});

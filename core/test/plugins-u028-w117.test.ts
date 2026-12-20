@@ -6,7 +6,6 @@ import * as os from 'os';
 
 import {
   loadCommands,
-  isImmediateCommand,
   parseCommandShell,
   COMMAND_SHELLS,
   type CommandShell,
@@ -84,38 +83,3 @@ describe('loadCommands — shell field', () => {
   });
 });
 
-describe('immediate flag + isImmediateCommand', () => {
-  it('TOML: parses immediate = true', () => {
-    fs.writeFileSync(path.join(dir, 'rc.toml'), 'description = "Remote control"\nprompt = "connect"\nimmediate = true\n');
-    const [cmd] = loadCommands(dir);
-    assert.equal(cmd.immediate, true);
-    assert.equal(isImmediateCommand(cmd), true);
-  });
-
-  it('TOML: accepts the is-immediate alias and parses false', () => {
-    fs.writeFileSync(path.join(dir, 'a.toml'), 'description = "d"\nprompt = "p"\nis-immediate = true\n');
-    fs.writeFileSync(path.join(dir, 'b.toml'), 'description = "d"\nprompt = "p"\nimmediate = false\n');
-    const cmds = loadCommands(dir);
-    const a = cmds.find(c => c.name === 'a')!;
-    const b = cmds.find(c => c.name === 'b')!;
-    assert.equal(a.immediate, true);
-    assert.equal(b.immediate, false);
-    assert.equal(isImmediateCommand(a), true);
-    assert.equal(isImmediateCommand(b), false);
-  });
-
-  it('markdown: parses immediate from frontmatter', () => {
-    fs.writeFileSync(path.join(dir, 'c.md'), '---\ndescription: C\nimmediate: true\n---\nbody\n');
-    const [cmd] = loadCommands(dir);
-    assert.equal(cmd.immediate, true);
-    assert.equal(isImmediateCommand(cmd), true);
-  });
-
-  it('omits immediate when absent and treats absence as deferred (not immediate)', () => {
-    fs.writeFileSync(path.join(dir, 'min.toml'), 'description = "d"\nprompt = "p"\n');
-    const [cmd] = loadCommands(dir);
-    assert.equal(cmd.immediate, undefined);
-    assert.equal(isImmediateCommand(cmd), false);
-    assert.equal(isImmediateCommand({}), false);
-  });
-});

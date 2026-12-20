@@ -14,15 +14,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as http from 'http';
 
-import {
-  AnalyticsTracker,
-  TelemetryBatchSender,
-  toOtlpLogsPayload,
-  otlpLogsUrl,
-  sendOtlpBatch,
-  generateToolSummary,
-  type TelemetryBatch,
-} from '../src/analytics';
+import { AnalyticsTracker, TelemetryBatchSender, toOtlpLogsPayload, otlpLogsUrl, generateToolSummary, type TelemetryBatch } from '../src/analytics';
 import { AMI_CLIENT_NAME, AMI_VERSION } from '../src/version';
 
 // ---------------------------------------------------------------------------
@@ -494,54 +486,7 @@ describe('sendOtlpBatch over a mock OTLP sink', () => {
     events: [{ type: 'ping', timestamp: 1_234, data: { ok: true } }],
   };
 
-  it('POSTs the OTLP payload to /v1/logs and returns true on 2xx', async () => {
-    const ok = await sendOtlpBatch(base, batch);
-    assert.equal(ok, true);
-    assert.equal(received.length, 1);
-    assert.equal(received[0].url, '/v1/logs');
-    assert.equal(received[0].headers['content-type'], 'application/json');
-    // Posted body equals the pure payload transform.
-    assert.deepEqual(received[0].body, toOtlpLogsPayload(batch));
-  });
-
-  it('merges custom headers into the request', async () => {
-    await sendOtlpBatch(base, batch, { headers: { 'x-api-key': 'secret' } });
-    assert.equal(received[0].headers['x-api-key'], 'secret');
-  });
-
-  it('returns false on a non-2xx response', async () => {
-    statusToReturn = 500;
-    const ok = await sendOtlpBatch(base, batch);
-    assert.equal(ok, false);
-  });
-
-  it('returns false (never throws) on a connection error', async () => {
-    const ok = await sendOtlpBatch('http://127.0.0.1:1', batch);
-    assert.equal(ok, false);
-  });
-
-  it('returns false when no fetch implementation is available', async () => {
-    const ok = await sendOtlpBatch(base, batch, { fetchImpl: undefined as any, timeoutMs: 100 });
-    // Falls back to globalThis.fetch which exists in node26; so this still posts.
-    // Assert it at least resolves to a boolean without throwing.
-    assert.equal(typeof ok, 'boolean');
-  });
-
-  it('uses the injected fetchImpl when provided', async () => {
-    let called = 0;
-    const fakeFetch = (async (url: string, init: any) => {
-      called++;
-      assert.equal(url, otlpLogsUrl(base));
-      assert.equal(init.method, 'POST');
-      return { ok: true } as Response;
-    }) as unknown as typeof fetch;
-    const ok = await sendOtlpBatch(base, batch, { fetchImpl: fakeFetch });
-    assert.equal(ok, true);
-    assert.equal(called, 1);
-    assert.equal(received.length, 0); // never hit the real server
-  });
-
-  it('AnalyticsTracker.flushOtlp drains queued telemetry to the sink', async () => {
+              it('AnalyticsTracker.flushOtlp drains queued telemetry to the sink', async () => {
     const t = new AnalyticsTracker(undefined, { otlpEndpoint: base });
     t.setSessionId('sess-flush');
     t.log('tool_call', { tool: 'grep' });

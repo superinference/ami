@@ -81,11 +81,11 @@ import {
   type HookManagerPluginReloadHost,
 } from './hooks-hook-manager-plugin-reload';
 
-export { HOOK_CONFIG_TYPES, HOOK_EVENTS, SAMPLING_ORIGINS, SENSITIVE_ENV_PATTERNS, SESSION_END_REASONS, SESSION_START_SOURCES, SETUP_TRIGGERS, hasPendingToolCalls, hookJournalHooks, isSamplingOrigin, isSessionEndReason, isSessionStartSource, isSetupTrigger, sanitizeHookEnv, sanitizeHookOutput } from './hooks-session-context';
+export { HOOK_CONFIG_TYPES, HOOK_EVENTS, SAMPLING_ORIGINS, SENSITIVE_ENV_PATTERNS, SESSION_END_REASONS, SESSION_START_SOURCES, SETUP_TRIGGERS, hasPendingToolCalls, hookJournalHooks, isSessionEndReason, isSessionStartSource, isSetupTrigger, sanitizeHookEnv, sanitizeHookOutput } from './hooks-session-context';
 export type { CompactContext, HookConfigType, HookContext, HookDecision, HookEvent, HookFn, PostToolUseContext, PostToolUseHookFn, PostToolUseHookResult, PreSamplingContext, PreSamplingHookFn, PreToolUseContext, PreToolUseHookFn, SamplingOrigin, SessionContext, SessionEndReason, SessionStartSource, SetupTrigger, SubagentContext } from './hooks-session-context';
 export { DEFAULT_STOP_HOOK_PREVENT_REASON, ELICITATION_ACTIONS, HOOK_DECISION_CLASSIFICATIONS, formatHookStoppedContinuation, formatStopHookBlockingMessage, formatUserPromptStoppedMessage, formatUserPromptSubmitBlockedMessage, isHookDecisionClassification } from './hooks-stop-hook-summary';
 export type { ConfigChangeContext, ConfigChangeHookFn, CwdChangedContext, CwdChangedHookFn, ElicitationAction, ElicitationContext, ElicitationHookFn, ElicitationHookResult, FileChangeContext, FileChangeHookFn, HookDecisionClassification, InstructionsContext, InstructionsHookFn, NotificationContext, NotificationHookFn, PermissionContext, PermissionHookFn, PermissionHookResult, PostCompactHookFn, PreCompactHookFn, SessionHookFn, StopFailureContext, StopFailureHookFn, StopHookDisplay, StopHookFn, StopHookInfo, StopHookResult, StopHookSummary, SubagentHookFn, SubagentStartHookFn, TaskCompletedHookFn, TaskEventContext, TaskEventHookFn, TeammateContext, TeammateIdleHookFn, UserPromptContext, UserPromptHookFn, UserPromptSubmitHookResult, WorktreeContext, WorktreeCreateHookFn, WorktreeHookFn } from './hooks-stop-hook-summary';
-export { DEFAULT_ASYNC_HOOK_TIMEOUT_MS, DEFAULT_CALLBACK_HOOK_TIMEOUT_MS, DEFAULT_HOOK_SHELL, DEFAULT_HOOK_TIMEOUT_MS, DEFAULT_SESSIONEND_HOOK_TIMEOUT_MS, ERR_HTTP_HOOK_BLOCKED_ADDRESS, EventConcurrencyLimiter, HOOK_AGENT_DISALLOWED_TOOLS, HOOK_TIMING_DISPLAY_THRESHOLD_MS, MAX_AGENT_TURNS, MAX_CONCURRENT_PER_EVENT, MAX_HOOKS_PER_EVENT, MAX_HOOK_OUTPUT_LENGTH, MAX_HOOK_TIMEOUT_MS, boundedHookAppend, combineHookAbort, formatShellPrefixCommand, formatStopHookSummaryMessage, getSessionEndHookTimeoutMs, isHttpHookUrlAllowed, posixSingleQuote, raceAbort, resolveHookCwd, resolveHookTimeoutMs, runWithTimeout, sanitizeHeaderValue, truncateHookOutput, validateHookTimeout } from './hooks-event-concurrency-limiter';
+export { DEFAULT_ASYNC_HOOK_TIMEOUT_MS, DEFAULT_CALLBACK_HOOK_TIMEOUT_MS, DEFAULT_HOOK_SHELL, DEFAULT_HOOK_TIMEOUT_MS, DEFAULT_SESSIONEND_HOOK_TIMEOUT_MS, ERR_HTTP_HOOK_BLOCKED_ADDRESS, EventConcurrencyLimiter, HOOK_AGENT_DISALLOWED_TOOLS, HOOK_TIMING_DISPLAY_THRESHOLD_MS, MAX_AGENT_TURNS, MAX_CONCURRENT_PER_EVENT, MAX_HOOK_OUTPUT_LENGTH, MAX_HOOK_TIMEOUT_MS, boundedHookAppend, combineHookAbort, formatShellPrefixCommand, formatStopHookSummaryMessage, getSessionEndHookTimeoutMs, isHttpHookUrlAllowed, posixSingleQuote, raceAbort, resolveHookCwd, resolveHookTimeoutMs, runWithTimeout, sanitizeHeaderValue, truncateHookOutput, validateHookTimeout } from './hooks-event-concurrency-limiter';
 export type { HookConfigError, ResolveHookShellOpts } from './hooks-event-concurrency-limiter';
 export { buildToolUseSummary, extractHookBlockingError, formatHookDenyReason, hookEventNameMismatch, interpolateHookHeaderEnv, resolvePluginDataDir, resolvePluginId, serializeHookEvent, substitutePluginData, substitutePluginRoot, unknownHookDecisionError, validateHookDecisionOutput } from './hooks-validate-hook-decision-output';
 export { HOOK_MATCHER_FIELD, HOOK_SOURCE_PRIORITY, asyncRewakeDeliveryMessage, buildAgentHookSystemPrompt, buildStructuredOutputEnforcementNudge, extractAdditionalContexts, extractSessionAdditionalContexts, extractSystemMessages, formatHookMatcherLabel, isHookKillSwitchEnv, mergeHookInstructions, parseElicitationResult, parseHookVerification, parseWatchPaths, sortMatchersByPriority, substituteHookArguments, tryParseHookJson } from './hooks-async-rewake-delivery-message';
@@ -94,27 +94,9 @@ export { ALWAYS_EMITTED_HOOK_EVENTS, HOOK_LIFECYCLE_OUTCOMES, HOOK_PROGRESS_INTE
 export type { AgentHookConfig, CommandHookConfig, FunctionHook, FunctionHookCallback, HookCallback, HookDecisionOutput, HookLifecycleEvent, HookLifecycleOutcome, HttpHookConfig, HttpHookPolicy, PromptHookConfig, RuntimeHookMeta } from './hooks-command-hook-config';
 export { firstHookJsonLine, getHookDisplayText, hookContentLabel, hookSourceDescription, hookSourceDisplayString, hookSourceHeader, hookSourceInline, startHookProgressInterval, withFrontmatterHookPluginRoot } from './hooks-with-frontmatter-hook-plugin-root';
 export type { EngineFactory, FrontmatterHookOptions, HookAuditRow, HookConfigEntry, HookConfigFile, HookDescriptor, HookEventDescription, HookEventMatcherGroup, HookProgressEvent, PromptRequestOption } from './hooks-with-frontmatter-hook-plugin-root';
-export { buildPromptResponse, createPromptLineScanner, isValidPromptSelection, matcherAppliesToCtx, parsePromptRequestLine, serializePromptResponse, validatePromptRequest } from './hooks-create-prompt-line-scanner';
+export { buildPromptResponse, createPromptLineScanner, matcherAppliesToCtx, parsePromptRequestLine, serializePromptResponse, validatePromptRequest } from './hooks-create-prompt-line-scanner';
 export type { HookOutcome, PromptLineScanner, PromptRequest, PromptRequestHandler, PromptResponse } from './hooks-create-prompt-line-scanner';
-export {
-  DEFAULT_HTTP_HOOK_TIMEOUT_MS,
-  BLOCKED_HOOK_COMMANDS,
-  HOOK_JSON_SCHEMA_HINT,
-  HOOK_VERIFICATION_CONTRACT,
-  MAX_HOOK_COMMAND_OUTPUT_BYTES,
-  eventSupportsMatcher,
-  formatHookValidationError,
-  formatHttpHookBlockedMessage,
-  getHookEventMetadata,
-  hookOutputTruncationNotice,
-  matchesHookIf,
-  normalizeMapKeyedHooks,
-  parseFrontmatterHooks,
-  resolveDefaultHookShell,
-  resolveHookShell,
-  translateHookMatcher,
-  validateHookCommand,
-} from './hooks-hook-event-catalog';
+export { DEFAULT_HTTP_HOOK_TIMEOUT_MS, HOOK_JSON_SCHEMA_HINT, HOOK_VERIFICATION_CONTRACT, MAX_HOOK_COMMAND_OUTPUT_BYTES, eventSupportsMatcher, formatHookValidationError, formatHttpHookBlockedMessage, getHookEventMetadata, hookOutputTruncationNotice, matchesHookIf, normalizeMapKeyedHooks, parseFrontmatterHooks, resolveDefaultHookShell, resolveHookShell, translateHookMatcher } from './hooks-hook-event-catalog';
 export { hookSpawnHooks } from './hooks-run-command-hook-async';
 /** Default HTTP-hook deadline when the hook sets no `timeout` — 10 minutes,
  *  matching the reference's DEFAULT_HTTP_HOOK_TIMEOUT_MS (= TOOL_HOOK_EXECUTION_

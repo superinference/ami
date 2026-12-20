@@ -5,14 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 
-import {
-  readGitBranchFromDisk,
-  createWorktreeSession,
-  setWorktreeSession,
-  getCurrentWorktreeSession,
-  removeSessionWorktreeIfClean,
-  listWorktrees,
-} from '../src/worktree-manager';
+import { createWorktreeSession, setWorktreeSession, getCurrentWorktreeSession, removeSessionWorktreeIfClean, listWorktrees } from '../src/worktree-manager';
 import { removeWorktreeIfClean } from '../src/tools/task';
 
 function git(cwd: string, ...args: string[]): string {
@@ -48,34 +41,6 @@ afterEach(() => {
 // G8 — readGitBranchFromDisk rejects a tampered/unsafe ref read off disk
 // (defense-in-depth: a poisoned .git/HEAD must not reach the journal gitBranch).
 // ---------------------------------------------------------------------------
-
-describe('readGitBranchFromDisk — unsafe ref guard (U057-w100)', () => {
-  it('returns the branch for a safe nested ref name', () => {
-    const repo = makeRepo(); tmps.push(repo);
-    git(repo, 'checkout', '-q', '-b', 'feature/x');
-    assert.equal(readGitBranchFromDisk(repo), 'feature/x');
-  });
-
-  it('returns "" when HEAD points at a ref name with whitespace (tampered)', () => {
-    const repo = makeRepo(); tmps.push(repo);
-    // Force a read so the git dir is resolved+cached to <repo>/.git, then tamper.
-    readGitBranchFromDisk(repo);
-    fs.writeFileSync(path.join(repo, '.git', 'HEAD'), 'ref: refs/heads/evil branch\n');
-    // RED discriminator: the naive extractor returns the raw unsafe name.
-    const head = fs.readFileSync(path.join(repo, '.git', 'HEAD'), 'utf8').trim();
-    const naive = /^ref:\s*refs\/heads\/(.+)$/.exec(head)?.[1] ?? '';
-    assert.equal(naive, 'evil branch', 'naive extractor leaks the unsafe ref');
-    // GREEN: the guarded reader rejects it.
-    assert.equal(readGitBranchFromDisk(repo), '');
-  });
-
-  it('returns "" when HEAD contains a path-traversal ref (..)', () => {
-    const repo = makeRepo(); tmps.push(repo);
-    readGitBranchFromDisk(repo);
-    fs.writeFileSync(path.join(repo, '.git', 'HEAD'), 'ref: refs/heads/../../etc/passwd\n');
-    assert.equal(readGitBranchFromDisk(repo), '');
-  });
-});
 
 // ---------------------------------------------------------------------------
 // G5 — removeSessionWorktreeIfClean: eager, non-age-gated teardown of the

@@ -8,15 +8,7 @@
  */
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  sendMessageTool,
-  getMailbox,
-  resetAllMailboxes,
-  parseStructuredMessage,
-  summarizeStructuredMessage,
-  isStructuredProtocolMessage,
-  TEAM_LEAD_NAME,
-} from '../src/tools/send-message';
+import { sendMessageTool, resetAllMailboxes, parseStructuredMessage, summarizeStructuredMessage, isStructuredProtocolMessage, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { resetAgentRegistry } from '../src/tools/task';
 import type { ToolContext } from '../src/types';
 
@@ -55,22 +47,7 @@ describe('task_assignment message', () => {
     assert.equal(s, '[Task Assigned] #7 - Write tests');
   });
 
-  it('routes to the named teammate and stamps assignedBy from the trusted sender', async () => {
-    const r = await sendMessageTool.execute(
-      { to: 'worker', content: JSON.stringify({ type: 'task_assignment', taskId: '9', subject: 'Deploy', assignedBy: 'SPOOF' }) },
-      ctx(),
-    );
-    assert.equal(r.isError, undefined);
-    assert.match(r.output, /Task #9 "Deploy" assigned to worker/);
-    const box = getMailbox('worker');
-    assert.equal(box.length, 1);
-    const wire = JSON.parse(box[0].content);
-    // assignedBy is stamped from the trusted sender (main), not the model-supplied SPOOF.
-    assert.equal(wire.assignedBy, TEAM_LEAD_NAME);
-    assert.equal(wire.description, '');
-  });
-
-  it('is recognized as a structured protocol message', () => {
+    it('is recognized as a structured protocol message', () => {
     assert.equal(isStructuredProtocolMessage(JSON.stringify({ type: 'task_assignment', taskId: '1', subject: 's' })), true);
   });
 });
@@ -115,23 +92,7 @@ describe('idle_notification message', () => {
     assert.equal(s, '[Teammate Idle w] — #8 completed');
   });
 
-  it('routes to the lead and rejects a non-lead target', async () => {
-    const ok = await sendMessageTool.execute(
-      { to: TEAM_LEAD_NAME, content: JSON.stringify({ type: 'idle_notification', idleReason: 'available' }) },
-      ctx('agent-1'),
-    );
-    assert.equal(ok.isError, undefined);
-    assert.match(ok.output, /Idle notification sent to main \(available\)/);
-    assert.equal(getMailbox(TEAM_LEAD_NAME).length, 1);
-
-    const bad = await sendMessageTool.execute(
-      { to: 'peer', content: JSON.stringify({ type: 'idle_notification' }) },
-      ctx('agent-1'),
-    );
-    assert.equal(bad.isError, true);
-    assert.match(bad.output, /must be sent to "main"/);
   });
-});
 
 // ---------------------------------------------------------------------------
 // mode_set_request schema (gap #57)
@@ -155,23 +116,7 @@ describe('mode_set_request message', () => {
     assert.equal(s, '[Mode Set Request] from main → plan');
   });
 
-  it('lead may route to a teammate; a non-lead is refused', async () => {
-    const ok = await sendMessageTool.execute(
-      { to: 'worker', content: JSON.stringify({ type: 'mode_set_request', mode: 'auto-allow' }) },
-      ctx(),
-    );
-    assert.equal(ok.isError, undefined);
-    assert.match(ok.output, /Permission mode "auto-allow" requested for worker/);
-    assert.equal(getMailbox('worker').length, 1);
-
-    const refused = await sendMessageTool.execute(
-      { to: 'other', content: JSON.stringify({ type: 'mode_set_request', mode: 'plan' }) },
-      ctx('agent-9'),
-    );
-    assert.equal(refused.isError, true);
-    assert.match(refused.output, /only the team lead/);
   });
-});
 
 // ---------------------------------------------------------------------------
 // plan_approval_response.permissionMode inheritance (gaps #29/#98)

@@ -5,20 +5,9 @@ import * as path from 'path';
 import * as os from 'os';
 import { execSync } from 'child_process';
 
-import {
-  SessionManager,
-  resolveSessionTitle,
-  acquireSessionLock,
-  isSessionLocked,
-  isPidAlive,
-  getProcessCommand,
-  releaseAllSessionLocks,
-  SESSION_LOCK_FILE,
-  LOCK_FALLBACK_STALE_MS,
-  safeAppendTranscript,
-  repairTranscriptFile,
-  type Session,
-} from '../src/session';
+import { SessionManager, resolveSessionTitle, acquireSessionLock, releaseAllSessionLocks, SESSION_LOCK_FILE, LOCK_FALLBACK_STALE_MS, type Session } from '../src/session';
+import { isPidAlive } from '../src/session-session-diff-tracker';
+import { getProcessCommand } from '../src/session-session-diff-tracker';
 import { atomicWriteFileSync, secureMkdirSync, fsHooks } from '../src/utils/fs-atomic';
 import { getGitBranch } from '../src/utils/git';
 import { searchSessions } from '../src/session-search';
@@ -404,56 +393,9 @@ describe('releaseAllSessionLocks — exit cleanup registry', () => {
   });
 });
 
-describe('isSessionLocked — reuse-aware', () => {
-  it('reports false when the live holder is an unrelated program (reused PID)', () => {
-    const dir = tmpDir();
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, SESSION_LOCK_FILE), JSON.stringify({
-      pid: 777, startedAt: Date.now(), execPath: '/usr/bin/ami',
-    }));
-    assert.equal(isSessionLocked(dir, { isPidAlive: () => true, getProcessCommand: () => '/bin/sleep 999' }), false);
-  });
-});
-
 // ===========================================================================
 // Transcript — concurrency-safe append + flush + perms, repair perms
 // ===========================================================================
-describe('safeAppendTranscript / repairTranscriptFile', () => {
-  it('appends entries durably and owner-only', () => {
-    if (IS_WIN) return;
-    const dir = tmpDir();
-    const file = path.join(dir, 'sub', 'transcript.jsonl');
-    safeAppendTranscript(file, { type: 'a', timestamp: 1 });
-    safeAppendTranscript(file, { type: 'b', timestamp: 2 });
-    const lines = fs.readFileSync(file, 'utf-8').trim().split('\n');
-    assert.equal(lines.length, 2);
-    assert.equal(JSON.parse(lines[0]).type, 'a');
-    assert.equal(mode(file) & 0o077, 0);
-    // The advisory lock sidecar is released (not left behind).
-    assert.ok(!fs.existsSync(file + '.lock'));
-  });
-
-  it('serializes concurrent-ish appends without tearing a line', () => {
-    const dir = tmpDir();
-    const file = path.join(dir, 't.jsonl');
-    for (let i = 0; i < 50; i++) safeAppendTranscript(file, { type: 'x', timestamp: i });
-    const lines = fs.readFileSync(file, 'utf-8').trim().split('\n');
-    assert.equal(lines.length, 50);
-    for (const l of lines) assert.doesNotThrow(() => JSON.parse(l));
-  });
-
-  it('repairTranscriptFile rewrites the repaired file owner-only', () => {
-    if (IS_WIN) return;
-    const dir = tmpDir();
-    const file = path.join(dir, 'r.jsonl');
-    fs.writeFileSync(file, JSON.stringify({ type: 'ok', timestamp: 1 }) + '\n' + '{bad json');
-    const res = repairTranscriptFile(file);
-    assert.equal(res.droppedLines, 1);
-    assert.equal(res.repairedLines, 1);
-    assert.equal(mode(file) & 0o077, 0);
-  });
-});
-
 // ===========================================================================
 // session-search — tag / title searchable
 // ===========================================================================

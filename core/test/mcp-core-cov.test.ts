@@ -9,12 +9,7 @@ import { execFileSync, spawn } from 'node:child_process';
 
 import { LSPClient, getLSPClient } from '../src/lsp/client';
 import { McpClient, McpSessionExpiredError } from '../src/mcp/client';
-import {
-  McpManager,
-  isTransientConnectError,
-  findMcpConfigPaths,
-  type McpServerConfig,
-} from '../src/mcp/manager';
+import { McpManager, isTransientConnectError, type McpServerConfig } from '../src/mcp/manager';
 import { WorkspaceIndexer, findProjectRoot, indexerHooks, SUMMARY_TRUNCATION_HINT } from '../src/workspace-indexer';
 
 // ===========================================================================
@@ -765,20 +760,7 @@ describe('McpManager — targeted branches', () => {
     fake.disconnect = () => {};            // restore so afterEach cleanup is safe
   });
 
-  it('findMcpConfigPaths tolerates a missing HOME/USERPROFILE', () => {
-    const savedHome = process.env.HOME;
-    const savedProfile = process.env.USERPROFILE;
-    try {
-      delete process.env.HOME;
-      delete process.env.USERPROFILE;
-      const paths = findMcpConfigPaths('/tmp/definitely-not-a-project-' + Date.now());
-      assert.ok(Array.isArray(paths));
-    } finally {
-      if (savedHome !== undefined) process.env.HOME = savedHome;
-      if (savedProfile !== undefined) process.env.USERPROFILE = savedProfile;
-    }
   });
-});
 
 // ===========================================================================
 // WorkspaceIndexer — remaining branches

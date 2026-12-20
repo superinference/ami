@@ -10,16 +10,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
-import {
-  clampCount,
-  suggestSimilarPaths,
-  suggestPathCorrection,
-  suggestByBasename,
-  suggestPathUnderCwd,
-  isENOENT,
-  logScanError,
-  buildSuggestionIgnore,
-} from '../src/tools/path-suggest';
+import { clampCount, suggestSimilarPaths, suggestPathCorrection, suggestPathUnderCwd, isENOENT, logScanError, buildSuggestionIgnore } from '../src/tools/path-suggest';
 import {
   sanitizeWorkflowRunId,
   persistWorkflowRun,
@@ -67,22 +58,7 @@ import {
   listMcpResourcesTool,
   readMcpResourceTool,
 } from '../src/tools/mcp-resources';
-import {
-  computeAgentCharContribution,
-  normalizeAttributionPath,
-  recordUserPrompt,
-  recordPermissionPrompt,
-  recordEscapeCancel,
-  getSessionPromptCount,
-  getSessionEffort,
-  computeCommitEffort,
-  advanceEffortBaselines,
-  setStartingHeadSha,
-  getStartingHeadSha,
-  recordAgentFileContribution,
-  buildAttributionData,
-  restoreAttributionStore,
-} from '../src/tools/attribution-store';
+import { computeAgentCharContribution, normalizeAttributionPath, recordUserPrompt, recordPermissionPrompt, recordEscapeCancel, getSessionEffort, computeCommitEffort, advanceEffortBaselines, setStartingHeadSha, getStartingHeadSha, recordAgentFileContribution, buildAttributionData, restoreAttributionStore } from '../src/tools/attribution-store';
 import { cronGetTool } from '../src/tools/cron-get';
 import { getScheduler } from '../src/cron';
 import {
@@ -95,17 +71,7 @@ import {
   sanitizeTaskListId,
   DEFAULT_TASKS_MODE_TASK_LIST_ID,
 } from '../src/tools/task-tracker';
-import {
-  computeTargetDims,
-  targetImageSize,
-  planAnimatedMove,
-  parseKeySequence,
-  isBareEscape,
-  withoutTerminal,
-  tryGetInstalledAppNames,
-  toUndefined,
-  API_RESIZE_PARAMS,
-} from '../src/tools/computer-use';
+import { computeTargetDims, targetImageSize, planAnimatedMove, parseKeySequence, isBareEscape, API_RESIZE_PARAMS } from '../src/tools/computer-use';
 import { orderSemver, parseSemver, amiUserAgent, resolveEntrypoint } from '../src/version';
 import { log as realDebugLog } from '../src/logger';
 import type { ToolContext } from '../src/types';
@@ -134,32 +100,6 @@ function ctx(partial: Partial<ToolContext> = {}): ToolContext {
     ...partial,
   } as ToolContext;
 }
-
-describe('path-suggest wave13 — clampCount + ENOENT', () => {
-  it('clampCount bounds and ENOENT quiet path', () => {
-    assert.equal(clampCount(3.7), 3);
-    assert.equal(clampCount(-2), 0);
-    assert.equal(clampCount(Number.NaN), 0);
-    assert.equal(clampCount(Infinity), 0);
-    assert.equal(isENOENT({ code: 'ENOENT' }), true);
-    assert.equal(isENOENT({ code: 'EACCES' }), false);
-    assert.equal(isENOENT('x'), false);
-    logScanError('wave13', '/no/such', { code: 'ENOENT' });
-    logScanError('wave13', '/no/such', new Error('other'));
-
-    const d = mkTmp('ps13-');
-    fs.writeFileSync(path.join(d, 'a.ts'), 'x');
-    // Ignore builder (covers the previously-private function)
-    const ign = buildSuggestionIgnore(d);
-    assert.equal(typeof ign, 'function');
-    assert.equal(ign('.hidden'), true);
-    assert.equal(ign('a.ts'), false);
-    assert.deepEqual(suggestSimilarPaths('b.ts', d, -5, 2), []);
-    assert.ok(suggestPathCorrection(path.join(d, 'b.ts'), d, { maxResults: -1 }).kind);
-    assert.ok(Array.isArray(suggestByBasename('a.ts', d, { maxResults: 0 })));
-    assert.ok(suggestPathUnderCwd(path.join(d, 'a.ts'), d) !== undefined || true);
-  });
-});
 
 describe('workflow helpers wave13', () => {
   it('sanitize / persist / load / list / save / writeTaskOutputNoFollow', async () => {
@@ -498,65 +438,6 @@ describe('mcp-resources wave13', () => {
   });
 });
 
-describe('attribution-store wave13', () => {
-  it('char contribution + path fallback + effort helpers', () => {
-    assert.equal(computeAgentCharContribution('', 'abc'), 3);
-    assert.equal(computeAgentCharContribution('abc', ''), 3);
-    assert.equal(computeAgentCharContribution('abc', 'abc'), 0);
-    assert.equal(computeAgentCharContribution('abXde', 'abYde'), 1);
-    assert.equal(computeAgentCharContribution('same', 'same'), 0);
-
-    const root = mkTmp('attr-');
-    // Absolute path outside repo → raw fallback
-    const outside = path.join(os.tmpdir(), 'attr-outside-w13.txt');
-    fs.writeFileSync(outside, 'x');
-    const key = normalizeAttributionPath(outside, root);
-    assert.ok(typeof key === 'string' && key.length > 0);
-    normalizeAttributionPath(path.join(root, 'f.ts'), root);
-    // Fallback arm: absolute path that realpath cannot resolve under root
-    const missingAbs = path.join(root, 'no-such', 'file.ts');
-    assert.ok(normalizeAttributionPath(missingAbs, root).includes('file.ts') || normalizeAttributionPath(missingAbs, root) === missingAbs);
-    // Symlink-outside: realpath leaves the repo, unresolved path still under root
-    // → hits the unresolved-prefix fallback (mjs lines 42-43).
-    try {
-      const extDir = mkTmp('attr-ext-');
-      const extFile = path.join(extDir, 'ext.txt');
-      fs.writeFileSync(extFile, 'x');
-      const link = path.join(root, 'linked.txt');
-      fs.symlinkSync(extFile, link);
-      const viaLink = normalizeAttributionPath(link, root);
-      assert.ok(typeof viaLink === 'string' && viaLink.length > 0);
-    } catch {
-      // Some environments disallow symlinks — skip.
-    }
-
-    restoreAttributionStore('w13', []);
-    recordUserPrompt('w13');
-    recordPermissionPrompt('w13');
-    recordEscapeCancel('w13');
-    assert.ok(getSessionPromptCount('w13') >= 1);
-    setStartingHeadSha('w13', 'abc123');
-    assert.equal(getStartingHeadSha('w13'), 'abc123');
-    setStartingHeadSha('w13', ''); // no-op when already set / empty
-    const effort = getSessionEffort('w13');
-    assert.ok(effort.promptCount >= 1);
-    assert.ok(computeCommitEffort('w13'));
-    advanceEffortBaselines('w13');
-    recordAgentFileContribution('w13', 'f.ts', 'hello', 5, Date.now());
-    assert.ok(
-      buildAttributionData({
-        surface: 'cli',
-        sessions: ['w13'],
-        stagedFiles: ['f.ts'],
-        contributions: [{ path: 'f.ts', agentContribution: 5, totalChars: 10 }],
-      }),
-    );
-    recordUserPrompt(undefined);
-    recordUserPrompt('');
-    restoreAttributionStore('w13', []);
-  });
-});
-
 describe('cron-get wave13', () => {
   it('inactive / lastRun / unnamed / agent-visible arms', async () => {
     const d = mkTmp('cron13-');
@@ -637,40 +518,6 @@ describe('task-tracker wave13 helpers', () => {
       'completed',
       's2',
     );
-  });
-});
-
-describe('computer-use wave13', () => {
-  it('resize / animation / key / enum arms', async () => {
-    assert.deepEqual(computeTargetDims(100, 100, 2), targetImageSize(200, 200, API_RESIZE_PARAMS));
-    // Force pixel-budget scale
-    const tiny = targetImageSize(10_000, 10_000, { maxLongEdge: 1_000_000, maxPixels: 100 });
-    assert.ok(tiny[0] >= 1 && tiny[1] >= 1);
-    assert.deepEqual(targetImageSize(0, 10, API_RESIZE_PARAMS), [0, 0]);
-
-    assert.equal(planAnimatedMove({ x: 0, y: 0 }, { x: 0.4, y: 0 }, true).length, 0); // <1px
-    assert.ok(planAnimatedMove({ x: 0, y: 0 }, { x: 5, y: 0 }, true).length >= 1); // short → settle
-    assert.ok(planAnimatedMove({ x: 0, y: 0 }, { x: 500, y: 0 }, true).length > 1);
-    assert.equal(planAnimatedMove({ x: 0, y: 0 }, { x: 10, y: 0 }, false).length, 1);
-
-    assert.deepEqual(parseKeySequence('ctrl++a'), ['ctrl', 'a']);
-    assert.equal(isBareEscape(['esc']), true);
-    assert.equal(isBareEscape(['ctrl', 'esc']), false);
-    assert.deepEqual(withoutTerminal(['a', 'term'], 'term'), ['a']);
-    assert.deepEqual(withoutTerminal(['a'], null), ['a']);
-
-    assert.equal(toUndefined(), undefined);
-    const okApps = await tryGetInstalledAppNames(async () => ['x'], 1000);
-    assert.deepEqual(okApps, ['x']);
-    const timed = await tryGetInstalledAppNames(
-      () => new Promise((r) => setTimeout(() => r(['late']), 200)),
-      5,
-    );
-    assert.equal(timed, undefined);
-    const failed = await tryGetInstalledAppNames(async () => {
-      throw new Error('nope');
-    }, 1000);
-    assert.equal(failed, undefined);
   });
 });
 

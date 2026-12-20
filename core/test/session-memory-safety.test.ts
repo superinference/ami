@@ -1,12 +1,6 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import {
-  validateMemoryEntry,
-  sanitizeMemoryEntry,
-  MAX_MEMORY_ENTRIES,
-  MAX_MEMORY_ENTRY_CHARS,
-  SessionMemoryExtractor,
-} from '../src/session-memory';
+import { validateMemoryEntry, sanitizeMemoryEntry, MAX_MEMORY_ENTRY_CHARS, SessionMemoryExtractor } from '../src/session-memory';
 import type { SessionFact } from '../src/session-memory';
 
 describe('validateMemoryEntry', () => {
@@ -112,11 +106,7 @@ describe('sanitizeMemoryEntry', () => {
 });
 
 describe('constants', () => {
-  it('MAX_MEMORY_ENTRIES is 100', () => {
-    assert.equal(MAX_MEMORY_ENTRIES, 100);
-  });
-
-  it('MAX_MEMORY_ENTRY_CHARS is 2000', () => {
+    it('MAX_MEMORY_ENTRY_CHARS is 2000', () => {
     assert.equal(MAX_MEMORY_ENTRY_CHARS, 2000);
   });
 });
@@ -151,18 +141,4 @@ describe('SessionMemoryExtractor.mergeFacts — bounds enforcement', () => {
     assert.equal(merged[0].fact, 'Use TypeScript');
   });
 
-  it('caps merged list at MAX_MEMORY_ENTRIES, keeping highest confidence', () => {
-    const extractor = new SessionMemoryExtractor(dummyProvider);
-    const existing: SessionFact[] = Array.from({ length: MAX_MEMORY_ENTRIES }, (_, i) => ({
-      fact: `fact-${i}`,
-      category: 'decision' as const,
-      confidence: 0.7 + (i / 1000),
-    }));
-    const extra: SessionFact[] = [
-      { fact: 'new-high-confidence', category: 'decision', confidence: 0.99 },
-    ];
-    const merged = extractor.mergeFacts(existing, extra);
-    assert.equal(merged.length, MAX_MEMORY_ENTRIES);
-    assert.ok(merged.some(f => f.fact === 'new-high-confidence'));
   });
-});

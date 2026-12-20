@@ -3,11 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import {
-  isImageAvailable,
-  getImageInfo,
-  pullImage,
-} from '../src/mcp/container';
+import { isImageAvailable, pullImage } from '../src/mcp/container';
 import type { ImageInfo } from '../src/mcp/container';
 
 const SRC_PATH = path.resolve(__dirname, '..', 'src', 'mcp', 'container.ts');
@@ -86,31 +82,6 @@ describe('isImageAvailable', () => {
 // ---------------------------------------------------------------------------
 // getImageInfo
 // ---------------------------------------------------------------------------
-
-describe('getImageInfo', () => {
-  it('is exported as a function', () => {
-    assert.equal(typeof getImageInfo, 'function');
-  });
-
-  it('returns { available: false } for nonexistent runtime', () => {
-    const info = getImageInfo('_nonexistent_runtime_', 'nonexistent/image:latest');
-    assert.equal(info.available, false);
-    assert.equal(info.id, undefined);
-  });
-
-  it('returns { available: false } for nonexistent image', () => {
-    const info = getImageInfo('docker', 'si_test_nonexistent_image_12345:latest');
-    assert.equal(info.available, false);
-  });
-
-  it('uses image inspect --format for structured output (shell-free arg array)', () => {
-    assert.ok(SRC.includes("'image', 'inspect', '--format'"));
-  });
-
-  it('parses output with ||| separator', () => {
-    assert.ok(SRC.includes("split('|||')"));
-  });
-});
 
 // ---------------------------------------------------------------------------
 // pullImage

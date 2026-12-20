@@ -30,15 +30,6 @@ export type ExtendedPluginScope = (typeof PLUGIN_EDITABLE_SCOPES)[number];
  *  `flag` scope) — the reference parity: PersistablePluginScope. */
 export type PersistablePluginScope = Exclude<ExtendedPluginScope, 'flag'>;
 
-/**
- * Whether an owning scope's enablement should be written back to disk (the reference
- * parity: pluginStartupCheck `isPersistableScope`). The `flag` scope is
- * session-only (`--add-dir`), so it is NOT persistable; every other scope is.
- */
-export function isPersistablePluginScope(scope: ExtendedPluginScope): scope is PersistablePluginScope {
-  return scope !== 'flag';
-}
-
 /** One settings source's `enabledPlugins` map, in precedence order lowest→highest
  *  (the reference parity: the policy>local>project>user>flag resolution, expressed here
  *  as the write-back-ownership order managed<user<project<local<flag). A value of
@@ -46,28 +37,6 @@ export function isPersistablePluginScope(scope: ExtendedPluginScope): scope is P
 export interface PluginScopeSource {
   scope: ExtendedPluginScope;
   enabledPlugins: Record<string, boolean>;
-}
-
-/**
- * Resolve the user-editable scope that OWNS each enabled plugin — i.e. where a
- * toggle should be written back (the reference parity: pluginStartupCheck
- * `getPluginEditableScopes`). Sources are applied in `PluginScopeSource` order
- * (lowest precedence first); for each plugin, a `true` sets the owning scope to
- * that source and a `false` removes it, so the final owner is the highest
- * source that enables it with no higher source disabling it. Only well-formed
- * plugin ids (containing `@`, i.e. `name@marketplace`) are considered. Returns a
- * Map of plugin id → owning scope.
- */
-export function resolvePluginEditableScopes(sources: PluginScopeSource[]): Map<string, ExtendedPluginScope> {
-  const result = new Map<string, ExtendedPluginScope>();
-  for (const { scope, enabledPlugins } of sources) {
-    for (const [pluginId, value] of Object.entries(enabledPlugins)) {
-      if (!pluginId.includes('@')) continue; // skip invalid id format
-      if (value === true) result.set(pluginId, scope);
-      else if (value === false) result.delete(pluginId);
-    }
-  }
-  return result;
 }
 
 export interface PluginValidationIssue {

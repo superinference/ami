@@ -11,13 +11,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { execFileSync } from 'child_process';
 
-import {
-  updateGithubRepoPathMapping,
-  getKnownPathsForRepo,
-  filterExistingPaths,
-  validateRepoAtPath,
-  removePathFromRepo,
-} from '../src/github-repo-path-mapping';
+import { updateGithubRepoPathMapping } from '../src/github-repo-path-mapping';
 import {
   saveGlobalConfig,
   loadGlobalConfig,
@@ -25,7 +19,7 @@ import {
   KNOWN_CONFIG_KEYS,
 } from '../src/config';
 import { canonicalGitRoot } from '../src/reference-journal';
-import { clearRepositoryCaches } from '../src/detect-repository';
+import { resetRepositoryCaches } from '../src/detect-repository';
 
 const tmpDirs: string[] = [];
 
@@ -55,7 +49,7 @@ describe('github repo path mapping (global config, MRU registry)', () => {
   afterEach(() => {
     if (prevHome !== undefined) process.env.HOME = prevHome; else delete process.env.HOME;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = prevUserProfile; else delete process.env.USERPROFILE;
-    clearRepositoryCaches();
+    resetRepositoryCaches();
     fs.rmSync(home, { recursive: true, force: true });
     while (tmpDirs.length) {
       const d = tmpDirs.pop()!;
@@ -64,54 +58,8 @@ describe('github repo path mapping (global config, MRU registry)', () => {
   });
 
   // --- getKnownPathsForRepo ------------------------------------------------
-  it('getKnownPathsForRepo returns [] when nothing is recorded', () => {
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), []);
-  });
-
-  // --- updateGithubRepoPathMapping -----------------------------------------
-  it('records the canonical git root for the current github repo', async () => {
-    const repo = makeRepo('git@github.com:acme/widget.git');
-    await updateGithubRepoPathMapping(repo);
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), [canonicalGitRoot(repo)]);
-  });
-
-  it('promotes the most-recently-used clone to the front (MRU)', async () => {
-    const repoA = makeRepo('git@github.com:acme/widget.git');
-    const repoB = makeRepo('https://github.com/acme/widget.git');
-    const a = canonicalGitRoot(repoA);
-    const b = canonicalGitRoot(repoB);
-
-    await updateGithubRepoPathMapping(repoA);
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), [a]);
-
-    await updateGithubRepoPathMapping(repoB);
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), [b, a]);
-
-    // Re-using repoA promotes it back to the front without duplicating it.
-    await updateGithubRepoPathMapping(repoA);
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), [a, b]);
-  });
-
-  it('short-circuits (no write) when the path is already at the front', async () => {
-    const repo = makeRepo('git@github.com:acme/widget.git');
-    await updateGithubRepoPathMapping(repo);
-    const before = JSON.stringify(loadGlobalConfig()?.githubRepoPaths);
-    await updateGithubRepoPathMapping(repo);
-    const after = JSON.stringify(loadGlobalConfig()?.githubRepoPaths);
-    assert.equal(after, before);
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), [canonicalGitRoot(repo)]);
-  });
-
-  it('keys the registry case-insensitively', async () => {
-    const repo = makeRepo('git@github.com:Acme/Widget.git');
-    await updateGithubRepoPathMapping(repo);
-    // Stored under the lowercased key, readable under any case.
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), [canonicalGitRoot(repo)]);
-    assert.deepEqual(getKnownPathsForRepo('ACME/WIDGET'), [canonicalGitRoot(repo)]);
-    assert.ok(loadGlobalConfig()?.githubRepoPaths?.['acme/widget']);
-  });
-
-  it('no-ops when cwd has no origin remote', async () => {
+    // --- updateGithubRepoPathMapping -----------------------------------------
+          it('no-ops when cwd has no origin remote', async () => {
     const repo = makeRepo();
     await updateGithubRepoPathMapping(repo);
     assert.equal(loadGlobalConfig()?.githubRepoPaths, undefined);
@@ -123,73 +71,33 @@ describe('github repo path mapping (global config, MRU registry)', () => {
     assert.equal(loadGlobalConfig()?.githubRepoPaths, undefined);
   });
 
-  // --- filterExistingPaths -------------------------------------------------
-  it('filterExistingPaths keeps only existing paths, preserving order', async () => {
-    const a = makeRepo('git@github.com:acme/widget.git');
-    const b = makeRepo('git@github.com:acme/widget.git');
-    const missing = path.join(os.tmpdir(), 'ami-ghrepo-does-not-exist-xyz');
-    const result = await filterExistingPaths([a, missing, b]);
-    assert.deepEqual(result, [a, b]);
+  it('records the canonical clone root under the lowercased owner/repo key', async () => {
+    const repo = makeRepo('git@github.com:Acme/Widget.git');
+    await updateGithubRepoPathMapping(repo);
+    assert.deepEqual(loadGlobalConfig()?.githubRepoPaths, { 'acme/widget': [canonicalGitRoot(repo)] });
   });
 
-  it('filterExistingPaths returns [] for an all-missing list', async () => {
-    const result = await filterExistingPaths(['/no/such/a', '/no/such/b']);
-    assert.deepEqual(result, []);
+  it('promotes the most recently used clone to the front without duplicating it', async () => {
+    const a = makeRepo('https://github.com/acme/widget.git');
+    const b = makeRepo('https://github.com/acme/widget.git');
+    await updateGithubRepoPathMapping(a);
+    await updateGithubRepoPathMapping(b);
+    await updateGithubRepoPathMapping(a);
+    assert.deepEqual(loadGlobalConfig()?.githubRepoPaths?.['acme/widget'], [canonicalGitRoot(a), canonicalGitRoot(b)]);
   });
 
-  // --- validateRepoAtPath --------------------------------------------------
-  it('validateRepoAtPath confirms a matching repo (case-insensitive)', async () => {
-    const repo = makeRepo('git@github.com:acme/widget.git');
-    assert.equal(await validateRepoAtPath(repo, 'acme/widget'), true);
-    assert.equal(await validateRepoAtPath(repo, 'ACME/WIDGET'), true);
-  });
-
-  it('validateRepoAtPath rejects a different repo', async () => {
-    const repo = makeRepo('git@github.com:acme/widget.git');
-    assert.equal(await validateRepoAtPath(repo, 'acme/other'), false);
-  });
-
-  it('validateRepoAtPath rejects a path with no origin remote', async () => {
-    const repo = makeRepo();
-    assert.equal(await validateRepoAtPath(repo, 'acme/widget'), false);
-  });
-
-  it('validateRepoAtPath rejects a non-github remote (unparseable owner/repo)', async () => {
-    const repo = makeRepo('git@gitlab.com:acme/widget.git');
-    assert.equal(await validateRepoAtPath(repo, 'acme/widget'), false);
-  });
-
-  // --- removePathFromRepo --------------------------------------------------
-  it('removePathFromRepo prunes one path and keeps the rest', () => {
-    saveGlobalConfig(cur => ({ ...cur, githubRepoPaths: { 'acme/widget': ['/p1', '/p2'] } }));
-    removePathFromRepo('acme/widget', '/p1');
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), ['/p2']);
-  });
-
-  it('removePathFromRepo deletes the repo key when the list empties', () => {
-    saveGlobalConfig(cur => ({ ...cur, githubRepoPaths: { 'acme/widget': ['/p1'], 'acme/other': ['/q1'] } }));
-    removePathFromRepo('acme/widget', '/p1');
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), []);
-    // The key is removed entirely, not left as an empty array; siblings are untouched.
-    const map = loadGlobalConfig()?.githubRepoPaths ?? {};
-    assert.equal('acme/widget' in map, false);
-    assert.deepEqual(map['acme/other'], ['/q1']);
-  });
-
-  it('removePathFromRepo is a no-op when the path is not tracked', () => {
-    saveGlobalConfig(cur => ({ ...cur, githubRepoPaths: { 'acme/widget': ['/p1'] } }));
+  it('leaves the registry untouched when the clone is already first', async () => {
+    const a = makeRepo('https://github.com/acme/widget.git');
+    await updateGithubRepoPathMapping(a);
     const before = JSON.stringify(loadGlobalConfig()?.githubRepoPaths);
-    removePathFromRepo('acme/widget', '/not-there');
+    await updateGithubRepoPathMapping(a);
     assert.equal(JSON.stringify(loadGlobalConfig()?.githubRepoPaths), before);
   });
 
-  it('removePathFromRepo matches the repo key case-insensitively', () => {
-    saveGlobalConfig(cur => ({ ...cur, githubRepoPaths: { 'acme/widget': ['/p1', '/p2'] } }));
-    removePathFromRepo('ACME/WIDGET', '/p1');
-    assert.deepEqual(getKnownPathsForRepo('acme/widget'), ['/p2']);
-  });
-
-  // --- config schema -------------------------------------------------------
+  // --- filterExistingPaths -------------------------------------------------
+      // --- validateRepoAtPath --------------------------------------------------
+          // --- removePathFromRepo --------------------------------------------------
+          // --- config schema -------------------------------------------------------
   it('githubRepoPaths is a recognized config key', () => {
     assert.ok(KNOWN_CONFIG_KEYS.has('githubRepoPaths'));
   });

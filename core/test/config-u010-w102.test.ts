@@ -21,22 +21,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import {
-  isVoiceModeEnabled,
-  hasAutoModeOptIn,
-  omitWhenEqualsDefault,
-  toPersistableEffort,
-  migrateConfigKey,
-  runConfigKeyMigrations,
-  addItemToJSONCArray,
-  mergeConfigs,
-  validateProjectConfigValues,
-  findUnknownConfigKeys,
-  KNOWN_CONFIG_KEYS,
-  getConfigJSONSchema,
-  parseJsonc,
-  type ProjectConfig,
-} from '../src/config';
+import { migrateConfigKey, runConfigKeyMigrations, mergeConfigs, validateProjectConfigValues, findUnknownConfigKeys, KNOWN_CONFIG_KEYS, getConfigJSONSchema, parseJsonc, type ProjectConfig } from '../src/config';
 
 const tmpdirs: string[] = [];
 function mkTmp(): string {
@@ -51,62 +36,12 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 // voiceEnabled / isVoiceModeEnabled
 // ---------------------------------------------------------------------------
-describe('isVoiceModeEnabled', () => {
-  it('is false by default (unset / null / undefined)', () => {
-    assert.equal(isVoiceModeEnabled(undefined), false);
-    assert.equal(isVoiceModeEnabled(null), false);
-    assert.equal(isVoiceModeEnabled({}), false);
-    assert.equal(isVoiceModeEnabled({ voiceEnabled: false }), false);
-  });
-  it('is true only on an explicit opt-in', () => {
-    assert.equal(isVoiceModeEnabled({ voiceEnabled: true }), true);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // autoAllowOptIn / hasAutoModeOptIn
 // ---------------------------------------------------------------------------
-describe('hasAutoModeOptIn', () => {
-  it('is false unless explicitly opted in', () => {
-    assert.equal(hasAutoModeOptIn(undefined), false);
-    assert.equal(hasAutoModeOptIn({}), false);
-    assert.equal(hasAutoModeOptIn({ autoAllowOptIn: false }), false);
-    assert.equal(hasAutoModeOptIn({ autoAllowOptIn: true }), true);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // omitWhenEqualsDefault / toPersistableEffort
 // ---------------------------------------------------------------------------
-describe('omitWhenEqualsDefault', () => {
-  it('omits (undefined) when the value equals the default', () => {
-    assert.equal(omitWhenEqualsDefault('high', 'high'), undefined);
-    assert.equal(omitWhenEqualsDefault(5, 5), undefined);
-    assert.equal(omitWhenEqualsDefault(undefined, undefined), undefined);
-  });
-  it('keeps the value verbatim when it differs from the default', () => {
-    assert.equal(omitWhenEqualsDefault('low', 'high'), 'low');
-    assert.equal(omitWhenEqualsDefault('high', undefined), 'high');
-  });
-});
-
-describe('toPersistableEffort', () => {
-  it('stores undefined when the chosen level equals the model default (re-derives on model switch)', () => {
-    // RED-GREEN: a model whose default is "high" should persist nothing so that a later
-    // switch to a model defaulting to "medium" naturally re-derives "medium".
-    assert.equal(toPersistableEffort('high', 'high'), undefined);
-  });
-  it('persists an explicit non-default level', () => {
-    assert.equal(toPersistableEffort('low', 'high'), 'low');
-  });
-  it('keeps a concrete level when no model default is known', () => {
-    assert.equal(toPersistableEffort('medium', undefined), 'medium');
-  });
-  it('an unset value stays unset', () => {
-    assert.equal(toPersistableEffort(undefined, 'high'), undefined);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // migrateConfigKey
 // ---------------------------------------------------------------------------
@@ -179,72 +114,6 @@ describe('runConfigKeyMigrations', () => {
 // ---------------------------------------------------------------------------
 // addItemToJSONCArray (comment-preserving append)
 // ---------------------------------------------------------------------------
-describe('addItemToJSONCArray', () => {
-  it('creates a fresh single-element array from empty/whitespace content', () => {
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('', 'a')), ['a']);
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('   \n', 'a')), ['a']);
-  });
-  it('inserts at index 0 of an empty array', () => {
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('[]', 'a')), ['a']);
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('[\n]', 'a')), ['a']);
-  });
-  it('appends after the last element of a non-empty array', () => {
-    const out = addItemToJSONCArray('[\n  "a"\n]', 'b');
-    assert.deepEqual(parseJsonc(out), ['a', 'b']);
-  });
-  it('preserves a leading block comment (does not re-stringify)', () => {
-    const src = '// managed allowlist\n[\n  "a"\n]\n';
-    const out = addItemToJSONCArray(src, 'b');
-    assert.ok(out.includes('// managed allowlist'), 'the top comment survived');
-    assert.deepEqual(parseJsonc(out), ['a', 'b']);
-  });
-  it('preserves a trailing per-line comment', () => {
-    const src = '[\n  "a" // first\n]\n';
-    const out = addItemToJSONCArray(src, 'b');
-    assert.ok(out.includes('// first'), 'the inline comment survived');
-    assert.deepEqual(parseJsonc(out), ['a', 'b']);
-  });
-  it('tolerates an existing trailing comma', () => {
-    const out = addItemToJSONCArray('[\n  "a",\n]\n', 'b');
-    assert.deepEqual(parseJsonc(out), ['a', 'b']);
-  });
-  it('appends after a nested-object element without corrupting it', () => {
-    const out = addItemToJSONCArray('[\n  { "a": 1, "b": 2 }\n]\n', { c: 3 });
-    assert.deepEqual(parseJsonc(out), [{ a: 1, b: 2 }, { c: 3 }]);
-  });
-  it('replaces non-array JSON content with a fresh single-element array', () => {
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('{"x":1}', 'a')), ['a']);
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('42', 'a')), ['a']);
-  });
-  it('falls back to a full re-stringify on unparseable content', () => {
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('[ this is broken', 'a')), ['a']);
-  });
-  it('serializes object items and keeps them valid', () => {
-    const out = addItemToJSONCArray('[]', { type: 'command', command: './x.sh' });
-    assert.deepEqual(parseJsonc(out), [{ type: 'command', command: './x.sh' }]);
-  });
-
-  it('handles escape sequences and block comments inside the array document', () => {
-    const src = '/* hdr */\n[\n  "a\\"b",\n  "c" /* mid */\n]\n';
-    const out = addItemToJSONCArray(src, 'd');
-    assert.ok(out.includes('/* hdr */'));
-    assert.deepEqual(parseJsonc(out), ['a"b', 'c', 'd']);
-  });
-
-  it('falls back when content is unparseable or not an array document', () => {
-    // Unclosed array → parse throws → fresh single-element array.
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('["a"', 'b')), ['b']);
-    // Significant non-array token → fresh single-element array.
-    assert.deepEqual(parseJsonc(addItemToJSONCArray('true [1]', 'x')), ['x']);
-  });
-
-  it('skips escaped characters while locating the last value end', () => {
-    const src = '[\n  "end\\\\",\n]\n';
-    const out = addItemToJSONCArray(src, 'z');
-    assert.deepEqual(parseJsonc(out), ['end\\', 'z']);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Plumbing: merge + validation + known keys + schema for the new fields
 // ---------------------------------------------------------------------------

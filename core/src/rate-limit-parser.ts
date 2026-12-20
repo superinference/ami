@@ -248,16 +248,6 @@ export function formatResetTime(
   return stripSpaceBeforeMeridiem(timeString) + tz;
 }
 
-/**
- * Human-readable reset clause for a parsed RateLimitInfo. Prefers the request
- * reset, then the token reset. Returns undefined when neither is known.
- */
-export function formatRateLimitReset(info: RateLimitInfo, showTimezone = false): string | undefined {
-  const reset = info.resetAt ?? info.resetAtTokens;
-  if (!reset) return undefined;
-  return formatResetTime(Math.floor(reset.getTime() / 1000), showTimezone);
-}
-
 // ---------------------------------------------------------------------------
 // Proactive early-warning (parity: the reference's claudeAiLimits getEarlyWarning*).
 // Warns BEFORE a hard limit when quota is burning faster than the time window

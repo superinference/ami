@@ -1,12 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  findUnsafePatternReason,
-  isSafeRegex,
-  safeCompileRegex,
-  safeRegexSchema,
-  DEFAULT_MAX_PATTERN_LENGTH,
-} from '../src/safe-regex';
+import { findUnsafePatternReason, safeCompileRegex, DEFAULT_MAX_PATTERN_LENGTH } from '../src/safe-regex';
 
 test('findUnsafePatternReason: accepts well-behaved patterns', () => {
   assert.equal(findUnsafePatternReason('^[a-z]+$'), null);
@@ -68,12 +62,6 @@ test('findUnsafePatternReason: non-string input', () => {
   assert.equal(findUnsafePatternReason(42 as unknown as string), 'is not a string');
 });
 
-test('isSafeRegex mirrors findUnsafePatternReason', () => {
-  assert.equal(isSafeRegex('^ok$'), true);
-  assert.equal(isSafeRegex('(a+)+'), false);
-  assert.equal(isSafeRegex('aaa', 2), false);
-});
-
 test('safeCompileRegex: returns a RegExp for a safe pattern and honors flags', () => {
   const re = safeCompileRegex('^abc$', 'i');
   assert.ok(re instanceof RegExp);
@@ -89,25 +77,3 @@ test('safeCompileRegex: returns null for an unsafe or uncompilable pattern', () 
   assert.equal(safeCompileRegex('ok', 'zzz'), null);
 });
 
-test('safeRegexSchema: parses a safe pattern and rejects an unsafe one', () => {
-  const schema = safeRegexSchema();
-  assert.equal(schema.parse('^[a-z]+$'), '^[a-z]+$');
-
-  const bad = schema.safeParse('(a+)+$');
-  assert.equal(bad.success, false);
-  if (!bad.success) {
-    assert.match(bad.error.issues[0].message, /repeats a group/);
-  }
-
-  const backref = schema.safeParse('(a)\\1');
-  assert.equal(backref.success, false);
-  if (!backref.success) {
-    assert.match(backref.error.issues[0].message, /backreference/);
-  }
-});
-
-test('safeRegexSchema: honors a custom length cap', () => {
-  const schema = safeRegexSchema(3);
-  assert.equal(schema.safeParse('aa').success, true);
-  assert.equal(schema.safeParse('aaaa').success, false);
-});

@@ -151,41 +151,6 @@ export function hasUnbalancedQuotes(command: string): boolean {
 }
 
 /**
- * Check whether a command contains unquoted variable expansions or glob
- * patterns that could be exploited for injection.
- *
- * Uses a single-pass quote-state walker (NOT a regex over quote-stripped text) so
- * single-quote escape semantics are correct — in bash `\` is a literal no-op inside
- * single quotes, so a stray `'\'` cannot desync the tracker and drop a later
- * expansion. It also covers EVERY `$`-expansion shape: a following variable-name
- * char, a `${...}`/`$(...)` substitution start, OR a special parameter
- * (`$@ $* $# $? $! $$ $- $0-$9`) that the old `\$[A-Za-z_{(]` regex missed — plus
- * the unquoted glob metacharacters `* ? [` (filename expansion / injection vectors).
- * Mirrors the reference's containsUnquotedExpansion char-walk (readOnlyValidation.ts).
- */
-export function containsUnquotedExpansion(command: string): boolean {
-  let inSingle = false;
-  let inDouble = false;
-  let escaped = false;
-  for (let i = 0; i < command.length; i++) {
-    const c = command[i]!;
-    if (escaped) { escaped = false; continue; }
-    if (c === '\\' && !inSingle) { escaped = true; continue; }
-    if (c === "'" && !inDouble) { inSingle = !inSingle; continue; }
-    if (c === '"' && !inSingle) { inDouble = !inDouble; continue; }
-    if (inSingle || inDouble) continue; // quoted content is inert
-    if (c === '$') {
-      const next = command[i + 1];
-      // variable-name char, `${`/`$(` substitution, or a special parameter.
-      if (next && /[A-Za-z_@*#?!$0-9({-]/.test(next)) return true;
-    }
-    // Unquoted glob metacharacters (`*`, `?`, bracket expression `[`).
-    if (c === '*' || c === '?' || c === '[') return true;
-  }
-  return false;
-}
-
-/**
  * Check whether a command contains unquoted shell substitutions ($VAR,
  * ${VAR}, $(cmd)) but tolerate glob patterns (* ? [...]).
  * Used for safe read-only commands where globs are harmless filename expansion.

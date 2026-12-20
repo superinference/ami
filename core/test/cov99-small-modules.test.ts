@@ -10,7 +10,6 @@ import { mergeConfigs, configEnvHooks } from '../src/config';
 import { TelemetryBatchSender, shouldIncludeTelemetryAttr } from '../src/analytics-telemetry-batch-sender';
 import { sanitizeModelName, countMemoriesRecalled } from '../src/tools/git-commit-build-attribution-note';
 import { containsVulnerableUncPath, redirectTargetIsDangerousExpansion, stripSafeHeredocSubstitutions } from '../src/tools/bash-security-contains-vulnerable-unc-path';
-import { parseDotenv } from '../src/utils/env';
 import { journalPathFor } from '../src/reference-journal';
 
 const withTemp = (fn: (dir: string) => void) => {
@@ -131,10 +130,3 @@ describe('network path and redirect classification', () => {
   });
 });
 
-describe('environment parsing', () => {
-  it('defaults an unset reference to empty and keeps unknown escapes', () => {
-    assert.equal(parseDotenv('A=${AMI_TEST_UNSET_REFERENCE}', { expand: true }).A, '');
-    assert.equal(parseDotenv('A="x\\qy\\$HOME"').A, 'xqy$HOME');
-    assert.ok(parseDotenv("B='never closed\nmore").B.includes('more'));
-  });
-});

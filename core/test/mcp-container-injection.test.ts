@@ -3,7 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { isImageAvailable, getImageInfo } from '../src/mcp/container';
+import { isImageAvailable } from '../src/mcp/container';
 
 // ---------------------------------------------------------------------------
 // H66: container image inspection must not pass the (config-controlled) image
@@ -46,12 +46,4 @@ describe('container image inspection is shell-injection safe (H66)', () => {
     assert.equal(fs.existsSync(pwnFile), false, 'no shell ran the injected touch');
   });
 
-  it('getImageInfo passes the image name verbatim (no shell)', () => {
-    const injected = `alpine && touch ${pwnFile}`;
-    const info = getImageInfo(runtime, injected);
-    assert.equal(info.available, true);
-    const argv = JSON.parse(fs.readFileSync(argvFile, 'utf-8'));
-    assert.equal(argv[argv.length - 1], injected, 'image is the final literal argv element');
-    assert.equal(fs.existsSync(pwnFile), false, 'no shell ran the injected touch');
   });
-});

@@ -1,13 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  createProcessGrowthState,
-  evaluateProcessGrowth,
-  countDescendantsByRoot,
-  DEFAULT_PROCESS_GROWTH_LIMITS,
-  type ProcessGrowthLimits,
-  type ProcessGrowthSample,
-} from '../src/process-growth';
+import { createProcessGrowthState, evaluateProcessGrowth, DEFAULT_PROCESS_GROWTH_LIMITS, type ProcessGrowthLimits, type ProcessGrowthSample } from '../src/process-growth';
 
 const LIMITS: ProcessGrowthLimits = {
   hostElevatedDescendants: 1000,
@@ -114,30 +107,3 @@ test('DEFAULT_PROCESS_GROWTH_LIMITS: documented defaults', () => {
   assert.equal(DEFAULT_PROCESS_GROWTH_LIMITS.hostElevatedDescendants, 1500);
 });
 
-test('countDescendantsByRoot: counts whole subtrees per root', () => {
-  const rows = [
-    { pid: 1, ppid: 0 },
-    { pid: 10, ppid: 1 },
-    { pid: 11, ppid: 10 },
-    { pid: 12, ppid: 10 },
-    { pid: 20, ppid: 1 },
-  ];
-  const counts = countDescendantsByRoot(rows, [1, 10, 20]);
-  assert.equal(counts.get(1), 4); // 10,11,12,20
-  assert.equal(counts.get(10), 2); // 11,12
-  assert.equal(counts.get(20), 0);
-});
-
-test('countDescendantsByRoot: ignores self-parented rows and prunes skipped subtrees', () => {
-  const rows = [
-    { pid: 5, ppid: 5 }, // self-parented → ignored
-    { pid: 10, ppid: 1 },
-    { pid: 11, ppid: 10 },
-    { pid: 12, ppid: 10 },
-  ];
-  const skip = new Set([10]);
-  const counts = countDescendantsByRoot(rows, [1], skip);
-  assert.equal(counts.get(1), 0); // 10 skipped → 11,12 unreachable
-  const noSkip = countDescendantsByRoot(rows, [1]);
-  assert.equal(noSkip.get(1), 3);
-});

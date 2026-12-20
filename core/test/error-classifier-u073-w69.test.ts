@@ -9,21 +9,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { APICallError } from 'ai';
-import {
-  classifyError,
-  friendlyErrorMessage,
-  getRefusalMessage,
-  suggestFallbackModel,
-  isMediaSizeError,
-  getMediaSizeErrorMessage,
-  getPdfTooLargeErrorMessage,
-  getPdfPasswordProtectedErrorMessage,
-  getPdfInvalidErrorMessage,
-  getImageTooLargeErrorMessage,
-  getRequestTooLargeErrorMessage,
-  AUP_POLICY_URL,
-  REFUSAL_FALLBACK_MODEL,
-} from '../src/error-classifier';
+import { classifyError, friendlyErrorMessage, getRefusalMessage, isMediaSizeError, getMediaSizeErrorMessage, getPdfTooLargeErrorMessage, getPdfPasswordProtectedErrorMessage, getPdfInvalidErrorMessage, getImageTooLargeErrorMessage, getRequestTooLargeErrorMessage, AUP_POLICY_URL } from '../src/error-classifier';
 import { API_PDF_MAX_PAGES, PDF_TARGET_RAW_SIZE } from '../src/media-limits';
 
 function apiError(status: number, message: string): Error {
@@ -71,20 +57,6 @@ describe('getRefusalMessage', () => {
 // ---------------------------------------------------------------------------
 // Per-model-family fallback suggestion
 // ---------------------------------------------------------------------------
-describe('suggestFallbackModel', () => {
-  it('does not invent a previous-generation model', () => {
-    assert.equal(suggestFallbackModel('claude-opus-4-6-20991231'), undefined);
-    assert.equal(suggestFallbackModel('claude-sonnet-4-6'), undefined);
-    assert.equal(suggestFallbackModel('claude-sonnet-4-5-20250929'), undefined);
-    assert.equal(suggestFallbackModel('claude-opus-4-5'), undefined);
-    assert.equal(suggestFallbackModel('claude_sonnet_4_6'), undefined);
-    assert.equal(suggestFallbackModel('gpt-4o'), undefined);
-  });
-  it('non-string → undefined', () => {
-    assert.equal(suggestFallbackModel(undefined as unknown as string), undefined);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Media-size detection + typed messages
 // ---------------------------------------------------------------------------

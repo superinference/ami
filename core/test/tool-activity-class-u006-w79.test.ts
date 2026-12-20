@@ -3,15 +3,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import {
-  classifyBashAccess,
-  classifyToolAccess,
-  describeToolActivity,
-  createActivityDescriptionResolver,
-  collapseActivityRun,
-  isReadOrSearchActivity,
-  getToolSearchOrReadInfo,
-} from '../src/tools/tool-activity-class';
+import { classifyBashAccess, classifyToolAccess, describeToolActivity, createActivityDescriptionResolver, collapseActivityRun, isReadOrSearchActivity } from '../src/tools/tool-activity-class';
 import { bashTool } from '../src/tools/bash';
 import { taskTool } from '../src/tools/task';
 import { ProcessManager } from '../src/process-manager';
@@ -107,11 +99,7 @@ describe('classifyToolAccess prefers a tool hook, else name sets', () => {
     assert.equal(classifyToolAccess('mcp__srv__search_tasks').isList, false);
   });
 
-  it('getToolSearchOrReadInfo folds a LIST op into READ for the legacy 2-flag view', () => {
-    assert.deepEqual(getToolSearchOrReadInfo('list_dir'), { isSearch: false, isRead: true });
-  });
-
-  it('isReadOrSearchActivity is input-aware via the tool hook', () => {
+    it('isReadOrSearchActivity is input-aware via the tool hook', () => {
     assert.equal(isReadOrSearchActivity('bash'), false);
     assert.equal(isReadOrSearchActivity('bash', { command: 'cat x' }, bashTool), true);
     assert.equal(isReadOrSearchActivity('bash', { command: 'rm x' }, bashTool), false);

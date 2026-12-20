@@ -1,13 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  stripLeadingNoopCd,
-  countDirectoryChanges,
-  commandHasCdWriteDesync,
-  stripSafeEnvVars,
-  SAFE_ENV_VARS,
-  PermissionManager,
-} from '../src/permissions.ts';
+import { stripLeadingNoopCd, countDirectoryChanges, commandHasCdWriteDesync, SAFE_ENV_VARS, PermissionManager } from '../src/permissions.ts';
 
 // ===========================================================================
 // UNIT U003 (w91) — two additive, static command-string parity improvements:
@@ -104,10 +97,3 @@ test('SAFE_ENV_VARS covers pytest / extended-locale / color / Go-build flags', (
   }
 });
 
-test('stripSafeEnvVars drops the newly-covered safe prefixes but keeps unknown ones', () => {
-  assert.equal(stripSafeEnvVars('GOEXPERIMENT=synctest go test'), 'go test');
-  assert.equal(stripSafeEnvVars('CGO_ENABLED=0 go build'), 'go build');
-  assert.equal(stripSafeEnvVars('PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest'), 'pytest');
-  // An unknown (potentially secret) assignment is preserved for scrutiny.
-  assert.equal(stripSafeEnvVars('SECRET_TOKEN=abc go build'), 'SECRET_TOKEN=abc go build');
-});

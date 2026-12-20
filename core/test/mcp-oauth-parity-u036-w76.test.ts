@@ -23,11 +23,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import {
-  refreshToken, OAuthError, McpOAuthSession, OAuthTokenStore,
-  FileDiscoveryStateStore, mcpDiscoveryFileName, OAuthFlowTimeoutError,
-  OAUTH_FLOW_TIMEOUT_MS,
-} from '../src/mcp/oauth';
+import { refreshToken, OAuthError, McpOAuthSession, OAuthTokenStore, OAuthFlowTimeoutError, OAUTH_FLOW_TIMEOUT_MS } from '../src/mcp/oauth';
 import type {
   FetchLike, OAuthTokens, DiscoveryState, DiscoveryStateStore, AuthServerMetadata, OAuthLogEvent,
 } from '../src/mcp/oauth';
@@ -166,45 +162,6 @@ describe('McpOAuthSession — overall consent-leg timeout', () => {
 // ---------------------------------------------------------------------------
 // 3. Persisted cross-session discovery state
 // ---------------------------------------------------------------------------
-describe('FileDiscoveryStateStore', () => {
-  it('round-trips save → load and clear removes the file', () => {
-    const file = path.join(tmpDir(), 'disc.json');
-    const store = new FileDiscoveryStateStore(file);
-    assert.equal(store.load(), null, 'missing file loads as null');
-    const state: DiscoveryState = { resource: 'https://rs/mcp', authServer: AS_META };
-    store.save(state);
-    const loaded = store.load();
-    assert.deepEqual(loaded?.authServer.tokenEndpoint, AS_META.tokenEndpoint);
-    assert.equal(loaded?.resource, 'https://rs/mcp');
-    store.clear();
-    assert.equal(store.load(), null, 'cleared discovery loads as null');
-  });
-
-  it('load returns null for a corrupt / incomplete document', () => {
-    const file = path.join(tmpDir(), 'disc.json');
-    fs.writeFileSync(file, '{ not json');
-    assert.equal(new FileDiscoveryStateStore(file).load(), null);
-    fs.writeFileSync(file, JSON.stringify({ resource: 'https://rs/mcp', authServer: { issuer: 'x' } }));
-    assert.equal(new FileDiscoveryStateStore(file).load(), null, 'incomplete authServer rejected');
-  });
-
-  it('save degrades silently when the path is unwritable (best-effort persistence)', () => {
-    // A regular file stands where a directory component must be, so mkdir/write throw
-    // ENOTDIR — save must swallow it rather than break the live session.
-    const base = tmpDir();
-    const blocker = path.join(base, 'blocker');
-    fs.writeFileSync(blocker, 'x');
-    const store = new FileDiscoveryStateStore(path.join(blocker, 'sub', 'disc.json'));
-    assert.doesNotThrow(() => store.save({ resource: 'https://rs/mcp', authServer: AS_META }));
-    assert.equal(store.load(), null);
-  });
-
-  it('mcpDiscoveryFileName is filesystem-safe and distinct from the token filename', () => {
-    const name = mcpDiscoveryFileName('srv|abc/def');
-    assert.match(name, /^srv_abc_def\.[0-9a-f]{8}\.discovery\.json$/);
-  });
-});
-
 describe('McpOAuthSession — persisted discovery reuse', () => {
   const SERVER = 'https://rs.example/mcp';
   const PRM_URL = 'https://rs.example/.well-known/oauth-protected-resource/mcp';

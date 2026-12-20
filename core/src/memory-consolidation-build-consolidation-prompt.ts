@@ -5,6 +5,17 @@ import { MAX_ENTRYPOINT_LINES, MEMORY_INDEX_FILENAME } from './memory';
 import { log } from './logger';
 
 /**
+ * Discriminator for the spawnable background memory-consolidation task type
+ * (parity: the reference's `TaskType` 'dream' entry in `tasks.ts` and
+ * `DreamTaskState.type` in `DreamTask.ts`). AMI's `task` tool `mode` enum
+ * (explore/general/fork) covers interactive delegation; `'dream'` is the distinct
+ * NON-interactive, background consolidation run, carried as a typed descriptor
+ * ({@link ConsolidationRunParams}) rather than a user-selectable tool mode.
+ */
+export const CONSOLIDATION_TASK_TYPE = 'dream' as const;
+
+
+/**
  * Namespaced, human-readable debug sink for consolidation diagnostics (parity:
  * the reference's `[autoDream]` {@link logForDebugging} lines in
  * `consolidationLock.ts`). Each call explains WHY a consolidation was skipped or
@@ -30,72 +41,12 @@ export interface AutoDreamConfig {
   minSessions: number;
 }
 
-/** Defaults mirroring the reference's `DEFAULTS` record. */
-export const AUTO_DREAM_DEFAULTS: AutoDreamConfig = {
-  minHours: 24,
-  minSessions: 5,
-};
-
-/**
- * Resolve an {@link AutoDreamConfig} from an untrusted raw value (e.g. a remote
- * feature-flag payload or a settings blob), applying the reference's defensive
- * per-field validation: a field is used only when it is a finite positive
- * number, otherwise the default is substituted. A stale / wrong-type value can
- * therefore never corrupt scheduling.
- */
-export function resolveAutoDreamConfig(raw: unknown): AutoDreamConfig {
-  const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
-  const pick = (v: unknown, fallback: number): number =>
-    typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : fallback;
-  return {
-    minHours: pick(r.minHours, AUTO_DREAM_DEFAULTS.minHours),
-    minSessions: pick(r.minSessions, AUTO_DREAM_DEFAULTS.minSessions),
-  };
-}
-
 /** Name of the dual-purpose lock file (mtime = lastConsolidatedAt, body = PID). */
 export const LOCK_FILE = '.consolidate-lock';
 
 /** Absolute path to the consolidation lock inside a memory directory. */
 export function consolidationLockPath(lockDir: string): string {
   return path.join(lockDir, LOCK_FILE);
-}
-
-/** True when `pid` names a live process (EPERM still means it exists). */
-export function isProcessRunning(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM';
-  }
-}
-
-/**
- * Rewind the lock to its pre-acquire state after a failed consolidation launch,
- * clearing the PID body so our still-running process doesn't look like a holder.
- * `priorMtime === 0` means "no lock existed" → remove the file.
- */
-export function rollbackConsolidationLock(
-  lockDir: string,
-  priorMtime: number,
-  debug: ConsolidationDebug = defaultDebug,
-): void {
-  const p = consolidationLockPath(lockDir);
-  try {
-    if (priorMtime === 0) {
-      fs.unlinkSync(p);
-      return;
-    }
-    fs.writeFileSync(p, '');
-    const t = priorMtime / 1000; // utimes wants seconds
-    fs.utimesSync(p, t, t);
-  } catch (e) {
-    // Best effort — next trigger is merely delayed by up to minHours. Surface
-    // WHY so the delay is traceable rather than silent.
-    debug(`rollback failed: ${(e as Error).message} — next trigger delayed to minHours`);
-  }
 }
 
 /**
@@ -221,16 +172,6 @@ Update \`${MEMORY_INDEX_FILENAME}\` so it stays under ${MAX_ENTRYPOINT_LINES} li
 
 Return a brief summary of what you consolidated, updated, or pruned. If nothing changed, say so.${extra ? `\n\n## Additional context\n\n${extra}` : ''}`;
 }
-
-/**
- * Discriminator for the spawnable background memory-consolidation task type
- * (parity: the reference's `TaskType` 'dream' entry in `tasks.ts` and
- * `DreamTaskState.type` in `DreamTask.ts`). AMI's `task` tool `mode` enum
- * (explore/general/fork) covers interactive delegation; `'dream'` is the distinct
- * NON-interactive, background consolidation run, carried as a typed descriptor
- * ({@link ConsolidationRunParams}) rather than a user-selectable tool mode.
- */
-export const CONSOLIDATION_TASK_TYPE = 'dream' as const;
 
 /** Lifecycle state of a consolidation run (parity: the reference's DreamTask status). */
 export const CONSOLIDATION_STATUS = ['running', 'completed', 'error'] as const;

@@ -21,7 +21,6 @@
 // length cap and a `safeCompileRegex` helper so every untrusted compile site
 // shares one guard. core/ keeps the building block; consumers call it.
 
-import { z } from 'zod';
 
 /**
  * Default upper bound on an untrusted pattern's length. Orca caps its
@@ -121,15 +120,6 @@ function repeatsAVariableGroup(pattern: string): boolean {
 }
 
 /**
- * True when the pattern is safe to compile from an untrusted source (no
- * backreference, lookbehind, variably-matching quantified group, over-length,
- * or compile error). Thin boolean wrapper over {@link findUnsafePatternReason}.
- */
-export function isSafeRegex(pattern: string, maxLength?: number): boolean {
-  return findUnsafePatternReason(pattern, maxLength) === null;
-}
-
-/**
  * Compile an untrusted pattern to a `RegExp`, or return `null` when the pattern
  * is structurally unsafe ({@link findUnsafePatternReason}) or does not compile.
  * This is the canonical safe-compile helper for every untrusted-regex site: a
@@ -152,20 +142,3 @@ export function safeCompileRegex(
   }
 }
 
-/**
- * A zod string schema that refuses an unsafe regex at parse time, mirroring
- * Orca's `SafeRegex = Literal.superRefine(...)`. Use in any zod schema that
- * accepts a regex from an untrusted source so the rejection happens once, at
- * validation, with a descriptive message (`pattern uses a backreference`, …).
- *
- * `maxLength` caps the string before the structural check (default
- * {@link DEFAULT_MAX_PATTERN_LENGTH}).
- */
-export function safeRegexSchema(maxLength: number = DEFAULT_MAX_PATTERN_LENGTH) {
-  return z.string().superRefine((pattern, ctx) => {
-    const reason = findUnsafePatternReason(pattern, maxLength);
-    if (reason) {
-      ctx.addIssue({ code: 'custom', message: `pattern ${reason}` });
-    }
-  });
-}

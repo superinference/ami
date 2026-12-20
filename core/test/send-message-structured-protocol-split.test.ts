@@ -8,15 +8,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import * as fs from 'node:fs';
-import {
-  getShutdownMessageSummary,
-  isPermissionRelatedResponse,
-  isStructuredProtocolMessage,
-  parseStructuredMessage,
-  relayIncomingMessage,
-  summarizeStructuredMessage,
-  toAutoClassifierInput,
-} from '../src/tools/send-message-structured-protocol';
+import { getShutdownMessageSummary, isStructuredProtocolMessage, parseStructuredMessage, relayIncomingMessage, summarizeStructuredMessage } from '../src/tools/send-message-structured-protocol';
 import { resolveCoreSrcSubdir } from './resolve-core-src-path';
 
 const CHUNK = resolveCoreSrcSubdir('tools', 'send-message-structured-protocol.ts');
@@ -46,15 +38,7 @@ describe('send-message structured-protocol split', () => {
     assert.equal(parsed.rule, 'safe only');
   });
 
-  it('toAutoClassifierInput falls back to plain-text projection when parsing fails', () => {
-    assert.equal(toAutoClassifierInput('hello world', 'peer'), 'to peer: hello world');
-    assert.equal(
-      toAutoClassifierInput('{"type":"shutdown_response"}', 'peer'),
-      'to peer: {"type":"shutdown_response"}',
-    );
-  });
-
-  it('summarizeStructuredMessage includes permission_request arg projection', () => {
+    it('summarizeStructuredMessage includes permission_request arg projection', () => {
     const content = JSON.stringify({
       type: 'permission_request',
       tool: 'bash',
@@ -66,18 +50,7 @@ describe('send-message structured-protocol split', () => {
     assert.ok(summary?.includes('args:'));
   });
 
-  it('isPermissionRelatedResponse is true only for permission/sandbox responses', () => {
-    const perm = '{"type":"permission_response","requestId":"p1","approve":true}';
-    const sandbox = '{"type":"sandbox_permission_response","requestId":"s1","host":"x.example","allow":true}';
-    const plan = '{"type":"plan_approval_response","requestId":"a1","approve":true}';
-    assert.equal(isPermissionRelatedResponse(perm), true);
-    assert.equal(isPermissionRelatedResponse(sandbox), true);
-    assert.equal(isPermissionRelatedResponse(plan), false);
-    assert.equal(isStructuredProtocolMessage('not json'), false);
-    assert.equal(isStructuredProtocolMessage('{"type":"unknown_thing"}'), false);
-  });
-
-  it('getShutdownMessageSummary weaves teardown hints on approved shutdown', () => {
+    it('getShutdownMessageSummary weaves teardown hints on approved shutdown', () => {
     const content = JSON.stringify({
       type: 'shutdown_response',
       requestId: 'r9',

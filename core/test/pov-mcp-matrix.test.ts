@@ -1,19 +1,7 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import {
-  boundMcpResponse,
-  validateMcpBufferSize,
-  DEFAULT_MCP_MAX_RESPONSE_BYTES,
-  MCP_MAX_STDIO_BUFFER,
-  MCP_MAX_PAGES,
-  MCP_TRANSPORTS,
-  MCP_CLIENT_STATES,
-  MCP_TERMINAL_ERROR_CODES,
-  MCP_PROTOCOL_VERSION,
-  McpClient,
-  McpSessionExpiredError,
-} from '../src/mcp/client';
+import { boundMcpResponse, DEFAULT_MCP_MAX_RESPONSE_BYTES, MCP_MAX_STDIO_BUFFER, MCP_MAX_PAGES, MCP_TRANSPORTS, MCP_CLIENT_STATES, MCP_TERMINAL_ERROR_CODES, MCP_PROTOCOL_VERSION, McpClient, McpSessionExpiredError } from '../src/mcp/client';
 import {
   matchMcpAutoAllow,
   McpManager,
@@ -85,41 +73,6 @@ describe('POV/mcp — boundMcpResponse (response-size DoS guard)', () => {
     assert.equal(r.truncated, true);
     assert.equal(r.originalBytes, 4);
     assert.ok(r.content.startsWith('\n\n[Response truncated'));
-  });
-});
-
-describe('POV/mcp — validateMcpBufferSize (clamp to [1KB, 100MB])', () => {
-  const cases: Array<[unknown, number]> = [
-    [undefined, DEFAULT_MCP_MAX_RESPONSE_BYTES],
-    [null, DEFAULT_MCP_MAX_RESPONSE_BYTES],
-    [NaN, DEFAULT_MCP_MAX_RESPONSE_BYTES],
-    [Infinity, DEFAULT_MCP_MAX_RESPONSE_BYTES],
-    [-Infinity, DEFAULT_MCP_MAX_RESPONSE_BYTES],
-    ['abc', DEFAULT_MCP_MAX_RESPONSE_BYTES],
-    [{}, DEFAULT_MCP_MAX_RESPONSE_BYTES],
-    [0, MIN_BUFFER],
-    [-1, MIN_BUFFER],
-    [1023, MIN_BUFFER],
-    [1024, MIN_BUFFER],
-    [1025, 1025],
-    [5_000_000, 5_000_000],
-    ['5000000', 5_000_000],
-    ['5e6', 5_000_000],
-    [MAX_BUFFER, MAX_BUFFER],
-    [MAX_BUFFER + 1, MAX_BUFFER],
-    [200_000_000, MAX_BUFFER],
-  ];
-  for (const [input, expected] of cases) {
-    it(`maps ${JSON.stringify(input)} → ${expected}`, () => {
-      assert.equal(validateMcpBufferSize(input), expected);
-    });
-  }
-
-  it('result is always within [MIN, MAX] for arbitrary finite inputs', () => {
-    for (const n of [1, 500, 1024, 2048, 10 ** 9, -5, 0.5, 1e12]) {
-      const out = validateMcpBufferSize(n);
-      assert.ok(out >= MIN_BUFFER && out <= MAX_BUFFER, `${n} → ${out} out of range`);
-    }
   });
 });
 

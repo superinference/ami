@@ -32,13 +32,7 @@ import {
 } from '../src/utils/process-hardening';
 import { sequential } from '../src/utils/sequential';
 import { treeify, type TreeNode } from '../src/utils/treeify';
-import {
-  SCRATCHPAD_DIR_ENV,
-  resolveScratchpadDir,
-  isScratchpadEnabled,
-  isScratchpadPath,
-  describeScratchpad,
-} from '../src/scratchpad';
+import { SCRATCHPAD_DIR_ENV, resolveScratchpadDir, isScratchpadPath, describeScratchpad } from '../src/scratchpad';
 import {
   persistBinaryContent,
   getBinaryBlobSavedMessage,
@@ -74,7 +68,6 @@ import {
   getSessionEnvironmentScript,
   clearCwdEnvFiles,
 } from '../src/session-environment';
-import { HeapDumpGuard, HEAP_DUMP_RSS_THRESHOLD_BYTES } from '../src/heap-dump';
 import { cronGetTool } from '../src/tools/cron-get';
 import { getScheduler, resetScheduler } from '../src/cron';
 import {
@@ -309,21 +302,7 @@ describe('scratchpad gap closure', () => {
     assert.equal(isScratchpadPath('/tmp/scratchpad-cov/', env), true);
   });
 
-  it('describeScratchpad / isScratchpadEnabled honor the live process.env default', () => {
-    const prev = process.env[SCRATCHPAD_DIR_ENV];
-    try {
-      delete process.env[SCRATCHPAD_DIR_ENV];
-      assert.equal(isScratchpadEnabled(), false);
-      assert.equal(describeScratchpad().enabled, false);
-      process.env[SCRATCHPAD_DIR_ENV] = '/tmp/ami-scratch-live';
-      assert.equal(isScratchpadEnabled(), true);
-      assert.equal(describeScratchpad().dir, '/tmp/ami-scratch-live');
-    } finally {
-      if (prev === undefined) delete process.env[SCRATCHPAD_DIR_ENV];
-      else process.env[SCRATCHPAD_DIR_ENV] = prev;
-    }
   });
-});
 
 // ---------------------------------------------------------------------------
 // mcp-output-storage — non-Error catch stringify
@@ -558,22 +537,6 @@ describe('session-environment gap closure', () => {
 // ---------------------------------------------------------------------------
 // heap-dump — hasFired / threshold getters (function %)
 // ---------------------------------------------------------------------------
-describe('heap-dump gap closure', () => {
-  it('exposes hasFired + threshold getters around a one-shot fire', () => {
-    const g = new HeapDumpGuard(50, {
-      rss: () => 100,
-      writeSnapshot: (f) => f,
-      dir: () => '/tmp',
-      now: () => 1,
-    });
-    assert.equal(g.hasFired, false);
-    assert.equal(g.threshold, 50);
-    assert.ok(g.check());
-    assert.equal(g.hasFired, true);
-    assert.equal(HEAP_DUMP_RSS_THRESHOLD_BYTES > 0, true);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // cron-get — name selector, ambiguous name, unknown keys, invalid id
 // ---------------------------------------------------------------------------

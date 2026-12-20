@@ -32,7 +32,6 @@ import {
   getAmiTmuxSocketDir,
   getAmiTmuxServerSocketPath,
   checkTmuxAvailable,
-  isTmuxAvailable,
   ensureTmuxIsolationDir,
   prepareBashTmuxOverrides,
   tmuxSocketHooks,
@@ -117,30 +116,6 @@ describe('U509 — socket dir + server socket path', () => {
 // ---------------------------------------------------------------------------
 // gap: cached availability probe (lazy singleton)
 // ---------------------------------------------------------------------------
-describe('U509 — checkTmuxAvailable (cached once)', () => {
-  it('probes exactly once and caches the result; isTmuxAvailable reflects it', () => {
-    let calls = 0;
-    mock.method(tmuxSocketHooks, 'probeTmuxAvailable', () => { calls++; return true; });
-    assert.equal(isTmuxAvailable(), false, 'false before any check');
-    assert.equal(checkTmuxAvailable(), true);
-    assert.equal(checkTmuxAvailable(), true);
-    assert.equal(checkTmuxAvailable(), true);
-    assert.equal(calls, 1, 'probe cached — called once');
-    assert.equal(isTmuxAvailable(), true);
-  });
-
-  it('caches an unavailable result and logs a degradation note', () => {
-    const debug: string[] = [];
-    process.env.AMI_SHELL_DEBUG = '1';
-    mock.method(tmuxSocketHooks, 'onDebug', (m: string) => { debug.push(m); });
-    mock.method(tmuxSocketHooks, 'probeTmuxAvailable', () => false);
-    assert.equal(checkTmuxAvailable(), false);
-    assert.equal(checkTmuxAvailable(), false);
-    assert.equal(isTmuxAvailable(), false);
-    assert.ok(debug.some(m => /tmux not installed/.test(m)), debug.join(' | '));
-  });
-});
-
 // ---------------------------------------------------------------------------
 // gap: graceful degradation + concurrent-init dedup + teardown
 // ---------------------------------------------------------------------------

@@ -28,9 +28,6 @@ export function generateTaskId(prefix: string): string {
   return `${prefix}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-/** Time to wait after SIGTERM before escalating to SIGKILL. */
-export const GRACEFUL_SHUTDOWN_MS = 1500;
-
 /** Maximum concurrent background processes per session. */
 export const MAX_BACKGROUND_PROCESSES = 20;
 
@@ -155,42 +152,6 @@ export const spawnHooks: {
  * instead of an exception propagating out of spawn().
  */
 export const SPAWN_FAILURE_EXIT_CODE = 126;
-
-export async function forceKillAfterTimeout(pid: number, timeoutMs: number = GRACEFUL_SHUTDOWN_MS): Promise<boolean> {
-  if (!procHooks.isAlive(pid)) return false;
-  try { procHooks.kill(pid, 'SIGTERM'); } catch { return false; }
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    if (!procHooks.isAlive(pid)) return true;
-    await new Promise(r => setTimeout(r, 50));
-  }
-  if (!procHooks.isAlive(pid)) return true;
-  try { procHooks.kill(pid, 'SIGKILL'); } catch { /* already dead */ }
-  return true;
-}
-
-export const INFINITE_LOOP_PATTERNS = [
-  /\bwhile\s+true\s*;?\s*do\b/,
-  /\bwhile\s*\(\s*true\s*\)/,
-  /\bwhile\s+:\s*;?\s*do\b/,
-  /\bfor\s*\(\s*;\s*;\s*\)/,
-  /\byes\s*\|/,
-  /\bcat\s+\/dev\/urandom\b/,
-  /\btail\s+-f\s+\/dev\/null\b/,
-];
-
-export function validateBackgroundCommand(command: string): { allowed: boolean; reason?: string } {
-  if (!command || !command.trim()) return { allowed: false, reason: 'empty command' };
-  for (const pattern of INFINITE_LOOP_PATTERNS) {
-    if (pattern.test(command)) {
-      return { allowed: false, reason: 'command may create an infinite loop' };
-    }
-  }
-  if (/>\s*\/dev\/null\s*2>&1\s*$/.test(command) || /&>\s*\/dev\/null\s*$/.test(command)) {
-    return { allowed: false, reason: 'command discards all output to /dev/null' };
-  }
-  return { allowed: true };
-}
 
 /**
  * The lifecycle states of a background task/agent (parity with the reference's
