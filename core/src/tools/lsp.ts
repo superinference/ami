@@ -2,6 +2,8 @@ import * as path from 'path';
 import { ToolDefinition, ToolResult, ToolContext } from '../types';
 import { isUncPath, lspFileSizeBytes, MAX_LSP_FILE_SIZE_BYTES } from '../lsp/diagnostic-tracking';
 import { isLspEnabled } from './tool-gates';
+import { resolveLanguageForExtension } from '../lsp/config';
+import { describePrerequisite, getPrerequisites } from '../prerequisites';
 import { plural } from './tool-utils';
 import { filterGitIgnoredLocations } from './lsp-gitignore-filter';
 import { groupBy } from '../utils/group-by';
@@ -463,7 +465,7 @@ export const lspTool: ToolDefinition = {
       result = await settleColdStartResult(operation, client, absPath, context.cwd, uri, position, result);
 
       if (result === undefined) {
-        return { output: `No LSP server available for file type: ${path.extname(absPath) || '(none)'}` };
+        return { output: noServerMessage(path.extname(absPath)) };
       }
 
       // Two-step call hierarchy: prepare → incoming/outgoing with the item.
@@ -490,3 +492,17 @@ export const lspTool: ToolDefinition = {
     }
   },
 };
+
+/**
+ * The answer when no language server responded. When ami is installing the server for this file type, or
+ * tried and failed, say so: a bare "no server" sends the model off to grep instead of retrying in a moment,
+ * and tells a person nothing about why.
+ */
+function noServerMessage(ext: string): string {
+  const base = `No LSP server available for file type: ${ext || '(none)'}`;
+  const language = ext ? resolveLanguageForExtension(ext.toLowerCase()) : null;
+  const status = language ? getPrerequisites().find((p) => p.id === `lsp:${language}`) : undefined;
+  if (!status || status.state === 'ok') return base;
+  const retry = status.state === 'installing' || status.state === 'installed' ? ' Retry the lsp tool in a few seconds.' : '';
+  return `${base}. ${describePrerequisite(status)}.${retry}`;
+}

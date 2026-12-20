@@ -1,0 +1,82 @@
+import { describe, it, afterEach } from 'node:test';
+import * as assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+
+import { LSPClient } from '../src/lsp/client';
+import { collectLspHealthErrors } from '../src/lsp/health-monitor';
+import { registerLspServers, resetLspServers } from '../src/lsp/config';
+
+/**
+ * The TypeScript server launches as `npx --no-install typescript-language-server`. On a machine that has
+ * no such package npx is present but refuses ("canceled due to missing packages") and exits 1, so the binary
+ * check passed, the server was recorded as a CRASH (a red banner, "LSP for typescript failed") and the
+ * auto-install offer — which only follows a not-installed verdict — never ran (ui#87).
+ */
+const NPX_MISSING =
+  'npm error npx canceled due to missing packages and no YES option: ["typescript-language-server@6.1.0"]\n' +
+  'npm error A complete log of this run can be found in: /home/u/.npm/_logs/x-debug-0.log\n';
+
+class FakeChild extends EventEmitter {
+  pid = 4242;
+  exitCode: number | null = null;
+  signalCode: string | null = null;
+  stdout = new EventEmitter();
+  stderr = new EventEmitter();
+  stdin = { write: () => true, on: () => {} };
+  kill() { return true; }
+}
+
+function clientDying(stderr: string, code: number): { c: LSPClient; fake: FakeChild } {
+  const c = new LSPClient();
+  c._isBinaryInstalled = () => true; // npx (or the command) is on PATH
+  c._sleep = async () => {};
+  const fake = new FakeChild();
+  c._spawn = (() => {
+    setImmediate(() => {
+      fake.emit('spawn');
+      fake.stderr.emit('data', Buffer.from(stderr));
+      fake.emit('exit', code, null);
+    });
+    return fake;
+  }) as unknown as typeof c._spawn;
+  return { c, fake };
+}
+
+afterEach(() => { resetLspServers(); delete process.env.AMI_LSP; });
+
+describe('an npx --no-install server whose package is missing', () => {
+  it('is classified not-installed, not crashed, and raises no health error', async () => {
+    registerLspServers({ fakelang: { command: 'npx', args: ['--no-install', 'fake-lang-server', '--stdio'], extensionToLanguage: { '.fkl': 'fakelang' } } });
+    const { c } = clientDying(NPX_MISSING, 1);
+    const health: unknown[] = [];
+    c.onHealthError((e) => health.push(e));
+    const seen: { language: string; command: string }[] = [];
+    c.onNotInstalled((e) => seen.push(e));
+    assert.equal(await c.ensureServer('fakelang', process.cwd()), false);
+    assert.equal(c.getServerStatus('fakelang')?.errorKind, 'not-installed');
+    assert.deepEqual(health, [], 'a missing optional server must not toast as a failure');
+    assert.equal(seen.length, 1, 'the install offer is triggered');
+    assert.equal(seen[0]!.language, 'fakelang');
+    assert.deepEqual(collectLspHealthErrors({ status: 'success' }, c.getAllServerStatus()).errors, []);
+  });
+
+  it('a crash of the same npx server for another reason stays a failure', async () => {
+    registerLspServers({ fakelang: { command: 'npx', args: ['--no-install', 'fake-lang-server', '--stdio'], extensionToLanguage: { '.fkl': 'fakelang' } } });
+    const { c } = clientDying('TypeError: cannot read properties of undefined\n', 1);
+    const seen: unknown[] = [];
+    c.onNotInstalled((e) => seen.push(e));
+    assert.equal(await c.ensureServer('fakelang', process.cwd()), false);
+    assert.notEqual(c.getServerStatus('fakelang')?.errorKind, 'not-installed');
+    assert.deepEqual(seen, []);
+  });
+
+  it('the same text from a server that is not launched through npx stays a failure', async () => {
+    registerLspServers({ fakelang: { command: 'fake-lang-server', args: ['--stdio'], extensionToLanguage: { '.fkl': 'fakelang' } } });
+    const { c } = clientDying(NPX_MISSING, 1);
+    const seen: unknown[] = [];
+    c.onNotInstalled((e) => seen.push(e));
+    assert.equal(await c.ensureServer('fakelang', process.cwd()), false);
+    assert.notEqual(c.getServerStatus('fakelang')?.errorKind, 'not-installed');
+    assert.deepEqual(seen, []);
+  });
+});

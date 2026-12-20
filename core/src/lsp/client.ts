@@ -363,11 +363,7 @@ export class LSPClient implements DiagnosticSource {
         // auto-installs — the hint is surfaced in lastError (→ /doctor) for the user
         // to run. Shares the client's `_isBinaryInstalled` seam so the package-manager
         // probe is deterministic under test.
-        const osHint = installHintFor(language, this._platform);
-        const hint = config.pythonPackage
-          ? ` ${pythonBootstrapHint(config.pythonPackage, this._isBinaryInstalled)}`
-          : osHint ? ` ${osHint}` : '';
-        this.recordNotInstalled(language, candidates, hint);
+        this.recordNotInstalled(language, candidates, this.notInstalledHint(language, config));
         return false;
       }
 
@@ -403,6 +399,13 @@ export class LSPClient implements DiagnosticSource {
       // remediation steps are appended so `/doctor` tells the user HOW to recover
       // (parity: the reference's verifyIt2Setup stderr → remediation classification).
       const onExit = (code: number | null) => {
+        // `npx --no-install <server>` finds npx but refuses when the package is absent and exits 1: the server
+        // is NOT INSTALLED, not crashed. Say so, so the install offer runs instead of a red "failed" banner.
+        if (code !== 0 && code !== null && npxPackageMissing(resolvedCommand, spawnArgs, recentStderr)) {
+          this.clearServer(language);
+          this.recordNotInstalled(language, candidates, this.notInstalledHint(language, config));
+          return;
+        }
         this.crashCounts.set(language, (this.crashCounts.get(language) ?? 0) + 1);
         const crashed = code !== 0 && code !== null;
         let message = crashed
@@ -475,7 +478,10 @@ export class LSPClient implements DiagnosticSource {
       // just block until the request timeout, so bail out fast instead. `onGone`
       // (exit/error) has already bumped the crash counter and dropped the server.
       if (this.servers.get(language) !== conn || proc.exitCode !== null || proc.signalCode !== null) {
-        this.recordError(language, `LSP server "${language}" exited during startup`);
+        // A not-installed verdict from the exit handler is the more specific, non-failure answer: keep it.
+        if (this.serverStatus.get(language)?.errorKind !== 'not-installed') {
+          this.recordError(language, `LSP server "${language}" exited during startup`);
+        }
         this.clearServer(language);
         return false;
       }
@@ -642,6 +648,14 @@ export class LSPClient implements DiagnosticSource {
   clearNotInstalled(language: string): void {
     if (this.serverStatus.get(language)?.errorKind === 'not-installed') this.serverStatus.delete(language);
     this.notInstalledSeen.delete(language);
+  }
+
+  /** The install hint appended to a "not installed" message: Python package manager, else the OS command. */
+  private notInstalledHint(language: string, config: LspServerConfig): string {
+    const osHint = installHintFor(language, this._platform);
+    return config.pythonPackage
+      ? ` ${pythonBootstrapHint(config.pythonPackage, this._isBinaryInstalled)}`
+      : osHint ? ` ${osHint}` : '';
   }
 
   /**
@@ -1511,4 +1525,11 @@ export function getLSPClient(): LSPClient {
  */
 export function peekLSPClient(): LSPClient | null {
   return _lspClient;
+}
+
+/** True when `command` is npx run with --no-install and its stderr says the package is not there. */
+function npxPackageMissing(command: string, args: readonly string[], stderr: string): boolean {
+  const base = command.split(/[\\/]/).pop()?.replace(/\.(cmd|exe)$/i, '');
+  return base === 'npx' && args.includes('--no-install')
+    && /npx canceled due to missing packages|could not determine executable to run/i.test(stderr);
 }
