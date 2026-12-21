@@ -277,3 +277,20 @@ describe('workflow run enumeration + save helpers (U3)', () => {
     assert.throws(() => saveWorkflowScript(mkcwd(), '///', 'x'), /non-empty workflow name/);
   });
 });
+
+describe('workflowTool — names the real saved-workflows directory', () => {
+  it('its schema and its not-found error say .ami/workflows/, the directory saveWorkflowScript writes to', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-wf-dir-'));
+    try {
+      const props = (workflowTool.inputSchema as { properties: Record<string, { description?: string }> }).properties;
+      const described = JSON.stringify(props);
+      assert.match(described, /\.ami\/workflows\//);
+      assert.doesNotMatch(described, /agents workflows\//);
+      const r = await workflowTool.execute!({ name: 'nope-nothing' }, { cwd: dir, abortSignal: new AbortController().signal } as any);
+      assert.equal(r.isError, true);
+      assert.match(r.output, /not found in \.ami\/workflows\//);
+      const saved = saveWorkflowScript(dir, 'kept', 'export const meta = { name: "kept", description: "d" }\nreturn 1');
+      assert.ok(saved.path.includes(path.join('.ami', 'workflows')), 'the script is saved where the error says it is looked for');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+});

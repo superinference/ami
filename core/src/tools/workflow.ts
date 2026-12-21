@@ -58,7 +58,7 @@ export const workflowTool: ToolDefinition = {
       },
       name: {
         type: 'string',
-        description: 'Name of a saved workflow to load from .ami/agents workflows/.',
+        description: 'Name of a saved workflow to load from .ami/workflows/.',
       },
       args: {
         type: 'string',
@@ -70,11 +70,11 @@ export const workflowTool: ToolDefinition = {
       },
       resumeKey: {
         type: 'string',
-        description: 'Opt-in resume: re-invoking with the same resumeKey reuses the cached results of agents that already completed (same prompt + opts), so a resumed/retried run skips finished work. Cached under .ami/agents workflows/.cache/.',
+        description: 'Opt-in resume: re-invoking with the same resumeKey reuses the cached results of agents that already completed (same prompt + opts), so a resumed/retried run skips finished work. Cached under .ami/workflows/.cache/.',
       },
       runId: {
         type: 'string',
-        description: 'Opt-in: tag this run with a stable id so its script is persisted (under .ami/agents workflows/.runs/) and its agent results cached — enabling a later `resumeFromRunId` to replay it without re-supplying the script or repeating finished agents.',
+        description: 'Opt-in: tag this run with a stable id so its script is persisted (under .ami/workflows/.runs/) and its agent results cached — enabling a later `resumeFromRunId` to replay it without re-supplying the script or repeating finished agents.',
       },
       resumeFromRunId: {
         type: 'string',
@@ -141,7 +141,7 @@ export const workflowTool: ToolDefinition = {
       ];
       const found = searchPaths.find(p => fs.existsSync(p));
       if (!found) {
-        return { output: `Error: Workflow '${name}' not found in .ami/agents workflows/`, isError: true };
+        return { output: `Error: Workflow '${name}' not found in .ami/workflows/`, isError: true };
       }
       // Same TOCTOU hardening as the scriptPath branch above.
       try {

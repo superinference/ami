@@ -1,7 +1,7 @@
 // E2E red-green reproducer for the per-agent `background: true` default (Claude
 // parity): when an agent definition declares background:true and the caller does
 // NOT pass run_in_background, the task tool must spawn the subagent detached
-// (returning a "Background agent started: …" handle) instead of running it
+// (returning a "Agent started in the background: …" handle) instead of running it
 // foreground. An explicit run_in_background always wins over the agent default.
 //
 // RED on revert: without the `agentBackgroundDefault` fallback in task.ts, the
