@@ -1921,6 +1921,8 @@ export const taskTool: ToolDefinition = {
           description: `Background agent: ${label}`,
           outputPath,
           abortFn: () => { subAbort.abort(); },
+          // Without the signal isActive() reads the agent as already aborted and send_message refuses it as shutting down.
+          abortSignal: subAbort.signal,
           // Introspection markers (parity: the reference resumeAgent / pillLabel): tag a
           // resumed continuation vs a fresh spawn, and the team the agent joined so
           // task_list can tally distinct teams.
@@ -2239,6 +2241,8 @@ export const taskTool: ToolDefinition = {
             description: `Background agent: ${label}`,
             outputPath,
             abortFn: () => { subAbort.abort(); },
+          // Without the signal isActive() reads the agent as already aborted and send_message refuses it as shutting down.
+          abortSignal: subAbort.signal,
             // Introspection markers (parity: the reference resumeAgent / pillLabel), same
             // as the explicit-background path above.
             resumed: !!resumeTarget,
