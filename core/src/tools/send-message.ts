@@ -709,15 +709,12 @@ export function readDeliveryHold(toRaw: string, to: string, context: ToolContext
 }
 
 /**
- * Deliver a message the durable parked mailbox ({@link common/src/mailbox}) has
- * decided is now settled, routing it through the SAME canonical in-session
- * {@link enqueue} primitive a direct send uses — so a redriven parked message is
- * delivered with identical semantics (revision bump, waiter hand-off, durable
- * cross-process copy) to one sent while the recipient was already settled. The park
- * layer lives in common (it may import core); this is the core-side delivery seam it
- * targets so there is never a second delivery path. Exposed for that layer and tests.
+ * Deliver a message straight into `recipient`'s in-session inbox through the SAME canonical
+ * {@link enqueue} primitive `send_message` uses (revision bump, waiter hand-off, durable
+ * cross-process copy). For senders that are not a tool call — the team orchestration's own
+ * notices to a teammate — so there is one delivery path, never a second transport.
  */
-export function enqueueParkedDelivery(recipient: string, msg: AgentMessage): void {
+export function enqueueDirectDelivery(recipient: string, msg: AgentMessage): void {
   enqueue(recipient, { ...msg, to: recipient });
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { sendMessageTool, readDeliveryHold, enqueueParkedDelivery, registerMailboxNotifier, resetAllMailboxes, pollMailbox, TEAM_LEAD_NAME } from '../src/tools/send-message';
+import { sendMessageTool, readDeliveryHold, enqueueDirectDelivery, registerMailboxNotifier, resetAllMailboxes, pollMailbox, TEAM_LEAD_NAME } from '../src/tools/send-message';
 import type { ToolContext, DeliveryHold } from '../src/types';
 
 // ---------------------------------------------------------------------------
@@ -83,7 +83,7 @@ describe('readDeliveryHold — typed receipt from the same gates', () => {
     // is reachable-but-not-listening: seed a mailbox, no notifier, no status.
     pollMailbox('late'); // no-op; ensure clean
     // Make "late" reachable by giving it a queued mailbox entry, without a notifier.
-    enqueueParkedDelivery('late', { from: 'x', to: 'late', content: 'seed', timestamp: Date.now() });
+    enqueueDirectDelivery('late', { from: 'x', to: 'late', content: 'seed', timestamp: Date.now() });
     const hold = readDeliveryHold('late', 'late', ctx());
     assert.deepEqual(hold, { kind: 'detached' }, 'reachable but not online yet → detached');
   });
