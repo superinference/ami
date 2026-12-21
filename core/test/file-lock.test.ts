@@ -46,6 +46,9 @@ test('withFileLock serializes concurrent critical sections (no lost update)', as
   fs.writeFileSync(target, JSON.stringify({ n: 0 }));
   // 20 concurrent read-modify-write cycles. Without locking these race and lose
   // updates; with locking the final value must be exactly 20.
+  // The default retry budget is sized for about 10 writers; 20 waiters polling unfairly can exhaust it when the machine
+  // or coverage instrumentation slows the critical section (core coverage shard 1/12). This test is about serialization,
+  // so it gives itself the budget for its own crowd.
   await Promise.all(
     Array.from({ length: 20 }, () =>
       withFileLock(target, () => {
@@ -53,7 +56,7 @@ test('withFileLock serializes concurrent critical sections (no lost update)', as
         cur.n += 1;
         // Yield to maximize interleaving pressure.
         fs.writeFileSync(target, JSON.stringify(cur));
-      }),
+      }, { retries: 400 }),
     ),
   );
   const final = JSON.parse(fs.readFileSync(target, 'utf-8')) as { n: number };
