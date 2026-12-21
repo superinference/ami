@@ -454,7 +454,7 @@ export function teamScratchpadRules(cwd: string, team: TeamFile | null = current
  */
 export function teamScratchpadNote(scratchpadDir: string): string {
   return `Shared team scratchpad (durable cross-teammate knowledge): ${scratchpadDir}. It already exists. Read and write it with the file tools ` +
-    '(file_read, file_write, file_edit), which need no permission prompt there; do not use the shell for it (mkdir, ls, cat, …) — a shell command on that folder asks for confirmation.';
+    '(file_read, and file_edit — which also creates new files), which need no permission prompt there; do not use the shell for it (mkdir, ls, cat, …) — a shell command on that folder asks for confirmation.';
 }
 
 export const teamCreateTool: ToolDefinition = {
