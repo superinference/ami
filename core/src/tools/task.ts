@@ -1804,7 +1804,10 @@ export const taskTool: ToolDefinition = {
     // overwrite an earlier agent's entry and a routing-char name cannot hijack
     // addressing. A name that was ENTIRELY reserved chars sanitizes to empty →
     // fall back to no name rather than register a degenerate key.
-    const rawAgentName = input.name as string | undefined;
+    // A resumed teammate keeps the name it was spawned under: without it the resumed run is an anonymous agent that never
+    // rejoins the team, so it is not given the team's scratchpad grant and its writes there prompt (even under --yolo).
+    const rawAgentName = (input.name as string | undefined)
+      ?? (resumeResolution ? getAgentNameById(resumeResolution.resolvedId) : undefined);
     const sanitizedName = rawAgentName ? sanitizeAgentName(rawAgentName) : undefined;
     // Reclaim the name of a terminated prior agent (status-aware): a dead teammate
     // must not keep the canonical send_message/resume address while the respawn is
