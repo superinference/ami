@@ -609,6 +609,9 @@ async function applySequentialEdits(
 
 export const fileEditTool: ToolDefinition = {
   name: 'file_edit',
+  // Models reach for `file_write` by habit. It is not a second tool: file_edit already creates a file from
+  // `file_path` + `content`, so the habitual name dispatches to the same implementation (never advertised).
+  aliases: ['file_write'],
   summary: 'Creates a file or edits an existing one.',
   // Discovery hint for tool_search: synonyms a model might phrase the intent with
   // that are not in the formal name/description (parity: the reference's Tool.searchHint
