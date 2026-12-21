@@ -16,6 +16,7 @@ import {
   managedInstallDir,
   managedLaunch,
   managedPlatformKey,
+  detectMusl,
   fetchPinned,
   isSafeDepPath,
   type ManagedLspSpec,
@@ -219,6 +220,38 @@ describe('managedPlatformKey', () => {
   it('detects this machine without throwing', () => {
     const key = managedPlatformKey();
     assert.ok(key === undefined || /^(linux|linux-musl|darwin|win32)-(x64|arm64)$/.test(key), String(key));
+  });
+});
+
+describe('detectMusl', () => {
+  const dirs = (map: Record<string, string[]>) => (d: string): string[] => {
+    if (!(d in map)) throw new Error('ENOENT');
+    return map[d]!;
+  };
+  it('is musl on a system with only the musl loader (Alpine)', () => {
+    assert.equal(detectMusl(dirs({ '/lib': ['ld-musl-x86_64.so.1', 'libc.musl-x86_64.so.1'] })), true);
+  });
+  it('is glibc when the glibc loader is there, in lib or lib64', () => {
+    assert.equal(detectMusl(dirs({ '/lib64': ['ld-linux-x86-64.so.2'] })), false);
+    assert.equal(detectMusl(dirs({ '/lib': ['ld-linux-aarch64.so.1'] })), false);
+  });
+  it('stays glibc when musl is installed next to glibc (a toolchain), and when nothing can be read', () => {
+    assert.equal(detectMusl(dirs({ '/lib': ['ld-musl-x86_64.so.1'], '/lib64': ['ld-linux-x86-64.so.2'] })), false);
+    assert.equal(detectMusl(dirs({})), false);
+  });
+  it('reads this machine without throwing', () => {
+    assert.equal(typeof detectMusl(), 'boolean');
+  });
+  it('never builds the process report, which freezes a busy terminal for seconds', () => {
+    const report = process.report;
+    const original = report.getReport;
+    let called = false;
+    report.getReport = (() => { called = true; return original.call(report); }) as typeof original;
+    try {
+      detectMusl();
+      managedPlatformKey('linux', 'x64');
+      assert.equal(called, false);
+    } finally { report.getReport = original; }
   });
 });
 

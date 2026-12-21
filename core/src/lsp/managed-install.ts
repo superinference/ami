@@ -226,14 +226,27 @@ export const MANAGED_LSP_CATALOG: readonly ManagedLspSpec[] = [
 ];
 
 let muslCache: boolean | undefined;
-/** Whether this Linux uses musl rather than glibc (an Alpine container), which picks a different prebuilt binary. */
-function runsOnMusl(): boolean {
-  if (muslCache === undefined) {
-    try {
-      const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header;
-      muslCache = !header?.glibcVersionRuntime;
-    } catch { muslCache = false; }
+
+/**
+ * Whether a Linux machine uses musl rather than glibc (an Alpine container), which picks a different prebuilt
+ * binary. Decided from the dynamic loaders the system ships, not from `process.report`: building that report
+ * took ten seconds inside a busy session and froze the whole terminal while it ran.
+ */
+export function detectMusl(listDir: (dir: string) => string[] = (d) => fs.readdirSync(d)): boolean {
+  let glibc = false;
+  let musl = false;
+  for (const dir of ['/lib', '/lib64', '/usr/lib', '/usr/lib64']) {
+    let names: string[];
+    try { names = listDir(dir); } catch { continue; }
+    glibc = glibc || names.some((n) => n.startsWith('ld-linux'));
+    musl = musl || names.some((n) => n.startsWith('ld-musl-'));
   }
+  // A glibc system that also has musl installed (a cross-compiling toolchain) is still glibc.
+  return musl && !glibc;
+}
+
+function runsOnMusl(): boolean {
+  muslCache ??= process.platform === 'linux' && detectMusl();
   return muslCache;
 }
 
