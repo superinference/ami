@@ -94,6 +94,7 @@ export interface ProjectConfig {
    * What happens to a permission prompt nobody answers. `answer` is `allow` (default), `deny`, or `off`
    * (wait forever); `seconds` is the countdown (1-3600, default 120). Env `AMI_PERMISSION_AUTO_ANSWER` /
    * `AMI_PERMISSION_TIMEOUT_SECONDS` override it. A prompt the user starts interacting with is never auto-answered.
+   * With `allow`, a model-posed question that marks exactly one option "(Recommended)" is answered with it by the same countdown.
    */
   permissionAutoAnswer?: { answer?: 'allow' | 'deny' | 'off'; seconds?: number };
   /**

@@ -106,7 +106,7 @@ export const CONFIG_KEY_DESCRIPTIONS: Record<keyof ProjectConfig, string> = {
   noticeSeenCounts: `How often each notice has been shown. ${STATE}`,
   openrouterZdr: 'Send OpenRouter requests only to zero-data-retention endpoints.',
   outputStyle: 'Output style applied to the system prompt.',
-  permissionAutoAnswer: 'What happens to a permission prompt nobody answers: answer (allow, deny or off) after seconds (default 120).',
+  permissionAutoAnswer: 'What happens to a permission prompt nobody answers: answer (allow, deny or off) after seconds (default 120); a question with one (Recommended) option is answered with it when `allow`.',
   permissionMode: 'Permission mode to start in.',
   plansDirectory: 'Directory, inside the project, where plan mode saves plans.',
   pluginHintsDisabled: 'Stop suggesting plugins to install.',

@@ -291,6 +291,23 @@ export { AGENT_LIFECYCLE_STATES, LEGAL_TRANSITIONS, NOTIFICATION_PRIORITYS, SLAS
 export type { AgentLifecycleState, DeliveryHold, InferenceConfigImmediacy, NotificationPriority, ReplNotification, SlashCommandLifecycleEvent, SlashCommandLifecycleState, SpawnCreator, SpawnLineage, SymlinkEditDisclosure, WorkerAttribution } from './types-delivery-hold';
 export type { ThinkingLevel } from './model-capabilities';
 
+/**
+ * Extra, optional information that travels with one AskUserQuestion prompt. The engine sets `autoAnswerEligible` on a
+ * model-posed question (never on a consent or plan-mode question); a wrapper in the host may then answer an unanswered
+ * question and hand the frontend the countdown it shows, a signal that closes the card, and a way to report that the
+ * user engaged with it.
+ */
+export interface UserQuestionExtra {
+  /** The engine allows an unanswered question to be answered for the user (a model-posed AskUserQuestion). */
+  autoAnswerEligible?: boolean;
+  /** Closes the prompt when aborted (the turn was cancelled, or the countdown answered it). */
+  signal?: AbortSignal;
+  /** The countdown the frontend shows: which option is chosen, and when. */
+  autoAnswer?: { label: string; seconds: number; deadline: number };
+  /** Called when the user starts interacting with the prompt, which stops the countdown. */
+  onInteraction?: () => void;
+}
+
 export interface EngineConfig {
   provider: ProviderConfig;
   cwd: string;
@@ -539,7 +556,7 @@ export interface EngineConfig {
    *  the question and return the user's answer. Options carry optional per-option
    *  `preview`/`disabled` and an optional `defaultIndex` to preselect/focus a
    *  recommended option. */
-  onUserQuestion?: (question: string, options: UserQuestionOption[], allowFreeText: boolean, multiSelect?: boolean, defaultIndex?: number) => Promise<string>;
+  onUserQuestion?: (question: string, options: UserQuestionOption[], allowFreeText: boolean, multiSelect?: boolean, defaultIndex?: number, extra?: UserQuestionExtra) => Promise<string>;
   /** When true, the engine generates a session title via LLM after the first turn. */
   enableTitleGeneration?: boolean;
   /** When true, the engine is running in non-interactive (detached / --prompt) mode. */
