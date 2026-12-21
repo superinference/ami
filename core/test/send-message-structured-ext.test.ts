@@ -84,12 +84,12 @@ describe('idle_notification message', () => {
       JSON.stringify({ type: 'idle_notification', idleReason: 'failed', completedTaskId: '5', completedStatus: 'blocked', failureReason: 'oom', summary: 'ran out' }),
       'worker',
     );
-    assert.equal(s, '[Teammate Idle worker] (failed) — #5 blocked · failed: oom · ran out');
+    assert.equal(s, '[Agent Idle worker] (failed) — #5 blocked · failed: oom · ran out');
   });
 
   it('completedStatus defaults to "completed" in the summary when omitted', () => {
     const s = summarizeStructuredMessage(JSON.stringify({ type: 'idle_notification', completedTaskId: '8' }), 'w');
-    assert.equal(s, '[Teammate Idle w] — #8 completed');
+    assert.equal(s, '[Agent Idle w] — #8 completed');
   });
 
   });

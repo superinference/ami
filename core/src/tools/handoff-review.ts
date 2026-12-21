@@ -49,12 +49,12 @@ export type HandoffClassifier = (
 
 /** Hard warning prepended when the review flags a dangerous sub-agent action. */
 export const HANDOFF_SECURITY_WARNING_PREFIX =
-  'SECURITY WARNING: This sub-agent performed actions that may violate security policy. '
+  'SECURITY WARNING: This agent performed actions that may violate security policy. '
   + 'Verify its work before acting on it.';
 
 /** Soft note prepended when the classifier was unavailable (parity: the reference L469). */
 export const HANDOFF_CLASSIFIER_UNAVAILABLE_NOTE =
-  'Note: The safety classifier was unavailable when reviewing this sub-agent\'s work. '
+  'Note: The safety classifier was unavailable when reviewing this agent\'s work. '
   + 'Please carefully verify the actions it took before relying on this result.';
 
 /**

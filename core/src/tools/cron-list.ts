@@ -82,7 +82,7 @@ export const cronListTool: ToolDefinition = {
   // PARITY (additive): declarative per-tool gate for the cron subsystem.
   isEnabled: () => isCronEnabled(),
   description:
-    'List scheduled cron jobs (durable and session-only). A teammate sees only its own jobs; the lead sees all. ' +
+    'List scheduled cron jobs (durable and session-only). An agent sees only its own jobs; the lead sees all. ' +
     'Jobs are ordered by soonest next fire; an optional "status" filter (all|active|inactive) narrows the list.',
   // PARITY (additive): a rich tool prompt (appended to the model-facing
   // description, like the reference's buildCronListPrompt) that names the durable

@@ -108,7 +108,7 @@ describe('linkChildAbortToParent — parent abort cascades to a child controller
   });
 });
 
-describe('task.execute — a BACKGROUND subagent aborts when the parent turn aborts', () => {
+describe('task.execute — an Agent aborts when the parent turn aborts', () => {
   beforeEach(() => resetAgentRegistry());
 
   it('cascades the parent abort into the detached background sub-engine', async () => {
@@ -135,11 +135,11 @@ describe('task.execute — a BACKGROUND subagent aborts when the parent turn abo
         },
       } as unknown as ToolContext,
     );
-    assert.match(result.output, /Background agent started/);
+    assert.match(result.output, /Agent started in the background/);
     assert.ok(childAbort, 'child abort controller was created');
     assert.equal(childAbort!.signal.aborted, false, 'not aborted while parent is live');
     parent.abort('parent turn aborted');
-    assert.equal(childAbort!.signal.aborted, true, 'parent abort cascaded to the background subagent');
+    assert.equal(childAbort!.signal.aborted, true, 'parent abort cascaded to the agent');
     // Let the detached drain settle its finally (unlink + teardown).
     await new Promise(r => setTimeout(r, 20));
   });

@@ -109,9 +109,9 @@ export const taskKillTool: ToolDefinition = {
     'Returns the stopped task\'s type (agent/bash) and command/description plus a ' +
     'machine-readable reason code on both success and failure ' +
     '([code: invalid_input] / [code: not_found] / [code: kill_failed]). ' +
-    'Pass prune_idle:true (no task_id) to BULK-STOP every idle teammate at once, ' +
+    'Pass prune_idle:true (no task_id) to BULK-STOP every idle agent at once, ' +
     'reclaiming concurrency slots from agents that have gone quiet while leaving busy ' +
-    'teammates untouched.',
+    'agents untouched.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -135,7 +135,7 @@ export const taskKillTool: ToolDefinition = {
       interrupt: {
         type: 'boolean',
         description:
-          'When true, SOFT-interrupt a running background AGENT instead of killing it: ' +
+          'When true, SOFT-interrupt a running AGENT instead of killing it: ' +
           'stop its current turn (abort the in-flight work) but keep the agent ALIVE so ' +
           "you can steer it with a follow-up send_message, rather than destroying it and " +
           'losing its context. Only valid for a running agent (a plain shell/monitor has ' +
@@ -174,10 +174,10 @@ export const taskKillTool: ToolDefinition = {
       prune_idle: {
         type: 'boolean',
         description:
-          'When true, BULK-STOP every idle background AGENT (teammates that finished ' +
+          'When true, BULK-STOP every idle AGENT (agents that finished ' +
           'their turn and are awaiting the next message) in one call, leaving busy ' +
           'agents and background shells/monitors untouched. Use this to reclaim ' +
-          'concurrency slots from quiet teammates. When set, task_id is ignored and ' +
+          'concurrency slots from quiet agents. When set, task_id is ignored and ' +
           'not required. Mutually exclusive with the per-agent actions ' +
           '(interrupt/graceful/retry/skip). Defaults to false.',
       },
@@ -210,8 +210,8 @@ export const taskKillTool: ToolDefinition = {
       status: { type: 'string', description: 'Terminal status of the task (e.g. completed/failed/killed) when it was not running.' },
       pid: { type: 'number', description: 'OS process ID of the killed task, when known.' },
       exitCode: { type: ['number', 'null'], description: 'Exit code of an already-terminal task, when known.' },
-      prunedTaskIds: { type: 'array', items: { type: 'string' }, description: 'On a prune_idle bulk stop: the IDs of every idle teammate that was stopped.' },
-      prunedCount: { type: 'number', description: 'On a prune_idle bulk stop: how many idle teammates were stopped.' },
+      prunedTaskIds: { type: 'array', items: { type: 'string' }, description: 'On a prune_idle bulk stop: the IDs of every idle agent that was stopped.' },
+      prunedCount: { type: 'number', description: 'On a prune_idle bulk stop: how many idle agents were stopped.' },
     },
     required: ['reason'],
   },

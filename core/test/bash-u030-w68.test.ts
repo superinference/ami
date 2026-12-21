@@ -267,7 +267,7 @@ describe('assistantAutoBackgrounded metadata', () => {
     assert.equal(md.assistantAutoBackgrounded, true);
     assert.equal(md.taskId, 'task-dd');
     // Coaching + output-path wording present in detached mode.
-    assert.match(res.output, /delegate long-running work to a subagent/);
+    assert.match(res.output, /delegate long-running work to an agent/);
     assert.match(res.output, /\/tmp\/task-dd\.output/);
   });
 
@@ -278,7 +278,7 @@ describe('assistantAutoBackgrounded metadata', () => {
     const md = res.metadata as Record<string, unknown>;
     assert.equal(md.backgrounded, true);
     assert.equal(md.assistantAutoBackgrounded, undefined);
-    assert.doesNotMatch(res.output, /delegate long-running work to a subagent/);
+    assert.doesNotMatch(res.output, /delegate long-running work to an agent/);
   });
 });
 

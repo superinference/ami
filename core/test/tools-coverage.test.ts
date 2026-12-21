@@ -287,7 +287,7 @@ describe('skillTool — inline execution', () => {
   });
 });
 
-describe('skillTool — subagent execution', () => {
+describe('skillTool — agent execution', () => {
   it('errors when _engineFactory is not available', async () => {
     const r = await skillTool.execute(
       { skill: 'sub-skill' },
@@ -303,7 +303,7 @@ describe('skillTool — subagent execution', () => {
     assert.ok(r.output.includes('engine factory not available'));
   });
 
-  it('executes subagent and returns text output', async () => {
+  it('executes agent and returns text output', async () => {
     const r = await skillTool.execute(
       { skill: 'sub-skill' },
       ctx({
@@ -324,7 +324,7 @@ describe('skillTool — subagent execution', () => {
     assert.ok(r.output.includes('skill result'));
   });
 
-  it('collects error events during subagent execution', async () => {
+  it('collects error events during agent execution', async () => {
     const r = await skillTool.execute(
       { skill: 'err-skill' },
       ctx({
@@ -366,7 +366,7 @@ describe('skillTool — subagent execution', () => {
     assert.ok(r.output.includes('engine boom'));
   });
 
-  it('handles non-Error throw from subagent', async () => {
+  it('handles non-Error throw from agent', async () => {
     const r = await skillTool.execute(
       { skill: 'string-throw-skill' },
       ctx({
@@ -386,7 +386,7 @@ describe('skillTool — subagent execution', () => {
     assert.ok(r.output.includes('plain string error'));
   });
 
-  it('shuts down the sub-agent engine exactly once after completion (leak prevention)', async () => {
+  it('shuts down the agent engine exactly once after completion (leak prevention)', async () => {
     let shutdownCalls = 0;
     const fakeFactory = (_cfg: any) => ({
       async *submit(_p: string) {
@@ -412,7 +412,7 @@ describe('skillTool — subagent execution', () => {
     assert.equal(shutdownCalls, 1);
   });
 
-  it('shuts down the sub-agent engine when the stream throws (leak prevention)', async () => {
+  it('shuts down the agent engine when the stream throws (leak prevention)', async () => {
     let shutdownCalls = 0;
     const fakeFactory = (_cfg: any) => ({
       submit: async function* (_p: string) {
@@ -438,7 +438,7 @@ describe('skillTool — subagent execution', () => {
     assert.equal(shutdownCalls, 1);
   });
 
-  it('returns fallback when subagent produces no output', async () => {
+  it('returns fallback when agent produces no output', async () => {
     const r = await skillTool.execute(
       { skill: 'quiet-skill' },
       ctx({
@@ -1685,7 +1685,7 @@ describe('taskTool — background agent error handling', () => {
         }),
       );
 
-      assert.ok(r.output.includes('Background agent started'));
+      assert.ok(r.output.includes('Agent started in the background'));
 
       // Wait for the async background task to complete
       await new Promise(r => setTimeout(r, 200));
@@ -1722,7 +1722,7 @@ describe('taskTool — background agent error handling', () => {
         }),
       );
 
-      assert.ok(r.output.includes('Background agent started'));
+      assert.ok(r.output.includes('Agent started in the background'));
 
       const taskId = r.output.match(/agent-[a-f0-9]+/)?.[0];
       assert.ok(taskId);

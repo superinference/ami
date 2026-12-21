@@ -78,7 +78,7 @@ describe('filterToolsForAsyncAgent (unit)', () => {
   });
 });
 
-describe('run_in_background sub-agent tool set is intersected with the async allowlist', () => {
+describe('run_in_background agent tool set is intersected with the async allowlist', () => {
   it('a background general agent gets NO task tool and only async-allowed tools', async () => {
     const { isError, toolNames } = await runTask({ prompt: 'do it', description: 'bg', run_in_background: true });
     assert.equal(isError, undefined);
@@ -127,6 +127,6 @@ describe('run_in_background sub-agent tool set is intersected with the async all
       { _skillManager: skillManager } as Partial<ToolContext>,
     );
     assert.equal(isError, true);
-    assert.match(output, /tool set for this subagent is empty/);
+    assert.match(output, /tool set for this agent is empty/);
   });
 });

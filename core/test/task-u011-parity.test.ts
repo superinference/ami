@@ -43,7 +43,7 @@ async function runTask(
 // ---------------------------------------------------------------------------
 // gap: maxTurns as a direct fork/task parameter
 // ---------------------------------------------------------------------------
-describe('max_turns direct subagent parameter', () => {
+describe('max_turns direct agent parameter', () => {
   beforeEach(() => resetAgentRegistry());
 
   it('schema advertises an optional max_turns number', () => {
@@ -53,7 +53,7 @@ describe('max_turns direct subagent parameter', () => {
     assert.ok(!taskTool.inputSchema.required?.includes('max_turns'));
   });
 
-  it('threads a valid max_turns into a mode-only general subagent (none otherwise)', async () => {
+  it('threads a valid max_turns into a mode-only general agent (none otherwise)', async () => {
     const { cfg } = await runTask({ prompt: 'go', mode: 'general', max_turns: 7 });
     assert.equal(cfg!.maxTurns, 7);
   });
@@ -157,7 +157,7 @@ describe('empty effective tool set boundary guard', () => {
       { _skillManager: skillManager as unknown as ToolContext['_skillManager'] },
     );
     assert.ok(isError, 'spawn rejected');
-    assert.match(output, /tool set for this subagent is empty/);
+    assert.match(output, /tool set for this agent is empty/);
     assert.match(output, /void/);
     assert.equal(cfg, null, 'no engine created with a zero-tool set');
   });

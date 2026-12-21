@@ -200,7 +200,7 @@ describe('taskTool background spawn — dead-child safety (e2e)', () => {
 
     // The tool returns a classified error instead of rejecting.
     assert.equal(res.isError, true);
-    assert.match(res.output, /failed to start background agent/);
+    assert.match(res.output, /failed to start agent/);
 
     // The roster entry was registered then PRUNED to a terminal status — no phantom
     // 'running' agent is left behind.
@@ -227,7 +227,7 @@ describe('taskTool background spawn — dead-child safety (e2e)', () => {
       ctx,
     );
     assert.equal(res.isError, undefined);
-    assert.match(res.output, /^Background agent started:/);
+    assert.match(res.output, /^Agent started in the background:/);
     // The live agent is addressable (not pruned).
     assert.ok(getAgentByName('liveworker'));
   });

@@ -391,7 +391,7 @@ export default async function(api) { return 'ok'; }
     const pm = {
       registerAgent: () => {},
       updateEntry: () => {},
-      flowManager: { createFlow: () => 'f1' },
+      flowManager: { createFlow: () => 'f1', addAgent: () => true },
     };
     const r = await workflowTool.execute!(
       { script, run_in_background: true },

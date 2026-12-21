@@ -140,7 +140,7 @@ describe('team_permission_update message', () => {
       ctx(),
     );
     assert.equal(r.isError, undefined);
-    assert.match(r.output, /No teammates to broadcast/);
+    assert.match(r.output, /No agents to broadcast/);
   });
 });
 

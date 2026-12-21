@@ -453,7 +453,7 @@ export function teamScratchpadRules(cwd: string, team: TeamFile | null = current
  * says that plainly (a reviewer that ran `mkdir -p … && ls -l` there prompted even under --yolo).
  */
 export function teamScratchpadNote(scratchpadDir: string): string {
-  return `Shared team scratchpad (durable cross-teammate knowledge): ${scratchpadDir}. It already exists. Read and write it with the file tools ` +
+  return `Shared team scratchpad (durable cross-agent knowledge): ${scratchpadDir}. It already exists. Read and write it with the file tools ` +
     '(file_read, and file_edit — which also creates new files), which need no permission prompt there; do not use the shell for it (mkdir, ls, cat, …) — a shell command on that folder asks for confirmation.';
 }
 
@@ -481,20 +481,20 @@ export const teamCreateTool: ToolDefinition = {
     'parallel work by multiple agents (e.g. frontend + backend, refactor while keeping tests green). When in ' +
     'doubt, prefer a team.\n' +
     '\n' +
-    'Choosing teammate types: spawn teammates with the task tool using a matching name and a subagent_type ' +
+    'Choosing agent types: spawn agents with the task tool using a matching name and a subagent_type ' +
     'that matches the work — read-only agents (explore) only for research/search/planning, full-capability ' +
     'agents for work that edits files.\n' +
     '\n' +
     'Workflow: (1) create the team; (2) create tasks with task_tracker — they use the team task list; (3) spawn ' +
-    'teammates via task({ name }); (4) assign tasks by owner; (5) teammates complete tasks and go idle between ' +
-    'turns (idle is normal — an idle teammate still receives messages and wakes on one; be patient); (6) ' +
-    'coordinate via send_message (teammate messages arrive automatically — do not poll); (7) gracefully shut ' +
-    'teammates down with a shutdown_request via send_message, then team_delete once all have exited.\n' +
+    'agents via task({ name }); (4) assign tasks by owner; (5) agents complete tasks and go idle between ' +
+    'turns (idle is normal — an idle agent still receives messages and wakes on one; be patient); (6) ' +
+    'coordinate via send_message (agent messages arrive automatically — do not poll); (7) gracefully shut ' +
+    'agents down with a shutdown_request via send_message, then team_delete once all have exited.\n' +
     '\n' +
     'Member discovery & addressing: the team file records every member (name, agentId, agentType) under its ' +
-    '`members` list — this is how teammates discover each other. ALWAYS refer to a teammate by its human NAME ' +
+    '`members` list — this is how agents discover each other. ALWAYS refer to an agent by its human NAME ' +
     '(the name you spawned it with) — for send_message `to` and for a task `owner` — NEVER by its internal ' +
-    'agentId. Pre-declare known teammates up front with the `members` input so the lead can assign them before ' +
+    'agentId. Pre-declare known agents up front with the `members` input so the lead can assign them before ' +
     'they are spawned.',
   inputSchema: {
     type: 'object',
@@ -510,7 +510,7 @@ export const teamCreateTool: ToolDefinition = {
       team_allowed_paths: {
         type: 'array',
         description:
-          'Declarative team-wide allowed paths inherited by every spawned teammate as session ' +
+          'Declarative team-wide allowed paths inherited by every spawned agent as session ' +
           'allow-rules. Each item is either a path string (grants all tools under that path) or ' +
           'an object { path, tool_name } to scope the grant to a single tool.',
         items: {
@@ -526,13 +526,13 @@ export const teamCreateTool: ToolDefinition = {
       allowed_tools: {
         type: 'array',
         items: { type: 'string' },
-        description: 'Declarative team-wide tool allowlist inherited by all teammates.',
+        description: 'Declarative team-wide tool allowlist inherited by all agents.',
       },
       members: {
         type: 'array',
         description:
-          'Optional roster of teammates to pre-declare at creation (added idle, awaiting spawn via task). ' +
-          'Each item is either a teammate name or an object { name, agent_type?, model?, permission_mode? }.',
+          'Optional roster of agents to pre-declare at creation (added idle, awaiting spawn via task). ' +
+          'Each item is either an agent name or an object { name, agent_type?, model?, permission_mode? }.',
         items: {
           // Union item (parity with the reference's union value params): a bare name
           // string OR an object { name, agent_type?, model?, permission_mode? }.
@@ -546,7 +546,7 @@ export const teamCreateTool: ToolDefinition = {
             subscriptions: {
               type: 'array',
               items: { type: 'string' },
-              description: 'Topics/channels this teammate subscribes to for selective message routing.',
+              description: 'Topics/channels this agent subscribes to for selective message routing.',
             },
           },
         },
@@ -707,7 +707,7 @@ export const teamCreateTool: ToolDefinition = {
 
     const renamed = name !== base ? ` (renamed from "${base}" — a team by that name already existed on disk)` : '';
     const declaredNote = parsedMembers.members.length > 0
-      ? ` ${parsedMembers.members.length} teammate(s) pre-declared: ${parsedMembers.members.map(m => m.name).join(', ')}.`
+      ? ` ${parsedMembers.members.length} agent(s) pre-declared: ${parsedMembers.members.map(m => m.name).join(', ')}.`
       : '';
     // Surface this session's resolved swarm identity via the cohesive introspection
     // aggregate (consolidates the former ad-hoc isLeader()/getSelfAgentName() reads).
@@ -715,17 +715,17 @@ export const teamCreateTool: ToolDefinition = {
     // Role-aware status wording driven by the single resolved role (parity: the reference's
     // leader-vs-teammate wording) — reads self.role so the three states (lead,
     // teammate, solo) are surfaced from one canonical vocabulary.
-    const roleLabel = self.role === 'lead' ? 'team lead' : self.role === 'teammate' ? 'teammate' : 'solo agent';
+    const roleLabel = self.role === 'lead' ? 'team lead' : self.role === 'teammate' ? 'agent on this team' : 'solo agent';
     const roleNote = ` You are the ${roleLabel} (self: ${self.agentName}).`;
     // Advertise the shared scratchpad dir (parity: the reference's coordinator exposes the
-    // scratchpadDir) so the lead knows where durable cross-teammate knowledge lives;
+    // scratchpadDir) so the lead knows where durable cross-agent knowledge lives;
     // spawned teammates get prompt-free read/write there (teamScratchpadRules).
     const scratchpadDir = path.join(teamDir, TEAM_SCRATCHPAD_SUBDIR);
-    teamDebug(`Team ${name} shared scratchpad: ${scratchpadDir} (prompt-free for teammates)`);
+    teamDebug(`Team ${name} shared scratchpad: ${scratchpadDir} (prompt-free for agents)`);
     const scratchpadNote = ` ${teamScratchpadNote(scratchpadDir)}`;
     return {
       output: `Team "${name}" created${renamed}. Team file: ${teamFilePath(teamDir)}. Lead agent id: ${leadAgentId}.${declaredNote}${roleNote}${scratchpadNote} ` +
-        `Spawn teammates with task({ name: "<teammate>" }) to add members.`,
+        `Spawn agents with task({ name: "<agent>" }) to add members.`,
     };
   },
 };
@@ -737,11 +737,11 @@ export const teamDeleteTool: ToolDefinition = {
   isEnabled: () => isTeammatesEnabled(),
   description:
     'Disband the current team and clean up its resources when the swarm work is complete. This removes the ' +
-    "team directory (.ami/teams/<name>/ and its shared memory dir), tears down each teammate's git worktree, " +
+    "team directory (.ami/teams/<name>/ and its shared memory dir), tears down each agent's git worktree, " +
     'removes the team-scoped task list, flushes queued inbox messages, and clears the team context from this ' +
     'session.\n' +
     '\n' +
-    'IMPORTANT: it refuses while any teammate is still active — gracefully shut teammates down first (send a ' +
+    'IMPORTANT: it refuses while any agent is still active — gracefully shut agents down first (send a ' +
     'shutdown_request via send_message), then call team_delete once all have exited. Calling it with no active ' +
     'team is a no-op that reports there was nothing to clean up.',
   // Strict, empty schema (parity: the reference's team_delete uses z.strictObject({})):

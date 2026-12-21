@@ -93,7 +93,7 @@ describe('CLAUDE_CODE_DISABLE_BACKGROUND_TASKS knob', () => {
     process.env[DISABLE_BACKGROUND_TASKS_ENV] = 'true';
     const { isError, output, cfg } = await runTask({ prompt: 'go', run_in_background: true });
     assert.ok(isError, 'spawn rejected');
-    assert.match(output, /background subagents are disabled/);
+    assert.match(output, /agents are disabled/);
     assert.match(output, new RegExp(DISABLE_BACKGROUND_TASKS_ENV));
     assert.equal(cfg, null, 'no engine created');
   });
@@ -118,7 +118,7 @@ describe('per-spawn system_prompt + system_prompt_mode', () => {
     assert.deepEqual(props.system_prompt_mode.enum, [...SYSTEM_PROMPT_MODES]);
   });
 
-  it('replace (default) uses the custom prompt verbatim as the subagent system prompt', async () => {
+  it('replace (default) uses the custom prompt verbatim as the agent system prompt', async () => {
     const { cfg, submittedPrompt } = await runTask({ prompt: 'task body', mode: 'general', system_prompt: 'You are Zed.' });
     assert.equal(cfg!.systemPrompt, 'You are Zed.');
     // Having an authoritative system prompt drops the user-message return directive.
@@ -221,7 +221,7 @@ describe('explore thoroughness dial', () => {
 // ---------------------------------------------------------------------------
 // gap 87: teammate prompt addendum
 // ---------------------------------------------------------------------------
-describe('teammate prompt addendum', () => {
+describe('agent prompt addendum', () => {
   let teamDir: string;
   beforeEach(() => {
     resetAgentRegistry();

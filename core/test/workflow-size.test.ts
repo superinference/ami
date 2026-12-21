@@ -79,11 +79,11 @@ describe('applyConfigWorkflowSize bridge', () => {
 
 describe('workflow tool description reflects the configured size', () => {
   afterEach(() => { delete process.env[WORKFLOW_SIZE_ENV]; });
-  it('injects the live size guideline + the background/flows note', () => {
+  it('injects the live size guideline + the background/workflows note', () => {
     process.env[WORKFLOW_SIZE_ENV] = 'large';
     const desc = workflowTool.description;
     assert.match(desc, /Dynamic workflow size is large/);
     assert.match(desc, /launches in the BACKGROUND by default/);
-    assert.match(desc, /\/flows/);
+    assert.match(desc, /\/agents workflows/);
   });
 });

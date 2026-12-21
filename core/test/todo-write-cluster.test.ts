@@ -177,7 +177,7 @@ describe('todo-write cluster (T1-T8)', () => {
     assert.doesNotMatch(r.output, /Verification required/);
   });
 
-  it('T6: does NOT nudge when running inside a subagent (agentId set)', async () => {
+  it('T6: does NOT nudge when running inside an agent (agentId set)', async () => {
     const { context } = ctx({ sessionId: 's1', agentId: 'a1' });
     const r = await todoWriteTool.execute({
       todos: [
@@ -222,7 +222,7 @@ describe('todo-write cluster (T1-T8)', () => {
     assert.equal(getTodos('s1:').length, 0);
   });
 
-  it('T7: subagent store is also cleared when all completed (even without nudge)', async () => {
+  it('T7: agent store is also cleared when all completed (even without nudge)', async () => {
     const { context } = ctx({ sessionId: 's1', agentId: 'a1' });
     await todoWriteTool.execute({
       todos: [{ id: '1', content: 'a', status: 'completed' }],
@@ -319,9 +319,9 @@ describe('todo-write cluster (T1-T8)', () => {
       }, context);
     };
 
-    it('names a concrete next action (verify / spawn a verification subagent)', async () => {
+    it('names a concrete next action (verify / spawn a verification agent)', async () => {
       const r = await closeOut();
-      assert.match(r.output, /spawn a verification subagent/i);
+      assert.match(r.output, /spawn a verification agent/i);
       assert.match(r.output, /verify the results/i);
     });
 

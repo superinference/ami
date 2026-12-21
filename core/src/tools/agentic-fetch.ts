@@ -16,8 +16,8 @@ const EXHAUSTION_REASONS: ReadonlySet<ExitReason> = new Set<ExitReason>([
 
 export const agenticFetchTool: ToolDefinition = {
   name: 'agentic_fetch',
-  summary: 'Has a subagent research a question on the web and report back.',
-  description: 'Delegate web research to a subagent. The subagent searches the web and fetches relevant pages to answer your question, keeping the results out of your main context.',
+  summary: 'Has an agent research a question on the web and report back.',
+  description: 'Delegate web research to an agent. The agent searches the web and fetches relevant pages to answer your question, keeping the results out of your main context.',
   inputSchema: {
     type: 'object',
     properties: {

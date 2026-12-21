@@ -25,6 +25,8 @@ import { DISABLE_BACKGROUND_TASKS_ENV } from '../src/tools/tool-gates';
 function makeProcessManager() {
   const calls = {
     flows: [] as string[],
+    created: [] as Array<{ name: string; kind?: string }>,
+    members: [] as Array<{ flowId: string; taskId: string }>,
     registered: [] as Array<{ taskId: string; opts: any }>,
     updates: [] as Array<{ taskId: string; updates: any }>,
     completions: [] as any[],
@@ -32,8 +34,8 @@ function makeProcessManager() {
   let flowCounter = 0;
   const pm: any = {
     flowManager: {
-      createFlow(name: string) { const id = `flow-${++flowCounter}-${name}`; calls.flows.push(id); return id; },
-      addAgent(_flowId: string, _taskId: string) { /* captured via registered */ },
+      createFlow(name: string, _key?: string, kind?: string) { const id = `flow-${++flowCounter}-${name}`; calls.flows.push(id); calls.created.push({ name, kind }); return id; },
+      addAgent(flowId: string, taskId: string) { calls.members.push({ flowId, taskId }); return true; },
     },
     registerAgent(taskId: string, opts: any) { calls.registered.push({ taskId, opts }); },
     updateEntry(taskId: string, updates: any) { calls.updates.push({ taskId, updates }); },
@@ -103,7 +105,7 @@ describe('workflowTool — background deploy (U1)', () => {
     assert.equal(r.isError, false);
     assert.match(r.output, /started in the background/);
     assert.match(r.output, /Task id: workflow-[0-9a-f]{16}/);
-    assert.match(r.output, /\/flows to (monitor|watch|manage)|Monitor it live with \/flows/);
+    assert.match(r.output, /\/agents workflows to (monitor|watch|manage)|Monitor it live with \/agents workflows/);
     assert.doesNotMatch(r.output, /Workflow 'bg-wf' completed/);
 
     // ONE workflow-level entry registered (distinct from its agent children).
@@ -122,6 +124,21 @@ describe('workflowTool — background deploy (U1)', () => {
     // The terminal updateEntry marked the workflow entry completed.
     const finalUpd = calls.updates.filter(u => u.taskId === wfEntry!.taskId).pop();
     assert.equal(finalUpd?.updates.status, 'completed');
+  });
+
+  it('puts the run and its agents in one workflow group named after the workflow, beside teams', async () => {
+    const cwd = mkcwd();
+    const { pm, calls } = makeProcessManager();
+    const script = `export const meta = { name: 'bg-wf', description: 'd' }\nreturn await agent('step', { label: 'S' })`;
+    const r = await workflowTool.execute!({ script }, baseCtx(cwd, pm, instantEngineFactory()));
+    assert.equal(r.isError, false);
+    await waitFor(() => calls.completions.length > 0);
+    assert.deepEqual(calls.created, [{ name: 'workflow bg-wf', kind: 'workflow' }], 'exactly one group, of the workflow kind');
+    const groupId = calls.flows[0]!;
+    const runId = calls.registered.find(e => e.opts.kind === 'workflow')!.taskId;
+    assert.ok(calls.members.some(m => m.flowId === groupId && m.taskId === runId), 'the run is a member of its group');
+    assert.ok(calls.members.some(m => m.flowId === groupId && m.taskId !== runId), 'so are its agents');
+    assert.ok(calls.members.every(m => m.flowId === groupId), 'nothing is in any other group');
   });
 
   it('run_in_background:false runs INLINE and returns the full completed result (no workflow entry)', async () => {

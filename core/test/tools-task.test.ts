@@ -29,7 +29,7 @@ describe('taskTool – definition', () => {
     assert.equal(taskTool.isReadOnly, false);
   });
 
-  it('has a description mentioning subagent', () => {
+  it('has a description mentioning agent', () => {
     assert.ok(taskTool.description.includes('subagent'));
   });
 
@@ -54,7 +54,7 @@ describe('taskTool – definition', () => {
 // ui#13 — subagent framing: lean system prompt for mode-only delegations
 // ---------------------------------------------------------------------------
 
-describe('taskTool – ui#13 subagent framing', () => {
+describe('taskTool – ui#13 agent framing', () => {
   async function capture(input: Record<string, unknown>, extra?: Partial<ToolContext>) {
     let capturedSystemPrompt: string | undefined;
     let capturedPrompt = '';
@@ -70,10 +70,10 @@ describe('taskTool – ui#13 subagent framing', () => {
     return { result, capturedSystemPrompt, capturedPrompt };
   }
 
-  it('general mode-only delegation runs on the LEAN subagent system prompt (not the full coding stance)', async () => {
+  it('general mode-only delegation runs on the LEAN agent system prompt (not the full coding stance)', async () => {
     const { capturedSystemPrompt, capturedPrompt } = await capture({ prompt: 'reply with the word red' });
     assert.equal(capturedSystemPrompt, SUBAGENT_SYSTEM_PROMPT,
-      'mode-only subagent must get the dedicated lean system prompt, not undefined (which falls back to the full coding stance)');
+      'mode-only agent must get the dedicated lean system prompt, not undefined (which falls back to the full coding stance)');
     // The return/STOP framing now lives in the SYSTEM role, so the user-message
     // directive is dropped — the task prompt reaches the sub-agent verbatim.
     assert.equal(capturedPrompt, 'reply with the word red');
@@ -151,7 +151,7 @@ describe('taskTool – execute error handling', () => {
     assert.ok(result.isError);
   });
 
-  it('uses _engineFactory to spawn subagent and collect text_delta events', async () => {
+  it('uses _engineFactory to spawn agent and collect text_delta events', async () => {
     async function* fakeSubmit(_prompt: string) {
       yield { type: 'text_delta' as const, text: 'hello ' };
       yield { type: 'text_delta' as const, text: 'world' };
@@ -169,7 +169,7 @@ describe('taskTool – execute error handling', () => {
     assert.ok(result.output.includes('hello world'));
   });
 
-  it('collects error events from subagent', async () => {
+  it('collects error events from agent', async () => {
     async function* fakeSubmit(_prompt: string) {
       yield { type: 'error' as const, error: 'something failed' };
     }
@@ -184,7 +184,7 @@ describe('taskTool – execute error handling', () => {
     assert.ok(result.output.includes('something failed'));
   });
 
-  it('handles subagent throw gracefully', async () => {
+  it('handles agent throw gracefully', async () => {
     const result = await taskTool.execute(
       { prompt: 'crash task' },
       ctx({
@@ -198,7 +198,7 @@ describe('taskTool – execute error handling', () => {
     assert.ok(result.output.includes('engine exploded'));
   });
 
-  it('preserves accumulated resultText when foreground subagent throws mid-stream', async () => {
+  it('preserves accumulated resultText when foreground agent throws mid-stream', async () => {
     async function* fakeSubmit(_prompt: string) {
       yield { type: 'text_delta' as const, text: 'partial work done' };
       yield { type: 'text_delta' as const, text: ' and more progress' };
@@ -240,13 +240,13 @@ describe('taskTool – execute error handling', () => {
     assert.ok(result.isError, 'should be marked as error');
     assert.ok(result.output.includes('immediate failure'),
       `error message must be present, got: "${result.output}"`);
-    assert.ok(result.output.startsWith('Subagent error:'),
+    assert.ok(result.output.startsWith('Agent error:'),
       `no partial output header when no text accumulated, got: "${result.output}"`);
     assert.ok(!result.output.includes('[Partial output before error]'),
       `should NOT have partial output header when no text was accumulated`);
   });
 
-  it('returns fallback message when subagent produces no output', async () => {
+  it('returns fallback message when agent produces no output', async () => {
     async function* fakeSubmit(_prompt: string) {
       yield { type: 'turn_complete' as const };
     }
@@ -296,7 +296,7 @@ describe('taskTool – run_in_background', () => {
       );
 
       assert.equal(result.isError, undefined);
-      assert.ok(result.output.includes('Background agent started'));
+      assert.ok(result.output.includes('Agent started in the background'));
       assert.ok(result.output.includes('agent-'));
       assert.ok(result.output.includes('task_output'));
 
@@ -310,7 +310,7 @@ describe('taskTool – run_in_background', () => {
   it('marks a background agent FAILED (exitCode 1) when the sub-engine errors', async () => {
     async function* erroringSubmit(_prompt: string) {
       yield { type: 'text_delta' as const, text: 'starting' };
-      yield { type: 'error' as const, error: 'boom from subagent' };
+      yield { type: 'error' as const, error: 'boom from agent' };
     }
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-bg-err-'));
     const pm = new ProcessManager(tmpDir);
@@ -390,7 +390,7 @@ describe('taskTool – run_in_background', () => {
         }),
       );
 
-      assert.ok(result.output.includes('Background agent started'));
+      assert.ok(result.output.includes('Agent started in the background'));
 
       await new Promise(r => setTimeout(r, 50));
     } finally {
@@ -611,7 +611,7 @@ describe('taskTool – background agents stream output incrementally (regression
 // ---------------------------------------------------------------------------
 
 describe('taskTool – sub-engine lifecycle', () => {
-  it('shuts down the sub-agent engine exactly once on the success path', async () => {
+  it('shuts down the agent engine exactly once on the success path', async () => {
     let shutdownCalls = 0;
     const fakeFactory = (_cfg: unknown) => ({
       async *submit(_p: string) {
@@ -632,7 +632,7 @@ describe('taskTool – sub-engine lifecycle', () => {
     assert.equal(shutdownCalls, 1);
   });
 
-  it('shuts down the sub-agent engine on the error (throw) path', async () => {
+  it('shuts down the agent engine on the error (throw) path', async () => {
     let shutdownCalls = 0;
     const fakeFactory = (_cfg: unknown) => ({
       submit: async function* (_p: string) {
@@ -653,7 +653,7 @@ describe('taskTool – sub-engine lifecycle', () => {
     assert.equal(shutdownCalls, 1);
   });
 
-  it('shuts down the sub-agent engine on the background path', async () => {
+  it('shuts down the agent engine on the background path', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'task-bg-shutdown-'));
     try {
       let shutdownCalls = 0;
@@ -703,22 +703,22 @@ describe('taskTool – thinking inheritance', () => {
     return captured;
   }
 
-  it('DISABLES thinking by default for a non-fork (explore) subagent — output-token cost control', async () => {
+  it('DISABLES thinking by default for a non-fork (explore) agent — output-token cost control', async () => {
     const cfg = await captureThinking({ prompt: 'do a thing', mode: 'explore' }, { enabled: true, level: 'high' });
     assert.deepEqual(cfg.thinking, { enabled: false, level: 'off', type: 'disabled' });
   });
 
-  it('DISABLES thinking by default for a mode-only general subagent', async () => {
+  it('DISABLES thinking by default for a mode-only general agent', async () => {
     const cfg = await captureThinking({ prompt: 'do a thing', mode: 'general' }, { enabled: true, level: 'high' });
     assert.deepEqual(cfg.thinking, { enabled: false, level: 'off', type: 'disabled' });
   });
 
-  it('INHERITS the parent thinking config for a fork subagent (context-continuing clone)', async () => {
+  it('INHERITS the parent thinking config for a fork agent (context-continuing clone)', async () => {
     const cfg = await captureThinking({ prompt: 'do a thing', mode: 'fork' }, { enabled: true, level: 'high' });
     assert.deepEqual(cfg.thinking, { enabled: true, level: 'high' });
   });
 
-  it('an explicit effort override re-enables thinking even for a non-fork subagent', async () => {
+  it('an explicit effort override re-enables thinking even for a non-fork agent', async () => {
     const cfg = await captureThinking({ prompt: 'do a thing', mode: 'explore', effort: 'high' }, undefined);
     assert.deepEqual(cfg.thinking, { enabled: true, level: 'high' });
   });
@@ -728,7 +728,7 @@ describe('taskTool – thinking inheritance', () => {
 // Subagent stall timeout
 // ---------------------------------------------------------------------------
 
-describe('taskTool — subagent stall timeout', () => {
+describe('taskTool — agent stall timeout', () => {
   it('SUBAGENT_STALL_TIMEOUT_MS constant is 10 minutes', async () => {
     // The constant is not exported, but we can verify the behavior via env var
     const orig = process.env.AMI_SUBAGENT_STALL_TIMEOUT_MS;
@@ -770,7 +770,7 @@ describe('taskTool — subagent stall timeout', () => {
 // ---------------------------------------------------------------------------
 
 describe('taskTool – permission rule inheritance', () => {
-  it('forwards parent permissionRules into the subagent EngineConfig (general mode)', async () => {
+  it('forwards parent permissionRules into the agent EngineConfig (general mode)', async () => {
     let captured: any = null;
     async function* fakeSubmit() { yield { type: 'text_delta' as const, text: 'ok' }; }
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-perms-'));
@@ -798,7 +798,7 @@ describe('taskTool – permission rule inheritance', () => {
     } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
   });
 
-  it('forwards parent permissionRules into the subagent EngineConfig (explore mode)', async () => {
+  it('forwards parent permissionRules into the agent EngineConfig (explore mode)', async () => {
     let captured: any = null;
     async function* fakeSubmit() { yield { type: 'text_delta' as const, text: 'ok' }; }
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-perms-explore-'));
@@ -816,7 +816,7 @@ describe('taskTool – permission rule inheritance', () => {
       assert.ok(captured, 'engine factory should have been called');
       assert.ok(Array.isArray(captured.permissionRules), 'subConfig should have permissionRules');
       const webDeny = captured.permissionRules.find((r: any) => r.tool === 'web_fetch' && r.action === 'deny');
-      assert.ok(webDeny, 'web_fetch deny rule should be forwarded to explore subagent');
+      assert.ok(webDeny, 'web_fetch deny rule should be forwarded to explore agent');
     } finally { fs.rmSync(tmpDir, { recursive: true, force: true }); }
   });
 });

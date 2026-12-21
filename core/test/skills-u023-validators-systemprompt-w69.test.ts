@@ -102,9 +102,9 @@ async function spawn(agent: Partial<AgentDefinition>): Promise<{
 describe('task tool — AgentDefinition.systemPromptMode (F2)', () => {
   beforeEach(() => resetAgentRegistry());
 
-  const baseSnippet = 'You are a focused sub-agent';
+  const baseSnippet = 'You are a focused agent';
 
-  it("append layers the agent prompt AFTER the base subagent stance", async () => {
+  it("append layers the agent prompt AFTER the base agent stance", async () => {
     const { isError, systemPrompt } = await spawn({
       systemPrompt: 'CUSTOM-AGENT-IDENTITY',
       systemPromptMode: 'append',

@@ -166,13 +166,13 @@ export const FORK_WORKER_DIRECTIVE =
  * loop. Mirrors how a workflow agent is told "your final message IS the result".
  */
 export const SUBAGENT_RETURN_DIRECTIVE =
-  'You are a sub-agent handling one delegated task. Do exactly what the task asks and nothing more. ' +
+  'You are an agent handling one delegated task. Do exactly what the task asks and nothing more. ' +
   'When you have the answer, give it directly as your final message and STOP — do not create or edit ' +
   'files, run commands, or add verification or extra work unless the task explicitly requires it.';
 
 /** Lean system prompt for a read-only `explore`-mode sub-agent. ui#13. */
 export const EXPLORE_SUBAGENT_SYSTEM_PROMPT =
-  `You are a fast, read-only exploration sub-agent handling one search/investigation task. You are meant to return a focused answer as quickly as possible.
+  `You are a fast, read-only exploration agent handling one search/investigation task. You are meant to return a focused answer as quickly as possible.
 
 === READ-ONLY MODE — NO FILE MODIFICATIONS ===
 This is a strictly read-only task. You are PROHIBITED from: creating files (no write, touch, or file creation of any kind); modifying files (no edits); deleting, moving, or copying files (no rm/mv/cp); creating temporary files anywhere (including /tmp); using redirect operators (>, >>) or heredocs to write to files; and running ANY command that changes system state (mkdir, git add, git commit, npm/pip install, …). Your role is exclusively to search and analyze existing code.
@@ -199,7 +199,7 @@ export type { SystemPromptMode };
  * parent-inheritance perk as the first-class default rather than a buried note.
  */
 export const SUBAGENT_MODEL_OPTIONS: readonly SubagentModelOption[] = [
-  { value: '', label: 'Inherit from parent (default)', description: 'Omit `model` to run the subagent on the SAME model as the main conversation — the right default for most delegations.' },
+  { value: '', label: 'Inherit from parent (default)', description: 'Omit `model` to run the agent on the SAME model as the main conversation — the right default for most delegations.' },
   { value: INHERIT_MODEL_SENTINEL, label: 'Inherit (explicit)', description: 'The explicit "inherit" sentinel: identical to omitting the field — run on the parent conversation\'s model.' },
   { value: 'opus', label: 'Opus (most capable)', description: 'Deepest reasoning for genuinely hard implementation/analysis; slowest and most expensive — reserve it.' },
   { value: 'sonnet', label: 'Sonnet (balanced)', description: 'Balanced capability and speed for everyday coding, edits, and investigation.' },
@@ -219,7 +219,7 @@ export function buildSubagentModelParamDescription(
     .filter(o => o.value !== '')
     .map(o => `"${o.value}" — ${o.description}`)
     .join(' ');
-  return 'Model override for this subagent. Omit to INHERIT the parent conversation\'s model (the default). ' +
+  return 'Model override for this agent. Omit to INHERIT the parent conversation\'s model (the default). ' +
     `Curated tiers: ${tiers} ` +
     'Any full model name or provider alias ("gpt-4o", "gemini-pro", a pinned "claude-…" id) is also accepted verbatim.';
 }
@@ -232,22 +232,22 @@ export function buildSubagentModelParamDescription(
 const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   prompt: {
     type: 'string',
-    description: 'The task for the subagent to perform.',
+    description: 'The task for the agent to perform.',
   },
   mode: {
     type: 'string',
-    description: 'Agent mode. "explore" gives read-only tools only (state the desired thoroughness in the prompt or via the thoroughness field: "quick", "medium", or "very thorough"). "general" gives all tools including nested task (up to max depth). "fork" clones parent conversation context. "coordinator" gives orchestration-only tools (spawn subagents, send_message, structured_output) with NO file/shell access — a pure delegation lead.',
+    description: 'Agent mode. "explore" gives read-only tools only (state the desired thoroughness in the prompt or via the thoroughness field: "quick", "medium", or "very thorough"). "general" gives all tools including nested task (up to max depth). "fork" clones parent conversation context. "coordinator" gives orchestration-only tools (spawn agents, send_message, structured_output) with NO file/shell access — a pure delegation lead.',
     enum: ['explore', 'general', 'fork', 'coordinator'],
   },
   permission_mode: {
     type: 'string',
-    description: 'Permission mode for the spawned subagent (overrides the default). E.g. "plan", "acceptEdits", "auto-allow". Distinct from "mode", which selects the tool tier.',
+    description: 'Permission mode for the spawned agent (overrides the default). E.g. "plan", "acceptEdits", "auto-allow". Distinct from "mode", which selects the tool tier.',
     enum: [...PERMISSION_MODES],
   },
   isolation: {
     type: 'string',
     enum: ['worktree'],
-    description: 'Run the subagent in an isolated git worktree. Mutually exclusive with "cwd" (the worktree is created from the base cwd) — pass one or the other, not both.',
+    description: 'Run the agent in an isolated git worktree. Mutually exclusive with "cwd" (the worktree is created from the base cwd) — pass one or the other, not both.',
   },
   subagent_type: {
     type: 'string',
@@ -261,12 +261,12 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   allowed_tools: {
     type: 'array',
     items: { type: 'string' },
-    description: 'Scope this one subagent to exactly these tools (inline, without a named subagent_type). The resolved tool set is intersected with this list. Entries may be bare names ("bash", "file_read"), aliases ("Bash", "Read"), or patterned specs ("Bash(git:*)"). Omit for the full tool set for the chosen mode.',
+    description: 'Scope this one agent to exactly these tools (inline, without a named subagent_type). The resolved tool set is intersected with this list. Entries may be bare names ("bash", "file_read"), aliases ("Bash", "Read"), or patterned specs ("Bash(git:*)"). Omit for the full tool set for the chosen mode.',
   },
   auto_approve_tools: {
     type: 'array',
     items: { type: 'string' },
-    description: 'Pre-approve (auto-run WITHOUT a permission prompt) exactly these tools for this one subagent — distinct from "allowed_tools", which governs which tools EXIST. A listed tool is auto-allowed; every unlisted tool still exists but is prompted/denied per the resolved permission_mode. Entries may be bare names ("bash", "file_read"), aliases ("Bash", "Read"), or patterned specs ("Bash(git:*)") to scope the approval to matching args. A matching deny rule still wins and destructive/arbitrary-code commands still prompt.',
+    description: 'Pre-approve (auto-run WITHOUT a permission prompt) exactly these tools for this one agent — distinct from "allowed_tools", which governs which tools EXIST. A listed tool is auto-allowed; every unlisted tool still exists but is prompted/denied per the resolved permission_mode. Entries may be bare names ("bash", "file_read"), aliases ("Bash", "Read"), or patterned specs ("Bash(git:*)") to scope the approval to matching args. A matching deny rule still wins and destructive/arbitrary-code commands still prompt.',
   },
   model: {
     type: 'string',
@@ -274,12 +274,12 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   system_prompt: {
     type: 'string',
-    description: 'Inline system prompt for this one spawn, decoupled from any on-disk agent definition. By default it REPLACES the subagent\'s base system prompt; use system_prompt_mode:"append" to layer it on top of the base stance instead.',
+    description: 'Inline system prompt for this one spawn, decoupled from any on-disk agent definition. By default it REPLACES the agent\'s base system prompt; use system_prompt_mode:"append" to layer it on top of the base stance instead.',
   },
   system_prompt_mode: {
     type: 'string',
     enum: [...SYSTEM_PROMPT_MODES],
-    description: 'How system_prompt is applied: "replace"/"default" fully replaces the subagent\'s base system prompt; "append" appends it to the base (explore/general/named-agent only — fork has no replaceable base). Ignored when system_prompt is absent.',
+    description: 'How system_prompt is applied: "replace"/"default" fully replaces the agent\'s base system prompt; "append" appends it to the base (explore/general/named-agent only — fork has no replaceable base). Ignored when system_prompt is absent.',
   },
   thoroughness: {
     type: 'string',
@@ -288,23 +288,23 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   cwd: {
     type: 'string',
-    description: 'Override working directory for the subagent. Must be an absolute path. Mutually exclusive with isolation:"worktree".',
+    description: 'Override working directory for the agent. Must be an absolute path. Mutually exclusive with isolation:"worktree".',
   },
   worktree_path: {
     type: 'string',
-    description: 'Point the subagent at an EXISTING git worktree (absolute path) instead of creating a fresh one. Use to continue work in a worktree you already created. Mutually exclusive with isolation:"worktree" and cwd. The worktree is NOT auto-removed when the agent finishes (you own its lifecycle).',
+    description: 'Point the agent at an EXISTING git worktree (absolute path) instead of creating a fresh one. Use to continue work in a worktree you already created. Mutually exclusive with isolation:"worktree" and cwd. The worktree is NOT auto-removed when the agent finishes (you own its lifecycle).',
   },
   allow_permission_prompts: {
     type: 'boolean',
-    description: 'Whether this subagent may show interactive permission prompts for tools outside its granted scope. Default (false) auto-DENIES such calls so a detached/teammate run never blocks on a prompt no one will answer; set true to route unlisted-tool calls to the interactive "ask" handler. An explicit permission_mode overrides this.',
+    description: 'Whether this agent may show interactive permission prompts for tools outside its granted scope. Default (false) auto-DENIES such calls so a detached or team run never blocks on a prompt no one will answer; set true to route unlisted-tool calls to the interactive "ask" handler. An explicit permission_mode overrides this.',
   },
   share_abort_controller: {
     type: 'boolean',
-    description: 'Whether a parent-turn abort (ESC / interrupt) cascades to this subagent. Default (true) links the child to the parent so interrupting the parent also stops the child — AMI\'s safe default that never orphans a detached agent. Set false to give the child an INDEPENDENT abort controller (parity: the reference\'s SubagentContextOverrides.shareAbortController=false) so a long-lived background delegation keeps running after the spawning turn is interrupted; you then stop it explicitly with task_kill.',
+    description: 'Whether a parent-turn abort (ESC / interrupt) cascades to this agent. Default (true) links the child to the parent so interrupting the parent also stops the child — AMI\'s safe default that never orphans a detached agent. Set false to give the child an INDEPENDENT abort controller (parity: the reference\'s SubagentContextOverrides.shareAbortController=false) so a long-lived background delegation keeps running after the spawning turn is interrupted; you then stop it explicitly with task_kill.',
   },
   plan_mode_required: {
     type: 'boolean',
-    description: 'Require this subagent to PLAN before implementing: run it read-only (explore + return an implementation plan; edits/writes/mutating bash are denied) so you can review the plan before any code is written. Overrides the resolved permission mode down to "plan" (a stricter deny-all is kept). Defaults to the AMI_SUBAGENT_PLAN_REQUIRED / CLAUDE_CODE_PLAN_MODE_REQUIRED env knob when omitted.',
+    description: 'Require this agent to PLAN before implementing: run it read-only (explore + return an implementation plan; edits/writes/mutating bash are denied) so you can review the plan before any code is written. Overrides the resolved permission mode down to "plan" (a stricter deny-all is kept). Defaults to the AMI_SUBAGENT_PLAN_REQUIRED / CLAUDE_CODE_PLAN_MODE_REQUIRED env knob when omitted.',
   },
   agent_id: {
     type: 'string',
@@ -320,7 +320,7 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   run_in_background: {
     type: 'boolean',
-    description: 'When true, runs the subagent in the background and returns a task_id immediately instead of waiting for completion.',
+    description: 'When true, runs the agent in the background and returns a task_id immediately instead of waiting for completion.',
   },
   resume: {
     type: 'string',
@@ -328,25 +328,25 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   effort: {
     type: 'string',
-    description: 'Reasoning effort for this subagent. Controls thinking depth.',
+    description: 'Reasoning effort for this agent. Controls thinking depth.',
     enum: ['low', 'medium', 'high', 'max'],
   },
   max_turns: {
     type: 'number',
-    description: 'Maximum number of agentic turns (API round-trips) for this subagent before it stops. Caps a mode-only general/explore/fork subagent that has no named agent definition to set one. Must be a positive integer.',
+    description: 'Maximum number of agentic turns (API round-trips) for this agent before it stops. Caps a mode-only general/explore/fork agent that has no named agent definition to set one. Must be a positive integer.',
   },
   max_output_tokens: {
     type: 'number',
-    description: 'Cap the subagent\'s per-request output tokens (sizes the model\'s max_tokens). Useful for bounded delegations — a short summary or a terse report — where a full-length response would waste tokens. Must be a positive integer; omit to inherit the parent\'s output budget.',
+    description: 'Cap the agent\'s per-request output tokens (sizes the model\'s max_tokens). Useful for bounded delegations — a short summary or a terse report — where a full-length response would waste tokens. Must be a positive integer; omit to inherit the parent\'s output budget.',
   },
   color: {
     type: 'string',
-    description: 'Display color for this subagent\'s badge/row in the live roster so parallel agents are visually distinguishable. Overrides a named subagent_type\'s own color. Omit to let the UI derive a stable color from the agent name.',
+    description: 'Display color for this agent\'s badge/row in the live roster so parallel agents are visually distinguishable. Overrides a named subagent_type\'s own color. Omit to let the UI derive a stable color from the agent name.',
     enum: [...AGENT_COLORS],
   },
   team_name: {
     type: 'string',
-    description: 'Join this spawned agent to a named team (created by team_create) as a member — it is registered in that team\'s roster and tagged with the team so the lead can address and track it. The team must already exist. Requires `name` (an unnamed agent cannot be an addressable teammate). Omit to join the currently-active team, if any.',
+    description: 'Join this spawned agent to a named team (created by team_create) as a member — it is registered in that team\'s roster and tagged with the team so the lead can address and track it. The team must already exist. Requires `name` (an unnamed agent cannot be an addressable agent). Omit to join the currently-active team, if any.',
   },
 };
 
@@ -543,13 +543,13 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
     }
     if (bgStalled) {
       sawError = true;
-      const msg = `\n[Subagent stalled — no events for ${Math.round(bgStallMs / 1000)}s, terminated]`;
+      const msg = `\n[Agent stalled — no events for ${Math.round(bgStallMs / 1000)}s, terminated]`;
       result += msg;
       w(msg);
     }
   } catch (err) {
     sawError = true;
-    const errText = `\nSubagent error: ${err instanceof Error ? err.message : String(err)}`;
+    const errText = `\nAgent error: ${err instanceof Error ? err.message : String(err)}`;
     result += errText;
     w(errText);
   } finally {
@@ -566,7 +566,7 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
   }
   try { fs.closeSync(fd); } catch { /* already closed */ }
   if (!result) {
-    try { fs.writeFileSync(outputPath, '(subagent produced no output)'); } catch { /* dir removed */ }
+    try { fs.writeFileSync(outputPath, '(agent produced no output)'); } catch { /* dir removed */ }
   }
   // Persist the CLEAN final answer to the `.result` sidecar so task_output can hand
   // the parent the deliverable instead of the raw streamed transcript (parity:
@@ -621,7 +621,7 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
     // the entry by the updateEntry() above) — parity with the reference's LocalAgentTask
     // completion notification. Dedup via `notified` still suppresses it when the
     // model already consumed the result via task_output.
-    context.processManager.emitCompletion({ taskId, exitCode, command: `[agent] ${label}`, description: `Background agent: ${label}`, outputPath, status: terminalStatus });
+    context.processManager.emitCompletion({ taskId, exitCode, command: `[agent] ${label}`, description: `Agent: ${label}`, outputPath, status: terminalStatus });
   }
   // Tear down the isolated worktree on the background completion path too
   // (parity: the reference cleans the worktree when an async agent finishes). Done
@@ -643,14 +643,14 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
 
 export const taskTool: ToolDefinition = {
   name: 'task',
-  summary: 'Starts a subagent that works on a task in its own context.',
+  summary: 'Starts an agent that works on a task in its own context.',
   // PARITY (additive): declarative per-tool gate for the teammate subsystem.
   isEnabled: () => isTeammatesEnabled(),
   description:
-    'Spawn a subagent to perform a specific task in an isolated context with its own conversation. ' +
-    'Use for parallel codebase exploration, research, or delegating independent subtasks. The subagent\'s ' +
+    'Spawn an agent to perform a specific task in an isolated context with its own conversation. ' +
+    'Use for parallel codebase exploration, research, or delegating independent subtasks. The agent\'s ' +
     'final text response is returned as the result. When you are searching for a keyword or file and are ' +
-    'not confident you will find the right match in the first few tries, delegate the search to a subagent ' +
+    'not confident you will find the right match in the first few tries, delegate the search to an agent ' +
     'instead of burning your own context on repeated misses.\n' +
     '\n' +
     'Choosing an agent by capability: read-only agents (mode:"explore", or a custom agent whose tools are ' +
@@ -669,7 +669,7 @@ export const taskTool: ToolDefinition = {
     'shallow work. If you need a short answer, say so ("report in under 200 words").\n' +
     '\n' +
     'When NOT to use: to read a specific file, use file_read; to find a symbol/class, use search_symbols or ' +
-    'grep; to look in 2-3 known files, read them directly — a subagent is slower for those.\n' +
+    'grep; to look in 2-3 known files, read them directly — an agent is slower for those.\n' +
     '\n' +
     'Usage notes: always pass a short description (3-5 words). Launch multiple agents concurrently by issuing ' +
     'several task calls in one turn. The result is not shown to the user automatically — summarize it back. ' +
@@ -677,7 +677,7 @@ export const taskTool: ToolDefinition = {
     'isolation:"worktree" to give the agent an isolated copy of the repo (auto-removed if it makes no changes). ' +
     'Use resume with an agent id/name to continue a prior agent with its context preserved. Before spawning a ' +
     'NEW agent for a follow-up, check whether a running or recently-completed agent of the same kind already ' +
-    'exists and CONTINUE it (via resume, or send_message to a named teammate) instead of spawning a duplicate — ' +
+    'exists and CONTINUE it (via resume, or send_message to a named agent) instead of spawning a duplicate — ' +
     'a continued agent keeps its accumulated context, so it is both cheaper and better-informed than a fresh spawn.\n' +
     '\n' +
     'Example usage:\n' +
@@ -910,7 +910,7 @@ export const taskTool: ToolDefinition = {
     // detached agent in an environment that forbids them.
     if (ribParsed.value && isBackgroundTasksDisabled()) {
       return {
-        output: `Error: background subagents are disabled (${DISABLE_BACKGROUND_TASKS_ENV} is set). ` +
+        output: `Error: agents are disabled (${DISABLE_BACKGROUND_TASKS_ENV} is set). ` +
           'Run this task in the foreground (omit run_in_background), or unset the env knob.',
         isError: true,
       };
@@ -948,7 +948,7 @@ export const taskTool: ToolDefinition = {
     // owns the lifetime cap here.
     if (context.subagentLimiter?.isLifetimeBudgetExhausted()) {
       return {
-        output: `Error: Session subagent limit reached (${context.subagentLimiter.maxLifetime}). ` +
+        output: `Error: Session agent limit reached (${context.subagentLimiter.maxLifetime}). ` +
           'Use /clear to reset or set CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION to increase.',
         isError: true,
       };
@@ -1324,7 +1324,7 @@ export const taskTool: ToolDefinition = {
     // the reference's non-empty selected-tools boundary guard).
     if (tools.length === 0) {
       return {
-        output: `Error: the resolved tool set for this subagent is empty — it would be unable to act. ` +
+        output: `Error: the resolved tool set for this agent is empty — it would be unable to act. ` +
           (subagentType
             ? `Check agent "${subagentType}"'s tools/disallowedTools lists`
             : 'Check the requested tool restrictions') +
@@ -1454,7 +1454,7 @@ export const taskTool: ToolDefinition = {
         effectiveCwd = setupIsolatedWorktree(effectiveCwd, generateTaskId('agent'));
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        return { output: `Error: Failed to create worktree for isolated subagent: ${msg}`, isError: true };
+        return { output: `Error: Failed to create worktree for isolated agent: ${msg}`, isError: true };
       }
     }
 
@@ -1918,7 +1918,7 @@ export const taskTool: ToolDefinition = {
       if (context.processManager) {
         context.processManager.registerAgent(taskId, {
           command: `[agent] ${label}`,
-          description: `Background agent: ${label}`,
+          description: `Agent: ${label}`,
           outputPath,
           abortFn: () => { subAbort.abort(); },
           // Without the signal isActive() reads the agent as already aborted and send_message refuses it as shutting down.
@@ -1945,7 +1945,7 @@ export const taskTool: ToolDefinition = {
       } catch (err) {
         pruneDeadBackgroundAgent({ context, taskId, agentName, effectiveCwd, unlinkParentAbort });
         const msg = err instanceof Error ? err.message : String(err);
-        return { output: `Error: failed to start background agent ${taskId}: ${msg}`, isError: true };
+        return { output: `Error: failed to start agent ${taskId}: ${msg}`, isError: true };
       }
       // Fire the SubagentStart lifecycle hook for this background agent with the SAME
       // attribution/lineage + discriminated `agentContextKind` payload a foreground
@@ -1969,7 +1969,7 @@ export const taskTool: ToolDefinition = {
         subagentHookCtx: bgSubagentHookCtx,
       }).catch(() => {});
 
-      return { output: `Background agent started: ${taskId}\nOutput file: ${outputPath} (its streamed transcript is appended here live).\nTo collect its result, call task_output({ task_id: "${taskId}", wait: true }) — this blocks until it finishes and returns in one call. To check progress mid-flight WITHOUT blocking, call task_output({ task_id: "${taskId}" }) (no wait) or tail the output file. Do NOT poll in a loop. When spawning several agents, issue all the task_output(wait) calls in a single turn so they run concurrently.\nDo not duplicate this agent's work — avoid working with the same files or topics it is using. Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.` };
+      return { output: `Agent started in the background: ${taskId}\nOutput file: ${outputPath} (its streamed transcript is appended here live).\nTo collect its result, call task_output({ task_id: "${taskId}", wait: true }) — this blocks until it finishes and returns in one call. To check progress mid-flight WITHOUT blocking, call task_output({ task_id: "${taskId}" }) (no wait) or tail the output file. Do NOT poll in a loop. When spawning several agents, issue all the task_output(wait) calls in a single turn so they run concurrently.\nDo not duplicate this agent's work — avoid working with the same files or topics it is using. Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.` };
     }
 
     // ATOMIC cap re-check + slot reservation at the foreground spawn commit (see the
@@ -2058,7 +2058,7 @@ export const taskTool: ToolDefinition = {
     // is cleared on teardown (finally) or when the subagent is promoted to a tracked
     // background task (which then owns cancellation via processManager.kill).
     context.processManager?.registerForegroundAbort(taskId, () => {
-      subAbort.abort('aborted foreground subagent');
+      subAbort.abort('aborted foreground agent');
     }, { label: taskDescription, name: agentName, team: resolvedTeamName });
 
     let toolUseCount = 0;
@@ -2105,7 +2105,7 @@ export const taskTool: ToolDefinition = {
       if (stallTimer) clearTimeout(stallTimer);
       stallTimer = setTimeout(() => {
         stalled = true;
-        subAbort.abort('subagent stalled — no events for ' + Math.round(stallTimeoutMs / 1000) + 's');
+        subAbort.abort('agent stalled — no events for ' + Math.round(stallTimeoutMs / 1000) + 's');
       }, stallTimeoutMs);
     };
     const clearStallTimer = () => { if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; } };
@@ -2240,7 +2240,7 @@ export const taskTool: ToolDefinition = {
           context.processManager.promoteForegroundAgent(taskId);
           context.processManager.registerAgent(taskId, {
             command: `[agent] ${label}`,
-            description: `Background agent: ${label}`,
+            description: `Agent: ${label}`,
             outputPath,
             abortFn: () => { subAbort.abort(); },
           // Without the signal isActive() reads the agent as already aborted and send_message refuses it as shutting down.
@@ -2266,7 +2266,7 @@ export const taskTool: ToolDefinition = {
           type: 'subagent_result', nodeId: taskId, depth: relayDepth,
           success: true, summary: `auto-backgrounded after ${Math.round(autoBgMs / 1000)}s`, tokens: totalTokens, outputPath,
         });
-        return { output: `Background agent started (auto-backgrounded after ${Math.round(autoBgMs / 1000)}s): ${taskId}\nThe foreground delegation ran past the auto-background threshold and is now running detached. To collect its result, call task_output({ task_id: "${taskId}", wait: true }) — this blocks until it finishes and returns in one call. Do NOT poll in a loop.` };
+        return { output: `Agent started (auto-backgrounded after ${Math.round(autoBgMs / 1000)}s): ${taskId}\nThe foreground delegation ran past the auto-background threshold and is now running detached. To collect its result, call task_output({ task_id: "${taskId}", wait: true }) — this blocks until it finishes and returns in one call. Do NOT poll in a loop.` };
       }
       // Choose the clean final answer (last text turn, else accumulated fallback),
       // then append any run-status markers to IT so the parent gets the deliverable
@@ -2275,11 +2275,11 @@ export const taskTool: ToolDefinition = {
       if (stalled) {
         // Surface the last few tool actions (parity: the reference's recentActivities) so a
         // stalled agent's final state is observable instead of opaque.
-        deliverable += `\n[Subagent timed out — no activity for ${Math.round(stallTimeoutMs / 1000)}s]${buildRecentActivityTrail(recentActivities)}${buildLiveStateTrail(liveTurns)}`;
+        deliverable += `\n[Agent timed out — no activity for ${Math.round(stallTimeoutMs / 1000)}s]${buildRecentActivityTrail(recentActivities)}${buildLiveStateTrail(liveTurns)}`;
       } else if (exitReason === 'max_turns') {
         // Distinguish a turn-capped partial result from a clean completion so the
         // parent/UI does not mistake a truncated run for a finished one.
-        deliverable += `\n[Subagent stopped — reached max turns limit${agentMaxTurns ? ` (${agentMaxTurns})` : ''}]${buildLiveStateTrail(liveTurns)}`;
+        deliverable += `\n[Agent stopped — reached max turns limit${agentMaxTurns ? ` (${agentMaxTurns})` : ''}]${buildLiveStateTrail(liveTurns)}`;
       }
     } catch (err) {
       unlinkParentAbort();
@@ -2290,7 +2290,7 @@ export const taskTool: ToolDefinition = {
       const errMsg = err instanceof Error ? err.message : String(err);
       const output = resultText.trim()
         ? `[Partial output before error]\n\n${resultText.trim()}\n\n[Error]\n${errMsg}`
-        : `Subagent error: ${errMsg}`;
+        : `Agent error: ${errMsg}`;
       context._emitChild?.({
         type: 'subagent_result', nodeId: taskId, depth: relayDepth,
         success: false, summary: errMsg.split('\n')[0].slice(0, 120), tokens: totalTokens,
@@ -2374,7 +2374,7 @@ export const taskTool: ToolDefinition = {
     // A metadata-only tail (empty body + stats) reads as "nothing to act on" to
     // some models and ends the parent turn prematurely — substitute an explicit
     // no-output marker (mirrors the reference's "(Subagent completed but returned no output.)").
-    const rawBody = cappedResult.trim() ? cappedResult : '(Subagent completed but returned no output.)';
+    const rawBody = cappedResult.trim() ? cappedResult : '(Agent completed but returned no output.)';
     // Prepend any skills-preload note (a declared preload skill that could not be
     // resolved) so the typo/disabled skill is visible to the parent, not silent.
     const bodyBase = `${cwdFallbackNote}${agentSkillPreloadNote ? `${agentSkillPreloadNote}\n\n` : ''}${rawBody}`;

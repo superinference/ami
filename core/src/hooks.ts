@@ -1339,7 +1339,7 @@ export class HookManager extends EventEmitter {
       let event = raw.event;
       if (options.isAgent && event === 'stop') {
         event = 'subagentStop';
-        coreLog('hooks', `Converting Stop hook to SubagentStop${srcSuffix} (subagents trigger SubagentStop)`);
+        coreLog('hooks', `Converting Stop hook to SubagentStop${srcSuffix} (agents trigger SubagentStop)`);
       }
       const entry: HookConfigEntry = { ...raw, event, _source: raw._source ?? 'project' };
       this.processHookEntry(entry, cwd);

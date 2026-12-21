@@ -647,6 +647,8 @@ export { INVOCATION_KINDS, RELAY_REJECT_REASONS, SUBAGENT_STATES } from './tools
 export { CANONICAL_TASK_STATUS } from './tools/task-complete';
 export { BACKEND_TYPES } from './tools/team';
 export { WORKFLOW_SIZES } from './tools/workflow-size';
+export { AGENT_GROUP_KINDS } from './flow-manager';
+export type { AgentGroupKind } from './flow-manager';
 export { AGENT_LIFECYCLE_STATES, NOTIFICATION_PRIORITYS, RETRY_ERROR_KINDS, SLASH_COMMAND_LIFECYCLE_STATES, SUBAGENT_ACTIVITYS, TOOL_GROUP_KINDS } from './types';
 export { ENV_INT_STATUS } from './utils/env';
 export { RELATIVE_TIME_STYLES } from './utils/format';

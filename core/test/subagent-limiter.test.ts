@@ -155,7 +155,7 @@ describe('SubagentLimiter — depth control', () => {
     else delete process.env.CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH;
   });
 
-  it('defaults to maxDepth=0 (no nested subagents)', () => {
+  it('defaults to maxDepth=0 (no nested agents)', () => {
     const limiter = new SubagentLimiter();
     assert.equal(limiter.maxDepth, 0);
   });
@@ -265,7 +265,7 @@ describe('SubagentLimiter — lifetime budget', () => {
     limiter.release();
     await assert.rejects(
       limiter.acquire(),
-      { message: /Session subagent limit reached/ },
+      { message: /Session agent limit reached/ },
     );
   });
 
@@ -275,7 +275,7 @@ describe('SubagentLimiter — lifetime budget', () => {
     await limiter.run(async () => 'second');
     await assert.rejects(
       limiter.run(async () => 'third'),
-      { message: /Session subagent limit reached/ },
+      { message: /Session agent limit reached/ },
     );
   });
 
@@ -308,7 +308,7 @@ describe('SubagentLimiter — lifetime budget', () => {
 
     await assert.rejects(
       limiter.acquire(),
-      { message: /Session subagent limit reached/ },
+      { message: /Session agent limit reached/ },
     );
   });
 });

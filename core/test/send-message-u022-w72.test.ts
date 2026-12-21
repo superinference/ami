@@ -64,9 +64,9 @@ describe('U022-w72 teammate_terminated message', () => {
 
   it('summarizes with the sender and optional message', () => {
     const c = JSON.stringify({ type: 'teammate_terminated', message: 'OOM' });
-    assert.equal(summarizeStructuredMessage(c, 'worker'), '[Teammate Terminated] worker — OOM');
+    assert.equal(summarizeStructuredMessage(c, 'worker'), '[Agent Terminated] worker — OOM');
     const bare = JSON.stringify({ type: 'teammate_terminated' });
-    assert.equal(summarizeStructuredMessage(bare, 'worker'), '[Teammate Terminated] worker');
+    assert.equal(summarizeStructuredMessage(bare, 'worker'), '[Agent Terminated] worker');
   });
 
     it('classifies as a lifecycle ("task") source', () => {

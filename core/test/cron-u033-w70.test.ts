@@ -32,18 +32,18 @@ beforeEach(() => { dir = mk(); });
 afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
 
 describe('create() — durable-teammate orphan guard', () => {
-  it('rejects a durable cron owned by a teammate/sub-agent (would orphan on restart)', () => {
+  it('rejects a durable cron owned by an agent (would orphan on restart)', () => {
     const s = new CronScheduler(dir, 's');
     assert.throws(
       () => s.create({ cron: '0 9 * * *', prompt: 'p', durable: true, agentId: 'agent-7' }),
-      /durable cron cannot be created by a teammate/i,
+      /durable cron cannot be created by an agent/i,
     );
     // Nothing persisted — the rejected job must not land on disk.
     assert.equal(s.list().length, 0);
     s.stopTicker();
   });
 
-  it('allows a session-only (non-durable) cron for a teammate', () => {
+  it('allows a session-only (non-durable) cron for an agent', () => {
     const s = new CronScheduler(dir, 's');
     const job = s.create({ cron: '0 9 * * *', prompt: 'p', durable: false, agentId: 'agent-7' });
     assert.equal(job.agentId, 'agent-7');

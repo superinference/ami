@@ -467,7 +467,7 @@ describe('SubagentLimiter: admits up to the concurrency cap, then queues', () =>
     await lim.acquire();
     await lim.acquire();
     assert.equal(lim.isLifetimeBudgetExhausted(), true);
-    await assert.rejects(() => lim.acquire(), /subagent limit reached \(2\)/);
+    await assert.rejects(() => lim.acquire(), /agent limit reached \(2\)/);
   });
 
   it('a queued waiter is rejected if lifetime is exhausted when its turn comes', async () => {
@@ -483,7 +483,7 @@ describe('SubagentLimiter: admits up to the concurrency cap, then queues', () =>
     // Bump total to the lifetime cap behind the scenes so the waiter rejects.
     lim2.recordSpawn();                  // total=2 == lifetime
     lim2.release();                      // pops waiter -> total>=lifetime -> reject
-    await assert.rejects(() => waiter, /subagent limit reached \(2\)/);
+    await assert.rejects(() => waiter, /agent limit reached \(2\)/);
   });
 
   it('run() acquires around fn and releases even on throw', async () => {

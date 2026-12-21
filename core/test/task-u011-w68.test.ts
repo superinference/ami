@@ -63,7 +63,7 @@ describe('U011-w68 — getAutoBackgroundMs env knob', () => {
   });
 });
 
-describe('U011-w68 — auto-background promotion of a long-running foreground subagent', () => {
+describe('U011-w68 — auto-background promotion of a long-running foreground agent', () => {
   let tmp: string;
   beforeEach(() => {
     resetAgentRegistry();
@@ -77,7 +77,7 @@ describe('U011-w68 — auto-background promotion of a long-running foreground su
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  it('promotes a still-running foreground subagent to the background and returns a task_id', async () => {
+  it('promotes a still-running foreground agent to the background and returns a task_id', async () => {
     const pm = new ProcessManager(tmp);
     // A subagent that emits once, then keeps the turn alive well past the 30ms
     // auto-background threshold before finishing.
@@ -103,7 +103,7 @@ describe('U011-w68 — auto-background promotion of a long-running foreground su
     );
 
     assert.ok(!r.isError, `promotion must not be an error: ${r.output}`);
-    assert.match(r.output, /Background agent started/i, r.output);
+    assert.match(r.output, /Agent started/i, r.output);
     assert.match(r.output, /auto-backgrounded/i, r.output);
     const m = r.output.match(/agent-[0-9a-f]{16}/);
     assert.ok(m, `must surface a task_id, got: ${r.output}`);
@@ -128,7 +128,7 @@ describe('U011-w68 — auto-background promotion of a long-running foreground su
     assert.equal(pm.getStatus(taskId), 'completed');
   });
 
-  it('does NOT promote a fast foreground subagent (completes before threshold)', async () => {
+  it('does NOT promote a fast foreground agent (completes before threshold)', async () => {
     const pm = new ProcessManager(tmp);
     const factory = () => ({
       submit: async function* (): AsyncGenerator<EngineEvent> {
@@ -148,7 +148,7 @@ describe('U011-w68 — auto-background promotion of a long-running foreground su
       } as unknown as Partial<ToolContext>),
     );
     assert.ok(!r.isError, r.output);
-    assert.doesNotMatch(r.output, /Background agent started/i, 'a fast subagent must stay foreground');
+    assert.doesNotMatch(r.output, /Agent started in the background/i, 'a fast agent must stay foreground');
     assert.match(r.output, /quick answer/, r.output);
   });
 
@@ -176,7 +176,7 @@ describe('U011-w68 — auto-background promotion of a long-running foreground su
       } as unknown as Partial<ToolContext>),
     );
     assert.ok(!r.isError, r.output);
-    assert.doesNotMatch(r.output, /Background agent started/i, 'disabled knob must keep the agent foreground');
+    assert.doesNotMatch(r.output, /Agent started in the background/i, 'disabled knob must keep the agent foreground');
     assert.match(r.output, /but foreground/, r.output);
   });
 });

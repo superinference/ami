@@ -228,7 +228,7 @@ export const globTool: ToolDefinition = {
     'Returns matching file paths relative to the working directory, ' +
     'sorted by modification time (most recently modified first). ' +
     'When you are doing an open-ended search that may require multiple rounds of globbing and grepping, ' +
-    'use the `task` tool to delegate it to a sub-agent instead.',
+    'use the `task` tool to delegate it to an agent instead.',
   inputSchema: {
     type: 'object',
     properties: {

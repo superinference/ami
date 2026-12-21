@@ -111,7 +111,7 @@ describe('registerConfigEntries — source attribution + conversion logging', ()
       hm.registerConfigEntries([stopEntry()], tmpCwd(), { isAgent: true, sourceName: "agent 'reviewer'" });
     });
     const joined = lines.join('');
-    assert.match(joined, /Converting Stop hook to SubagentStop from agent 'reviewer' \(subagents trigger SubagentStop\)/);
+    assert.match(joined, /Converting Stop hook to SubagentStop from agent 'reviewer' \(agents trigger SubagentStop\)/);
   });
 
   it('logs the registered-count summary with the source', () => {

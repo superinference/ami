@@ -68,21 +68,21 @@ export const ENGINE_EVENT_DESCRIPTIONS: Record<EngineEvent['type'], string> = {
   plan_mode_changed: 'Plan mode was turned on or off.',
   task_updated: 'A tracked task changed status.',
   skill_activated: 'A skill was loaded, by the model or by the user.',
-  subagent_start: 'A subagent started, with its prompt, type and model.',
-  subagent_progress: 'What a running subagent is doing, with its token usage so far.',
-  subagent_result: 'A subagent finished, with its status, summary and usage.',
+  subagent_start: 'An agent started, with its prompt, type and model.',
+  subagent_progress: 'What a running agent is doing, with its token usage so far.',
+  subagent_result: 'An agent finished, with its status, summary and usage.',
   todo_update: 'The todo list changed.',
   mcp_resource_update: 'An MCP server reported that a resource, or its resource list, changed.',
   mcp_polling_update: 'A polled MCP tool returned new output.',
   mcp_connection_changed: 'An MCP server connection was lost, recovered or given up on.',
   external_import_blocked: 'An instruction file imported files outside the workspace; those imports were left out.',
-  peer_message: 'A message from a teammate agent arrived.',
+  peer_message: 'A message from an agent arrived.',
   background_task_complete: 'A background task (shell command, agent or monitor) finished, failed or was stopped.',
   hook_response: 'A hook ran, with its outcome and output.',
   max_turns_reached: 'The turn limit was reached.',
   classifier_checking: 'The safety classifier started or finished checking a tool call.',
   skill_improvement: 'A possible improvement to a skill was detected, or the user answered the suggestion.',
-  agent_turn_stop: 'A teammate agent stopped its turn and filed a report.',
+  agent_turn_stop: 'An agent stopped its turn and filed a report.',
   done: 'Last event of a run: the number of turns and the exit reason.',
 };
 
@@ -122,7 +122,7 @@ export const HOOK_CONFIG_TYPE_DESCRIPTIONS: Record<HookConfigType, string> = {
   command: 'Runs a shell command; the event arrives as JSON on standard input and the exit code decides the outcome.',
   prompt: 'Asks a model a single question about the event; it answers whether the action may go ahead.',
   http: 'Sends the event as JSON to a URL; the response decides the outcome.',
-  agent: 'Runs a subagent that can use tools and read the transcript before deciding, for example whether work is really finished.',
+  agent: 'Runs an agent that can use tools and read the transcript before deciding, for example whether work is really finished.',
 };
 
 export const SETTINGS_TIER_DESCRIPTIONS: Record<SettingsTier, string> = {

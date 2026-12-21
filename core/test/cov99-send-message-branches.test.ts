@@ -43,7 +43,7 @@ describe('structured message text', () => {
 
   it('summarises a bare shutdown rejection without a sender or reason', () => {
     const summary = getShutdownMessageSummary(JSON.stringify({ type: 'shutdown_response', requestId: 'r', approve: false }));
-    assert.match(summary!, /^\[Shutdown Rejected\] — teammate is continuing/);
+    assert.match(summary!, /^\[Shutdown Rejected\] — agent is continuing/);
   });
 
   it('relays an unsummarisable control message verbatim', () => {

@@ -48,7 +48,7 @@ describe('task tool honors ToolContext.subagentLimiter lifetime budget', () => {
     assert.equal(result.isError, true);
     // Discriminating assertion: without the wiring, execute falls through to the
     // "engine factory not available" error instead of the lifetime-cap message.
-    assert.match(result.output, /Session subagent limit reached \(1\)/);
+    assert.match(result.output, /Session agent limit reached \(1\)/);
     assert.match(result.output, /CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION/);
   });
 

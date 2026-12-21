@@ -256,7 +256,7 @@ export class CronScheduler {
     // errorCode-4 "durable cron in teammate context" rejection.
     if ((opts.durable ?? false) && opts.agentId) {
       throw new Error(
-        `A durable cron cannot be created by a teammate/sub-agent (agent ${opts.agentId}): it would orphan on restart because the teammate does not persist across sessions. Create it as the team lead, or omit durable to keep it session-only.`,
+        `A durable cron cannot be created by an agent (agent ${opts.agentId}): it would orphan on restart because the agent does not persist across sessions. Create it as the team lead, or omit durable to keep it session-only.`,
       );
     }
     const recurring = opts.recurring ?? true;

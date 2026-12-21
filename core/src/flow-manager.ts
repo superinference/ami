@@ -2,11 +2,20 @@ import * as crypto from 'crypto';
 import { toAgentId } from './types';
 import { isTerminalTaskStatus } from './terminal-task-status';
 
+/**
+ * What a group of agents is. A `team` is made with team_create and lives for the session; a `workflow` is one background
+ * run of a script; a `batch` is a burst of agents started together with no name of their own.
+ */
+export const AGENT_GROUP_KINDS = ['team', 'workflow', 'batch'] as const;
+export type AgentGroupKind = (typeof AGENT_GROUP_KINDS)[number];
+
 export interface FlowInfo {
   flowId: string;
   description: string;
   agentIds: string[];
-  /** The team whose teammates this flow groups, when it is a team's flow. */
+  /** What the group is: the one word the TUI shows in front of its name (a batch has none). */
+  kind: AgentGroupKind;
+  /** The team whose agents this group holds, when it is a team's. */
   team?: string;
   status: 'active' | 'completed' | 'partial' | 'failed';
   createdAt: number;
@@ -66,7 +75,7 @@ export class FlowManager {
    */
   trackSpawn(agentId: string, label: string, team?: string): string {
     const flowId = team
-      ? this.getOrCreateActiveFlow(`team ${team}`, FlowManager.TEAM_WINDOW_MS, `team:${team}`)
+      ? this.getOrCreateActiveFlow(`team ${team}`, FlowManager.TEAM_WINDOW_MS, `team:${team}`, 'team')
       : this.getOrCreateActiveFlow(label);
     const flow = this.flows.get(flowId);
     if (flow && team) flow.team = team;
@@ -74,14 +83,14 @@ export class FlowManager {
     return flowId;
   }
 
-  getOrCreateActiveFlow(description: string, windowMs = 5000, flowKey: string = FlowManager.DEFAULT_KEY): string {
+  getOrCreateActiveFlow(description: string, windowMs = 5000, flowKey: string = FlowManager.DEFAULT_KEY, kind: AgentGroupKind = 'batch'): string {
     const now = Date.now();
     const active = this.activeByKey.get(flowKey);
     if (active && this.flows.has(active.flowId) && (now - active.lastSpawnTime) < windowMs) {
       active.lastSpawnTime = now;
       return active.flowId;
     }
-    return this._create(description, flowKey, now);
+    return this._create(description, flowKey, now, kind);
   }
 
   /**
@@ -90,16 +99,17 @@ export class FlowManager {
    * so subsequent windowed spawns join it; otherwise it is a keyless flow that no
    * windowed spawn will ever reuse.
    */
-  createFlow(description: string, flowKey?: string): string {
-    return this._create(description, flowKey, Date.now());
+  createFlow(description: string, flowKey?: string, kind: AgentGroupKind = 'batch'): string {
+    return this._create(description, flowKey, Date.now(), kind);
   }
 
-  private _create(description: string, flowKey: string | undefined, now: number): string {
+  private _create(description: string, flowKey: string | undefined, now: number, kind: AgentGroupKind): string {
     const flowId = `flow-${crypto.randomBytes(4).toString('hex')}`;
     this.flows.set(flowId, {
       flowId,
       description,
       agentIds: [],
+      kind,
       status: 'active',
       createdAt: now,
     });

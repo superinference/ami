@@ -238,7 +238,7 @@ export function getShutdownMessageSummary(content: string, from?: string): strin
     // ("continue working; request again later") so a requester reading the queue
     // knows the worker declined and how to proceed. Mirrors ShutdownRejectedDisplay.
     const reasonTag = parsed.reason ? `: ${parsed.reason}` : '';
-    return `[Shutdown Rejected]${from ? ` ${from}` : ''}${reasonTag} — teammate is continuing to work; you may request shutdown again later`;
+    return `[Shutdown Rejected]${from ? ` ${from}` : ''}${reasonTag} — agent is continuing to work; you may request shutdown again later`;
   }
   return null;
 }
@@ -258,7 +258,7 @@ export function summarizeStructuredMessage(content: string, from?: string): stri
     case 'shutdown_response':
       return getShutdownMessageSummary(content, from);
     case 'plan_approval_request':
-      return `[Plan Approval Request]${m.planFilePath ? ` (${m.planFilePath})` : ''} — teammate submitted a plan for review`;
+      return `[Plan Approval Request]${m.planFilePath ? ` (${m.planFilePath})` : ''} — agent submitted a plan for review`;
     case 'plan_approval_response':
       return m.approve
         ? `[Plan Approved] You can now proceed with implementation${m.permissionMode ? ` (mode: ${m.permissionMode})` : ''}`
@@ -299,12 +299,12 @@ export function summarizeStructuredMessage(content: string, from?: string): stri
       if (m.summary) parts.push(m.summary);
       const whoIdle = from ? ` ${from}` : '';
       const reason = m.idleReason ? ` (${m.idleReason})` : '';
-      return `[Teammate Idle${whoIdle}]${reason}${parts.length ? ` — ${parts.join(' · ')}` : ''}`;
+      return `[Agent Idle${whoIdle}]${reason}${parts.length ? ` — ${parts.join(' · ')}` : ''}`;
     }
     case 'mode_set_request':
       return `[Mode Set Request]${from ? ` from ${from}` : ''} → ${m.mode}`;
     case 'teammate_terminated':
-      return `[Teammate Terminated]${from ? ` ${from}` : ''}${m.message ? ` — ${m.message}` : ''}`;
+      return `[Agent Terminated]${from ? ` ${from}` : ''}${m.message ? ` — ${m.message}` : ''}`;
   }
 }
 

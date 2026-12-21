@@ -144,7 +144,7 @@ describe('SubagentLimiter queued paths', () => {
     assert.equal(lim.lifetimeCount, 2);
 
     lim.release();                             // resolves q2: total 2>=2 -> reject
-    await assert.rejects(q2, /Session subagent limit reached \(2\)/);
+    await assert.rejects(q2, /Session agent limit reached \(2\)/);
   });
 
   it('release with an empty queue decrements the running count (floored at 0)', () => {

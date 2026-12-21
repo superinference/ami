@@ -29,7 +29,7 @@ describe('U007/w65 — TeammateIdle hook event', () => {
     const meta = getHookEventMetadata('teammateIdle');
     assert.ok(meta, 'metadata present for teammateIdle');
     assert.equal(meta!.matcherField, 'teammateName');
-    assert.match(meta!.summary, /teammate/i);
+    assert.match(meta!.summary, /agent goes idle/i);
     assert.match(meta!.description, /teammate_name/);
     assert.equal(eventSupportsMatcher('teammateIdle'), true);
   });

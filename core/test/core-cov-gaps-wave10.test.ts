@@ -118,7 +118,7 @@ describe('subagent-limiter wave10 — queued reject with signal', () => {
     // Exhaust lifetime so release rejects the waiter via the wrapped reject.
     lim.recordSpawn();
     lim.release();
-    await assert.rejects(queued, /Session subagent limit reached/);
+    await assert.rejects(queued, /Session agent limit reached/);
 
     const lim2 = new SubagentLimiter(1, 0, 10);
     await lim2.acquire();

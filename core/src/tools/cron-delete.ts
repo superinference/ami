@@ -15,7 +15,7 @@ export const cronDeleteTool: ToolDefinition = {
     'Cancel scheduled cron job(s) by ID (as shown by cron_list). ' +
     'Delete one job with id, several at once with ids:[...], one by its human-readable name with name:"...", ' +
     'or every job you own with all:true. ' +
-    'You can only delete jobs you own; a job created by another teammate is rejected. ' +
+    'You can only delete jobs you own; a job created by another agent is rejected. ' +
     'Pass ignoreMissing:true to treat an already-deleted / unknown id as a no-op (idempotent) ' +
     'instead of an error.',
   // PARITY (additive): long-form when-to-use guidance kept ALONGSIDE the terse
@@ -28,7 +28,7 @@ export const cronDeleteTool: ToolDefinition = {
     'Cancel a cron job previously scheduled with cron_create. For a durable job this removes it ' +
     'from the persisted on-disk scheduler store (scheduled_tasks.json); for a session-only job it ' +
     'removes it from the in-memory session store — so the job stops firing in both cases. ' +
-    'Pass the id (or ids / all) exactly as shown by cron_list. A teammate/sub-agent can only cancel ' +
+    'Pass the id (or ids / all) exactly as shown by cron_list. An agent can only cancel ' +
     'its own jobs. Cancelling an already-removed job is an error unless you pass ignoreMissing:true.',
   inputSchema: {
     type: 'object',

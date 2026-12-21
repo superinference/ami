@@ -63,7 +63,7 @@ describe('send_message additions', () => {
     it('reports a clear message when there is nobody to broadcast to', async () => {
       const r = await sendMessageTool.execute({ to: '*', content: 'anyone?' }, ctx());
       assert.equal(r.isError, undefined);
-      assert.match(r.output, /No teammates to broadcast to/);
+      assert.match(r.output, /No agents to broadcast to/);
     });
 
       });

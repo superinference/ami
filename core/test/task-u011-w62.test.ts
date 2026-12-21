@@ -236,7 +236,7 @@ describe('fork mode — background path inherits parent context too', () => {
         },
       }),
     );
-    assert.ok(typeof r.output === 'string' && r.output.includes('Background agent started'));
+    assert.ok(typeof r.output === 'string' && r.output.includes('Agent started in the background'));
     assert.ok(seeded, 'background fork must seed the child with the parent conversation');
     assert.equal(seeded!.length, 2);
     assert.ok(seeded!.some(m => m.role === 'assistant' && m.content === 'found three modules'));

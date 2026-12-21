@@ -9,6 +9,8 @@ import 'os';
 import 'crypto';
 import { EventEmitter } from 'events';
 import { FlowManager } from './flow-manager';
+import { toWorkflowRunView, type WorkflowRunView } from './process-manager-workflow-runs';
+import { summarizeAgentActivity, type AgentActivity } from './process-manager-agent-activity';
 import { killTree } from './utils/shell';
 import { isSafeSegment } from './skill-catalog';
 import { MAX_BACKGROUND_PROCESSES, MAX_COMPLETED_BUFFER, OUTPUT_FLUSH_MS, SPAWN_FAILURE_EXIT_CODE, STALL_CHECK_INTERVAL_MS, STALL_THRESHOLD_MS, TASK_ATTENTION_STATES, buildCompletionSummary, classifyExitStatus, computeElapsedMs, formatByteCap, formatStoppedByUserNotification, fsHooks, generateTaskId, osHooks, pmLogHooks, pmTraceHooks, procHooks, resolveExitCode, resolveSpawnCwd, spawnHooks } from './process-manager-build-completion-summary';
@@ -1213,6 +1215,19 @@ export class ProcessManager extends EventEmitter {
       .map((e) => this.backgroundAgentView(e));
     const foreground = [...this._foregroundAgents.values()].map((r) => this.foregroundAgentView(r));
     return [...background, ...foreground].sort((a, b) => a.startTime - b.startTime);
+  }
+
+  /** Every background workflow run, oldest first: a group of agents with a phase and a count, beside the agent list. */
+  listWorkflowRuns(): WorkflowRunView[] {
+    return [...this.processes.values()]
+      .filter((e) => e.kind === 'workflow')
+      .map((e) => toWorkflowRunView(e))
+      .sort((a, b) => a.startTime - b.startTime);
+  }
+
+  /** The numbers and names across every agent and workflow run: what the live line and `/agents` report. */
+  summarizeActivity(): AgentActivity {
+    return summarizeAgentActivity(this.listAgents(), this.listWorkflowRuns());
   }
 
   /** One agent by task id, or undefined when the manager knows none (never started, or older than the kept history). */

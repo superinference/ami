@@ -273,16 +273,16 @@ export function classifyExitStatus(code: number | null, signal: NodeJS.Signals |
  * enqueues ONE notification rather than a per-agent spam). Returns:
  *   - `null`                 when nothing was stopped (0 descriptions)
  *   - `Background agent "X" was stopped by the user.`              (exactly 1)
- *   - `N background agents were stopped by the user: "a", "b".`    (N > 1)
+ *   - `N agents were stopped by the user: "a", "b".`    (N > 1)
  * Pure/side-effect-free so it is reusable and unit-testable in isolation.
  */
 export function formatStoppedByUserNotification(descriptions: string[]): string | null {
   if (descriptions.length === 0) return null;
   if (descriptions.length === 1) {
-    return `Background agent "${descriptions[0]}" was stopped by the user.`;
+    return `Agent "${descriptions[0]}" was stopped by the user.`;
   }
   const list = descriptions.map((d) => `"${d}"`).join(', ');
-  return `${descriptions.length} background agents were stopped by the user: ${list}.`;
+  return `${descriptions.length} agents were stopped by the user: ${list}.`;
 }
 
 /**

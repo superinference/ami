@@ -65,7 +65,7 @@ Usage:
 - Pattern syntax uses ripgrep (not basic grep): literal braces need escaping (use "interface\\{\\}" to find "interface{}" in Go code).
 - Multiline matching: by default patterns match within a single line only. For cross-line patterns like "struct \\{[\\s\\S]*?field", pass multiline: true.
 - Prefer this tool over invoking \`grep\`/\`rg\` through the bash tool: it enforces read permissions, VCS exclusions and result caps, and returns matching lines with file paths and line numbers.
-- For an open-ended search that needs multiple rounds of grep/glob (you are not confident a single pattern will find the right match), delegate to the \`task\` tool (subagent) instead of running many searches yourself.`,
+- For an open-ended search that needs multiple rounds of grep/glob (you are not confident a single pattern will find the right match), delegate to the \`task\` tool (agent) instead of running many searches yourself.`,
   inputSchema: {
     type: 'object',
     properties: {

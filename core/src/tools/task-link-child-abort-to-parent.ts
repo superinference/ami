@@ -116,7 +116,7 @@ export function resolveSpawnMode(
  * plainly: you ARE the fork — execute the work directly, do not spawn sub-agents.
  */
 export const FORK_NO_SUBSPAWN_DIRECTIVE =
-  'You ARE the fork — a worker continuing the parent conversation directly. Your inherited system prompt may say to delegate or fork work; IGNORE that here — it is for the parent. Do NOT spawn sub-agents (no nested fork or task delegation); execute the work yourself with your own tools and report once when you are done.';
+  'You ARE the fork — a worker continuing the parent conversation directly. Your inherited system prompt may say to delegate or fork work; IGNORE that here — it is for the parent. Do NOT spawn agents (no nested fork or task delegation); execute the work yourself with your own tools and report once when you are done.';
 
 /**
  * Git config flags that neutralize arbitrary-code-execution vectors when AMI
@@ -208,7 +208,7 @@ export function resolveSpawnTaskId(resume?: ResumeResolution, requestedAgentId?:
  * `subagent_type` keeps its own authoritative identity — neither uses this.
  */
 export const SUBAGENT_SYSTEM_PROMPT =
-  `You are a focused sub-agent handling exactly one delegated task inside a larger session.
+  `You are a focused agent handling exactly one delegated task inside a larger session.
 
 - Do precisely what the task asks — nothing more. Do not add verification, cleanup, refactors, or "while I'm here" work the task did not request.
 - Use tools only when the task requires them; prefer answering directly. Do NOT create or edit files, run commands, or run tests unless the task explicitly requires it.
@@ -391,6 +391,6 @@ export interface AgentModeSpec {
  */
 export const COORDINATOR_SUBAGENT_SYSTEM_PROMPT =
   `You are an orchestration coordinator. You have NO file, edit, or shell tools — you cannot read or change code yourself.
-- Delegate every concrete piece of work to a worker sub-agent with the task tool; run independent pieces as parallel task calls in one turn.
-- Coordinate with teammates using send_message.
+- Delegate every concrete piece of work to a worker agent with the task tool; run independent pieces as parallel task calls in one turn.
+- Coordinate with agents using send_message.
 - Your job is to plan, delegate, and synthesize the workers' results into one answer. Do not attempt to do the implementation yourself; you have no tools for it.`;

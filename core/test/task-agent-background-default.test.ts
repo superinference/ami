@@ -54,7 +54,7 @@ describe('taskTool — per-agent background:true default', () => {
       ctx({ name: 'bgagent', systemPrompt: 'be a bg agent', background: true, tools: ['file_read'] }),
     );
     assert.equal(res.isError, undefined);
-    assert.match(res.output, /^Background agent started:/);
+    assert.match(res.output, /^Agent started in the background:/);
   });
 
   it('runs foreground when the agent has no background default', async () => {
@@ -62,7 +62,7 @@ describe('taskTool — per-agent background:true default', () => {
       { prompt: 'do the work', subagent_type: 'fgagent' },
       ctx({ name: 'fgagent', systemPrompt: 'be a fg agent', tools: ['file_read'] }),
     );
-    assert.ok(!/^Background agent started:/.test(res.output), res.output);
+    assert.ok(!/^Agent started in the background:/.test(res.output), res.output);
     assert.match(res.output, /ok/);
   });
 
@@ -71,7 +71,7 @@ describe('taskTool — per-agent background:true default', () => {
       { prompt: 'do the work', subagent_type: 'bgagent2', run_in_background: false },
       ctx({ name: 'bgagent2', systemPrompt: 'be a bg agent', background: true, tools: ['file_read'] }),
     );
-    assert.ok(!/^Background agent started:/.test(res.output), res.output);
+    assert.ok(!/^Agent started in the background:/.test(res.output), res.output);
     assert.match(res.output, /ok/);
   });
 });

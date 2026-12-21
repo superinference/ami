@@ -26,7 +26,7 @@ export const cronGetTool: ToolDefinition = {
     'Get the full, untruncated detail of ONE scheduled cron job by its ID (as shown by cron_list). ' +
     'Unlike cron_list, which clips each job\'s prompt for a compact overview, cron_get returns the ' +
     'complete stored prompt plus the schedule, next/last fire times and flags. ' +
-    'You can only read a job you own; a teammate\'s job is reported as not found.',
+    'You can only read a job you own; an agent\'s job is reported as not found.',
   inputSchema: {
     type: 'object',
     properties: {

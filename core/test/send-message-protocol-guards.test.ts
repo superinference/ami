@@ -71,7 +71,7 @@ describe('structured protocol messages', () => {
   it('mode_set_request is lead-only', async () => {
     establishTeam2(['peer']);
     let r = await send({ to: 'peer', content: j({ type: 'mode_set_request', mode: 'plan' }) }, worker);
-    assert.match(r.output, /only the team lead can set a teammate permission mode/);
+    assert.match(r.output, /only the team lead can set an agent permission mode/);
     r = await send({ to: 'peer', content: j({ type: 'mode_set_request', mode: 'plan' }) }, { agentId: undefined });
     assert.match(r.output, /Permission mode "plan" requested for peer/);
   });
@@ -97,6 +97,6 @@ describe('structured protocol messages', () => {
     let r = await send({ to: 'peer', content: j({ type: 'teammate_terminated', message: 'bye' }) }, worker);
     assert.match(r.output, /teammate_terminated must be sent to/);
     r = await send({ to: TEAM_LEAD, content: j({ type: 'teammate_terminated', message: 'done here' }) }, worker);
-    assert.match(r.output, /Teammate termination notice sent to main .* — done here/);
+    assert.match(r.output, /Agent termination notice sent to main .* — done here/);
   });
 });

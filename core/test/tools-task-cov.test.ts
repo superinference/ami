@@ -158,7 +158,7 @@ describe('taskTool — run_in_background string coercion', () => {
       }),
     );
     fs.rmSync(tmp, { recursive: true, force: true });
-    assert.ok(r.output.includes('Background agent started'), `expected background path, got: ${r.output}`);
+    assert.ok(r.output.includes('Agent started in the background'), `expected background path, got: ${r.output}`);
   });
 
   it('a real boolean true still backgrounds', async () => {
@@ -174,7 +174,7 @@ describe('taskTool — run_in_background string coercion', () => {
       }),
     );
     fs.rmSync(tmp, { recursive: true, force: true });
-    assert.ok(r.output.includes('Background agent started'));
+    assert.ok(r.output.includes('Agent started in the background'));
   });
 
   it('a non-true value stays foreground', async () => {
@@ -191,10 +191,10 @@ describe('taskTool — run_in_background string coercion', () => {
   });
 });
 
-describe('taskTool — sub-agent return-and-stop directive', () => {
+describe('taskTool — agent return-and-stop directive', () => {
   beforeEach(() => resetAgentRegistry());
 
-  it('uses the lean system prompt (not a stapled directive) for a mode-only sub-agent (ui#13)', async () => {
+  it('uses the lean system prompt (not a stapled directive) for a mode-only agent (ui#13)', async () => {
     let submitted = '';
     let sysPrompt: string | undefined;
     await taskTool.execute(
@@ -275,7 +275,7 @@ describe('taskTool — spawn gating', () => {
     assert.ok(r.output.includes('session cap reached'));
   });
 
-  it('blocks spawn when the lifetime subagent budget is exhausted', async () => {
+  it('blocks spawn when the lifetime agent budget is exhausted', async () => {
     const r = await taskTool.execute(
       { prompt: 'blocked', mode: 'explore' },
       ctx({
@@ -287,7 +287,7 @@ describe('taskTool — spawn gating', () => {
       }),
     );
     assert.ok(r.isError);
-    assert.ok(r.output.includes('Session subagent limit reached (7)'));
+    assert.ok(r.output.includes('Session agent limit reached (7)'));
   });
 
   it('records a spawn on the limiter for a normal foreground run', async () => {
@@ -312,7 +312,7 @@ describe('taskTool — spawn gating', () => {
 // task.ts — SUPERINFERENCE_SUBAGENT_MODEL env override
 // ===========================================================================
 
-describe('taskTool — env subagent model', () => {
+describe('taskTool — env agent model', () => {
   const ORIG = process.env.SUPERINFERENCE_SUBAGENT_MODEL;
   beforeEach(() => resetAgentRegistry());
   afterEach(() => {
@@ -365,7 +365,7 @@ describe('taskTool — foreground extras', () => {
     assert.ok(getAgentByName('fg-named'));
   });
 
-  it('caps the subagent transcript to outputBudget.taskMaxChars (spills overflow)', async () => {
+  it('caps the agent transcript to outputBudget.taskMaxChars (spills overflow)', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'si-spill-'));
     try {
       const big = 'X'.repeat(5000);
@@ -443,7 +443,7 @@ describe('taskTool — worktree isolation', () => {
       );
       assert.ok(!r.isError, r.output);
       assert.ok(runCwd.includes(path.join('.ami', 'worktrees')),
-        'subagent must run inside the worktree path');
+        'agent must run inside the worktree path');
       assert.ok(r.output.includes('worktree cleaned up'),
         'a change-free worktree must be cleaned up');
       assert.ok(!fs.existsSync(runCwd), 'the worktree directory must be removed');
@@ -491,7 +491,7 @@ describe('taskTool — background lifecycle', () => {
       const outputPath = path.join(projectStateDir(tmp, 'tasks'), `${taskId}.output`);
       const content = fs.readFileSync(outputPath, 'utf-8');
       assert.ok(content.includes('stalled'), `stall notice must be written, got: "${content}"`);
-      assert.ok(shutdownCalled, 'stalled subagent engine must be shut down');
+      assert.ok(shutdownCalled, 'stalled agent engine must be shut down');
       const entry = (pm as any).processes.get(taskId);
       // A stall-termination is a KILL, not a crash — distinct from a genuine error.
       assert.equal(entry.status, 'killed');
@@ -501,7 +501,7 @@ describe('taskTool — background lifecycle', () => {
     }
   });
 
-  it('registers an abort function that aborts the sub-agent when killed', async () => {
+  it('registers an abort function that aborts the agent when killed', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'si-bg-abort-'));
     const pm = new ProcessManager(tmp);
     let resolveHold!: () => void;
@@ -583,7 +583,7 @@ describe('taskTool — subagent_type at max nesting depth', () => {
     assert.ok(names.includes('file_read'));
   });
 
-  it('never passes plan_mode to a subagent engine (default general mode)', async () => {
+  it('never passes plan_mode to an agent engine (default general mode)', async () => {
     // plan_mode is interactive-only: a subagent entering it hangs forever
     // "awaiting user approval" and corrupts the parent's module-global plan state.
     let cfg: any = null;
@@ -595,7 +595,7 @@ describe('taskTool — subagent_type at max nesting depth', () => {
       }),
     );
     const names = cfg.tools.map((t: any) => t.name);
-    assert.ok(!names.includes('plan_mode'), 'plan_mode must never reach a subagent');
+    assert.ok(!names.includes('plan_mode'), 'plan_mode must never reach an agent');
     assert.ok(names.includes('file_read'), 'other tools still present');
   });
 
@@ -625,7 +625,7 @@ describe('taskTool — subagent_type at max nesting depth', () => {
 describe('taskTool — abort & hook rejection handling', () => {
   beforeEach(() => resetAgentRegistry());
 
-  it('forwards a parent abort to the sub-agent controller', async () => {
+  it('forwards a parent abort to the agent controller', async () => {
     const parent = new AbortController();
     let sawSecond = false;
     async function* submit(): AsyncGenerator<any> {
@@ -699,7 +699,7 @@ describe('taskTool — abort & hook rejection handling', () => {
           },
         }),
       );
-      assert.ok(r.output.includes('Background agent started'), 'sync part still succeeds');
+      assert.ok(r.output.includes('Agent started in the background'), 'sync part still succeeds');
       await sleep(60); // let the rejected IIFE settle without crashing the process
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -780,7 +780,7 @@ describe('taskTool — background event streaming', () => {
       const taskId = res.output.match(/agent-[a-f0-9]+/)![0];
       await sleep(80);
       const content = fs.readFileSync(path.join(projectStateDir(tmp, 'tasks'), `${taskId}.output`), 'utf-8');
-      assert.ok(content.includes('subagent produced no output'));
+      assert.ok(content.includes('agent produced no output'));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -799,7 +799,7 @@ describe('taskTool — foreground event handling', () => {
     else process.env.AMI_SUBAGENT_STALL_TIMEOUT_MS = ORIG;
   });
 
-  it('passes an explicit effort override into the subagent thinking config', async () => {
+  it('passes an explicit effort override into the agent thinking config', async () => {
     let cfg: any = null;
     await taskTool.execute(
       { prompt: 'think hard', mode: 'explore', effort: 'high' },
@@ -1173,7 +1173,7 @@ describe('taskListTool', () => {
 // task.ts — foreground subagent event relay via _emitChild
 // ===========================================================================
 
-describe('taskTool — subagent event relay', () => {
+describe('taskTool — agent event relay', () => {
   beforeEach(() => resetAgentRegistry());
 
   it('emits subagent_start, progress, and a success result on the child events', async () => {

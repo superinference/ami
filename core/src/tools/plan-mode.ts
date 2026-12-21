@@ -299,7 +299,7 @@ export const planModeTool: ToolDefinition = {
       // Defense-in-depth: plan mode governs the top-level session; a sub-agent
       // must not flip the shared flag.
       if (context?.agentId) {
-        return { output: 'Plan mode cannot be entered from a sub-agent context.', isError: true };
+        return { output: 'Plan mode cannot be entered from an agent context.', isError: true };
       }
       if (_planModeActive) {
         return { output: 'Already in plan mode.', isError: true };

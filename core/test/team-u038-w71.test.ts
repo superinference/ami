@@ -138,7 +138,7 @@ describe('U038-w71 team.ts plan-mode env fallback + resilient readTeamFile loggi
   describe('team_create model-facing addressing rule', () => {
     it('documents the always-by-NAME addressing rule and member discovery', () => {
       const d = teamCreateTool.description ?? '';
-      assert.ok(/refer to a teammate by its human NAME/i.test(d), 'missing the by-NAME addressing rule');
+      assert.ok(/refer to an agent by its human NAME/i.test(d), 'missing the by-NAME addressing rule');
       assert.ok(/never by its internal agentId/i.test(d), 'missing the never-by-agentId guidance');
       assert.ok(/members/i.test(d) && /discover/i.test(d), 'missing member-discovery guidance');
     });

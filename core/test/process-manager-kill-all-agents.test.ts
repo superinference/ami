@@ -37,14 +37,14 @@ describe('formatStoppedByUserNotification', () => {
   it('uses the singular wording for exactly one agent', () => {
     assert.equal(
       formatStoppedByUserNotification(['build the app']),
-      'Background agent "build the app" was stopped by the user.',
+      'Agent "build the app" was stopped by the user.',
     );
   });
 
   it('uses the aggregate wording with a quoted, comma-joined list for many', () => {
     assert.equal(
       formatStoppedByUserNotification(['alpha', 'beta', 'gamma']),
-      '3 background agents were stopped by the user: "alpha", "beta", "gamma".',
+      '3 agents were stopped by the user: "alpha", "beta", "gamma".',
     );
   });
 });
@@ -70,7 +70,7 @@ describe('ProcessManager.killAllAgents', () => {
     assert.equal(pm.getStatus('a2'), 'killed');
     assert.equal(
       res.notification,
-      '2 background agents were stopped by the user: "first", "second".',
+      '2 agents were stopped by the user: "first", "second".',
     );
     pm.cleanup();
   });

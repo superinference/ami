@@ -191,7 +191,7 @@ export function filterToolsForSkill(
   if (tools.length === 0) {
     onWarning?.({
       kind: 'empty-toolset',
-      message: 'skill tool restrictions resolved to zero tools — the subagent will have no tools to act with',
+      message: 'skill tool restrictions resolved to zero tools — the agent will have no tools to act with',
     });
   }
 
@@ -202,7 +202,7 @@ export const skillTool: ToolDefinition = {
   name: 'skill',
   summary: 'Runs a skill by name.',
   description:
-    'Invoke a skill by name. The skill\'s instructions are loaded and executed (inline or in a subagent). ' +
+    'Invoke a skill by name. The skill\'s instructions are loaded and executed (inline or in an agent). ' +
     'Use this when a skill matches the user\'s request. Available skills are listed in the system prompt. ' +
     'A user-typed slash command (e.g. /commit) IS a skill invocation — pass the bare name ("commit"). ' +
     'A leading slash is tolerated and stripped. Do NOT use this tool for built-in CLI commands ' +

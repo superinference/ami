@@ -87,14 +87,14 @@ export class SubagentLimiter {
   /** Single source for the session-limit error so acquire paths never drift. */
   private lifetimeError(): Error {
     return new Error(
-      `Session subagent limit reached (${this.maxLifetime}). ` +
+      `Session agent limit reached (${this.maxLifetime}). ` +
       'Use /clear to reset or set CLAUDE_CODE_MAX_SUBAGENTS_PER_SESSION to increase.',
     );
   }
 
   /** Standard abort rejection for a queued acquisition cancelled via AbortSignal. */
   private abortError(): Error {
-    return makeAbortError(undefined, 'Subagent acquisition aborted before a concurrency slot was available.');
+    return makeAbortError(undefined, 'Agent acquisition aborted before a concurrency slot was available.');
   }
 
   canSpawnAtDepth(currentDepth: number): boolean {
@@ -212,7 +212,7 @@ export class SubagentLimiter {
   reset(): void {
     const pending = this.waitQueue.splice(0, this.waitQueue.length);
     for (const w of pending) {
-      w.reject(new Error('SubagentLimiter was reset; pending subagent acquisition cancelled.'));
+      w.reject(new Error('SubagentLimiter was reset; pending agent acquisition cancelled.'));
     }
     this.running = 0;
     this.totalSpawned = 0;

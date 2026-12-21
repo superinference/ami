@@ -115,7 +115,7 @@ export function formatTimeoutBackgroundOutput(
   // assistant-mode auto-background wording).
   if (opts?.detachedMode) {
     notice +=
-      ' In assistant mode, delegate long-running work to a subagent or use ' +
+      ' In assistant mode, delegate long-running work to an agent or use ' +
       'run_in_background to keep this conversation responsive.';
   }
   // Decide "nothing captured" from the raw streams, not by string-comparing

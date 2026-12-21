@@ -17,6 +17,7 @@ import { parseOptionalBool } from '../utils/coerce';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PROGRESS_FLUSH_INTERVAL_MS, loadWorkflowRun, persistWorkflowRun, sanitizeWorkflowRunId, writeTaskOutputNoFollow } from './workflow-write-task-output-no-follow';
+import { formatWorkflowProgress } from '../workflow-progress';
 export { PROGRESS_FLUSH_INTERVAL_MS, listWorkflowRuns, loadWorkflowRun, persistWorkflowRun, sanitizeWorkflowRunId, saveWorkflowScript, workflowRunsDir, writeTaskOutputNoFollow } from './workflow-write-task-output-no-follow';
 export type { WorkflowRunListing, WorkflowRunRecord } from './workflow-write-task-output-no-follow';
 
@@ -31,17 +32,17 @@ export const MAX_WORKFLOW_SCRIPT_BYTES = 512 * 1024;
 
 export const workflowTool: ToolDefinition = {
   name: 'workflow',
-  summary: 'Runs a workflow script that coordinates several subagents.',
+  summary: 'Runs a workflow script that coordinates several agents.',
   // PARITY (additive): declarative per-tool gate for the workflow-scripts subsystem.
   isEnabled: () => isWorkflowScriptsEnabled(),
   // Dynamic description (getter): the base contract + the current "Dynamic workflow
   // size" guideline, read at advertisement time so a /config size change is reflected
   // without a restart (parity: the reference surfaces the size guideline in the tool).
   get description(): string {
-    return 'Execute a workflow script that orchestrates multiple subagents. ' +
+    return 'Execute a workflow script that orchestrates multiple agents. ' +
       'Workflows run agent(), parallel(), pipeline(), phase(), and log() to coordinate multi-step work. ' +
       'Scripts must begin with `export const meta = { name, description }` followed by the workflow body. ' +
-      'The run launches in the BACKGROUND by default and returns a task id immediately — monitor, stop, and save it with /flows. ' +
+      'The run launches in the BACKGROUND by default and returns a task id immediately — monitor, stop, and save it with /agents workflows. ' +
       workflowSizeGuidelineText();
   },
   inputSchema: {
@@ -57,7 +58,7 @@ export const workflowTool: ToolDefinition = {
       },
       name: {
         type: 'string',
-        description: 'Name of a saved workflow to load from .ami/workflows/.',
+        description: 'Name of a saved workflow to load from .ami/agents workflows/.',
       },
       args: {
         type: 'string',
@@ -69,11 +70,11 @@ export const workflowTool: ToolDefinition = {
       },
       resumeKey: {
         type: 'string',
-        description: 'Opt-in resume: re-invoking with the same resumeKey reuses the cached results of agents that already completed (same prompt + opts), so a resumed/retried run skips finished work. Cached under .ami/workflows/.cache/.',
+        description: 'Opt-in resume: re-invoking with the same resumeKey reuses the cached results of agents that already completed (same prompt + opts), so a resumed/retried run skips finished work. Cached under .ami/agents workflows/.cache/.',
       },
       runId: {
         type: 'string',
-        description: 'Opt-in: tag this run with a stable id so its script is persisted (under .ami/workflows/.runs/) and its agent results cached — enabling a later `resumeFromRunId` to replay it without re-supplying the script or repeating finished agents.',
+        description: 'Opt-in: tag this run with a stable id so its script is persisted (under .ami/agents workflows/.runs/) and its agent results cached — enabling a later `resumeFromRunId` to replay it without re-supplying the script or repeating finished agents.',
       },
       resumeFromRunId: {
         type: 'string',
@@ -81,7 +82,7 @@ export const workflowTool: ToolDefinition = {
       },
       run_in_background: {
         type: 'boolean',
-        description: 'Run the workflow DETACHED in the background (default: true). Returns immediately with a task id; monitor, stop, and save it with /flows, and collect its result with task_output. Set false to run inline and block until it finishes (the full result is returned in the tool output).',
+        description: 'Run the workflow DETACHED in the background (default: true). Returns immediately with a task id; monitor, stop, and save it with /agents workflows, and collect its result with task_output. Set false to run inline and block until it finishes (the full result is returned in the tool output).',
       },
     },
   },
@@ -140,7 +141,7 @@ export const workflowTool: ToolDefinition = {
       ];
       const found = searchPaths.find(p => fs.existsSync(p));
       if (!found) {
-        return { output: `Error: Workflow '${name}' not found in .ami/workflows/`, isError: true };
+        return { output: `Error: Workflow '${name}' not found in .ami/agents workflows/`, isError: true };
       }
       // Same TOCTOU hardening as the scriptPath branch above.
       try {
@@ -227,12 +228,12 @@ export const workflowTool: ToolDefinition = {
     // tool still returns the full result and nothing is silently lost.
     const runInBackground = (isBackgroundTasksDisabled() ? false : ribParsed.value) && !!context.processManager;
 
-    // One flow per workflow invocation so the inspector shows "1 flow, many
-    // agents" — each agent()/parallel()/pipeline() call joins it. Guarded on
+    // One group per workflow invocation, named after the workflow, so the Tab menu shows one workflow with its agents
+    // under it: each agent()/parallel()/pipeline() call joins it, and so does the background run itself. Guarded on
     // processManager so the workflow runs unchanged when there is none.
     const pm = context.processManager;
     const fm = pm?.flowManager;
-    const workflowFlowId = fm ? fm.createFlow(meta.name) : undefined;
+    const workflowFlowId = fm ? fm.createFlow(`workflow ${meta.name}`, undefined, 'workflow') : undefined;
 
     // Run-level abort: a BACKGROUND run gets its OWN AbortController so it survives
     // this tool call returning (linked from the parent turn's signal below, so an
@@ -549,10 +550,7 @@ export const workflowTool: ToolDefinition = {
       let agentsStarted = 0;
       let agentsCompleted = 0;
       let currentPhase: string | undefined;
-      const liveSummary = (): string => {
-        const phase = currentPhase ? `${currentPhase} · ` : '';
-        return `${phase}${agentsCompleted}/${agentsStarted} agents`.slice(0, 80);
-      };
+      const liveSummary = (): string => formatWorkflowProgress({ phase: currentPhase, done: agentsCompleted, total: agentsStarted });
       const pushLiveProgress = (): void => {
         if (progressTaskId && pm) {
           pm.updateEntry(progressTaskId, {
@@ -644,6 +642,8 @@ export const workflowTool: ToolDefinition = {
         abortSignal: workflowAbort!.signal,
         kind: 'workflow',
       });
+      // The run is a member of its own group, so the group carries the run's phase and count.
+      if (workflowFlowId) pm.flowManager?.addAgent(workflowFlowId, wfTaskId);
     }
 
     void (async () => {
@@ -691,7 +691,7 @@ export const workflowTool: ToolDefinition = {
     return {
       output:
         `Workflow '${meta.name}' started in the background. Task id: ${wfTaskId}.\n` +
-        `Monitor it live with /flows, or tail it with task_output({ task_id: "${wfTaskId}" }); ` +
+        `Monitor it live with /agents workflows, or tail it with task_output({ task_id: "${wfTaskId}" }); ` +
         `task_output({ task_id: "${wfTaskId}", wait: true }) blocks until it finishes and returns the result. ` +
         `A completion notification surfaces automatically when the run ends.` +
         (effectiveRunId ? `\nRun id: ${effectiveRunId}` : '') +

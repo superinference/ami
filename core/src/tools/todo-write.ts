@@ -325,7 +325,7 @@ export const todoWriteTool: ToolDefinition = {
       summary +=
         `\n\n[Verification required: you just closed out a ${visible.length}-item task list and none of ` +
         'the items was a verification step. Before writing your final summary, verify the results — ' +
-        'run the relevant tests/build or spawn a verification subagent — and do NOT declare success by ' +
+        'run the relevant tests/build or spawn a verification agent — and do NOT declare success by ' +
         'listing caveats without a real check.]';
     }
 

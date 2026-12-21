@@ -337,7 +337,7 @@ export function parseAllowedAgentTypes(
 ): { value: string[] | undefined } | { error: string } {
   if (raw === undefined || raw === null) return { value: undefined };
   if (!Array.isArray(raw) || raw.some(t => typeof t !== 'string')) {
-    return { error: 'allowed_agent_types must be an array of strings (the subagent types this call may spawn).' };
+    return { error: 'allowed_agent_types must be an array of strings (the agent types this call may spawn).' };
   }
   return { value: raw as string[] };
 }
@@ -370,7 +370,7 @@ export function parseAllowedTools(
 ): { value: string[] | undefined } | { error: string } {
   return parseToolSpecArray(
     raw,
-    'allowed_tools must be an array of strings (the tool names this subagent may use).',
+    'allowed_tools must be an array of strings (the tool names this agent may use).',
   );
 }
 
@@ -410,6 +410,6 @@ export function parseAutoApproveTools(
 ): { value: string[] | undefined } | { error: string } {
   return parseToolSpecArray(
     raw,
-    'auto_approve_tools must be an array of strings (the tool names to auto-approve for this subagent).',
+    'auto_approve_tools must be an array of strings (the tool names to auto-approve for this agent).',
   );
 }

@@ -192,7 +192,7 @@ describe('workflowTool — flow + processManager wiring (1 flow, many agents)', 
 
   it('creates one flow per invocation and registers each agent into it', async () => {
     const pm = new ProcessManager(tmpDir);
-    const script = `export const meta = { name: 'fleet-wf', description: 'test' }
+    const script = `export const meta = { name: 'audit-wf', description: 'test' }
 const a = await agent('task one');
 const b = await agent('task two');
 log(a + '|' + b);
@@ -205,8 +205,9 @@ log(a + '|' + b);
     assert.ok(!r.isError, r.output);
     const flows = pm.flowManager.listFlows();
     assert.equal(flows.length, 1, 'one flow per workflow invocation');
-    assert.equal(flows[0].description, 'fleet-wf');
-    assert.equal(flows[0].agentIds.length, 2, 'both agents joined the flow');
+    assert.equal(flows[0].description, 'workflow audit-wf');
+    assert.equal(flows[0].kind, 'workflow', 'the group is a workflow group');
+    assert.equal(flows[0].agentIds.length, 2, 'both agents joined the group');
     // Agents registered + marked completed, output captured for drill.
     const list = pm.list();
     assert.equal(list.length, 2);

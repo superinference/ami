@@ -129,9 +129,9 @@ export function buildPlanRequiredNotice(): string {
  */
 export const TEAMMATE_PROMPT_ADDENDUM =
   `You are running as an agent in a team of agents collaborating on this work.
-- Reach a teammate with the send_message tool: send_message({ to: "<name>", message: ... }); broadcast to everyone with to: "*".
+- Reach an agent with the send_message tool: send_message({ to: "<name>", message: ... }); broadcast to everyone with to: "*".
 - CRITICAL: just writing a response in text is NOT visible to others on your team — you MUST use the send_message tool to communicate with them.
-- The user interacts primarily with the team lead. Your work is coordinated through the shared task system and teammate messaging, not by replying in plain text.`;
+- The user interacts primarily with the team lead. Your work is coordinated through the shared task system and agent messaging, not by replying in plain text.`;
 
 /**
  * Build the caller-requested thoroughness directive for an `explore`-mode

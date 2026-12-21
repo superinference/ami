@@ -37,7 +37,7 @@ function ctxFor(engineFactory: (cfg: any) => unknown, onStart?: (id: string) => 
   } as unknown as ToolContext;
 }
 
-describe('a foreground subagent as the process manager sees it', () => {
+describe('a foreground agent as the process manager sees it', () => {
   it('is running with live activity while it works, and finished once it is done', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
@@ -71,7 +71,7 @@ describe('a foreground subagent as the process manager sees it', () => {
     assert.equal(pm.hasForegroundAbort(taskId), false);
   });
 
-  it('a subagent promoted to the background is a tracked agent, not a second foreground record', async () => {
+  it('an agent promoted to the background is a tracked agent, not a second foreground record', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     const engineFactory = () => ({
@@ -82,7 +82,7 @@ describe('a foreground subagent as the process manager sees it', () => {
     });
     const run = taskTool.execute({ prompt: 'long job', subagent_type: 'reviewer', run_in_background: true }, ctxFor(engineFactory));
     const out = await run;
-    assert.match(String(out.output), /Background agent started/);
+    assert.match(String(out.output), /Agent started in the background/);
     assert.deepEqual(pm.listAgents().filter((a) => a.mode === 'foreground'), []);
     assert.ok(pm.listAgents().some((a) => a.mode === 'background'));
     release();

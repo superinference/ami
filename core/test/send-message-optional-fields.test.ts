@@ -47,17 +47,17 @@ describe('summaries of control messages', () => {
     [{ type: 'shutdown_request', from: 'ann' }, 'bob', /^\[Shutdown Request from ann\]$/],
     [{ type: 'shutdown_response', requestId: 'r', approve: true }, undefined, /^\[Shutdown Approved\]$/],
     [{ type: 'shutdown_response', requestId: 'r', approve: true, paneId: 'p1' }, 'ann', /^\[Shutdown Approved\] ann is now exiting \(teardown: p1\)$/],
-    [{ type: 'shutdown_response', requestId: 'r', approve: false }, undefined, /^\[Shutdown Rejected\] — teammate is continuing/],
+    [{ type: 'shutdown_response', requestId: 'r', approve: false }, undefined, /^\[Shutdown Rejected\] — agent is continuing/],
     [{ type: 'plan_approval_request', planContent: 'p' }, undefined, /^\[Plan Approval Request\] — /],
     [{ type: 'plan_approval_request', planContent: 'p', planFilePath: '/p.md' }, undefined, /^\[Plan Approval Request\] \(\/p\.md\) — /],
     [{ type: 'permission_request', tool: 'bash' }, undefined, /^\[Permission Request\] tool "bash"$/],
     [{ type: 'sandbox_permission_request', host: 'a.test' }, undefined, /^\[Sandbox Egress Request\] — .*"a\.test"/],
     [{ type: 'sandbox_permission_request', host: 'a.test' }, 'ann', /^\[Sandbox Egress Request\] from ann — /],
-    [{ type: 'idle_notification' }, undefined, /^\[Teammate Idle\]$/],
+    [{ type: 'idle_notification' }, undefined, /^\[Agent Idle\]$/],
     [{ type: 'mode_set_request', mode: 'plan' }, undefined, /^\[Mode Set Request\] → plan$/],
     [{ type: 'mode_set_request', mode: 'plan' }, 'ann', /^\[Mode Set Request\] from ann → plan$/],
-    [{ type: 'teammate_terminated' }, undefined, /^\[Teammate Terminated\]$/],
-    [{ type: 'teammate_terminated', message: 'oom' }, 'ann', /^\[Teammate Terminated\] ann — oom$/],
+    [{ type: 'teammate_terminated' }, undefined, /^\[Agent Terminated\]$/],
+    [{ type: 'teammate_terminated', message: 'oom' }, 'ann', /^\[Agent Terminated\] ann — oom$/],
   ];
   for (const [payload, from, expected] of cases) {
     it(`summarizes ${j(payload)} from ${from ?? 'nobody'}`, () => {
@@ -108,10 +108,10 @@ describe('sending control messages without optional fields', () => {
     assert.equal(ok.output, `Plan approved for worker (id: p) [from: ${TEAM_LEAD_NAME}]`);
   });
 
-  it('sends a team permission update to one teammate or to everyone but the sender', async () => {
+  it('sends a team permission update to one agent or to everyone but the sender', async () => {
     const update = { type: 'team_permission_update', toolName: 'bash', behavior: 'allow' };
     const empty = await send('*', update);
-    assert.match(empty.output, /No teammates to broadcast/);
+    assert.match(empty.output, /No agents to broadcast/);
     const one = await send('worker', update);
     assert.equal(one.output, `Team permission update (allow "bash") sent to worker [from: ${TEAM_LEAD_NAME}]`);
     registerMailboxNotifier(TEAM_LEAD_NAME, () => {});
@@ -121,7 +121,7 @@ describe('sending control messages without optional fields', () => {
 
   it('reports a termination notice with and without a message', async () => {
     const bare = await send(TEAM_LEAD_NAME, { type: 'teammate_terminated' }, ctx('w1'));
-    assert.equal(bare.output, `Teammate termination notice sent to ${TEAM_LEAD_NAME} [from: w1]`);
+    assert.equal(bare.output, `Agent termination notice sent to ${TEAM_LEAD_NAME} [from: w1]`);
   });
 
   it('refuses structured and bridge traffic across sessions, and sends plain text with an optional summary', async () => {

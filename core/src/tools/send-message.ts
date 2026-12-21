@@ -818,17 +818,17 @@ export function deliverDirectMemberMessage(recipientName: string, message: strin
 
 export const sendMessageTool: ToolDefinition = {
   name: 'send_message',
-  summary: 'Sends a message to a teammate agent, or to all of them.',
+  summary: 'Sends a message to an agent, or to all of them.',
   // PARITY (additive): declarative per-tool gate for the teammate subsystem.
   isEnabled: () => isTeammatesEnabled(),
   description:
-    'Send a message to a named teammate agent, or "*" to broadcast to all (expensive — linear in team size, ' +
+    'Send a message to a named agent, or "*" to broadcast to all (expensive — linear in team size, ' +
     'use only when everyone genuinely needs it).\n' +
     '\n' +
-    'Your plain text output is NOT visible to other agents — to communicate with a teammate you MUST call this ' +
-    'tool. Messages from teammates are delivered to you automatically; you do not poll an inbox. Refer to ' +
-    'teammates by their bare name (no "@", never a UUID). To reply to an incoming message, copy its sender ' +
-    '("from"/<peer-message from=...>) value into "to". When relaying a teammate message to the user, do not ' +
+    'Your plain text output is NOT visible to other agents — to communicate with an agent you MUST call this ' +
+    'tool. Messages from agents are delivered to you automatically; you do not poll an inbox. Refer to ' +
+    'agents by their bare name (no "@", never a UUID). To reply to an incoming message, copy its sender ' +
+    '("from"/<peer-message from=...>) value into "to". When relaying an agent message to the user, do not ' +
     'quote the original — it is already rendered.\n' +
     '\n' +
     'Your sender identity is taken from your trusted agent context, not from the "from" field. Messages queue ' +
@@ -842,19 +842,19 @@ export const sendMessageTool: ToolDefinition = {
     'permission_request/permission_response for forwarding a worker\'s permission prompt to the lead, and ' +
     'sandbox_permission_request/sandbox_permission_response (host, allow) for forwarding a blocked network-egress ' +
     'host to the lead. The lead can push a team-wide rule to everyone with a "team_permission_update" ' +
-    '(toolName, behavior allow/deny/ask, optional rule/directoryPath), sent to one teammate or "*". ' +
-    'The lead can assign work with a "task_assignment" (taskId, subject, description) or ask a teammate to switch ' +
-    'permission posture with a "mode_set_request" (mode); a teammate reports it has finished its turn with an ' +
+    '(toolName, behavior allow/deny/ask, optional rule/directoryPath), sent to one agent or "*". ' +
+    'The lead can assign work with a "task_assignment" (taskId, subject, description) or ask an agent to switch ' +
+    'permission posture with a "mode_set_request" (mode); an agent reports it has finished its turn with an ' +
     '"idle_notification" (optional idleReason/completedTaskId/completedStatus/summary) sent to the lead. Approving a ' +
-    'plan may carry a "permissionMode" the teammate inherits on exiting plan-mode.\n' +
+    'plan may carry a "permissionMode" the agent inherits on exiting plan-mode.\n' +
     '\n' +
-    'Cross-session delivery: "to" may be a local peer address "uds:<socket-path>" instead of a bare teammate ' +
+    'Cross-session delivery: "to" may be a local peer address "uds:<socket-path>" instead of a bare agent ' +
     'name, to reach an agent running in a SEPARATE session/process. Only PLAIN TEXT crosses a session ' +
     'boundary — structured control messages (shutdown/plan/permission/mode/task) are session-local and ' +
     'cannot be sent cross-session. A reachable local peer is alive and will process your message: there is ' +
     'no busy state to wait on — the message enqueues and drains at the receiver\'s next tool round.\n' +
     '\n' +
-    'File-backed swarm: when AMI_MAILBOX_FS is set, teammates running as SEPARATE processes of the same team ' +
+    'File-backed swarm: when AMI_MAILBOX_FS is set, agents running as SEPARATE processes of the same team ' +
     'are reachable by their bare name too — their inboxes are discovered automatically and appear in the ' +
     'known-agents list, so you address a cross-process peer exactly like an in-process one. A message that ' +
     'arrived from another session is marked (delivered as a <cross-session-message from=...>) so you know it ' +
@@ -865,9 +865,9 @@ export const sendMessageTool: ToolDefinition = {
       to: {
         type: 'string',
         description:
-          'Bare name of the target teammate, "*" to broadcast to the whole team, ' +
+          'Bare name of the target agent, "*" to broadcast to the whole team, ' +
           'or a cross-session peer address: "uds:<socket-path>" for a local peer process ' +
-          '(plain text only). No "@" prefix on a bare teammate name.',
+          '(plain text only). No "@" prefix on a bare agent name.',
       },
       content: {
         type: 'string',
@@ -966,7 +966,7 @@ export const sendMessageTool: ToolDefinition = {
     // "team@host" style addresses are rejected (mirrors the reference's validateInput).
     // Scheme-qualified addresses are exempt: they use the ":" separator, not "@".
     if (addr.scheme === 'other' && toRaw.includes('@')) {
-      return validationError('"to" must be a bare teammate name or "*" — do not use "@".');
+      return validationError('"to" must be a bare agent name or "*" — do not use "@".');
     }
 
     // Anti-impersonation: when we run inside a sub-agent, the sender is the
@@ -997,7 +997,7 @@ export const sendMessageTool: ToolDefinition = {
       }
       if (addr.scheme === 'bridge') {
         return {
-          output: `Error: cross-session bridge delivery is not available in this build — use a teammate name or a "uds:" peer (target: ${addr.target}).`,
+          output: `Error: cross-session bridge delivery is not available in this build — use an agent name or a "uds:" peer (target: ${addr.target}).`,
           isError: true,
         };
       }
@@ -1032,7 +1032,7 @@ export const sendMessageTool: ToolDefinition = {
       if (trustedSelf) selfIds.add(trustedSelf);
       if (selfIds.has(toRaw) || selfIds.has(to)) {
         return {
-          output: `Error: cannot send a message to yourself ("${toRaw}"). Address a teammate by name or use "*" to broadcast.`,
+          output: `Error: cannot send a message to yourself ("${toRaw}"). Address an agent by name or use "*" to broadcast.`,
           isError: true,
         };
       }
@@ -1237,7 +1237,7 @@ export const sendMessageTool: ToolDefinition = {
           // Only the lead may change a teammate's permission mode. Routed to the
           // named teammate, which applies it on drain.
           if (!isSenderLead) {
-            return { output: 'Error: only the team lead can set a teammate permission mode.', isError: true };
+            return { output: 'Error: only the team lead can set an agent permission mode.', isError: true };
           }
           enqueue(to, { from, to, content, timestamp: Date.now() });
           return { output: `Permission mode "${structured.mode}" requested for ${toRaw} [from: ${from}]` };
@@ -1310,7 +1310,7 @@ export const sendMessageTool: ToolDefinition = {
               recipients.push(name);
             }
             if (recipients.length === 0) {
-              return { output: 'No teammates to broadcast the permission update to (no other agents are reachable).' };
+              return { output: 'No agents to broadcast the permission update to (no other agents are reachable).' };
             }
             return { output: `Team permission update (${structured.behavior} "${structured.toolName}") broadcast to ${recipients.length} agent(s): ${recipients.join(', ')}` };
           }
@@ -1327,7 +1327,7 @@ export const sendMessageTool: ToolDefinition = {
           }
           enqueue(TEAM_LEAD_NAME, { from, to: TEAM_LEAD_NAME, content, timestamp: Date.now() });
           const note = structured.message ? ` — ${structured.message}` : '';
-          return { output: `Teammate termination notice sent to ${TEAM_LEAD_NAME} [from: ${from}]${note}` };
+          return { output: `Agent termination notice sent to ${TEAM_LEAD_NAME} [from: ${from}]${note}` };
         }
       }
     }
@@ -1380,7 +1380,7 @@ export const sendMessageTool: ToolDefinition = {
         recipients.push(name);
       }
       if (recipients.length === 0) {
-        return { output: 'No teammates to broadcast to (no other agents are reachable).' };
+        return { output: 'No agents to broadcast to (no other agents are reachable).' };
       }
       traceMailbox('broadcast', { from, recipients: recipients.length });
       return {

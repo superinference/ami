@@ -261,7 +261,7 @@ export function screenAutoModeToolCall(toolName: string, input: unknown): AutoMo
       decision: 'allow',
       riskLevel: 'LOW',
       injection: false,
-      reason: 'allowed: coordination tool (delegates to self-checking subagents)',
+      reason: 'allowed: coordination tool (delegates to self-checking agents)',
     };
   }
   const injection = detectPromptInjection(collectToolInputText(input));

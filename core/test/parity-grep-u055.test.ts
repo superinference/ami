@@ -264,8 +264,8 @@ describe('grep – the reference single-letter aliases translate to rg flags (pa
     }
     assert.match(props.before_context.description, /Requires output_mode: "content"/);
     assert.match(props.line_numbers.description, /Requires output_mode: "content"/);
-    // Affordance hint delegating open-ended multi-round searches to the task subagent.
-    assert.match(grepTool.description, /task.*subagent|subagent.*task/i);
+    // Affordance hint delegating open-ended multi-round searches to an agent through the task tool.
+    assert.match(grepTool.description, /`task` tool \(agent\)/);
   });
 });
 

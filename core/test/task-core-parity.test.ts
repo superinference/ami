@@ -67,7 +67,7 @@ describe('generateTaskId — high-entropy, symlink-resistant IDs (gap #34)', () 
   });
   it('the task tool stamps a high-entropy id in its background result', async () => {
     const { output } = await runTask({ prompt: 'bg', run_in_background: true });
-    assert.match(output, /Background agent started: agent-[0-9a-f]{16}/);
+    assert.match(output, /Agent started in the background: agent-[0-9a-f]{16}/);
   });
 });
 
@@ -173,7 +173,7 @@ describe('permission_mode input parameter (gap #48)', () => {
     assert.ok(props.permission_mode.enum!.includes('acceptEdits'));
   });
 
-  it('threads a valid permission_mode into the subagent config', async () => {
+  it('threads a valid permission_mode into the agent config', async () => {
     const { cfg } = await runTask({ prompt: 'go', permission_mode: 'acceptEdits' });
     assert.equal(cfg!.permissionMode, 'acceptEdits');
   });
@@ -202,7 +202,7 @@ describe('fork maxTurns default (gap #83)', () => {
     assert.equal(DEFAULT_FORK_MAX_TURNS, 200);
   });
 
-  it('a non-fork subagent has no forced turn budget', async () => {
+  it('a non-fork agent has no forced turn budget', async () => {
     const { cfg } = await runTask({ prompt: 'go', mode: 'general' });
     assert.equal(cfg!.maxTurns, undefined);
   });
@@ -260,7 +260,7 @@ describe('foreground result affordances (gaps #54 / #80 / #79)', () => {
   it('substitutes an explicit no-output marker when the body is empty (gap #54)', async () => {
     const { output, isError } = await runTask({ prompt: 'quiet' }, {}, [{ type: 'turn_complete' }]);
     assert.ok(!isError);
-    assert.match(output, /\(Subagent completed but returned no output\.\)/);
+    assert.match(output, /\(Agent completed but returned no output\.\)/);
     assert.match(output, /\[Agent stats: \d+ tool calls/);
   });
 
@@ -319,13 +319,13 @@ describe('max-turns and stall/abort outcome surfacing (gaps #108 / #106)', () =>
 });
 
 // ---------------------------------------------------------------------------
-describe('subagent system-prompt coaching (gaps #69 / #72 / #73)', () => {
+describe('agent system-prompt coaching (gaps #69 / #72 / #73)', () => {
   it('explore prompt mentions thoroughness and multi-strategy search', async () => {
     const mod = await import('../src/tools/task');
     assert.match(mod.EXPLORE_SUBAGENT_SYSTEM_PROMPT, /thorough/i);
     assert.match(mod.EXPLORE_SUBAGENT_SYSTEM_PROMPT, /narrow down|alternate naming|multiple locations/i);
   });
-  it('general subagent prompt includes broad→narrow search guidance', async () => {
+  it('general agent prompt includes broad→narrow search guidance', async () => {
     const mod = await import('../src/tools/task');
     assert.match(mod.SUBAGENT_SYSTEM_PROMPT, /start broad|narrow down|alternate naming/i);
   });

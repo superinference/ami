@@ -50,7 +50,7 @@ export const SUPPORTED_SETTINGS: Record<string, SettingConfig> = {
   },
   maxEffortLevel: {
     type: 'string',
-    description: 'Cap on the reasoning-effort scale for subagents/code review.',
+    description: 'Cap on the reasoning-effort scale for agents/code review.',
     options: ['low', 'medium', 'high', 'xhigh', 'max'],
   },
   fallbackModel: {
