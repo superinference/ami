@@ -392,7 +392,7 @@ describe('fetchPinned', () => {
 describe('installManagedLsp: npm servers with dependencies', () => {
   const sriOf = (b: Buffer): string => sri(b);
   // A server that needs two packages to run: one plain, one scoped and one nested inside it.
-  const depA = tgz([tarEntry('package/index.js', "module.exports = 'A:' + require('@scope/b') + ':' + require('./node_modules/inner')")]);
+  const depA = tgz([tarEntry('package/index.js', "module.exports = 'A:' + require('@scope/b') + ':' + require('inner')")]);
   const depB = tgz([tarEntry('package/index.js', "module.exports = 'B'")]);
   const depInner = tgz([tarEntry('package/index.js', "module.exports = 'inner'")]);
   const server = tgz([tarEntry('package/server.js', "console.log(require('dep-a'))")]);
