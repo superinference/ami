@@ -2057,7 +2057,7 @@ export const taskTool: ToolDefinition = {
     // background task (which then owns cancellation via processManager.kill).
     context.processManager?.registerForegroundAbort(taskId, () => {
       subAbort.abort('aborted foreground subagent');
-    });
+    }, { label: agentName || taskDescription });
 
     let toolUseCount = 0;
     let totalTokens = 0;
@@ -2162,6 +2162,8 @@ export const taskTool: ToolDefinition = {
         if (stalled) break;
         const { value: event, done } = evResult;
         if (done) break;
+        // Any event is the subagent being alive: the team's watchdogs read this as activity.
+        context.processManager?.noteForegroundActivity(taskId);
         // Stamp a live cumulative usage snapshot (tokens / tool-uses / elapsed) onto
         // the relayed progress so the roster shows running spend + wall-clock as it
         // happens, not just at the terminal subagent_result (parity: task_progress usage).
@@ -2228,7 +2230,7 @@ export const taskTool: ToolDefinition = {
         if (context.processManager) {
           // The subagent becomes a tracked background task now; its cancellation is
           // owned by processManager.kill from here, so drop the foreground-abort entry.
-          context.processManager.unregisterForegroundAbort(taskId);
+          context.processManager.promoteForegroundAgent(taskId);
           context.processManager.registerAgent(taskId, {
             command: `[agent] ${label}`,
             description: `Background agent: ${label}`,
@@ -2301,7 +2303,7 @@ export const taskTool: ToolDefinition = {
       if (!promotedToBackground) {
         // The foreground run is over — drop its individual-abort registration so a
         // stale callback can never fire against a finished subagent.
-        context.processManager?.unregisterForegroundAbort(taskId);
+        context.processManager?.finishForegroundAgent(taskId);
         subEngine.shutdown?.();
         // Reap any background shells this agent left running so they don't outlive
         // the agent (zombie prevention — killShellTasksForAgent parity).

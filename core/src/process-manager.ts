@@ -42,6 +42,19 @@ export type { KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta }
 
 /** Terminal states — a task in one of these will never run again. */
 
+/** A foreground subagent as the manager sees it: running (with its last activity) or finished. */
+export interface ForegroundAgentInfo {
+  taskId: string;
+  /** The teammate's display name or description, when the task tool gave one. */
+  label?: string;
+  state: 'running' | 'finished';
+  startTime: number;
+  lastActivity: number;
+}
+
+/** How many finished foreground agents are remembered (a message to an older one is treated as unaddressed). */
+export const MAX_FINISHED_FOREGROUND_AGENTS = 200;
+
 /**
  * Whether a task status is terminal (completed/failed/killed). Guards against
  * injecting messages into dead teammates, evicting finished tasks, and orphan
@@ -84,6 +97,8 @@ export class ProcessManager extends EventEmitter {
    * individually via {@link abortForeground}.
    */
   private _foregroundAborts = new Map<string, () => void>();
+  /** Foreground subagents (running, or finished and kept so a message to one can be refused honestly). */
+  private _foregroundAgents = new Map<string, ForegroundAgentInfo>();
 
   /**
    * Per-session cap on concurrently RUNNING background processes (parity with
@@ -1100,8 +1115,56 @@ export class ProcessManager extends EventEmitter {
    * subagent; paired with {@link unregisterForegroundAbort} on teardown. Re-registering
    * the same id replaces the prior callback (a resumed subagent reuses its taskId).
    */
-  registerForegroundAbort(taskId: string, abortFn: () => void): void {
+  registerForegroundAbort(taskId: string, abortFn: () => void, meta: { label?: string } = {}): void {
     this._foregroundAborts.set(taskId, abortFn);
+    const now = Date.now();
+    this._foregroundAgents.delete(taskId); // a resumed agent reuses its id: move it to the newest position
+    this._foregroundAgents.set(taskId, {
+      taskId,
+      ...(meta.label ? { label: meta.label } : {}),
+      state: 'running',
+      startTime: now,
+      lastActivity: now,
+    });
+  }
+
+  /** Record activity (a tool call, a reply) of a running foreground agent; a no-op for an unknown or finished one. */
+  noteForegroundActivity(taskId: string): void {
+    const info = this._foregroundAgents.get(taskId);
+    if (info && info.state === 'running') info.lastActivity = Date.now();
+  }
+
+  /**
+   * A foreground agent's run ended: keep a finished record (bounded to the most recent
+   * {@link MAX_FINISHED_FOREGROUND_AGENTS}) so a message addressed to it can be refused honestly instead of queuing
+   * into a mailbox nobody will drain. A no-op for an unknown id, including one promoted to the background.
+   */
+  finishForegroundAgent(taskId: string): void {
+    const info = this._foregroundAgents.get(taskId);
+    if (!info) return;
+    info.state = 'finished';
+    this._foregroundAborts.delete(taskId);
+    const finished = [...this._foregroundAgents.values()].filter((a) => a.state === 'finished');
+    for (const old of finished.slice(0, Math.max(0, finished.length - MAX_FINISHED_FOREGROUND_AGENTS))) {
+      this._foregroundAgents.delete(old.taskId);
+    }
+  }
+
+  /** The foreground agent became a tracked background task, which now owns its lifecycle: forget the foreground record. */
+  promoteForegroundAgent(taskId: string): void {
+    this._foregroundAborts.delete(taskId);
+    this._foregroundAgents.delete(taskId);
+  }
+
+  /** One foreground agent's record, or undefined when none is kept for the id. */
+  getForegroundAgent(taskId: string): ForegroundAgentInfo | undefined {
+    const info = this._foregroundAgents.get(taskId);
+    return info ? { ...info } : undefined;
+  }
+
+  /** Every kept foreground agent record, oldest first. */
+  listForegroundAgents(): ForegroundAgentInfo[] {
+    return [...this._foregroundAgents.values()].map((a) => ({ ...a }));
   }
 
   /**
@@ -1127,6 +1190,7 @@ export class ProcessManager extends EventEmitter {
     const abortFn = this._foregroundAborts.get(taskId);
     if (!abortFn) return false;
     this._foregroundAborts.delete(taskId);
+    this.finishForegroundAgent(taskId);
     this.traceLifecycle('kill', taskId, { foreground: true });
     try { abortFn(); } catch { /* best-effort — the controller may already be aborted */ }
     return true;
@@ -1995,6 +2059,7 @@ export class ProcessManager extends EventEmitter {
     // abort tears those subagents down at session end; the callbacks must not outlive
     // the manager.
     this._foregroundAborts.clear();
+    this._foregroundAgents.clear();
     this.removeAllListeners();
   }
 }

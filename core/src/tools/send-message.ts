@@ -685,6 +685,7 @@ export function readDeliveryHold(toRaw: string, to: string, context: ToolContext
     const status = pm.getStatus(to);
     if (status === 'failed') return { kind: 'failed-turn' };
     if (status === 'killed' || status === 'completed') return { kind: 'unreachable', recipient: toRaw };
+    if (status === undefined && pm.getForegroundAgent?.(to)?.state === 'finished') return { kind: 'unreachable', recipient: toRaw };
     if (status === 'running' && typeof pm.isActive === 'function' && !pm.isActive(to)) {
       return { kind: 'blocked', reason: 'shutting down' };
     }
@@ -1046,14 +1047,18 @@ export const sendMessageTool: ToolDefinition = {
     if (toRaw !== '*' && context.processManager) {
       const targetTaskId = getAgentByName(toRaw) || toRaw;
       const status = context.processManager.getStatus(targetTaskId);
-      if (isTerminalTaskStatus(status)) {
+      // A teammate run in the FOREGROUND through the task tool is not a tracked background task, so its end is
+      // recorded separately; without this a message to a finished one was accepted and queued for nobody.
+      const finishedForeground = status === undefined && context.processManager.getForegroundAgent?.(targetTaskId)?.state === 'finished';
+      if (isTerminalTaskStatus(status) || finishedForeground) {
         // Carry the honest typed receipt even on the hard reject: a `failed` agent is
         // a `failed-turn`, a `killed`/`completed` one is `unreachable`.
         const termHold: DeliveryHold = status === 'failed'
           ? { kind: 'failed-turn' }
           : { kind: 'unreachable', recipient: toRaw };
         return {
-          output: `Error: cannot send to "${toRaw}" — that agent has ${status} and is no longer running.`,
+          output: `Error: cannot send to "${toRaw}" — that agent has ${finishedForeground ? 'finished' : status} and is no longer running. ` +
+            `To continue with it, resume it with the task tool (resume: "${targetTaskId}") and put what you wanted to say in the prompt.`,
           isError: true,
           metadata: { deliveryHold: termHold },
         };
