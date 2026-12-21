@@ -42,14 +42,48 @@ export type { KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta }
 
 /** Terminal states — a task in one of these will never run again. */
 
-/** A foreground subagent as the manager sees it: running (with its last activity) or finished. */
-export interface ForegroundAgentInfo {
-  taskId: string;
-  /** The teammate's display name or description, when the task tool gave one. */
-  label?: string;
-  state: 'running' | 'finished';
+
+/**
+ * The ONE description of an agent (a subagent or a teammate), whatever way it runs. Every consumer that lists or looks up
+ * agents (the status line, the Agents tab, /fleet, /tasks, the team orchestration, send_message) reads this, so they cannot
+ * disagree about who is running.
+ */
+export interface AgentView {
+  /** The task id: the key every registry, mailbox and roster row uses. */
+  id: string;
+  /** The name the agent was spawned under (its send_message address), when it has one. */
+  name?: string;
+  /** What to call it on screen: its name, else its description. */
+  label: string;
+  /** The team it belongs to, when it joined one. */
+  team?: string;
+  /** Whether it blocks the turn that started it, or runs beside it. */
+  mode: 'foreground' | 'background';
+  status: TaskStatus;
+  /** A running agent that is waiting for work (a teammate between assignments). */
+  idle?: boolean;
   startTime: number;
+  endTime?: number;
   lastActivity: number;
+  tokenCount?: number;
+  toolCount?: number;
+  /** What it is doing right now (its latest tool call or progress line). */
+  activity?: string;
+}
+
+/** A foreground agent as the store keeps it. */
+interface ForegroundRecord {
+  id: string;
+  name?: string;
+  label: string;
+  team?: string;
+  status: TaskStatus;
+  startTime: number;
+  endTime?: number;
+  lastActivity: number;
+  tokenCount?: number;
+  toolCount?: number;
+  activity?: string;
 }
 
 /** How many finished foreground agents are remembered (a message to an older one is treated as unaddressed). */
@@ -98,7 +132,7 @@ export class ProcessManager extends EventEmitter {
    */
   private _foregroundAborts = new Map<string, () => void>();
   /** Foreground subagents (running, or finished and kept so a message to one can be refused honestly). */
-  private _foregroundAgents = new Map<string, ForegroundAgentInfo>();
+  private _foregroundAgents = new Map<string, ForegroundRecord>();
 
   /**
    * Per-session cap on concurrently RUNNING background processes (parity with
@@ -833,9 +867,12 @@ export class ProcessManager extends EventEmitter {
     });
   }
 
-  /** The lifecycle status of a tracked task, or undefined if it isn't tracked. */
+  /**
+   * The lifecycle status of a tracked task or agent (foreground agents included), or undefined if it isn't tracked.
+   * Answers for every agent through the same query, so a caller never has to know how it runs.
+   */
   getStatus(taskId: string): TaskStatus | undefined {
-    return this.processes.get(taskId)?.status;
+    return this.processes.get(taskId)?.status ?? this._foregroundAgents.get(taskId)?.status;
   }
 
   /**
@@ -1115,38 +1152,48 @@ export class ProcessManager extends EventEmitter {
    * subagent; paired with {@link unregisterForegroundAbort} on teardown. Re-registering
    * the same id replaces the prior callback (a resumed subagent reuses its taskId).
    */
-  registerForegroundAbort(taskId: string, abortFn: () => void, meta: { label?: string } = {}): void {
+  registerForegroundAbort(taskId: string, abortFn: () => void, meta: { label?: string; name?: string; team?: string } = {}): void {
     this._foregroundAborts.set(taskId, abortFn);
     const now = Date.now();
     this._foregroundAgents.delete(taskId); // a resumed agent reuses its id: move it to the newest position
     this._foregroundAgents.set(taskId, {
-      taskId,
-      ...(meta.label ? { label: meta.label } : {}),
-      state: 'running',
+      id: taskId,
+      ...(meta.name ? { name: meta.name } : {}),
+      label: meta.name || meta.label || taskId,
+      ...(meta.team ? { team: meta.team } : {}),
+      status: 'running',
       startTime: now,
       lastActivity: now,
     });
   }
 
-  /** Record activity (a tool call, a reply) of a running foreground agent; a no-op for an unknown or finished one. */
-  noteForegroundActivity(taskId: string): void {
-    const info = this._foregroundAgents.get(taskId);
-    if (info && info.state === 'running') info.lastActivity = Date.now();
+  /**
+   * Record that a running foreground agent is alive and, optionally, how far it has got (cumulative counts and its latest
+   * activity); a no-op for an unknown or finished one.
+   */
+  noteForegroundActivity(taskId: string, progress: { tokenCount?: number; toolCount?: number; activity?: string } = {}): void {
+    const rec = this._foregroundAgents.get(taskId);
+    if (!rec || rec.status !== 'running') return;
+    rec.lastActivity = Date.now();
+    if (progress.tokenCount !== undefined) rec.tokenCount = progress.tokenCount;
+    if (progress.toolCount !== undefined) rec.toolCount = progress.toolCount;
+    if (progress.activity !== undefined) rec.activity = progress.activity;
   }
 
   /**
-   * A foreground agent's run ended: keep a finished record (bounded to the most recent
+   * A foreground agent's run ended with `status`: keep a finished record (bounded to the most recent
    * {@link MAX_FINISHED_FOREGROUND_AGENTS}) so a message addressed to it can be refused honestly instead of queuing
    * into a mailbox nobody will drain. A no-op for an unknown id, including one promoted to the background.
    */
-  finishForegroundAgent(taskId: string): void {
-    const info = this._foregroundAgents.get(taskId);
-    if (!info) return;
-    info.state = 'finished';
+  finishForegroundAgent(taskId: string, status: Exclude<TaskStatus, 'pending' | 'running'> = 'completed'): void {
+    const rec = this._foregroundAgents.get(taskId);
+    if (!rec) return;
+    rec.status = status;
+    rec.endTime = Date.now();
     this._foregroundAborts.delete(taskId);
-    const finished = [...this._foregroundAgents.values()].filter((a) => a.state === 'finished');
+    const finished = [...this._foregroundAgents.values()].filter((a) => a.status !== 'running');
     for (const old of finished.slice(0, Math.max(0, finished.length - MAX_FINISHED_FOREGROUND_AGENTS))) {
-      this._foregroundAgents.delete(old.taskId);
+      this._foregroundAgents.delete(old.id);
     }
   }
 
@@ -1156,15 +1203,60 @@ export class ProcessManager extends EventEmitter {
     this._foregroundAgents.delete(taskId);
   }
 
-  /** One foreground agent's record, or undefined when none is kept for the id. */
-  getForegroundAgent(taskId: string): ForegroundAgentInfo | undefined {
-    const info = this._foregroundAgents.get(taskId);
-    return info ? { ...info } : undefined;
+  /**
+   * Every agent the manager knows, foreground and background, oldest first: the one list the UI and the team
+   * orchestration read. Shell and monitor tasks and workflow runs are not agents and are left out.
+   */
+  listAgents(): AgentView[] {
+    const background: AgentView[] = [...this.processes.values()]
+      .filter((e) => e.kind === 'agent')
+      .map((e) => this.backgroundAgentView(e));
+    const foreground = [...this._foregroundAgents.values()].map((r) => this.foregroundAgentView(r));
+    return [...background, ...foreground].sort((a, b) => a.startTime - b.startTime);
   }
 
-  /** Every kept foreground agent record, oldest first. */
-  listForegroundAgents(): ForegroundAgentInfo[] {
-    return [...this._foregroundAgents.values()].map((a) => ({ ...a }));
+  /** One agent by task id, or undefined when the manager knows none (never started, or older than the kept history). */
+  getAgent(taskId: string): AgentView | undefined {
+    const rec = this._foregroundAgents.get(taskId);
+    if (rec) return this.foregroundAgentView(rec);
+    const entry = this.processes.get(taskId);
+    return entry && entry.kind === 'agent' ? this.backgroundAgentView(entry) : undefined;
+  }
+
+  private foregroundAgentView(r: ForegroundRecord): AgentView {
+    return {
+      id: r.id,
+      ...(r.name ? { name: r.name } : {}),
+      label: r.label,
+      ...(r.team ? { team: r.team } : {}),
+      mode: 'foreground',
+      status: r.status,
+      startTime: r.startTime,
+      ...(r.endTime !== undefined ? { endTime: r.endTime } : {}),
+      lastActivity: r.lastActivity,
+      ...(r.tokenCount !== undefined ? { tokenCount: r.tokenCount } : {}),
+      ...(r.toolCount !== undefined ? { toolCount: r.toolCount } : {}),
+      ...(r.activity ? { activity: r.activity } : {}),
+    };
+  }
+
+  private backgroundAgentView(e: InternalProcess): AgentView {
+    const activity = e.agentSummary ?? e.progressSummary;
+    return {
+      id: e.taskId,
+      ...(e.agentName ? { name: e.agentName } : {}),
+      label: e.agentName || e.description,
+      ...(e.teamName ? { team: e.teamName } : {}),
+      mode: 'background',
+      status: e.status,
+      ...(e.idle ? { idle: true } : {}),
+      startTime: e.startTime,
+      ...(e.endTime !== undefined ? { endTime: e.endTime } : {}),
+      lastActivity: e.lastActivity ?? e.startTime,
+      ...(e.tokenCount ? { tokenCount: e.tokenCount } : {}),
+      ...(e.toolCount ? { toolCount: e.toolCount } : {}),
+      ...(activity ? { activity } : {}),
+    };
   }
 
   /**
@@ -1190,7 +1282,7 @@ export class ProcessManager extends EventEmitter {
     const abortFn = this._foregroundAborts.get(taskId);
     if (!abortFn) return false;
     this._foregroundAborts.delete(taskId);
-    this.finishForegroundAgent(taskId);
+    this.finishForegroundAgent(taskId, 'killed');
     this.traceLifecycle('kill', taskId, { foreground: true });
     try { abortFn(); } catch { /* best-effort — the controller may already be aborted */ }
     return true;
@@ -1389,7 +1481,9 @@ export class ProcessManager extends EventEmitter {
    */
   isActive(taskId: string): boolean {
     const entry = this.processes.get(taskId);
-    if (!entry || entry.status !== 'running') return false;
+    // A foreground agent has no abort signal of its own here: it is active for as long as its run is.
+    if (!entry) return this._foregroundAgents.get(taskId)?.status === 'running';
+    if (entry.status !== 'running') return false;
     if (entry._registered) {
       return !(entry._abortSignal?.aborted ?? true);
     }
@@ -1671,6 +1765,8 @@ export class ProcessManager extends EventEmitter {
     /** The active swarm team's name, when the agent joined a team at spawn (see
      *  {@link BackgroundProcess.teamName}). */
     teamName?: string;
+    /** The name the agent was spawned under (its send_message address). */
+    agentName?: string;
     /** Task kind for this registered entry (default `'agent'`). The background
      *  WORKFLOW run registers itself as kind `'workflow'` — a single tracked entry
      *  for the whole run, distinct from the per-agent `'agent'` entries its
@@ -1703,6 +1799,7 @@ export class ProcessManager extends EventEmitter {
       ...(opts.skipFn ? { _skipFn: opts.skipFn } : {}),
       ...(opts.resumed ? { resumed: true } : {}),
       ...(opts.teamName ? { teamName: opts.teamName } : {}),
+      ...(opts.agentName ? { agentName: opts.agentName } : {}),
       proc: { pid: process.pid, kill: opts.abortFn } as any,
       outputFd: null,
       bytesWritten: 0,

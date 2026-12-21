@@ -37,7 +37,7 @@ describe('send_message to a foreground teammate', () => {
     pm.finishForegroundAgent('agent-fg1');
     const res = await sendMessageTool.execute({ to: 'reviewer', content: 'please review intervals.py' }, ctx());
     assert.equal(res.isError, true);
-    assert.match(String(res.output), /cannot send to "reviewer" — that agent has finished and is no longer running/);
+    assert.match(String(res.output), /cannot send to "reviewer" — that agent has completed and is no longer running/);
     assert.match(String(res.output), /resume/i, 'says how to continue');
     assert.match(String(res.output), /agent-fg1/, 'names the task id to resume');
     assert.deepEqual(res.metadata?.deliveryHold, { kind: 'unreachable', recipient: 'reviewer' });

@@ -22,22 +22,23 @@ describe('ProcessManager foreground agents', () => {
     const pm = newPm();
     const t0 = Date.now();
     pm.registerForegroundAbort('agent-1', () => {}, { label: 'reviewer' });
-    const [a] = pm.listForegroundAgents();
-    assert.equal(a!.taskId, 'agent-1');
+    const [a] = pm.listAgents();
+    assert.equal(a!.id, 'agent-1');
     assert.equal(a!.label, 'reviewer');
-    assert.equal(a!.state, 'running');
+    assert.equal(a!.mode, 'foreground');
+    assert.equal(a!.status, 'running');
     assert.ok(a!.startTime >= t0 && a!.lastActivity >= a!.startTime);
-    assert.equal(pm.getForegroundAgent('agent-1')?.state, 'running');
-    assert.equal(pm.getForegroundAgent('nope'), undefined);
+    assert.equal(pm.getAgent('agent-1')?.status, 'running');
+    assert.equal(pm.getAgent('nope'), undefined);
   });
 
   it('noteForegroundActivity moves lastActivity forward; an unknown id is a no-op', async () => {
     const pm = newPm();
     pm.registerForegroundAbort('agent-1', () => {});
-    const before = pm.getForegroundAgent('agent-1')!.lastActivity;
+    const before = pm.getAgent('agent-1')!.lastActivity;
     await new Promise((r) => setTimeout(r, 15));
     pm.noteForegroundActivity('agent-1');
-    assert.ok(pm.getForegroundAgent('agent-1')!.lastActivity > before);
+    assert.ok(pm.getAgent('agent-1')!.lastActivity > before);
     assert.doesNotThrow(() => pm.noteForegroundActivity('ghost'));
   });
 
@@ -46,10 +47,10 @@ describe('ProcessManager foreground agents', () => {
     pm.registerForegroundAbort('agent-1', () => {});
     pm.finishForegroundAgent('agent-1');
     pm.finishForegroundAgent('agent-1');
-    assert.equal(pm.getForegroundAgent('agent-1')?.state, 'finished');
+    assert.equal(pm.getAgent('agent-1')?.status, 'completed');
     assert.equal(pm.hasForegroundAbort('agent-1'), false);
     pm.noteForegroundActivity('agent-1');
-    assert.equal(pm.getForegroundAgent('agent-1')?.state, 'finished', 'activity does not revive a finished agent');
+    assert.equal(pm.getAgent('agent-1')?.status, 'completed', 'activity does not revive a finished agent');
     assert.doesNotThrow(() => pm.finishForegroundAgent('ghost'));
   });
 
@@ -58,18 +59,18 @@ describe('ProcessManager foreground agents', () => {
     pm.registerForegroundAbort('agent-1', () => {}, { label: 'reviewer' });
     pm.finishForegroundAgent('agent-1');
     pm.registerForegroundAbort('agent-1', () => {}, { label: 'reviewer' });
-    assert.equal(pm.getForegroundAgent('agent-1')?.state, 'running');
-    assert.equal(pm.listForegroundAgents().length, 1);
+    assert.equal(pm.getAgent('agent-1')?.status, 'running');
+    assert.equal(pm.listAgents().length, 1);
   });
 
   it('promotion to the background drops the foreground record so the agent is not counted twice', () => {
     const pm = newPm();
     pm.registerForegroundAbort('agent-1', () => {});
     pm.promoteForegroundAgent('agent-1');
-    assert.equal(pm.getForegroundAgent('agent-1'), undefined);
+    assert.equal(pm.getAgent('agent-1'), undefined);
     assert.equal(pm.hasForegroundAbort('agent-1'), false);
     pm.finishForegroundAgent('agent-1');
-    assert.equal(pm.getForegroundAgent('agent-1'), undefined, 'finishing after promotion does not resurrect it');
+    assert.equal(pm.getAgent('agent-1'), undefined, 'finishing after promotion does not resurrect it');
   });
 
   it('keeps only the most recent finished records', () => {
@@ -78,7 +79,7 @@ describe('ProcessManager foreground agents', () => {
       pm.registerForegroundAbort(`a${i}`, () => {});
       pm.finishForegroundAgent(`a${i}`);
     }
-    const ids = pm.listForegroundAgents().map((a) => a.taskId);
+    const ids = pm.listAgents().map((a) => a.id);
     assert.ok(ids.length <= 200);
     assert.ok(ids.includes('a259') && !ids.includes('a0'));
   });
@@ -89,9 +90,9 @@ describe('ProcessManager foreground agents', () => {
     pm.registerForegroundAbort('agent-1', () => { aborted++; });
     assert.equal(pm.abortForeground('agent-1'), true);
     assert.equal(aborted, 1);
-    assert.equal(pm.getForegroundAgent('agent-1')?.state, 'finished');
+    assert.equal(pm.getAgent('agent-1')?.status, 'killed', 'a stopped agent reads as killed, not completed');
     pm.registerForegroundAbort('agent-2', () => {});
     pm.cleanup();
-    assert.deepEqual(pm.listForegroundAgents(), []);
+    assert.deepEqual(pm.listAgents(), []);
   });
 });

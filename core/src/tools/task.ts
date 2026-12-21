@@ -1928,12 +1928,9 @@ export const taskTool: ToolDefinition = {
           // task_list can tally distinct teams.
           resumed: !!resumeTarget,
           ...(resolvedTeamName ? { teamName: resolvedTeamName } : {}),
+          ...(agentName ? { agentName } : {}),
         });
-        const fm = context.processManager.flowManager;
-        if (fm) {
-          const flowId = fm.getOrCreateActiveFlow(label);
-          fm.addAgent(flowId, taskId);
-        }
+        context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName);
       }
 
       // Construct the sub-engine with a bounded retry. A background spawn registers
@@ -2062,7 +2059,7 @@ export const taskTool: ToolDefinition = {
     // background task (which then owns cancellation via processManager.kill).
     context.processManager?.registerForegroundAbort(taskId, () => {
       subAbort.abort('aborted foreground subagent');
-    }, { label: agentName || taskDescription });
+    }, { label: taskDescription, name: agentName, team: resolvedTeamName });
 
     let toolUseCount = 0;
     let totalTokens = 0;
@@ -2102,6 +2099,8 @@ export const taskTool: ToolDefinition = {
     const stallTimeoutMs = parsePositiveIntEnv(process.env.AMI_SUBAGENT_STALL_TIMEOUT_MS, SUBAGENT_STALL_TIMEOUT_MS);
     let stallTimer: ReturnType<typeof setTimeout> | null = null;
     let stalled = false;
+    // Set when the run ends in an error; read in the teardown to record how the foreground agent finished.
+    let fgFailed = false;
     const resetStallTimer = () => {
       if (stallTimer) clearTimeout(stallTimer);
       stallTimer = setTimeout(() => {
@@ -2198,9 +2197,12 @@ export const taskTool: ToolDefinition = {
           // Capture the tool call for the handoff safety review (yolo/auto only).
           const cmd = event.input?.command;
           handoffActions.push({ tool: event.toolName, command: typeof cmd === 'string' ? cmd : undefined });
+          // Show what it is doing, and how many tool calls it has made, on the process manager's one agent view.
+          context.processManager?.noteForegroundActivity(taskId, { toolCount: toolUseCount, activity: recentActivities[recentActivities.length - 1] });
         }
         if (event.type === 'usage_update') {
           totalTokens = event.stats?.totalTokens ?? totalTokens;
+          context.processManager?.noteForegroundActivity(taskId, { tokenCount: totalTokens });
           cacheReadTokens = event.stats?.cachedPromptTokens ?? cacheReadTokens;
           if (event.stats?.cacheHitRate !== undefined) cacheHitRate = event.stats.cacheHitRate;
         }
@@ -2247,12 +2249,9 @@ export const taskTool: ToolDefinition = {
             // as the explicit-background path above.
             resumed: !!resumeTarget,
             ...(resolvedTeamName ? { teamName: resolvedTeamName } : {}),
+            ...(agentName ? { agentName } : {}),
           });
-          const fm = context.processManager.flowManager;
-          if (fm) {
-            const flowId = fm.getOrCreateActiveFlow(label);
-            fm.addAgent(flowId, taskId);
-          }
+          context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName);
         }
         runBackgroundAgentDrain({
           context, subEngine, iterator, firstPending: pendingNext, taskId, outputPath, label,
@@ -2287,6 +2286,7 @@ export const taskTool: ToolDefinition = {
       if (context._hookManager) {
         context._hookManager.executeSubagentStop(subagentHookCtx).catch(() => {});
       }
+      fgFailed = true;
       const errMsg = err instanceof Error ? err.message : String(err);
       const output = resultText.trim()
         ? `[Partial output before error]\n\n${resultText.trim()}\n\n[Error]\n${errMsg}`
@@ -2310,7 +2310,7 @@ export const taskTool: ToolDefinition = {
       if (!promotedToBackground) {
         // The foreground run is over — drop its individual-abort registration so a
         // stale callback can never fire against a finished subagent.
-        context.processManager?.finishForegroundAgent(taskId);
+        context.processManager?.finishForegroundAgent(taskId, subAbort.signal.aborted ? 'killed' : (fgFailed || stalled) ? 'failed' : 'completed');
         subEngine.shutdown?.();
         // Reap any background shells this agent left running so they don't outlive
         // the agent (zombie prevention — killShellTasksForAgent parity).

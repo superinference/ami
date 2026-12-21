@@ -53,20 +53,21 @@ describe('a foreground subagent as the process manager sees it', () => {
     });
     const run = taskTool.execute({ prompt: 'review it', subagent_type: 'reviewer', description: 'Review flatten' }, ctxFor(engineFactory, (id) => { taskId = id; }));
     try {
-      for (let i = 0; i < 200 && !pm.listForegroundAgents().length; i++) await sleep(10);
-      const [running] = pm.listForegroundAgents();
+      for (let i = 0; i < 200 && !pm.listAgents().length; i++) await sleep(10);
+      const [running] = pm.listAgents();
       assert.ok(running, 'registered while it runs');
-      assert.equal(running!.taskId, taskId);
-      assert.equal(running!.state, 'running');
+      assert.equal(running!.id, taskId);
+      assert.equal(running!.status, 'running');
+      assert.equal(running!.mode, 'foreground');
       assert.equal(running!.label, 'Review flatten');
       const first = running!.lastActivity;
-      for (let i = 0; i < 200 && pm.getForegroundAgent(taskId)!.lastActivity === first; i++) await sleep(10);
-      assert.ok(pm.getForegroundAgent(taskId)!.lastActivity > first, 'its events count as activity');
+      for (let i = 0; i < 200 && pm.getAgent(taskId)!.lastActivity === first; i++) await sleep(10);
+      assert.ok(pm.getAgent(taskId)!.lastActivity > first, 'its events count as activity');
     } finally {
       release();
     }
     await run;
-    assert.equal(pm.getForegroundAgent(taskId)?.state, 'finished');
+    assert.equal(pm.getAgent(taskId)?.status, 'completed');
     assert.equal(pm.hasForegroundAbort(taskId), false);
   });
 
@@ -82,8 +83,8 @@ describe('a foreground subagent as the process manager sees it', () => {
     const run = taskTool.execute({ prompt: 'long job', subagent_type: 'reviewer', run_in_background: true }, ctxFor(engineFactory));
     const out = await run;
     assert.match(String(out.output), /Background agent started/);
-    assert.deepEqual(pm.listForegroundAgents(), []);
-    assert.ok(pm.list().some((p) => p.kind === 'agent'));
+    assert.deepEqual(pm.listAgents().filter((a) => a.mode === 'foreground'), []);
+    assert.ok(pm.listAgents().some((a) => a.mode === 'background'));
     release();
   });
 });

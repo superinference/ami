@@ -6,6 +6,8 @@ export interface FlowInfo {
   flowId: string;
   description: string;
   agentIds: string[];
+  /** The team whose teammates this flow groups, when it is a team's flow. */
+  team?: string;
   status: 'active' | 'completed' | 'partial' | 'failed';
   createdAt: number;
   /** Wall-clock time the flow reached a terminal status (completed/partial/failed).
@@ -53,6 +55,24 @@ export class FlowManager {
    *  eviction. Mirrors the reference's framework `PANEL_GRACE_MS` so a freshly-finished row
    *  stays readable briefly instead of disappearing the instant it completes. */
   static readonly TERMINAL_GRACE_MS = 30_000;
+
+  /** How long a team's flow stays open for a further teammate: a team is spawned over a whole session, not in one burst. */
+  static readonly TEAM_WINDOW_MS = 6 * 60 * 60 * 1000;
+
+  /**
+   * Put a freshly spawned agent in its flow and return the flow id. Teammates of one team all join ONE flow named after
+   * the team, however far apart they were spawned; any other agent joins the flow of the spawn burst it belongs to,
+   * named after its own label.
+   */
+  trackSpawn(agentId: string, label: string, team?: string): string {
+    const flowId = team
+      ? this.getOrCreateActiveFlow(`team ${team}`, FlowManager.TEAM_WINDOW_MS, `team:${team}`)
+      : this.getOrCreateActiveFlow(label);
+    const flow = this.flows.get(flowId);
+    if (flow && team) flow.team = team;
+    this.addAgent(flowId, agentId);
+    return flowId;
+  }
 
   getOrCreateActiveFlow(description: string, windowMs = 5000, flowKey: string = FlowManager.DEFAULT_KEY): string {
     const now = Date.now();
