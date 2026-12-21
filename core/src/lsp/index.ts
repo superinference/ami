@@ -35,8 +35,9 @@ export {
   managedInstallDir,
   managedLaunch,
   managedLspRoot,
+  managedPlatformKey,
 } from './managed-install';
-export type { ManagedLspSpec, ManagedInstallResult } from './managed-install';
+export type { ManagedLspSpec, ManagedNpmSpec, ManagedNpmDep, ManagedBinarySpec, ManagedPlatformKey, ManagedInstallResult } from './managed-install';
 export { getSymbolAtPosition, MAX_READ_BYTES, MAX_SYMBOL_LENGTH } from './symbol-context';
 export type {
   LspRecommendationResponse,

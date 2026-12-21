@@ -16,9 +16,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as zlib from 'zlib';
 import { resolveConfigDir } from '../reference-journal';
+import { MANAGED_NPM_CLOSURES } from './managed-npm-closures';
 
-/** A pinned, installable language server (npm-packaged, run via Node). */
-export interface ManagedLspSpec {
+/** Fields every managed server has, however it is packaged. */
+interface ManagedLspBase {
   /** Stable id and directory name (e.g. `pyright`). */
   id: string;
   /** LSP language key this server handles (matches `DEFAULT_LSP_SERVERS` keys). */
@@ -26,23 +27,86 @@ export interface ManagedLspSpec {
   displayName: string;
   /** Exact pinned version — never a range or `latest`. */
   version: string;
+  /** Arguments passed to the server (after the entry script, for an npm package). */
+  args: string[];
+}
+
+/** One dependency of an npm server: its tarball, laid out as `<path>` inside the install (e.g. `node_modules/yaml`). */
+export interface ManagedNpmDep {
+  /** Where it goes, relative to the install dir: `node_modules/<name>`, nested as npm's lockfile has it. */
+  path: string;
+  /** https tarball URL on an allowlisted host. */
+  url: string;
+  /** Subresource-integrity string of the tarball (`sha512-<base64>`). */
+  integrity: string;
+}
+
+/** A pinned, installable language server (npm-packaged, run via Node). */
+export interface ManagedNpmSpec extends ManagedLspBase {
+  kind?: 'npm';
   /** https tarball URL on an allowlisted host. */
   url: string;
   /** Subresource-integrity string of the tarball (`sha512-<base64>`). */
   integrity: string;
   /** Path of the server entry script inside the package, relative to the package root. */
   entry: string;
-  /** Arguments passed after the entry script (e.g. `--stdio`). */
-  args: string[];
+  /** The packages it needs, each pinned like the server itself; absent when the package is self-contained. */
+  deps?: readonly ManagedNpmDep[];
 }
 
-/** Hosts a managed tarball may be downloaded from. */
+/** Machines a prebuilt binary is published for. */
+export type ManagedPlatformKey =
+  | 'linux-x64' | 'linux-arm64' | 'linux-musl-x64' | 'linux-musl-arm64'
+  | 'darwin-x64' | 'darwin-arm64' | 'win32-x64' | 'win32-arm64';
+
+/** One prebuilt download of a binary server, pinned by its hash. */
+export interface ManagedBinaryAsset {
+  /** https release URL on `github.com`. */
+  url: string;
+  /** Subresource-integrity string of the download (`sha256-<base64>`). */
+  integrity: string;
+}
+
+/**
+ * A pinned, installable language server shipped as one prebuilt executable (a GitHub release asset), for the
+ * servers that have no npm package and no package-manager command that runs unattended without `sudo`.
+ */
+export interface ManagedBinarySpec extends ManagedLspBase {
+  kind: 'binary';
+  /** `raw`: the download is the executable. `gzip`: the download is one gzip-compressed executable. */
+  format: 'raw' | 'gzip';
+  /** The build for each machine it is published for; a machine without one has no managed install. */
+  assets: Partial<Record<ManagedPlatformKey, ManagedBinaryAsset>>;
+}
+
+export type ManagedLspSpec = ManagedNpmSpec | ManagedBinarySpec;
+
+/** Hosts a managed npm tarball may be downloaded from. */
 export const MANAGED_LSP_HOSTS: readonly string[] = ['registry.npmjs.org'];
+/** Where a pinned binary URL may point. */
+export const MANAGED_BINARY_HOSTS: readonly string[] = ['github.com'];
+/** Hosts a binary download may be redirected to (GitHub serves release assets from its own storage). */
+const MANAGED_BINARY_REDIRECT_HOSTS: readonly string[] = [
+  'github.com', 'objects.githubusercontent.com', 'release-assets.githubusercontent.com',
+];
+const MAX_REDIRECTS = 5;
 
 /** Hard caps so a hostile or corrupt archive cannot exhaust memory or disk. */
 export const MANAGED_LSP_MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES = 400 * 1024 * 1024;
 const MAX_ENTRIES = 50_000;
+
+/** A catalog entry for a package whose pinned closure (the server and its dependencies) is in `managed-npm-closures`. */
+function fromClosure(
+  pkg: string,
+  o: { id?: string; language: string; displayName: string; entry: string; args: string[] },
+): ManagedNpmSpec {
+  const c = MANAGED_NPM_CLOSURES[pkg]!;
+  return {
+    id: o.id ?? pkg, language: o.language, displayName: o.displayName, version: c.version,
+    url: c.url, integrity: c.integrity, entry: o.entry, args: o.args, deps: c.deps,
+  };
+}
 
 /**
  * Pinned catalog. Versions and hashes come from the npm registry (`dist.integrity`) and are
@@ -60,13 +124,141 @@ export const MANAGED_LSP_CATALOG: readonly ManagedLspSpec[] = [
     entry: 'langserver.index.js',
     args: ['--stdio'],
   },
+  fromClosure('yaml-language-server', {
+    language: 'yaml', displayName: 'YAML Language Server', entry: 'bin/yaml-language-server', args: ['--stdio'],
+  }),
+  // One package serves JSON, HTML and CSS: the three entries share its install, so the first one fetched covers all.
+  fromClosure('vscode-langservers-extracted', {
+    id: 'vscode-langservers', language: 'json', displayName: 'VS Code JSON Language Server',
+    entry: 'bin/vscode-json-language-server', args: ['--stdio'],
+  }),
+  fromClosure('vscode-langservers-extracted', {
+    id: 'vscode-langservers', language: 'html', displayName: 'VS Code HTML Language Server',
+    entry: 'bin/vscode-html-language-server', args: ['--stdio'],
+  }),
+  fromClosure('vscode-langservers-extracted', {
+    id: 'vscode-langservers', language: 'css', displayName: 'VS Code CSS Language Server',
+    entry: 'bin/vscode-css-language-server', args: ['--stdio'],
+  }),
+  fromClosure('bash-language-server', {
+    language: 'bash', displayName: 'Bash Language Server', entry: 'out/cli.js', args: ['start'],
+  }),
+  fromClosure('dockerfile-language-server-nodejs', {
+    id: 'docker-langserver', language: 'dockerfile', displayName: 'Dockerfile Language Server',
+    entry: 'bin/docker-langserver', args: ['--stdio'],
+  }),
+  {
+    // Markdown has no unattended install on Linux (its only package is a `sudo snap`), and no npm package.
+    kind: 'binary',
+    id: 'marksman',
+    language: 'markdown',
+    displayName: 'Marksman',
+    version: '2026-12-18',
+    format: 'raw',
+    args: ['server'],
+    assets: {
+      'linux-x64': {
+        url: 'https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman-linux-x64',
+        integrity: 'sha256-F/76R1RfeYzqi5L+KKSh4Syb3gFgNcDwQKnMo2PKL4Q=',
+      },
+      'linux-arm64': {
+        url: 'https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman-linux-arm64',
+        integrity: 'sha256-Y+4V+OdmzcHclUahV1UHevet8CtGd36ztXnprRt559A=',
+      },
+      'linux-musl-x64': {
+        url: 'https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman-linux-musl-x64',
+        integrity: 'sha256-s3pzpzTbuWF9TkFMC3AOrTcFo1Cf4Goqg5nbpt5qxNE=',
+      },
+      'linux-musl-arm64': {
+        url: 'https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman-linux-musl-arm64',
+        integrity: 'sha256-4KSmR8vTaTYpjHCdvWiKcWMP48qX1q3FvQ0r+QD1JOU=',
+      },
+      'darwin-x64': {
+        url: 'https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman-macos',
+        integrity: 'sha256-1KxmYYD6FImsKpAY4KdnzqB4BcD/y0WJBHertNtmt6s=',
+      },
+      'darwin-arm64': {
+        url: 'https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman-macos',
+        integrity: 'sha256-1KxmYYD6FImsKpAY4KdnzqB4BcD/y0WJBHertNtmt6s=',
+      },
+      'win32-x64': {
+        url: 'https://github.com/artempyanykh/marksman/releases/download/2026-12-18/marksman.exe',
+        integrity: 'sha256-VJEISJ0wQ2yY6KVlcH2O6jOTda1ytUEJIJsdPhk5iuE=',
+      },
+    },
+  },
+  {
+    // The only other route is `cargo install`, which compiles for minutes.
+    kind: 'binary',
+    id: 'taplo',
+    language: 'toml',
+    displayName: 'Taplo',
+    version: '0.10.0',
+    format: 'gzip',
+    args: ['lsp', 'stdio'],
+    assets: {
+      'linux-x64': {
+        url: 'https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz',
+        integrity: 'sha256-j+GWuJTM+QcvmNThAToYAwbhfSRIMLA5hu5ejqvrYVY=',
+      },
+      'linux-arm64': {
+        url: 'https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-aarch64.gz',
+        integrity: 'sha256-AzaB0B7sg3bD/Tj6NwPHkxb14UuwE9hZlDtgoHvM3MM=',
+      },
+      'darwin-x64': {
+        url: 'https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-darwin-x86_64.gz',
+        integrity: 'sha256-iYEizeOgsc0cvC1S02JPIzOCGMkbXdtxUYI2pMLBDvI=',
+      },
+      'darwin-arm64': {
+        url: 'https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-darwin-aarch64.gz',
+        integrity: 'sha256-cTc0MUw+cYlLnndRPFNJg17vvVKQhEWg1zsMfcRpNH0=',
+      },
+      'win32-x64': {
+        url: 'https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-windows-x86_64.gz',
+        integrity: 'sha256-VQ/clVND+KGWRHoFNG7PiCfjkXJuTe1Xe7AKCjbPIgw=',
+      },
+      'win32-arm64': {
+        url: 'https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-windows-aarch64.gz',
+        integrity: 'sha256-wWqaEki910b95lewGWv8R8i+3h5QrnO32dMwiKZoIYA=',
+      },
+    },
+  },
 ];
 
+let muslCache: boolean | undefined;
+/** Whether this Linux uses musl rather than glibc (an Alpine container), which picks a different prebuilt binary. */
+function runsOnMusl(): boolean {
+  if (muslCache === undefined) {
+    try {
+      const header = (process.report?.getReport() as { header?: { glibcVersionRuntime?: string } } | undefined)?.header;
+      muslCache = !header?.glibcVersionRuntime;
+    } catch { muslCache = false; }
+  }
+  return muslCache;
+}
+
+/** The prebuilt-binary key for a machine, or `undefined` when none is published for it. */
+export function managedPlatformKey(
+  platform: NodeJS.Platform = process.platform,
+  arch: string = process.arch,
+  musl: () => boolean = runsOnMusl,
+): ManagedPlatformKey | undefined {
+  if (arch !== 'x64' && arch !== 'arm64') return undefined;
+  if (platform === 'linux') return musl() ? `linux-musl-${arch}` : `linux-${arch}`;
+  if (platform === 'darwin' || platform === 'win32') return `${platform}-${arch}`;
+  return undefined;
+}
+
+/**
+ * The managed server for a language on this machine. A binary server is only offered where a build is
+ * published for the machine, so anywhere else the caller falls back to the per-OS install hint.
+ */
 export function findManagedSpec(
   language: string,
   catalog: readonly ManagedLspSpec[] = MANAGED_LSP_CATALOG,
+  platformKey: ManagedPlatformKey | undefined = managedPlatformKey(),
 ): ManagedLspSpec | undefined {
-  return catalog.find((s) => s.language === language);
+  return catalog.find((s) => s.language === language && (s.kind !== 'binary' || (platformKey !== undefined && s.assets[platformKey] !== undefined)));
 }
 
 /** Root of AMI-managed language servers: `<config dir>/lsp`. */
@@ -80,19 +272,25 @@ export function managedInstallDir(spec: ManagedLspSpec, root: string = managedLs
 
 const MARKER = '.ami-managed.json';
 
+/** File name of an installed binary server (`.exe` on Windows). */
+function binaryFileName(spec: ManagedBinarySpec, platform: NodeJS.Platform): string {
+  return platform === 'win32' ? `${spec.id}.exe` : spec.id;
+}
+
 /**
- * How to launch an installed managed server: the running Node binary plus the entry script.
- * `undefined` when it is not installed (or the install is incomplete).
+ * How to launch an installed managed server: an npm package runs on the Node binary AMI itself runs on; a binary
+ * server runs as itself. `undefined` when it is not installed (or the install is incomplete).
  */
 export function managedLaunch(
   spec: ManagedLspSpec,
   root: string = managedLspRoot(),
   nodeExec: string = process.execPath,
+  platform: NodeJS.Platform = process.platform,
 ): { command: string; args: string[] } | undefined {
   const dir = managedInstallDir(spec, root);
-  const entry = path.join(dir, spec.entry);
+  const entry = path.join(dir, spec.kind === 'binary' ? binaryFileName(spec, platform) : spec.entry);
   if (!fs.existsSync(path.join(dir, MARKER)) || !fs.existsSync(entry)) return undefined;
-  return { command: nodeExec, args: [entry, ...spec.args] };
+  return spec.kind === 'binary' ? { command: entry, args: [...spec.args] } : { command: nodeExec, args: [entry, ...spec.args] };
 }
 
 /** True when `buf` hashes to the SRI string (`sha512-<base64>`; `sha256-`/`sha384-` also accepted). */
@@ -184,29 +382,105 @@ export type ManagedInstallResult =
   | { ok: true; dir: string; alreadyInstalled?: boolean }
   | { ok: false; error: string };
 
+const PACKAGE_NAME = /^[\w.~-]+$/;
+function isPackageName(s: string | undefined): s is string {
+  return s !== undefined && PACKAGE_NAME.test(s) && !/^\.+$/.test(s);
+}
+
+/**
+ * A dependency path npm's lockfile can produce: `node_modules/<name>` (a scoped `@scope/<name>` too), nested as
+ * `node_modules/a/node_modules/b`. Nothing that could climb out of the install dir passes.
+ */
+export function isSafeDepPath(depPath: string): boolean {
+  const parts = depPath.split('/');
+  let i = 0;
+  while (i < parts.length) {
+    if (parts[i++] !== 'node_modules') return false;
+    let name = parts[i++];
+    if (name?.startsWith('@')) {
+      if (!isPackageName(name.slice(1))) return false;
+      name = parts[i++];
+    }
+    if (!isPackageName(name)) return false;
+  }
+  return parts.length >= 2;
+}
+
+/** How many tarballs download at once. */
+const DOWNLOAD_CONCURRENCY = 4;
+
 export interface ManagedInstallOptions {
   /** Install root (defaults to `<config dir>/lsp`). */
   root?: string;
   /** Download seam (tests inject bytes); the default does an https fetch with a size cap. */
   fetchBytes?: (url: string) => Promise<Buffer>;
+  /** Machine to install for (tests); defaults to this one. */
+  platform?: { platform: NodeJS.Platform; key: ManagedPlatformKey | undefined };
 }
 
-async function defaultFetchBytes(url: string): Promise<Buffer> {
-  const res = await fetch(url, { redirect: 'error' });
-  if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`);
-  const declared = Number(res.headers.get('content-length') ?? 0);
-  if (declared > MANAGED_LSP_MAX_DOWNLOAD_BYTES) throw new Error('download exceeds the size cap');
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > MANAGED_LSP_MAX_DOWNLOAD_BYTES) throw new Error('download exceeds the size cap');
-  return buf;
+/** Whether `url` is https on one of `hosts`. */
+function allowedUrl(url: string, hosts: readonly string[]): URL | undefined {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && hosts.includes(u.hostname) ? u : undefined;
+  } catch { return undefined; }
 }
 
-function checkUrl(url: string): string | undefined {
+/** Download with a size cap, following redirects only to https URLs on `hosts`. */
+export async function fetchPinned(url: string, hosts: readonly string[], doFetch: typeof fetch = fetch): Promise<Buffer> {
+  let current = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const res = await doFetch(current, { redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location');
+      const next = location ? allowedUrl(new URL(location, current).toString(), hosts) : undefined;
+      if (!next) throw new Error(`download redirected to a host that is not allowed: ${location ?? '(none)'}`);
+      current = next.toString();
+      continue;
+    }
+    if (!res.ok) throw new Error(`download failed: HTTP ${res.status}`);
+    const declared = Number(res.headers.get('content-length') ?? 0);
+    if (declared > MANAGED_LSP_MAX_DOWNLOAD_BYTES) throw new Error('download exceeds the size cap');
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MANAGED_LSP_MAX_DOWNLOAD_BYTES) throw new Error('download exceeds the size cap');
+    return buf;
+  }
+  throw new Error('download redirected too many times');
+}
+
+function checkUrl(url: string, hosts: readonly string[]): string | undefined {
   let u: URL;
   try { u = new URL(url); } catch { return `invalid download URL: ${url}`; }
   if (u.protocol !== 'https:') return `refusing non-https download URL: ${url}`;
-  if (!MANAGED_LSP_HOSTS.includes(u.hostname)) return `download host not allowed: ${u.hostname}`;
+  if (!hosts.includes(u.hostname)) return `download host not allowed: ${u.hostname}`;
   return undefined;
+}
+
+/** Download, verify and lay out each dependency of an npm server under `staging`. Throws on the first problem. */
+async function installDeps(
+  deps: readonly ManagedNpmDep[],
+  staging: string,
+  fetchBytes: (url: string) => Promise<Buffer>,
+): Promise<void> {
+  const root = path.resolve(staging);
+  for (const dep of deps) {
+    if (!isSafeDepPath(dep.path)) throw new Error(`unsafe dependency path: ${dep.path}`);
+    const problem = checkUrl(dep.url, MANAGED_LSP_HOSTS);
+    if (problem) throw new Error(problem);
+  }
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < deps.length) {
+      const dep = deps[next++]!;
+      const bytes = await fetchBytes(dep.url);
+      if (!verifyIntegrity(bytes, dep.integrity)) throw new Error(`integrity check failed for ${dep.path} — refusing to install`);
+      const dest = path.resolve(root, dep.path);
+      if (!dest.startsWith(root + path.sep)) throw new Error(`dependency path escapes the install directory: ${dep.path}`);
+      fs.mkdirSync(dest, { recursive: true });
+      extractTarball(bytes, dest);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(DOWNLOAD_CONCURRENCY, deps.length) }, worker));
 }
 
 /**
@@ -220,25 +494,38 @@ export async function installManagedLsp(
 ): Promise<ManagedInstallResult> {
   const root = opts.root ?? managedLspRoot();
   const final = managedInstallDir(spec, root);
-  const urlProblem = checkUrl(spec.url);
+  const machine = opts.platform ?? { platform: process.platform, key: managedPlatformKey() };
+  const binary = spec.kind === 'binary';
+  // What to download: an npm tarball, or this machine's build of a binary.
+  const asset = binary ? (machine.key ? spec.assets[machine.key] : undefined) : { url: spec.url, integrity: spec.integrity };
+  if (!asset) return { ok: false, error: `${spec.displayName} has no managed build for this machine` };
+  const hosts = binary ? MANAGED_BINARY_HOSTS : MANAGED_LSP_HOSTS;
+  const urlProblem = checkUrl(asset.url, hosts);
   if (urlProblem) return { ok: false, error: urlProblem };
-  if (managedLaunch(spec, root)) return { ok: true, dir: final, alreadyInstalled: true };
+  if (managedLaunch(spec, root, undefined, machine.platform)) return { ok: true, dir: final, alreadyInstalled: true };
 
   let staging: string | undefined;
   try {
-    const bytes = await (opts.fetchBytes ?? defaultFetchBytes)(spec.url);
-    if (!verifyIntegrity(bytes, spec.integrity)) {
+    const redirectHosts = binary ? MANAGED_BINARY_REDIRECT_HOSTS : MANAGED_LSP_HOSTS;
+    const bytes = await (opts.fetchBytes ?? ((u: string) => fetchPinned(u, redirectHosts)))(asset.url);
+    if (!verifyIntegrity(bytes, asset.integrity)) {
       return { ok: false, error: `integrity check failed for ${spec.id}@${spec.version} — refusing to install` };
     }
     fs.mkdirSync(root, { recursive: true });
     staging = fs.mkdtempSync(path.join(root, '.staging-'));
-    extractTarball(bytes, staging);
-    if (!fs.existsSync(path.join(staging, spec.entry))) {
-      throw new Error(`entry ${spec.entry} not found in ${spec.id}@${spec.version}`);
+    if (spec.kind === 'binary') {
+      const exe = spec.format === 'gzip' ? zlib.gunzipSync(bytes, { maxOutputLength: MAX_EXTRACTED_BYTES }) : bytes;
+      fs.writeFileSync(path.join(staging, binaryFileName(spec, machine.platform)), exe, { mode: 0o755 });
+    } else {
+      extractTarball(bytes, staging);
+      await installDeps(spec.deps ?? [], staging, opts.fetchBytes ?? ((u: string) => fetchPinned(u, MANAGED_LSP_HOSTS)));
+      if (!fs.existsSync(path.join(staging, spec.entry))) {
+        throw new Error(`entry ${spec.entry} not found in ${spec.id}@${spec.version}`);
+      }
     }
     fs.writeFileSync(
       path.join(staging, MARKER),
-      JSON.stringify({ id: spec.id, version: spec.version, integrity: spec.integrity, installedAt: new Date().toISOString() }),
+      JSON.stringify({ id: spec.id, version: spec.version, integrity: asset.integrity, installedAt: new Date().toISOString() }),
     );
     fs.mkdirSync(path.dirname(final), { recursive: true });
     fs.rmSync(final, { recursive: true, force: true });
