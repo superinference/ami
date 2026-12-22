@@ -1,5 +1,5 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { pathWithinAmiWorktree } from './permissions-get-paths-for-permission-check';
+import { pathWithinAmiWorktree } from './ami-worktree-path';
 
 // ---------------------------------------------------------------------------
 // Permission verdict hold-over

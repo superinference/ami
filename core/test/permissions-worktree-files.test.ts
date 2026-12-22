@@ -8,7 +8,7 @@ import * as path from 'path';
 import { PermissionManager } from '../src/permissions';
 import { isAgentConfigPath } from '../src/permissions-guards-and-suggestions';
 import { pathTouchesSensitiveSafetyPath } from '../src/permissions-permission-verdict';
-import { pathWithinAmiWorktree } from '../src/permissions-get-paths-for-permission-check';
+import { pathWithinAmiWorktree } from '../src/ami-worktree-path';
 
 const root = path.join(process.cwd(), 'proj');
 const wt = (rel: string): string => path.join(root, '.ami', 'worktrees', 'feature-edit', rel);
