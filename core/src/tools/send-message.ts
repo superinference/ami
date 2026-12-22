@@ -270,6 +270,12 @@ export function notifyMailbox(agentName: string): void {
 }
 
 // --- Idempotent graceful-shutdown handshake ---------------------------------
+/** Whether `content` is a well-formed shutdown_request control message. */
+function isShutdownRequest(content: string): boolean {
+  const structured = parseStructuredMessage(content);
+  return !!structured && !('error' in structured) && structured.type === 'shutdown_request';
+}
+
 // A shutdown_request opens a negotiated cancellation with the target teammate: it
 // either approves (exits) or rejects (keeps working). Re-sending a shutdown_request
 // to a teammate that already has one outstanding is a NO-OP — a second request must
@@ -1046,6 +1052,12 @@ export const sendMessageTool: ToolDefinition = {
     if (toRaw !== '*' && context.processManager) {
       const targetTaskId = getAgentByName(toRaw) || toRaw;
       const status = context.processManager.getStatus(targetTaskId);
+      if (isTerminalTaskStatus(status) && isShutdownRequest(content)) {
+        // Asking a stopped agent to stop asks for what is already true (a lead winding down a team whose members
+        // finished): say so and queue nothing, rather than fail the wind-down.
+        traceMailbox('shutdown skipped (already stopped)', { to: toRaw, status });
+        return { output: `${toRaw} has already stopped (${status}); there is nothing to shut down.` };
+      }
       if (isTerminalTaskStatus(status)) {
         // Carry the honest typed receipt even on the hard reject: a `failed` agent is
         // a `failed-turn`, a `killed`/`completed` one is `unreachable`.
