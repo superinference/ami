@@ -201,6 +201,25 @@ function sanitizeToolValue(value: unknown, depth: number): unknown {
   return value;
 }
 
+/**
+ * Keys whose string is text a tool writes or matches verbatim: a file's contents, the
+ * old and new text of an edit, a notebook cell's source. The general value sanitizer
+ * folds with NFKC (`…` becomes `...`, `½` becomes `1⁄2`, `ＡＢＣ` becomes `ABC`), removes
+ * format characters (the zero-width joiners that hold emoji sequences and Indic and
+ * Persian words together) and trims (a file's final newline). On these fields that
+ * changed what reached the disk, and an old_string changed that way no longer matched
+ * the file it was copied from.
+ */
+const VERBATIM_TEXT_KEYS = new Set(['content', 'old_string', 'new_string', 'new_source']);
+
+/**
+ * What is still removed from verbatim text: NUL, the bidi embedding, override and
+ * isolate controls that make source read differently from how it runs, and the TAG
+ * block, which can carry hidden ASCII instructions.
+ */
+// eslint-disable-next-line no-control-regex, security/detect-unsafe-regex -- NUL is removed on purpose; a single flat character class cannot backtrack (no ReDoS)
+const VERBATIM_STRIP_RE = /[\x00\u202A-\u202E\u2066-\u2069\u{E0000}-\u{E007F}]/gu;
+
 export function sanitizeToolInput(input: Record<string, unknown>, depth: number = 0): Record<string, unknown> {
   if (depth >= MAX_SANITIZE_DEPTH) return {};
   const result: Record<string, unknown> = {};
@@ -210,7 +229,9 @@ export function sanitizeToolInput(input: Record<string, unknown>, depth: number 
     // `__proto__`/`constructor`/`prototype` key cannot evade the denylist.
     const cleanKey = sanitizeToolKey(key);
     if (POISONED_KEYS.has(cleanKey)) continue;
-    result[cleanKey] = sanitizeToolValue(value, depth);
+    result[cleanKey] = VERBATIM_TEXT_KEYS.has(cleanKey) && typeof value === 'string'
+      ? value.replace(VERBATIM_STRIP_RE, '')
+      : sanitizeToolValue(value, depth);
   }
   return result;
 }
