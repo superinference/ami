@@ -203,6 +203,10 @@ export interface ToolContext {
   ) => void;
   /** Signal the engine to load a deferred tool into the active set (tool_search select). */
   _loadDeferredTool?: (name: string) => void;
+  /** The calling engine's own tools, for tool_search. Each engine has its own set (a lead has the team board tools,
+   *  an agent it spawned may not), so tool_search reads it from here; absent → the last list given to
+   *  setSearchableTools (a caller with no engine). */
+  _searchableTools?: () => readonly ToolDefinition[];
   /** Relay a child (sub-engine) event up to the parent engine's event stream so
    *  foreground subagents are visible live. Injected by the tool executor (which
    *  drains it onto the parent generator); absent → no relay (back-compat). */

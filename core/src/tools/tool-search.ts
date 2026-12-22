@@ -17,11 +17,17 @@ export function setSearchableTools(tools: ToolDefinition[]): void {
  * those loads succeed instead of erroring as "not found". Callers MUST use the
  * returned definition's canonical `.name` when loading the deferred tool.
  */
-export function resolveSearchableTool(name: string): ToolDefinition | undefined {
-  const exact = _allTools.find(t => t.name === name);
+export function resolveSearchableTool(name: string, context?: ToolContext): ToolDefinition | undefined {
+  const tools = searchableTools(context);
+  const exact = tools.find(t => t.name === name);
   if (exact) return exact;
   const lower = name.toLowerCase();
-  return _allTools.find(t => t.name.toLowerCase() === lower);
+  return tools.find(t => t.name.toLowerCase() === lower);
+}
+
+/** The tools tool_search sees: the calling engine's own when it says, else the last list set for the process. */
+function searchableTools(context?: ToolContext): readonly ToolDefinition[] {
+  return context?._searchableTools?.() ?? _allTools;
 }
 
 /**
@@ -143,7 +149,7 @@ function notFoundMessage(
   context: ToolContext,
   pending: string[],
 ): string {
-  const availableTools = _allTools.map(t => t.name);
+  const availableTools = searchableTools(context).map(t => t.name);
   const availableSkills = skills.map(s => s.name);
   const label = names.map(n => `"${n}"`).join(', ');
   return `${label} not found.\nTools: ${availableTools.join(', ')}\nSkills: ${availableSkills.length > 0 ? availableSkills.join(', ') : '(none)'}${pendingMcpHint(context, pending)}`;
@@ -151,11 +157,11 @@ function notFoundMessage(
 
 /** Metadata attached to a not-found/no-match result, including the pending MCP
  *  servers when any are connecting (parity with the reference's output schema). */
-function missMetadata(query: string, pending: string[]): Record<string, unknown> {
+function missMetadata(query: string, pending: string[], context?: ToolContext): Record<string, unknown> {
   return {
     query,
     matches: [],
-    total_deferred_tools: _allTools.length,
+    total_deferred_tools: searchableTools(context).length,
     ...(pending.length > 0 ? { pending_mcp_servers: pending } : {}),
   };
 }
@@ -265,7 +271,7 @@ async function runToolSearch(
     // for the matched tool/skill, or a not-found error listing what's available.
     if (names.length <= 1) {
       const name = names[0] ?? '';
-      const tool = resolveSearchableTool(name);
+      const tool = resolveSearchableTool(name, context);
       if (tool) {
         // Load under the CANONICAL name so a case-variant input still targets
         // the registered deferred tool.
@@ -284,7 +290,7 @@ async function runToolSearch(
         // retry rather than treat it as a hard error. Parity with the reference's
         // buildSearchResult, which returns data (not an error) for a select-miss.
         isError: pending.length === 0,
-        metadata: missMetadata(query, pending),
+        metadata: missMetadata(query, pending, context),
       };
     }
 
@@ -293,7 +299,7 @@ async function runToolSearch(
     const skillsOut: Record<string, unknown>[] = [];
     const notFound: string[] = [];
     for (const name of names) {
-      const tool = resolveSearchableTool(name);
+      const tool = resolveSearchableTool(name, context);
       if (tool) {
         context._loadDeferredTool?.(tool.name);
         toolsOut.push(toolPayload(tool));
@@ -313,7 +319,7 @@ async function runToolSearch(
         // Same retry semantics as the single-name miss above: not an error while
         // MCP servers are still connecting.
         isError: pending.length === 0,
-        metadata: missMetadata(query, pending),
+        metadata: missMetadata(query, pending, context),
       };
     }
     return {
@@ -329,7 +335,7 @@ async function runToolSearch(
   if (!/\s/.test(query) && !query.startsWith('+')) {
     // Case-insensitive resolution (see resolveSearchableTool) so a bare
     // PascalCase name like `Bash` loads the registered `bash` tool.
-    const exactTool = resolveSearchableTool(query);
+    const exactTool = resolveSearchableTool(query, context);
     if (exactTool) {
       context._loadDeferredTool?.(exactTool.name);
       return { output: JSON.stringify(toolPayload(exactTool), null, 2), isError: false };
@@ -353,7 +359,7 @@ async function runToolSearch(
     else if (!term.startsWith('+')) rankTerms.push(term);
   }
 
-  const scoredTools = _allTools.map(tool => {
+  const scoredTools = searchableTools(context).map(tool => {
     const hint = tool.searchHint ?? '';
     // A +term must appear in the NAME, the description, OR the curated
     // searchHint — matching the reference's required-term pre-filter scope (a tool
@@ -388,7 +394,7 @@ async function runToolSearch(
   .slice(0, maxResults);
 
   if (scoredTools.length === 0 && scoredSkills.length === 0) {
-    const availableTools = _allTools.map(t => t.name);
+    const availableTools = searchableTools(context).map(t => t.name);
     const availableSkills = skills.map(s => s.name);
     // MCP servers connect asynchronously — their tools may not be searchable
     // yet, so a miss is not necessarily final. Name the specific pending
@@ -397,7 +403,7 @@ async function runToolSearch(
     return {
       output: `No tools or skills matched "${query}".\nTools: ${availableTools.join(', ')}\nSkills: ${availableSkills.length > 0 ? availableSkills.join(', ') : '(none)'}${pendingMcpHint(context, pending)}`,
       isError: false,
-      metadata: missMetadata(query, pending),
+      metadata: missMetadata(query, pending, context),
     };
   }
 
@@ -446,7 +452,7 @@ async function runToolSearch(
     metadata: {
       query,
       matches: [...scoredTools.map(s => s.tool.name), ...scoredSkills.map(s => s.skill.name)],
-      total_deferred_tools: _allTools.length,
+      total_deferred_tools: searchableTools(context).length,
       ...(Object.keys(toolCategories).length > 0 ? { tool_categories: toolCategories } : {}),
       ...(mcpServers.length > 0 ? { mcp_servers: mcpServers } : {}),
     },
