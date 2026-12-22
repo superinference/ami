@@ -530,7 +530,7 @@ describe('lspReferencesTool', () => {
   it('formats found references (results + map branch)', async () => {
     mock.method(_lspDiagHooks, 'findReferences', async () => [
       { name: 'MyClass', kind: 'definition', symbolType: 'class', filePath: '/w/a.ts', line: 10, column: 14, text: 'export class MyClass {}' },
-      { name: 'MyClass', kind: 'export', filePath: '/w/b.ts', line: 3, column: 10, text: "export { MyClass } from './a';" },
+      { name: 'MyClass', kind: 'export', filePath: '/w/b.ts', line: 3, column: 10, text: "export { MyClass } from 'shapes';" },
     ]);
     const res = await lspReferencesTool.execute!({ symbol: 'MyClass' }, ctx());
     assert.equal(res.isError, undefined);
@@ -538,7 +538,8 @@ describe('lspReferencesTool', () => {
     assert.match(res.output, /Found 2 references to "MyClass" across 2 files \(1 definition, 1 export\):/);
     assert.match(res.output, /\/w\/a\.ts:/);
     assert.match(res.output, /Line 10:14 \(definition, class\): export class MyClass \{\}/);
-    assert.match(res.output, /Line 3:10 \(export\): export \{ MyClass \} from '\.\/a';/);
+    // A package specifier: the ESM coverage harness appends .mjs to relative ones, even inside string literals.
+    assert.match(res.output, /Line 3:10 \(export\): export \{ MyClass \} from 'shapes';/);
   });
 
   it('reports no references when the indexer finds nothing', async () => {
