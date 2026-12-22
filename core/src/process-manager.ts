@@ -874,20 +874,9 @@ export class ProcessManager extends EventEmitter {
    * Answers for every agent through the same query, so a caller never has to know how it runs.
    */
   getStatus(taskId: string): TaskStatus | undefined {
-    const rec = this.currentForegroundRun(taskId);
-    return rec ? rec.status : this.processes.get(taskId)?.status;
-  }
-
-  /**
-   * The foreground record of `taskId` when it is the agent's current run, else undefined. An id names one agent, and a
-   * resume reuses it: an agent that ran in the background and was resumed in the foreground (or the other way round)
-   * has a record of each kind, and the run that started last is the agent now.
-   */
-  private currentForegroundRun(taskId: string): ForegroundRecord | undefined {
-    const rec = this._foregroundAgents.get(taskId);
-    if (!rec) return undefined;
-    const entry = this.processes.get(taskId);
-    return !entry || rec.startTime >= entry.startTime ? rec : undefined;
+    // An id names one agent, and a resume reuses it. A foreground record is its current run: a background run registered
+    // for the id removes it (registerAgent), so a background entry beside one is the past run it was resumed from.
+    return this._foregroundAgents.get(taskId)?.status ?? this.processes.get(taskId)?.status;
   }
 
   /**
@@ -1224,11 +1213,9 @@ export class ProcessManager extends EventEmitter {
    */
   listAgents(): AgentView[] {
     const background: AgentView[] = [...this.processes.values()]
-      .filter((e) => e.kind === 'agent' && !this.currentForegroundRun(e.taskId))
+      .filter((e) => e.kind === 'agent' && !this._foregroundAgents.has(e.taskId))
       .map((e) => this.backgroundAgentView(e));
-    const foreground = [...this._foregroundAgents.values()]
-      .filter((r) => this.currentForegroundRun(r.id) === r)
-      .map((r) => this.foregroundAgentView(r));
+    const foreground = [...this._foregroundAgents.values()].map((r) => this.foregroundAgentView(r));
     return [...background, ...foreground].sort((a, b) => a.startTime - b.startTime);
   }
 
@@ -1247,7 +1234,7 @@ export class ProcessManager extends EventEmitter {
 
   /** One agent by task id, or undefined when the manager knows none (never started, or older than the kept history). */
   getAgent(taskId: string): AgentView | undefined {
-    const rec = this.currentForegroundRun(taskId);
+    const rec = this._foregroundAgents.get(taskId);
     if (rec) return this.foregroundAgentView(rec);
     const entry = this.processes.get(taskId);
     return entry && entry.kind === 'agent' ? this.backgroundAgentView(entry) : undefined;
@@ -1511,7 +1498,7 @@ export class ProcessManager extends EventEmitter {
    */
   isActive(taskId: string): boolean {
     // A foreground agent has no abort signal of its own here: it is active for as long as its run is.
-    const rec = this.currentForegroundRun(taskId);
+    const rec = this._foregroundAgents.get(taskId);
     if (rec) return rec.status === 'running';
     const entry = this.processes.get(taskId);
     if (!entry) return false;
@@ -1814,6 +1801,9 @@ export class ProcessManager extends EventEmitter {
     // framework.ts:L74-117). A fresh spawn has no prior entry → starts the clock now.
     const prior = this.processes.get(taskId);
     const startTime = opts.resumed && prior ? prior.startTime : Date.now();
+    // The background run is the agent now: forget a foreground record of the same id (a promotion, or a resume of an
+    // agent that last ran in the foreground), so every reader sees this run.
+    this.promoteForegroundAgent(taskId);
     this.processes.set(taskId, {
       taskId,
       pid: process.pid,

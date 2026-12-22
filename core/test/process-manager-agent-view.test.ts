@@ -133,7 +133,6 @@ describe('ProcessManager.listAgents', () => {
     const pm = newPm();
     reg(pm, 'agent-1', { agentName: 'implementer' });
     pm.updateEntry('agent-1', { status: 'completed', exitCode: 0 });
-    await new Promise((r) => setTimeout(r, 5));
     pm.registerForegroundAbort('agent-1', () => {}, { name: 'implementer' });
     assert.deepEqual(pm.listAgents().map((a) => [a.id, a.mode, a.status]), [['agent-1', 'foreground', 'running']]);
     assert.equal(pm.getStatus('agent-1'), 'running', 'send_message must not refuse it as finished');
@@ -150,7 +149,6 @@ describe('ProcessManager.listAgents', () => {
     const pm = newPm();
     pm.registerForegroundAbort('agent-2', () => {}, { name: 'parser' });
     pm.finishForegroundAgent('agent-2', 'completed');
-    await new Promise((r) => setTimeout(r, 5));
     reg(pm, 'agent-2', { agentName: 'parser', abortSignal: new AbortController().signal });
     assert.deepEqual(pm.listAgents().map((a) => [a.id, a.mode, a.status]), [['agent-2', 'background', 'running']]);
     assert.equal(pm.getStatus('agent-2'), 'running');
