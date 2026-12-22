@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, before, after, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
   buildSocketDenial,
@@ -11,6 +11,12 @@ import {
 } from '../src/tools/bash-sandbox';
 
 import { isolateSandboxGrants } from './_isolate-sandbox-grants';
+import { _ulimitHooks } from '../src/tools/bash-sandbox-build-network-allowlist';
+
+// The process limit is headroom above the user's live task count, which moves between two
+// wrapper builds; hold it still so wrappers compare byte for byte.
+before(() => { mock.method(_ulimitHooks, 'liveTaskCount', () => 1000); });
+after(() => { mock.restoreAll(); });
 
 isolateSandboxGrants();
 
