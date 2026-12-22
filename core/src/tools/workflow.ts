@@ -409,6 +409,8 @@ export const workflowTool: ToolDefinition = {
       const subEngine = context._engineFactory({
         provider,
         cwd: agentCwd,
+        // A workflow agent is an agent: its own id gives it its own mailbox, task list and team events, never the lead's.
+        agentId: taskId ?? generateTaskId('agent'),
         permissionMode,
         // Per-call scope wins; otherwise the agentType's tool allowlist.
         tools: effectiveTools,

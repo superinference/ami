@@ -156,6 +156,20 @@ describe('workflowTool — background deploy (U1)', () => {
     assert.equal(calls.completions.length, 0);
   });
 
+  it('gives each workflow agent its own agent id, so its engine reads its own mailbox and never the lead\'s', async () => {
+    const seen: Array<string | undefined> = [];
+    const factory = (config: any) => { seen.push(config.agentId); return instantEngineFactory()(config); };
+    const script = `export const meta = { name: 'ids', description: 'd' }\nconst a = await agent('one', { label: 'A' }); const b = await agent('two', { label: 'B' }); return a + b`;
+    const { pm } = makeProcessManager();
+    const withPm = await workflowTool.execute!({ script, run_in_background: false }, baseCtx(mkcwd(), pm, factory));
+    assert.equal(withPm.isError, false, withPm.output);
+    const noPm = await workflowTool.execute!({ script }, { cwd: mkcwd(), abortSignal: new AbortController().signal, _providerConfig: { provider: 'test' }, _engineFactory: factory } as any);
+    assert.equal(noPm.isError, false, noPm.output);
+    assert.equal(seen.length, 4);
+    for (const id of seen) assert.match(String(id), /^agent-/, 'every workflow agent engine has an agent id');
+    assert.equal(new Set(seen).size, 4, 'each agent its own');
+  });
+
   it('with NO process manager, runs inline even by default (nothing to track)', async () => {
     const cwd = mkcwd();
     const script = `export const meta = { name: 'nopm', description: 'd' }\nreturn 1`;
