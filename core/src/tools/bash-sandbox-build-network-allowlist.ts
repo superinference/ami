@@ -1,4 +1,5 @@
 // Split from bash-sandbox.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import * as fs from 'fs';
 import type { SandboxConfig } from './bash-sandbox-sandbox-config';
 import { CONFIG_ESCAPE_RELPATHS, joinUnderCwd } from './bash-sandbox-host-sandbox-config-from-policy';
 
@@ -311,11 +312,35 @@ export function wrapWithResourceLimits(command: string, cfg: SandboxConfig): str
   return `${buildUlimits(cfg)}${envScrub}${tmpDirEnv}${proxyEnv}${command}`;
 }
 
+/**
+ * The number of tasks (processes and threads) running on the machine, from the fourth field of /proc/loadavg
+ * (`running/total`); 0 where that file is missing (macOS, Windows).
+ */
+function readLiveTaskCount(): number {
+  try {
+    const total = Number(fs.readFileSync('/proc/loadavg', 'utf8').split(' ')[3]?.split('/')[1]);
+    return Number.isFinite(total) && total > 0 ? total : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Seam over the live task count, so tests can pin the process cap. */
+export const _ulimitHooks: { liveTaskCount: () => number } = { liveTaskCount: readLiveTaskCount };
+
+/**
+ * The resource limits that start a sandboxed command.
+ *
+ * `ulimit -u` counts every process and thread of the user (outside a fresh user namespace on Linux 5.14+), not just
+ * the command's, so a fixed cap makes every fork fail once the machine runs that many: the cap is `maxProcesses`
+ * above the tasks already running, which still stops a runaway fork loop. `ulimit -v` caps reserved address space,
+ * which V8, Go and the JVM reserve far beyond what they use (`node -e` cannot start under 512 MB), so it is set only
+ * when a memory limit is configured (`maxMemoryMB` > 0, e.g. from AMI_TOOL_MEMORY_LIMIT_MB).
+ */
 export function buildUlimits(cfg: SandboxConfig): string {
   const limits: string[] = [];
-  const memKB = cfg.maxMemoryMB * 1024;
-  limits.push(`ulimit -v ${memKB} 2>/dev/null`);
-  limits.push(`ulimit -u ${cfg.maxProcesses} 2>/dev/null`);
+  if (cfg.maxMemoryMB > 0) limits.push(`ulimit -v ${cfg.maxMemoryMB * 1024} 2>/dev/null`);
+  limits.push(`ulimit -u ${_ulimitHooks.liveTaskCount() + cfg.maxProcesses} 2>/dev/null`);
   limits.push(`ulimit -f 104857600 2>/dev/null`);
   return limits.join('; ') + '; ';
 }

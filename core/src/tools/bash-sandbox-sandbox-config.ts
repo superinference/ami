@@ -185,13 +185,17 @@ export function buildSandboxRunExpr(rawCommand: string, escapedCmd: string, enco
   return `printf %s '${b64}' | base64 -d | bash`;
 }
 
+/**
+ * The sandbox's virtual-memory cap in MB: AMI_TOOL_MEMORY_LIMIT_MB when it is a number from 64 to 65536, otherwise 0,
+ * meaning no cap (a cap on reserved address space stops node, Go and Java programs from starting).
+ */
 export function getDefaultMemoryMB(): number {
   const env = process.env.AMI_TOOL_MEMORY_LIMIT_MB;
   if (env) {
     const n = parseInt(env, 10);
     if (n >= 64 && n <= 65536) return n;
   }
-  return 512;
+  return 0;
 }
 
 /** The WSL (Windows Subsystem for Linux) generation, which decides whether the

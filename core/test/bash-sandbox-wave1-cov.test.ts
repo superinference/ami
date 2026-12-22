@@ -91,7 +91,7 @@ describe('wrapWithSandbox — non-linux platform path', () => {
       assert.ok(!wrapped.includes('unshare'), 'non-linux must not use unshare');
       assert.ok(!wrapped.includes('--net'), 'non-linux has no network namespace');
       // Falls back to ulimits + the raw command.
-      assert.ok(wrapped.includes('ulimit -v'), 'must still apply memory ulimit');
+      assert.ok(wrapped.includes('ulimit -u'), 'must still apply the process ulimit');
       assert.ok(wrapped.includes('curl https://example.com'), 'command preserved');
     });
   });

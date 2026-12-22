@@ -11,6 +11,7 @@ import {
   buildNetworkAllowlist,
   getDefaultMemoryMB,
 } from '../src/tools/bash-sandbox';
+import { _ulimitHooks } from '../src/tools/bash-sandbox-build-network-allowlist';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
 
@@ -369,12 +370,18 @@ describe('sandbox maxProcesses — fork exhaustion regression', () => {
     }
   });
 
-  it('custom maxProcesses overrides default', () => {
+  it('custom maxProcesses sets the headroom above the running tasks', () => {
     resetSandboxCache();
-    const wrapped = wrapWithSandbox('python3 test.py', '/tmp', { maxProcesses: 16384 });
-    const match = wrapped.match(/ulimit -u (\d+)/);
-    assert.ok(match);
-    assert.equal(parseInt(match[1], 10), 16384);
+    const saved = _ulimitHooks.liveTaskCount;
+    _ulimitHooks.liveTaskCount = () => 3000;
+    try {
+      const wrapped = wrapWithSandbox('python3 test.py', '/tmp', { maxProcesses: 16384 });
+      const match = wrapped.match(/ulimit -u (\d+)/);
+      assert.ok(match);
+      assert.equal(parseInt(match[1], 10), 3000 + 16384);
+    } finally {
+      _ulimitHooks.liveTaskCount = saved;
+    }
   });
 });
 
@@ -459,11 +466,11 @@ describe('buildNetworkAllowlist — trailing dot normalization (Gap #38)', () =>
 });
 
 describe('AMI_TOOL_MEMORY_LIMIT_MB env var', () => {
-  it('defaults to 512MB when env var not set', () => {
+  it('sets no memory cap when the env var is not set', () => {
     const orig = process.env.AMI_TOOL_MEMORY_LIMIT_MB;
     delete process.env.AMI_TOOL_MEMORY_LIMIT_MB;
     try {
-      assert.equal(getDefaultMemoryMB(), 512);
+      assert.equal(getDefaultMemoryMB(), 0);
     } finally {
       if (orig !== undefined) process.env.AMI_TOOL_MEMORY_LIMIT_MB = orig;
     }
@@ -502,33 +509,33 @@ describe('AMI_TOOL_MEMORY_LIMIT_MB env var', () => {
     }
   });
 
-  it('rejects too-low value (falls back to 512)', () => {
+  it('rejects too-low value (falls back to no cap)', () => {
     const orig = process.env.AMI_TOOL_MEMORY_LIMIT_MB;
     process.env.AMI_TOOL_MEMORY_LIMIT_MB = '32';
     try {
-      assert.equal(getDefaultMemoryMB(), 512);
+      assert.equal(getDefaultMemoryMB(), 0);
     } finally {
       if (orig !== undefined) process.env.AMI_TOOL_MEMORY_LIMIT_MB = orig;
       else delete process.env.AMI_TOOL_MEMORY_LIMIT_MB;
     }
   });
 
-  it('rejects too-high value (falls back to 512)', () => {
+  it('rejects too-high value (falls back to no cap)', () => {
     const orig = process.env.AMI_TOOL_MEMORY_LIMIT_MB;
     process.env.AMI_TOOL_MEMORY_LIMIT_MB = '100000';
     try {
-      assert.equal(getDefaultMemoryMB(), 512);
+      assert.equal(getDefaultMemoryMB(), 0);
     } finally {
       if (orig !== undefined) process.env.AMI_TOOL_MEMORY_LIMIT_MB = orig;
       else delete process.env.AMI_TOOL_MEMORY_LIMIT_MB;
     }
   });
 
-  it('rejects non-numeric value (falls back to 512)', () => {
+  it('rejects non-numeric value (falls back to no cap)', () => {
     const orig = process.env.AMI_TOOL_MEMORY_LIMIT_MB;
     process.env.AMI_TOOL_MEMORY_LIMIT_MB = 'abc';
     try {
-      assert.equal(getDefaultMemoryMB(), 512);
+      assert.equal(getDefaultMemoryMB(), 0);
     } finally {
       if (orig !== undefined) process.env.AMI_TOOL_MEMORY_LIMIT_MB = orig;
       else delete process.env.AMI_TOOL_MEMORY_LIMIT_MB;
