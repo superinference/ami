@@ -858,7 +858,9 @@ export const fileReadTool: ToolDefinition = {
     // mtime-hit accelerator: we already statted the file above, so serve a full
     // re-read of an unchanged file from the cache WITHOUT re-reading/re-hashing
     // its (possibly large) bytes off disk. A range read still falls through.
-    const cached = input.offset === undefined && input.limit === undefined && tail === undefined
+    // Only a prior READ makes "unchanged since last read" true: after the model's own write there is no read result
+    // to point at (and after an edit the last read shows the old text), so the file is read in full.
+    const cached = input.offset === undefined && input.limit === undefined && tail === undefined && !fileCache.lastSetByWrite(resolved)
       ? fileCache.getCachedRead(resolved, stat.mtimeMs)
       : null;
     if (cached) {

@@ -12,6 +12,10 @@ export interface FileState {
    *  safe basis for a full overwrite — file_edit's write path requires a full
    *  Read first when this is set, to avoid clobbering content never seen. */
   isPartialView?: boolean;
+  /** True when the entry came from a write (file_edit, notebook_edit, a formatter run after one), not a read: the
+   *  conversation holds no read result for this content, so a re-read must return it, not "unchanged since last
+   *  read". */
+  fromWrite?: boolean;
   /** Line `offset` of the most recent RANGE read (offset/limit), when the last
    *  read was a windowed read rather than a full read. Enables deduping an
    *  identical repeat range read on an unchanged file. Undefined for full reads. */

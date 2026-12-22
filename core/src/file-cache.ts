@@ -176,6 +176,8 @@ export class FileCache {
   setWritten(path: string, content: string): void {
     try {
       this.set(path, content, fsHooks.statSync(path).mtimeMs);
+      const entry = this.cache.get(this.norm(path));
+      if (entry) entry.fromWrite = true;
     } catch {
       // Write already succeeded; metadata can lag on network filesystems.
     }
@@ -341,6 +343,11 @@ export class FileCache {
    * accelerator trusts the already-statted mtime for the read-tool hot path.
    * Mirrors the reference's `fileReadCache` mtime-hit fast return.
    */
+  /** Whether the cached entry for `path` came from a write rather than a read (see {@link FileState.fromWrite}). */
+  lastSetByWrite(path: string): boolean {
+    return this.cache.get(this.norm(path))?.fromWrite === true;
+  }
+
   getCachedRead(path: string, mtimeMs: number): { content: string; encoding: string } | null {
     const key = this.norm(path);
     const cached = this.cache.get(key);
