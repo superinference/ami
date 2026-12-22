@@ -670,13 +670,13 @@ describe('FlowManager', () => {
 
   describe('summarize (centralized count-aware, failure-aware flow label)', () => {
     it('reports completed/total for a clean (no-failure) flow', () => {
-      assert.equal(FlowManager.summarize(['completed', 'running', 'running']), '1/3');
-      assert.equal(FlowManager.summarize(['completed', 'completed']), '2/2');
+      assert.equal(FlowManager.summarize(['completed', 'running', 'running']), '1/3 agents');
+      assert.equal(FlowManager.summarize(['completed', 'completed']), '2/2 agents');
     });
 
     it('appends a · K failed segment when any agent failed or was killed', () => {
-      assert.equal(FlowManager.summarize(['completed', 'failed']), '1/2 · 1 failed');
-      assert.equal(FlowManager.summarize(['completed', 'failed', 'killed']), '1/3 · 2 failed');
+      assert.equal(FlowManager.summarize(['completed', 'failed']), '1/2 agents · 1 failed');
+      assert.equal(FlowManager.summarize(['completed', 'failed', 'killed']), '1/3 agents · 2 failed');
     });
 
     it('omits the failed segment entirely at zero failures (no look change for clean flows)', () => {
@@ -685,11 +685,11 @@ describe('FlowManager', () => {
     });
 
     it('counts unknown/undefined toward the total but neither completed nor failed', () => {
-      assert.equal(FlowManager.summarize(['completed', undefined, 'unknown']), '1/3');
+      assert.equal(FlowManager.summarize(['completed', undefined, 'unknown']), '1/3 agents');
     });
 
     it('handles the empty set', () => {
-      assert.equal(FlowManager.summarize([]), '0/0');
+      assert.equal(FlowManager.summarize([]), '0/0 agents');
     });
   });
 

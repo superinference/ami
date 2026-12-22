@@ -564,8 +564,8 @@ describe('wave20 — log-sink / rate-limit / flow-manager / tools-index', () => 
       ) >= 0,
     );
 
-    assert.equal(FlowManager.summarize(['completed', 'completed']), '2/2');
-    assert.equal(FlowManager.summarize(['failed', 'killed']), '0/2 · 2 failed');
+    assert.equal(FlowManager.summarize(['completed', 'completed']), '2/2 agents');
+    assert.equal(FlowManager.summarize(['failed', 'killed']), '0/2 agents · 2 failed');
     assert.equal(FlowManager.needsAttention([undefined, 'working']), false);
     assert.equal(FlowManager.needsAttention(['needs_input']), true);
     const fm = new FlowManager();

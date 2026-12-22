@@ -145,7 +145,7 @@ export class FlowManager {
   /** FUNCTIONAL (parity: the reference's getPillLabel / RemoteSessionProgress): the SINGLE
    *  source of truth for a flow's count-aware, failure-aware summary wording, so every
    *  surface (inspector list row, flow-detail header, footer) agrees instead of each
-   *  recomputing `completed/total` inline and drifting. Reports `completed/total` and,
+   *  recomputing `completed/total` inline and drifting. Reports `completed/total agents` and,
    *  when any agent ended UNHEALTHILY (failed|killed), appends a ` · K failed` segment
    *  — omitted when K === 0, so a clean flow keeps the plain fraction (no look change).
    *  `statuses` are the flow's tracked agent statuses; an unknown/undefined status
@@ -155,7 +155,7 @@ export class FlowManager {
     const total = statuses.length;
     const completed = statuses.filter(s => s === 'completed').length;
     const failed = statuses.filter(s => s === 'failed' || s === 'killed').length;
-    const base = `${completed}/${total}`;
+    const base = `${completed}/${total} agents`;
     return failed > 0 ? `${base} · ${failed} failed` : base;
   }
 
