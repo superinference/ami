@@ -94,6 +94,26 @@ export function isForkSubagentEnabled(env: NodeJS.ProcessEnv = process.env): boo
  * fork). With implicit-fork off, or when a `subagent_type` is present, an omitted
  * mode stays `general`, preserving AMI's existing default.
  */
+/** The task tool's built-in modes (its `mode` enum). */
+export const BUILT_IN_SPAWN_MODES: readonly string[] = ['explore', 'general', 'fork', 'coordinator'];
+
+/**
+ * A `subagent_type` that names a built-in mode, when no agent has that name and no `mode` was given, means
+ * that mode: models write `subagent_type: "general"` for a general agent, and that spawn failed with
+ * 'agent "general" not found'. An agent defined under a mode's name still wins.
+ */
+export function subagentTypeAsMode(
+  rawMode: string | undefined,
+  subagentType: string | undefined,
+  agentExists: (name: string) => boolean,
+): { mode: string | undefined; subagentType: string | undefined } {
+  const hasMode = typeof rawMode === 'string' && rawMode.trim() !== '';
+  if (!hasMode && subagentType && BUILT_IN_SPAWN_MODES.includes(subagentType) && !agentExists(subagentType)) {
+    return { mode: subagentType, subagentType: undefined };
+  }
+  return { mode: rawMode, subagentType };
+}
+
 export function resolveSpawnMode(
   rawMode: string | undefined,
   subagentType: string | undefined,

@@ -33,7 +33,7 @@ import { withFrontmatterHookPluginRoot } from '../hooks';
 import type { SubagentContext } from '../hooks';
 import { buildAgentMemoryPrompt, isAutoMemoryEnabled } from '../memory';
 import { log } from '../logger';
-import { AGENT_ID_MAX_LENGTH, COORDINATOR_SUBAGENT_SYSTEM_PROMPT, DEFAULT_FORK_MAX_TURNS, DEFAULT_MAX_AGENTS_PER_SESSION, DEFAULT_MAX_AGENT_DEPTH, DEFAULT_MAX_CONCURRENT_AGENTS, EXPLORE_AGENT_MIN_QUERIES, FORK_NO_SUBSPAWN_DIRECTIVE, GIT_HARDENING_ARGS, SUBAGENT_SYSTEM_PROMPT, agentRegistryPath, clampPermissionMode, generateTaskId, getAutoBackgroundMs, isSafeAgentId, linkChildAbortToParent, parsePositiveIntEnv, parsePositiveIntInput, resolveSpawnMode, resolveSpawnTaskId } from './task-link-child-abort-to-parent';
+import { AGENT_ID_MAX_LENGTH, BUILT_IN_SPAWN_MODES, COORDINATOR_SUBAGENT_SYSTEM_PROMPT, DEFAULT_FORK_MAX_TURNS, DEFAULT_MAX_AGENTS_PER_SESSION, DEFAULT_MAX_AGENT_DEPTH, DEFAULT_MAX_CONCURRENT_AGENTS, EXPLORE_AGENT_MIN_QUERIES, FORK_NO_SUBSPAWN_DIRECTIVE, GIT_HARDENING_ARGS, SUBAGENT_SYSTEM_PROMPT, agentRegistryPath, clampPermissionMode, generateTaskId, getAutoBackgroundMs, isSafeAgentId, linkChildAbortToParent, parsePositiveIntEnv, parsePositiveIntInput, resolveSpawnMode, resolveSpawnTaskId, subagentTypeAsMode } from './task-link-child-abort-to-parent';
 import type { AgentMeta, AgentModeSpec, PersistedAgentRegistry, ResumeResolution } from './task-link-child-abort-to-parent';
 import { INHERIT_MODEL_SENTINEL, availableAgentTypeNames, connectedMcpServerNames, defaultExploreModel, defaultSubagentModelFallback, ensureRequiredMcpServersReady, readMcpServerStates, resolveAgentProjectContext, resolveSubagentDefaultModel, resolveSubagentModel, sanitizeTranscriptForReplay } from './task-ensure-required-mcp-servers-ready';
 import { MAX_RECENT_ACTIVITIES, buildCacheStatsClause, buildCriticalReminderBlock, buildLiveStateTrail, buildRecentActivityTrail, buildSubEngineWithRetry, buildWorktreeCompletionNotice, buildWorktreeNotice, canonicalAgentToolNames, describeActivity, getSubagentDepthContext, isAgentTypeAllowed, isInterruptedFinalText, parseAllowedAgentTypes, parseAllowedTools, parseAutoApproveTools, selectExactForkToolPool, selectFinalAnswer, shouldAllowNestedTask, shouldRemoveWorktree, validateSubagentCwd } from './task-select-exact-fork-tool-pool';
@@ -238,7 +238,7 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   mode: {
     type: 'string',
     description: 'Agent mode. "explore" gives read-only tools only (state the desired thoroughness in the prompt or via the thoroughness field: "quick", "medium", or "very thorough"). "general" gives all tools including nested task (up to max depth). "fork" clones parent conversation context. "coordinator" gives orchestration-only tools (spawn agents, send_message, structured_output) with NO file/shell access — a pure delegation lead.',
-    enum: ['explore', 'general', 'fork', 'coordinator'],
+    enum: [...BUILT_IN_SPAWN_MODES],
   },
   permission_mode: {
     type: 'string',
@@ -720,6 +720,13 @@ export const taskTool: ToolDefinition = {
     context: ToolContext,
   ): Promise<ToolResult> {
     const prompt = input.prompt as string;
+    // A built-in mode named as subagent_type (no agent by that name) is that mode.
+    const asMode = subagentTypeAsMode(
+      input.mode as string | undefined,
+      input.subagent_type as string | undefined,
+      (name) => !!context._skillManager?.getAgent(name),
+    );
+    input = { ...input, mode: asMode.mode, subagent_type: asMode.subagentType };
     // Effective spawn mode: an explicit `mode` wins; otherwise, when implicit-fork
     // is enabled AND no `subagent_type` is named, an omitted mode resolves to
     // `fork` (parity: the reference's FORK_SUBAGENT schema mutation). Default stays
