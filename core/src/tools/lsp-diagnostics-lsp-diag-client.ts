@@ -33,8 +33,8 @@ export interface LspDiagClient {
  * these methods is safe in either mode. The default implementations preserve
  * the original lazy-require behaviour exactly.
  */
-/** Max symbol matches returned by find_references (shared with the result cap note). */
-export const SEARCH_SYMBOL_CAP = 30;
+/** The most places find_references returns (shared with the result cap note). */
+export const REFERENCES_CAP = 100;
 
 /**
  * PARITY (additive): default wall-clock budget for a single async diagnostics

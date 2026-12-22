@@ -86,7 +86,7 @@ export function getWorkspaceIndexer(cwd: string): WorkspaceIndexer {
  *  a timeout so a slow/stuck index build degrades to a partial-index search
  *  instead of blocking the tool call forever. The wait also stops early when the
  *  turn is aborted, so a cancelled call doesn't keep blocking on the build. */
-async function ensureBuilt(cwd: string, abortSignal: AbortSignal): Promise<WorkspaceIndexer> {
+export async function ensureBuilt(cwd: string, abortSignal: AbortSignal): Promise<WorkspaceIndexer> {
   const indexer = getWorkspaceIndexer(cwd);
   // Wait only until the index is QUERYABLE (first chunk ready), not until the
   // full build completes: on a large repo this returns partial results quickly

@@ -91,55 +91,57 @@ describe('U052 wave — find_references abort boundary', () => {
   it('short-circuits to the grep fallback when the signal is already aborted', async () => {
     const aborted = AbortSignal.abort();
     let called = false;
-    const restore = _lspDiagHooks.searchSymbols;
-    _lspDiagHooks.searchSymbols = () => { called = true; return []; };
+    const restore = _lspDiagHooks.findReferences;
+    _lspDiagHooks.findReferences = async () => { called = true; return []; };
     try {
       const res = await lspReferencesTool.execute({ symbol: 'Foo' }, ctx({ abortSignal: aborted }));
       assert.match(res.output, /aborted/i);
       assert.match(res.output, /grep/i);
-      assert.equal(called, false, 'searchSymbols must not run after abort');
+      assert.equal(called, false, 'the lookup must not run after abort');
     } finally {
-      _lspDiagHooks.searchSymbols = restore;
+      _lspDiagHooks.findReferences = restore;
     }
   });
 
   it('runs normally when the signal is not aborted', async () => {
-    const restore = _lspDiagHooks.searchSymbols;
-    _lspDiagHooks.searchSymbols = () => [];
+    const restore = _lspDiagHooks.findReferences;
+    _lspDiagHooks.findReferences = async () => [];
     try {
       const res = await lspReferencesTool.execute({ symbol: 'Foo' }, ctx({ abortSignal: new AbortController().signal }));
       assert.match(res.output, /No references found/);
     } finally {
-      _lspDiagHooks.searchSymbols = restore;
+      _lspDiagHooks.findReferences = restore;
     }
   });
 });
 
 describe('U052 wave — find_references output-size cap', () => {
   it('truncates a very large rendered result to the char budget', async () => {
-    const restore = _lspDiagHooks.searchSymbols;
+    const restore = _lspDiagHooks.findReferences;
     // Many matches with long names → rendered output well over the budget.
-    _lspDiagHooks.searchSymbols = () =>
+    _lspDiagHooks.findReferences = async () =>
       Array.from({ length: 30 }, (_, i) => ({
         name: 'N'.repeat(400),
-        type: 'function',
+        kind: 'usage' as const,
         filePath: `/tmp/file-${i}-${'p'.repeat(200)}.ts`,
         line: i,
+        column: 1,
+        text: 'N'.repeat(200),
       }));
     try {
       const res = await lspReferencesTool.execute({ symbol: 'Foo' }, ctx());
       assert.ok(res.output.length <= MAX_DIAGNOSTICS_SUMMARY_CHARS);
       assert.ok(res.output.endsWith(MARKER));
     } finally {
-      _lspDiagHooks.searchSymbols = restore;
+      _lspDiagHooks.findReferences = restore;
     }
   });
 });
 
 describe('U052 wave — error observability on failure paths', () => {
   it('find_references logs a real indexer failure (distinguishable from empty results)', async () => {
-    const restore = _lspDiagHooks.searchSymbols;
-    _lspDiagHooks.searchSymbols = () => { throw new Error('indexer exploded'); };
+    const restore = _lspDiagHooks.findReferences;
+    _lspDiagHooks.findReferences = async () => { throw new Error('indexer exploded'); };
     try {
       const res = await lspReferencesTool.execute({ symbol: 'Foo' }, ctx());
       assert.equal(res.isError, true);
@@ -147,7 +149,7 @@ describe('U052 wave — error observability on failure paths', () => {
       const errs = getInMemoryErrors().map((e) => e.error);
       assert.ok(errs.some((e) => e.includes('find_references') && e.includes('indexer exploded')), `expected logged error, got ${JSON.stringify(errs)}`);
     } finally {
-      _lspDiagHooks.searchSymbols = restore;
+      _lspDiagHooks.findReferences = restore;
     }
   });
 
@@ -190,9 +192,9 @@ describe('U052 wave — enriched tool descriptions (conventions + caveats)', () 
     assert.match(d, /linter\/compiler/i);
   });
 
-  it('find_references description names the workspace-indexer / grep caveats', () => {
+  it('find_references description names the workspace-index / grep caveats', () => {
     const d = lspReferencesTool.description;
-    assert.match(d, /indexer/i);
+    assert.match(d, /background index/i);
     assert.match(d, /grep/i);
   });
 });

@@ -4,9 +4,10 @@ import { isLspEnabled } from './tool-gates';
 import { logError } from '../logger';
 import { toLoggableError } from '../credential-guard';
 import * as path from 'path';
-import { DEFAULT_LSP_DIAGNOSTICS_TIMEOUT_MS, LSP_OUTPUT_SCHEMA, SEARCH_SYMBOL_CAP, diagMetadata, filterDiagnosticsBySeverity, lspTimeoutMessage, normalizeSeverityFilter, summarizeDiagnosticSeverities, totalDiagnostics, volumeLimitNote, withNote } from './lsp-diagnostics-lsp-diag-client';
+import { DEFAULT_LSP_DIAGNOSTICS_TIMEOUT_MS, LSP_OUTPUT_SCHEMA, REFERENCES_CAP, diagMetadata, filterDiagnosticsBySeverity, lspTimeoutMessage, normalizeSeverityFilter, summarizeDiagnosticSeverities, totalDiagnostics, volumeLimitNote, withNote } from './lsp-diagnostics-lsp-diag-client';
 import type { LspDiagClient } from './lsp-diagnostics-lsp-diag-client';
-export { DEFAULT_LSP_DIAGNOSTICS_TIMEOUT_MS, LSP_SEVERITY_ALIASES, SEARCH_SYMBOL_CAP, filterDiagnosticsBySeverity, normalizeSeverityFilter, summarizeDiagnosticSeverities, volumeLimitNote } from './lsp-diagnostics-lsp-diag-client';
+import type { ReferenceEntry } from '../workspace-indexer';
+export { DEFAULT_LSP_DIAGNOSTICS_TIMEOUT_MS, LSP_SEVERITY_ALIASES, REFERENCES_CAP, filterDiagnosticsBySeverity, normalizeSeverityFilter, summarizeDiagnosticSeverities, volumeLimitNote } from './lsp-diagnostics-lsp-diag-client';
 export type { LspDiagClient } from './lsp-diagnostics-lsp-diag-client';
 
 /** Sentinel distinct from any DiagnosticFile[] result, returned on timeout. */
@@ -93,19 +94,18 @@ export const _lspDiagHooks = {
       .checkForLSPDiagnostics()
       .flatMap((d) => d.files);
   },
-  searchSymbols(
+  /** Where `symbol` is defined, imported and used in the workspace's indexed source files, once the index can be
+   *  queried (the same bounded wait as `search_symbols`). `within` narrows it to one file or directory. */
+  async findReferences(
     cwd: string,
     symbol: string,
-  ): Array<{ name: string; type: string; filePath: string; line: number }> {
-    const { getWorkspaceIndexer } = require('./search-symbols') as {
-      getWorkspaceIndexer: (c: string) => {
-        searchSymbols: (
-          s: string,
-          n: number,
-        ) => Array<{ name: string; type: string; filePath: string; line: number }>;
-      };
+    opts: { within?: string; signal: AbortSignal },
+  ): Promise<ReferenceEntry[]> {
+    const { ensureBuilt } = require('./search-symbols') as {
+      ensureBuilt: (c: string, s: AbortSignal) => Promise<{ findReferences: (n: string, o: { within?: string; limit?: number }) => ReferenceEntry[] }>;
     };
-    return getWorkspaceIndexer(cwd).searchSymbols(symbol, SEARCH_SYMBOL_CAP);
+    const indexer = await ensureBuilt(cwd, opts.signal);
+    return indexer.findReferences(symbol, { within: opts.within, limit: REFERENCES_CAP });
   },
 };
 
@@ -343,25 +343,23 @@ export const lspDiagnosticsTool: ToolDefinition = {
 
 export const lspReferencesTool: ToolDefinition = {
   name: 'find_references',
-  summary: 'Finds references to a symbol using the workspace index.',
+  summary: 'Finds where a symbol is defined, imported and used across the workspace.',
   // PARITY (additive): per-tool gate = env subsystem toggle + live health check.
   isEnabled: () => lspDiagToolsEnabled(),
   // PARITY (additive): code-intelligence synonyms for tool_search discovery.
   searchHint: 'code intelligence symbol usages callers definitions navigate',
-  // PARITY (additive): richer description with the workspace-indexer caveat
-  // (the reference's LSPTool prompt.ts) — results rely on the background indexer and may
-  // be empty until it has scanned the relevant files; grep is the fallback.
   description:
-    'Find all references to a symbol in the codebase using the workspace indexer. '
-    + 'Results depend on the background indexer, so they may be empty until it has '
-    + 'scanned the relevant files (a workspace that was just opened may not be indexed '
-    + 'yet); if you get no results for a symbol you expect to exist, retry shortly or '
-    + 'use grep as a fallback.',
+    'Find every place a symbol appears in the workspace: where it is defined, the lines that import it, and each '
+    + 'usage, with the text of each line. The name is matched exactly, case-sensitively and as a whole word in the '
+    + 'source files the workspace index holds, so `compute` never matches `compute_total`; a comment or string '
+    + 'naming the symbol counts as a usage. Give file_path (a file or a directory) to look only there. Results '
+    + 'depend on the background index, so a workspace that was just opened may not be fully covered yet; files '
+    + 'written by a shell command are not indexed until the next rebuild, so check those with grep.',
   inputSchema: {
     type: 'object',
     properties: {
-      symbol: { type: 'string', description: 'Symbol name to find references for.' },
-      file_path: { type: 'string', description: 'Optional file path to narrow the search.' },
+      symbol: { type: 'string', description: 'Exact symbol name to find references for.' },
+      file_path: { type: 'string', description: 'Optional file or directory to narrow the search to.' },
     },
     required: ['symbol'],
     // PARITY (additive): strict-object gating (the reference's LSP `z.strictObject`) —
@@ -390,11 +388,17 @@ export const lspReferencesTool: ToolDefinition = {
     if (context.abortSignal?.aborted) {
       return { output: `Reference search for "${symbol}" aborted before it ran. Use grep as fallback.` };
     }
+    const filePath = typeof input.file_path === 'string' && input.file_path.trim() !== '' ? input.file_path.trim() : undefined;
+    const within = filePath ? path.resolve(context.cwd, filePath) : undefined;
+    const where = filePath ? ` in ${formatLspDisplayPath(within!, context.cwd)}` : '';
     try {
-      const results = _lspDiagHooks.searchSymbols(context.cwd, symbol);
+      const results = await _lspDiagHooks.findReferences(context.cwd, symbol, {
+        within,
+        signal: context.abortSignal ?? new AbortController().signal,
+      });
       if (results.length === 0) {
         return {
-          output: `No references found for "${symbol}". This may occur if the symbol has no usages in the workspace, or if the indexer has not scanned the relevant files.`,
+          output: `No references found for "${symbol}"${where}. The name is matched exactly and case-sensitively; it may have no uses, be spelled differently, or live in a file the index has not scanned yet. Use grep as a fallback.`,
           metadata: { operation: 'find_references', resultCount: 0, fileCount: 0 },
         };
       }
@@ -402,23 +406,31 @@ export const lspReferencesTool: ToolDefinition = {
       // contract) with a count/file summary header, so a result spanning many
       // files is scannable and the model sees its magnitude.
       const byFile = new Map<string, typeof results>();
+      const kinds = new Map<string, number>();
       for (const r of results) {
         const display = formatLspDisplayPath(r.filePath, context.cwd);
         const list = byFile.get(display);
         if (list) list.push(r);
         else byFile.set(display, [r]);
+        kinds.set(r.kind, (kinds.get(r.kind) ?? 0) + 1);
       }
       const refWord = results.length === 1 ? 'reference' : 'references';
       const fileWord = byFile.size === 1 ? 'file' : 'files';
-      const lines = [`Found ${results.length} ${refWord} to "${symbol}" across ${byFile.size} ${fileWord}:`];
+      const tally = (['definition', 'import', 'export', 'usage'] as const)
+        .filter((k) => kinds.has(k))
+        .map((k) => `${kinds.get(k)} ${k}${kinds.get(k) === 1 ? '' : 's'}`)
+        .join(', ');
+      const lines = [`Found ${results.length} ${refWord} to "${symbol}"${where} across ${byFile.size} ${fileWord} (${tally}):`];
       for (const [file, refs] of byFile) {
         lines.push(`\n${file}:`);
-        for (const r of refs) lines.push(`  ${r.name} (${r.type}) - Line ${r.line}`);
+        for (const r of refs) {
+          const label = r.kind === 'definition' && r.symbolType ? `definition, ${r.symbolType}` : r.kind;
+          lines.push(`  Line ${r.line}:${r.column} (${label}): ${r.text}`);
+        }
       }
-      // SEARCH_SYMBOL_CAP matches the limit in _lspDiagHooks.searchSymbols; a full
-      // page means the list was capped, so tell the model to narrow the query.
-      if (results.length >= SEARCH_SYMBOL_CAP) {
-        lines.push(`\n(showing first ${SEARCH_SYMBOL_CAP} matches — refine your query to narrow)`);
+      // A full page means the list was capped, so tell the model to narrow the search.
+      if (results.length >= REFERENCES_CAP) {
+        lines.push(`\n(showing the first ${REFERENCES_CAP} — give file_path to narrow the search)`);
       }
       // PARITY (additive): output-size boundary (the reference caps rendered references).
       // The row cap bounds entry COUNT, but very long symbol/type/path strings can

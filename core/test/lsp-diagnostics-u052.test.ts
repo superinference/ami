@@ -268,7 +268,7 @@ describe('runtime input validation', () => {
 
   it('trims a valid symbol before searching', async () => {
     const seen: string[] = [];
-    mock.method(_lspDiagHooks, 'searchSymbols', (_cwd: string, sym: string) => {
+    mock.method(_lspDiagHooks, 'findReferences', async (_cwd: string, sym: string) => {
       seen.push(sym);
       return [];
     });
@@ -289,16 +289,16 @@ describe('structured output metadata', () => {
   });
 
   it('attaches counts to find_references results', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => [
-      { name: 'Foo', type: 'class', filePath: '/tmp/a.ts', line: 1 },
-      { name: 'Foo', type: 'ref', filePath: '/tmp/b.ts', line: 2 },
+    mock.method(_lspDiagHooks, 'findReferences', async () => [
+      { name: 'Foo', kind: 'definition', symbolType: 'class', filePath: '/tmp/a.ts', line: 1, column: 7, text: 'class Foo {}' },
+      { name: 'Foo', kind: 'usage', filePath: '/tmp/b.ts', line: 2, column: 5, text: 'new Foo()' },
     ]);
     const res = await lspReferencesTool.execute!({ symbol: 'Foo' }, ctx);
     assert.deepEqual(res.metadata, { operation: 'find_references', resultCount: 2, fileCount: 2 });
   });
 
   it('reports zero counts when find_references has no matches', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => []);
+    mock.method(_lspDiagHooks, 'findReferences', async () => []);
     const res = await lspReferencesTool.execute!({ symbol: 'Nope' }, ctx);
     assert.deepEqual(res.metadata, { operation: 'find_references', resultCount: 0, fileCount: 0 });
   });
@@ -332,8 +332,8 @@ describe('no-server capability affordance', () => {
 // ---------------------------------------------------------------------------
 describe('find_references display paths', () => {
   it('renders grouped file headers as shortened cwd-relative paths', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => [
-      { name: 'Foo', type: 'class', filePath: '/tmp/pkg/a.ts', line: 1 },
+    mock.method(_lspDiagHooks, 'findReferences', async () => [
+      { name: 'Foo', kind: 'definition', symbolType: 'class', filePath: '/tmp/pkg/a.ts', line: 1, column: 7, text: 'class Foo {}' },
     ]);
     const res = await lspReferencesTool.execute!({ symbol: 'Foo' }, { cwd: '/tmp' } as ToolContext);
     assert.ok(res.output.includes('\npkg/a.ts:'));
@@ -342,8 +342,8 @@ describe('find_references display paths', () => {
 
   it('falls back to the absolute path when no shorter relative exists', async () => {
     const abs = path.resolve('/elsewhere/x.ts');
-    mock.method(_lspDiagHooks, 'searchSymbols', () => [
-      { name: 'Foo', type: 'class', filePath: abs, line: 1 },
+    mock.method(_lspDiagHooks, 'findReferences', async () => [
+      { name: 'Foo', kind: 'definition', symbolType: 'class', filePath: abs, line: 1, column: 7, text: 'class Foo {}' },
     ]);
     const res = await lspReferencesTool.execute!({ symbol: 'Foo' }, { cwd: '/tmp/deep/dir' } as ToolContext);
     assert.ok(res.output.includes(`\n${abs}:`));

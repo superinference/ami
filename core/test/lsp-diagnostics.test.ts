@@ -2,7 +2,7 @@ import { describe, it, afterEach, before, after } from 'node:test';
 import { mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 
-import { lspDiagnosticsTool, lspReferencesTool, _lspDiagHooks, SEARCH_SYMBOL_CAP, type LspDiagClient } from '../src/tools/lsp-diagnostics';
+import { lspDiagnosticsTool, lspReferencesTool, _lspDiagHooks, REFERENCES_CAP, type LspDiagClient } from '../src/tools/lsp-diagnostics';
 import { MAX_LSP_FILE_SIZE_BYTES, type DiagnosticFile } from '../src/lsp/diagnostic-tracking';
 import type { ToolContext } from '../src/types';
 import * as fs from 'node:fs';
@@ -219,36 +219,38 @@ describe('lspReferencesTool', () => {
   });
 
   it('gives an actionable message when nothing matches', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => []);
+    mock.method(_lspDiagHooks, 'findReferences', async () => []);
     const res = await lspReferencesTool.execute!({ symbol: 'nope' }, ctx);
     assert.ok(res.output.includes('No references found for "nope"'));
-    assert.ok(res.output.includes('indexer has not scanned'));
+    assert.ok(res.output.includes('index has not scanned'));
+    assert.ok(res.output.includes('grep'));
   });
 
   it('groups references by file with a singular/plural count header', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => [
-      { name: 'foo', type: 'function', filePath: 'a.ts', line: 3 },
-      { name: 'foo', type: 'call', filePath: 'a.ts', line: 7 },
-      { name: 'foo', type: 'call', filePath: 'b.ts', line: 1 },
+    mock.method(_lspDiagHooks, 'findReferences', async () => [
+      { name: 'foo', kind: 'definition', symbolType: 'function', filePath: 'a.ts', line: 3, column: 10, text: 'function foo() {}' },
+      { name: 'foo', kind: 'usage', filePath: 'a.ts', line: 7, column: 1, text: 'foo();' },
+      { name: 'foo', kind: 'import', filePath: 'b.ts', line: 1, column: 10, text: "import { foo } from './a';" },
     ]);
     const res = await lspReferencesTool.execute!({ symbol: 'foo' }, ctx);
-    assert.ok(res.output.includes('Found 3 references to "foo" across 2 files:'));
+    assert.ok(res.output.includes('Found 3 references to "foo" across 2 files (1 definition, 1 import, 1 usage):'), res.output);
     assert.ok(res.output.includes('a.ts:'));
-    assert.ok(res.output.includes('  foo (function) - Line 3'));
-    assert.ok(res.output.includes('b.ts:'));
+    assert.ok(res.output.includes('  Line 3:10 (definition, function): function foo() {}'));
+    assert.ok(res.output.includes('  Line 7:1 (usage): foo();'));
+    assert.ok(res.output.includes("b.ts:\n  Line 1:10 (import): import { foo } from './a';"));
   });
 
   it('uses singular nouns for a single match in a single file', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => [{ name: 'foo', type: 'function', filePath: 'a.ts', line: 3 }]);
+    mock.method(_lspDiagHooks, 'findReferences', async () => [{ name: 'foo', kind: 'usage', filePath: 'a.ts', line: 3, column: 1, text: 'foo()' }]);
     const res = await lspReferencesTool.execute!({ symbol: 'foo' }, ctx);
-    assert.ok(res.output.includes('Found 1 reference to "foo" across 1 file:'));
+    assert.ok(res.output.includes('Found 1 reference to "foo" across 1 file (1 usage):'));
   });
 
   it('discloses truncation when the result list hits the cap', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () =>
-      Array.from({ length: SEARCH_SYMBOL_CAP }, (_v, i) => ({ name: 'foo', type: 'call', filePath: `f${i}.ts`, line: 1 })),
+    mock.method(_lspDiagHooks, 'findReferences', async () =>
+      Array.from({ length: REFERENCES_CAP }, (_v, i) => ({ name: 'foo', kind: 'usage' as const, filePath: `f${i}.ts`, line: 1, column: 1, text: 'foo()' })),
     );
     const res = await lspReferencesTool.execute!({ symbol: 'foo' }, ctx);
-    assert.ok(res.output.includes(`showing first ${SEARCH_SYMBOL_CAP} matches`));
+    assert.ok(res.output.includes(`showing the first ${REFERENCES_CAP} — give file_path to narrow the search`), res.output.slice(-200));
   });
 });

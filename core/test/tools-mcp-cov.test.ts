@@ -7,7 +7,7 @@ import { createHash } from 'crypto';
 
 import { createMcpConnectTool, isAuthRequiredError } from '../src/tools/mcp-connect';
 import { listMcpResourcesTool, readMcpResourceTool } from '../src/tools/mcp-resources';
-import { lspDiagnosticsTool, lspReferencesTool, _lspDiagHooks } from '../src/tools/lsp-diagnostics';
+import { lspDiagnosticsTool, lspReferencesTool, _lspDiagHooks, type LspDiagClient } from '../src/tools/lsp-diagnostics';
 import type { ToolContext } from '../src/types';
 import { projectStateDir } from '../src/reference-journal';
 
@@ -472,6 +472,14 @@ describe('readMcpResourceTool', () => {
 // ===========================================================================
 
 describe('lspDiagnosticsTool', () => {
+  /** A client with no language server running, as on a machine that has none installed. */
+  const noServer: LspDiagClient = {
+    getDiagnostics: async () => null,
+    getAllDiagnostics: () => [],
+    isConnected: () => false,
+    diagnostics: { hasBaseline: () => false, getNewDiagnostics: async () => [] },
+  };
+
   it('returns a file-specific message when file_path is provided', async () => {
     // A real on-disk .ts file so the pre-flight existence validation passes and
     // the no-server affordance branch is reached.
@@ -479,6 +487,8 @@ describe('lspDiagnosticsTool', () => {
     try {
       const foo = path.join(dir, 'foo.ts');
       fs.writeFileSync(foo, '');
+      // No server for the file, whatever language servers this machine has installed.
+      mock.method(_lspDiagHooks, 'getLSPClient', () => noServer);
       const res = await lspDiagnosticsTool.execute!({ file_path: foo }, ctx());
       assert.equal(res.isError, undefined);
       // With no running LSP server for the file, the tool reports the absence and
@@ -491,6 +501,7 @@ describe('lspDiagnosticsTool', () => {
   });
 
   it('returns a workspace message when no file_path is provided', async () => {
+    mock.method(_lspDiagHooks, 'getLSPClient', () => noServer);
     const res = await lspDiagnosticsTool.execute!({}, ctx());
     assert.equal(res.isError, undefined);
     // With no connected server the tool reports the connection-gated affordance.
@@ -517,45 +528,43 @@ describe('lspDiagnosticsTool', () => {
 
 describe('lspReferencesTool', () => {
   it('formats found references (results + map branch)', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => [
-      { name: 'MyClass', type: 'class', filePath: '/w/a.ts', line: 10 },
-      { name: 'myFn', type: 'function', filePath: '/w/b.ts', line: 3 },
+    mock.method(_lspDiagHooks, 'findReferences', async () => [
+      { name: 'MyClass', kind: 'definition', symbolType: 'class', filePath: '/w/a.ts', line: 10, column: 14, text: 'export class MyClass {}' },
+      { name: 'MyClass', kind: 'export', filePath: '/w/b.ts', line: 3, column: 10, text: "export { MyClass } from './a';" },
     ]);
-    const res = await lspReferencesTool.execute!({ symbol: 'My' }, ctx());
+    const res = await lspReferencesTool.execute!({ symbol: 'MyClass' }, ctx());
     assert.equal(res.isError, undefined);
-    // New grouped, pluralized format: header + per-file grouping + SymbolKind label.
-    assert.match(res.output, /Found 2 references to "My" across 2 files:/);
+    // Grouped, pluralized format: header with a per-kind tally, per-file grouping, each line's kind and text.
+    assert.match(res.output, /Found 2 references to "MyClass" across 2 files \(1 definition, 1 export\):/);
     assert.match(res.output, /\/w\/a\.ts:/);
-    assert.match(res.output, /MyClass \(class\) - Line 10/);
-    assert.match(res.output, /myFn \(function\) - Line 3/);
+    assert.match(res.output, /Line 10:14 \(definition, class\): export class MyClass \{\}/);
+    assert.match(res.output, /Line 3:10 \(export\): export \{ MyClass \} from '\.\/a';/);
   });
 
   it('reports no references when the indexer finds nothing', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => []);
+    mock.method(_lspDiagHooks, 'findReferences', async () => []);
     const res = await lspReferencesTool.execute!({ symbol: 'nope' }, ctx());
     assert.equal(res.isError, undefined);
     // Actionable no-results message explaining why nothing was found.
     assert.match(res.output, /No references found for "nope"\./);
-    assert.match(res.output, /indexer has not scanned/);
+    assert.match(res.output, /index has not scanned/);
   });
 
   it('falls back to grep guidance when the indexer throws (catch branch)', async () => {
-    mock.method(_lspDiagHooks, 'searchSymbols', () => { throw new Error('index boom'); });
+    mock.method(_lspDiagHooks, 'findReferences', async () => { throw new Error('index boom'); });
     const res = await lspReferencesTool.execute!({ symbol: 'boomSym' }, ctx());
     assert.equal(res.isError, true);
     assert.equal(res.output, 'Error searching for "boomSym". Use grep as fallback.');
   });
 
-  it('exercises the real (default) searchSymbols hook over a temp workspace', async () => {
+  it('exercises the real (default) findReferences hook over a temp workspace', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'si-lsp-ref-'));
     try {
       fs.writeFileSync(path.join(tmp, 'package.json'), '{}');
       fs.writeFileSync(path.join(tmp, 'x.ts'), 'export function zzUnique() { return 1; }\n');
-      // No mock: drives the default getWorkspaceIndexer path. The index builds
-      // asynchronously, so results may be empty at call time — either branch is
-      // valid; we only assert the default path executes without throwing.
+      // No mock: drives the default path, which waits for the index to be queryable before looking.
       const res = await lspReferencesTool.execute!({ symbol: 'zzUnique' }, ctx({ cwd: tmp }));
-      assert.ok(res.output.includes('zzUnique'));
+      assert.match(res.output, /Found 1 reference to "zzUnique" across 1 file \(1 definition\):\n\nx\.ts:\n {2}Line 1:17 \(definition, function\): export function zzUnique/, res.output);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

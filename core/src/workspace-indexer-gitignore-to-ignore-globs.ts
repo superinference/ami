@@ -115,6 +115,19 @@ export interface SymbolEntry {
   language: string;
 }
 
+/** One place a symbol appears: where it is defined, a line that imports it, or any other use. */
+export interface ReferenceEntry {
+  name: string;
+  kind: 'definition' | 'import' | 'export' | 'usage';
+  /** For a definition, what the index recorded it as (function, class, …). */
+  symbolType?: SymbolEntry['type'];
+  filePath: string;
+  line: number;
+  column: number;
+  /** The line's text, trimmed. */
+  text: string;
+}
+
 export interface FileEntry {
   path: string;
   relativePath: string;

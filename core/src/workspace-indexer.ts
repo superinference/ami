@@ -5,13 +5,14 @@ import * as path from 'path';
 import 'os';
 import { glob } from 'tinyglobby';
 import { execFileNoThrow } from './utils/shell';
+import { escapeRegExp } from './utils/string';
 import { isGeneratedFile } from './generated-files';
 import { FUZZY_MAX_QUERY_LEN } from './fuzzy-score';
 import { FileIndex, type SearchResult } from './file-index';
 import { BONUS_EXACT, BONUS_PREFIX, EXT_TO_LANG, GIT_LS_FILES_TIMEOUT_MS, MAX_FILES, SUMMARY_MAX_CHARS, SUMMARY_SNAPSHOT_CAVEAT, SUMMARY_TRUNCATION_HINT, TEST_PATH_PENALTY, TEST_PATH_RE, fileListSignature, findProjectRoot, fuzzySymbolScore, gitIndexMtime, gitignoreToIgnoreGlobs, indexBuildConfig, langPatterns } from './workspace-indexer-gitignore-to-ignore-globs';
-import type { BuildIndexResult, FileEntry, SymbolEntry } from './workspace-indexer-gitignore-to-ignore-globs';
+import type { BuildIndexResult, FileEntry, ReferenceEntry, SymbolEntry } from './workspace-indexer-gitignore-to-ignore-globs';
 export { SUMMARY_MAX_CHARS, SUMMARY_SNAPSHOT_CAVEAT, SUMMARY_TRUNCATION_HINT, findProjectRoot, fuzzySymbolScore, gitignoreToIgnoreGlobs, indexBuildConfig } from './workspace-indexer-gitignore-to-ignore-globs';
-export type { BuildIndexResult, FileEntry, ImportEdge, SymbolEntry } from './workspace-indexer-gitignore-to-ignore-globs';
+export type { BuildIndexResult, FileEntry, ImportEdge, ReferenceEntry, SymbolEntry } from './workspace-indexer-gitignore-to-ignore-globs';
 
 /**
  * File-system hooks for the indexer. Defaults to the real implementations;
@@ -50,6 +51,12 @@ const SKIP_DIRS = new Set([
 ]);
 
 const MAX_FILE_SIZE = 500 * 1024; // 500 KB
+
+/** A line that brings a name in from elsewhere: `import`, `from x import`, `export … from`, `#include`, `use`, `require(`. */
+const IMPORT_LINE = /^\s*(?:import\b|from\s+\S+\s+import\b|export\s+(?:\*|\{[^}]*\})\s*(?:as\s+\w+\s+)?from\b|#\s*include\b|use\s+[\w:]+)|\brequire\s*\(/;
+
+/** The longest line text a reference carries. */
+const REFERENCE_TEXT_MAX = 200;
 
 async function getGitTrackedFiles(cwd: string): Promise<string[] | null> {
   // Routed through the shared never-throw wrapper: a non-git tree, a missing
@@ -545,6 +552,62 @@ export class WorkspaceIndexer {
     return (this.symbolIndex.get(symbolName) || []).filter(
       s => s.type !== 'import' && s.type !== 'export',
     );
+  }
+
+  // -------------------------------------------------------------------------
+  // References: every whole-word occurrence of an exact symbol name
+  // -------------------------------------------------------------------------
+
+  /**
+   * Every place `symbolName` appears as a whole word in the indexed source files: where it is defined, the lines that
+   * import it and every other use, with each line's text. The name is matched exactly and case-sensitively, so
+   * `compute` never matches `compute_total`. `within` (absolute) narrows the search to one file or a directory of
+   * indexed files. Files holding a definition come first, then the rest by path; at most `limit` entries.
+   */
+  findReferences(symbolName: string, opts: { within?: string; limit?: number } = {}): ReferenceEntry[] {
+    const name = symbolName.trim().slice(0, MAX_SYMBOL_QUERY_LEN);
+    const limit = opts.limit ?? Number.POSITIVE_INFINITY;
+    if (name.length === 0 || limit <= 0) return [];
+    const known = new Map<string, SymbolEntry>();
+    for (const s of this.symbolIndex.get(name) ?? []) known.set(`${s.filePath}:${s.line}`, s);
+    const definedIn = new Set([...known.values()].filter(s => s.type !== 'import' && s.type !== 'export').map(s => s.filePath));
+    const within = opts.within;
+    const files = this.getFiles()
+      .filter(f => !within || f.path === within || f.path.startsWith(within + path.sep))
+      .sort((a, b) => Number(definedIn.has(b.path)) - Number(definedIn.has(a.path)) || a.relativePath.localeCompare(b.relativePath));
+    const word = new RegExp(`(?<![\\w$])${escapeRegExp(name)}(?![\\w$])`, 'g');
+    const out: ReferenceEntry[] = [];
+    for (const file of files) {
+      let content: string;
+      try {
+        content = fs.readFileSync(file.path, 'utf-8');
+      } catch {
+        continue;
+      }
+      if (!content.includes(name)) continue;
+      const lines = content.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        const text = lines[i]!;
+        word.lastIndex = 0;
+        const m = word.exec(text);
+        if (!m) continue;
+        const symbol = known.get(`${file.path}:${i + 1}`);
+        const kind: ReferenceEntry['kind'] = symbol
+          ? symbol.type === 'import' || symbol.type === 'export' ? symbol.type : 'definition'
+          : IMPORT_LINE.test(text) ? 'import' : 'usage';
+        out.push({
+          name,
+          kind,
+          ...(kind === 'definition' ? { symbolType: symbol!.type } : {}),
+          filePath: file.path,
+          line: i + 1,
+          column: m.index + 1,
+          text: text.trim().slice(0, REFERENCE_TEXT_MAX),
+        });
+        if (out.length >= limit) return out;
+      }
+    }
+    return out;
   }
 
   // -------------------------------------------------------------------------
