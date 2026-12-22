@@ -969,7 +969,10 @@ export const taskTool: ToolDefinition = {
     // (part of the resumeAgent identity restore above).
     const rawModel = (input.model as string | undefined) ?? resumeMeta?.model;
     const parentModel = context._providerConfig?.model;
-    const modelOverride = resolveSubagentModel(rawModel, parentModel);
+    // Only a provider the session names: detection falls back to "openai" for any unrecognised endpoint, and a
+    // gateway there may well serve Claude.
+    const sessionProvider = context._providerConfig?.provider;
+    const modelOverride = resolveSubagentModel(rawModel, parentModel, sessionProvider);
 
     if (context._hookManager) {
       // Gate on the SPECIFIC named agent type when one is requested (mirrors
@@ -1497,7 +1500,7 @@ export const taskTool: ToolDefinition = {
       // (keep the inherited parent model); `undefined` leaves the inherited parent model
       // in place for the provider-aware final fallback below. This is the ONLY site that
       // reads the knob, so it never fights the env/per-call/agent-def overrides above.
-      const configuredModel = resolveSubagentDefaultModel(context._subagentDefaultModel, parentModel);
+      const configuredModel = resolveSubagentDefaultModel(context._subagentDefaultModel, parentModel, sessionProvider);
       if (configuredModel) providerConfig.model = configuredModel;
     }
 

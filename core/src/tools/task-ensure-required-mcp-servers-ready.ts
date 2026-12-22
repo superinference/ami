@@ -205,7 +205,19 @@ export const INHERIT_MODEL_SENTINEL = 'inherit';
  * in model-registry (`isModelFamilyAlias` / `resolveModelAlias`) so the subagent
  * path, validateModel, and any CLI/slash path all resolve the same short names.
  */
-export function resolveSubagentModel(requested: string | undefined, parentModel: string | undefined): string | undefined {
+/** Providers that serve Claude models under their own names, so a family alias (sonnet/opus/haiku) can run there. */
+const CLAUDE_SERVING_PROVIDERS: readonly string[] = ['anthropic', 'anthropic-vertex', 'amazon-bedrock'];
+
+/**
+ * Whether a family alias can run on the session's provider: it serves Claude models, or the session already runs
+ * one. Unknown (no provider given) counts as yes, as before.
+ */
+export function providerServesFamilyAliases(provider: string | undefined, parentModel: string | undefined): boolean {
+  if (provider === undefined) return true;
+  return CLAUDE_SERVING_PROVIDERS.includes(provider) || /claude/i.test(parentModel ?? '');
+}
+
+export function resolveSubagentModel(requested: string | undefined, parentModel: string | undefined, provider?: string): string | undefined {
   if (!requested) return undefined;
   // Normalize the request for sentinel/alias MATCHING only: a provider tool-call
   // or an agent-definition `model` field may emit a family alias or the inherit
@@ -219,6 +231,11 @@ export function resolveSubagentModel(requested: string | undefined, parentModel:
   // claude-opus-4-8 that spawns task({ model: 'inherit' }) keeps the child there.
   if (normalized === INHERIT_MODEL_SENTINEL) return parentModel;
   if (isModelFamilyAlias(normalized) && parentModel && parentModel.toLowerCase().includes(normalized)) {
+    return parentModel;
+  }
+  // A family alias on a provider that does not serve that family (a DeepSeek session asked for "sonnet") keeps
+  // the session's model: the alias's Claude id failed the agent's first request.
+  if (isModelFamilyAlias(normalized) && parentModel && !providerServesFamilyAliases(provider, parentModel)) {
     return parentModel;
   }
   return resolveModelAlias(normalized) ?? requested;
@@ -246,13 +263,14 @@ export function resolveSubagentModel(requested: string | undefined, parentModel:
 export function resolveSubagentDefaultModel(
   configured: string | null | undefined,
   parentModel: string | undefined,
+  provider?: string,
 ): string | undefined {
   if (configured === undefined) return undefined;
   if (configured === null) return parentModel;
   // A blank/whitespace-only knob is treated as unset (fall through to the fallback),
   // never dispatched as an empty model id.
   if (configured.trim() === '') return undefined;
-  return resolveSubagentModel(configured, parentModel);
+  return resolveSubagentModel(configured, parentModel, provider);
 }
 
 /**
