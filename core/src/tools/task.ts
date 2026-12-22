@@ -242,7 +242,7 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   permission_mode: {
     type: 'string',
-    description: 'Permission mode for the spawned agent (overrides the default). E.g. "plan", "acceptEdits", "auto-allow". Distinct from "mode", which selects the tool tier.',
+    description: 'Permission mode for the spawned agent. Leave it out to give the agent the session\'s own stance (an auto-allow or yolo session passes that on). Setting it can only NARROW the agent, never widen it past the session: "acceptEdits" lets edits through but asks before every other command, "plan" blocks changes. Set it only to restrict an agent. Distinct from "mode", which selects the tool tier.',
     enum: [...PERMISSION_MODES],
   },
   isolation: {
