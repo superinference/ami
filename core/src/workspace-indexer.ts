@@ -129,6 +129,8 @@ export class WorkspaceIndexer {
   // Signature of the last successfully-built index (git:<mtime> or
   // <discovery>-list:<hash>) used to skip redundant full rebuilds.
   private lastIndexSignature: string | null = null;
+  /** The build in progress: a second request while one runs shares it, so two builds never fill one index at once. */
+  private inflight: { queryable: Promise<void>; done: Promise<BuildIndexResult> } | null = null;
 
   readonly cwd: string;
 
@@ -164,12 +166,17 @@ export class WorkspaceIndexer {
    * a consumer awaiting it never hangs.
    */
   buildIndexAsync(): { queryable: Promise<void>; done: Promise<BuildIndexResult> } {
+    if (this.inflight) return this.inflight;
     let markQueryable: () => void = () => {};
     const queryable = new Promise<void>(resolve => { markQueryable = resolve; });
     // Guarantee `queryable` settles even if the build throws or is a cached
     // no-op that never reaches the first chunk boundary.
     const done = this.runChunkedBuild(markQueryable).finally(() => { markQueryable(); });
-    return { queryable, done };
+    const build = { queryable, done };
+    this.inflight = build;
+    const settle = (): void => { if (this.inflight === build) this.inflight = null; };
+    done.then(settle, settle);
+    return build;
   }
 
   /**
