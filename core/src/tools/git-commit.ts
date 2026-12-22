@@ -160,6 +160,11 @@ function buildFinalMessage(message: string, trailer: string | null = CO_AUTHOR_T
   return trimmed + '\n\n' + trailer;
 }
 
+/** git's refusal when no author name or email is configured for the repository. */
+const MISSING_IDENTITY_RE = /Author identity unknown|Please tell me who you are|unable to auto-detect email address/;
+/** The identity is the user's to choose: an invented one, or one read from another person's config, misattributes the commit. */
+const MISSING_IDENTITY_HINT = '\n\nGit has no author identity for this repository. Ask the user which name and email to commit with, and whether to set them for this repository or globally; do not invent one or copy it from another config file.';
+
 export const gitCommitTool: ToolDefinition = {
   name: 'git_commit',
   summary: 'Creates a git commit, optionally staging files first.',
@@ -366,7 +371,7 @@ export const gitCommitTool: ToolDefinition = {
       const commitResult = await execCommand(`git${unattendedFlags} commit -F "${tmpFile}"`, execOpts);
       if (commitResult.exitCode !== 0) {
         const err = (commitResult.stderr || commitResult.stdout).trim();
-        return { output: `Error: git commit failed:\n${err}`, isError: true };
+        return { output: `Error: git commit failed:\n${err}${MISSING_IDENTITY_RE.test(err) ? MISSING_IDENTITY_HINT : ''}`, isError: true };
       }
 
       // Get the commit summary
