@@ -332,7 +332,8 @@ export async function writeEntireFile(
   // the empty element after the final newline is a terminator, not a line.
   const lineCount = countContentLines(content);
   if (isNew) {
-    const preview = lines.slice(0, 20);
+    // The empty element after a final newline is its terminator, not a line to show.
+    const preview = lines.slice(0, Math.min(20, lineCount));
     // Empty-write sentinel: a zero-length write renders a visible '(No content)'
     // marker instead of a bare '+' line / blank preview region.
     const body = content.length === 0 ? '(No content)' : preview.map(l => `+${l}`).join('\n');
