@@ -498,8 +498,8 @@ export function bashPreflightBlock(rawCommand: unknown, context: ToolContext): s
   return null;
 }
 
-/** Modes in which the user said not to be asked: there a command substitution may run once what it runs is checked. */
-const SUBSTITUTION_MODES: ReadonlySet<string> = new Set(['auto-allow', 'bypassPermissions']);
+/** Modes in which the user said not to be asked: there substitutions and static redirects run once checked. */
+const AUTONOMOUS_SHELL_MODES: ReadonlySet<string> = new Set(['auto-allow', 'bypassPermissions']);
 
 /**
  * The bash security validators, with command substitution allowed in the autonomous modes. The validators refuse
@@ -509,15 +509,22 @@ const SUBSTITUTION_MODES: ReadonlySet<string> = new Set(['auto-allow', 'bypassPe
  * ({@link bashPreflightBlock}: destructive commands, credential and transcript writes, exfiltration, nested
  * substitutions) as if it were run on its own. A command that cannot be split with certainty keeps the refusal, and
  * every other mode keeps it as before.
+ *
+ * The same modes also allow output and input redirection to a static path (`ls > files.txt`, `wc -l < data.csv`),
+ * which the validators otherwise refuse in every mode: the permission layer judges each target (credential reads,
+ * system-directory and config writes ask), and a target that is not a static path (`> $DEST`, `> ~/x`, `> *.conf`)
+ * is still refused.
  */
 export function validateBashSecurityForMode(command: string, context: ToolContext): { safe: boolean; message?: string } {
-  const result = validateBashSecurity(command, { detachedMode: context.detachedMode, cwd: context.cwd });
-  if (result.safe || !SUBSTITUTION_MODES.has(context._parentPermissionMode ?? '') || !hasCommandSubstitution(command)) {
+  const autonomous = AUTONOMOUS_SHELL_MODES.has(context._parentPermissionMode ?? '');
+  const options = { detachedMode: context.detachedMode, cwd: context.cwd, allowStaticRedirects: autonomous };
+  const result = validateBashSecurity(command, options);
+  if (result.safe || !autonomous || !hasCommandSubstitution(command)) {
     return result;
   }
   const split = splitCommandSubstitutions(command);
   if (!split || split.inner.length === 0) return result;
-  const outer = validateBashSecurity(split.outer, { detachedMode: context.detachedMode, cwd: context.cwd });
+  const outer = validateBashSecurity(split.outer, options);
   if (!outer.safe) return outer;
   for (const inner of split.inner) {
     const block = bashPreflightBlock(inner, context);

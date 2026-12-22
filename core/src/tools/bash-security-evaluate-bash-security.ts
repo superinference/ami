@@ -17,7 +17,7 @@ import { detectDangerousDeclare } from './bash-security-code-loading-guards';
 import { detectAliasRedefinition, detectBase64ShellPipe, detectDangerousDd, detectEscapeObfuscation, detectGitConfigRce } from './bash-security-detect-shell-guards';
 import { detectGitInternalWrite, detectPowerShellExecution, detectSelfProcessKill, detectShellStartupWrite } from './bash-security-detect-compound-guards';
 
-export function evaluateBashSecurity(command: string, options?: { detachedMode?: boolean; worktreeIsolation?: boolean; relaxDetachedValidators?: boolean; platform?: NodeJS.Platform; cwd?: string }): SecurityCheckResult {
+export function evaluateBashSecurity(command: string, options?: { detachedMode?: boolean; worktreeIsolation?: boolean; relaxDetachedValidators?: boolean; allowStaticRedirects?: boolean; platform?: NodeJS.Platform; cwd?: string }): SecurityCheckResult {
   // Opt-out escape hatch (parity: the reference CLAUDE_CODE_DISABLE_COMMAND_INJECTION_CHECK,
   // bashPermissions.ts L1217-1220): a truthy SUPERINFERENCE_DISABLE_COMMAND_INJECTION_CHECK
   // (or the cross-framework CLAUDE_CODE_DISABLE_COMMAND_INJECTION_CHECK alias) turns the
@@ -409,7 +409,10 @@ export function evaluateBashSecurity(command: string, options?: { detachedMode?:
   // output redirections (capturing test output, writing reports) are core to
   // SWE-bench workflows. Without the explicit opt-in, detached runs this check
   // exactly like interactive mode.
-  if (!relaxDetached) {
+  // `allowStaticRedirects` (the autonomous modes) skips it too: there the permission layer judges each redirect target
+  // (credential reads, system and config writes ask), and the check below still refuses a target that is not a
+  // static path.
+  if (!relaxDetached && options?.allowStaticRedirects !== true) {
     result = validateRedirections(command, extracted);
     if (!result.safe) return result;
   }

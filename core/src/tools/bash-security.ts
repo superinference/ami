@@ -24,7 +24,7 @@ export { CODE_LOADING_VARIABLES, detectCodeLoadingEnvSet, detectDangerousDeclare
 export { detectGitConfigRce, detectDangerousDd, detectBase64ShellPipe, detectEscapeObfuscation, detectAliasRedefinition } from './bash-security-detect-shell-guards';
 export { detectShellStartupWrite, detectSelfProcessKill, detectGitInternalWrite, commandInvokesGit, detectArchiveExtractionWithGit, detectSymlinkCreateCompound, detectCdSensitiveDesync, detectPowerShellExecution } from './bash-security-detect-compound-guards';
 
-export function validateBashSecurity(command: string, options?: { detachedMode?: boolean; worktreeIsolation?: boolean; relaxDetachedValidators?: boolean; platform?: NodeJS.Platform; cwd?: string }): SecurityCheckResult {
+export function validateBashSecurity(command: string, options?: { detachedMode?: boolean; worktreeIsolation?: boolean; relaxDetachedValidators?: boolean; allowStaticRedirects?: boolean; platform?: NodeJS.Platform; cwd?: string }): SecurityCheckResult {
   try { return evaluateBashSecurity(command, options); } catch {
     return fail(CHECK_IDS.VALIDATOR_EXCEPTION, 'Command could not be safely analyzed (the safety validators threw) — blocked fail-closed');
   }
