@@ -54,6 +54,15 @@ function formatSkillActivation(skill: SkillDefinition): string {
   return `Run with: skill({skill: "${skill.name}"})`;
 }
 
+/** Said with every tool select loads: models re-selected a loaded tool when an early "deferred" roster still named it. */
+const LOADED_NOTE = 'Loaded for the rest of the session: call it directly from now on, no need to select it again.';
+
+/** The reply to selecting a tool that is already loaded, in place of its schema. */
+function alreadyLoadedMessage(names: string[]): string {
+  return `${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} already loaded: call ${names.length === 1 ? 'it' : 'them'} directly. ` +
+    'A loaded tool stays loaded for the rest of the session.';
+}
+
 function toolPayload(tool: ToolDefinition): Record<string, unknown> {
   return {
     name: tool.name,
@@ -275,8 +284,8 @@ async function runToolSearch(
       if (tool) {
         // Load under the CANONICAL name so a case-variant input still targets
         // the registered deferred tool.
-        context._loadDeferredTool?.(tool.name);
-        return { output: JSON.stringify(toolPayload(tool), null, 2), isError: false };
+        if (context._loadDeferredTool?.(tool.name) === false) return { output: alreadyLoadedMessage([tool.name]), isError: false };
+        return { output: JSON.stringify({ ...toolPayload(tool), note: LOADED_NOTE }, null, 2), isError: false };
       }
       const skill = resolveSearchableSkill(context, name);
       if (skill) {
@@ -298,11 +307,12 @@ async function runToolSearch(
     const toolsOut: Record<string, unknown>[] = [];
     const skillsOut: Record<string, unknown>[] = [];
     const notFound: string[] = [];
+    const alreadyLoaded: string[] = [];
     for (const name of names) {
       const tool = resolveSearchableTool(name, context);
       if (tool) {
-        context._loadDeferredTool?.(tool.name);
-        toolsOut.push(toolPayload(tool));
+        if (context._loadDeferredTool?.(tool.name) === false) alreadyLoaded.push(tool.name);
+        else toolsOut.push(toolPayload(tool));
         continue;
       }
       const skill = resolveSearchableSkill(context, name);
@@ -312,7 +322,10 @@ async function runToolSearch(
       }
       notFound.push(name);
     }
-    if (toolsOut.length === 0 && skillsOut.length === 0) {
+    if (toolsOut.length === 0 && skillsOut.length === 0 && alreadyLoaded.length > 0 && notFound.length === 0) {
+      return { output: alreadyLoadedMessage(alreadyLoaded), isError: false };
+    }
+    if (toolsOut.length === 0 && skillsOut.length === 0 && alreadyLoaded.length === 0) {
       const pending = getPendingMcpServers(context);
       return {
         output: notFoundMessage(notFound, skills, context, pending),
@@ -323,7 +336,11 @@ async function runToolSearch(
       };
     }
     return {
-      output: JSON.stringify({ tools: toolsOut, skills: skillsOut, notFound }, null, 2),
+      output: JSON.stringify({
+        tools: toolsOut, skills: skillsOut, notFound,
+        ...(alreadyLoaded.length > 0 ? { alreadyLoaded } : {}),
+        ...(toolsOut.length > 0 ? { note: LOADED_NOTE } : {}),
+      }, null, 2),
       isError: false,
     };
   }
