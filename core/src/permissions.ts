@@ -34,6 +34,7 @@ import type { AutoModeSafetyVerdict, BashClassification, DetectUnreachableRulesO
 import { createPermissionRequestMessage } from './permissions-permission-prompt-result';
 import type { AutoModeSafetyClassifier, AutoModeScreen, DenyCheckResult, PermissionDecisionReason, PermissionExplanation, PermissionPromptToolType, RecentDenial } from './permissions-permission-prompt-result';
 import { hasCommandSubstitution, splitCommandSubstitutions } from './tools/bash-command-substitution';
+import { isSandboxEscapeDisabled } from './tools/tool-gates';
 import { bashCommandTouchesSensitivePath, detectPathExpansionHazard, isUnvalidatableReadGlob, normalizeCaseForComparison, pathExpansionHazardReason, pathTouchesSensitiveSafetyPath, stripPathObscuring } from './permissions-permission-verdict';
 import type { SafeCommandFlagDef } from './permissions-permission-verdict';
 import { containsShellSubstitution, hasUnbalancedQuotes } from './permissions-contains-shell-substitution';
@@ -805,6 +806,19 @@ export class PermissionManager {
    *     Code's "auto-allow" sandbox mode — try sandboxed, else regular permissions).
    * the reference's enterprise `sandbox.autoAllowBashIfSandboxed`.
    */
+  /**
+   * Would `dangerouslyDisableSandbox` on this bash call actually run it outside a sandbox it would otherwise get? No when
+   * policy locks the escape hatch (the bash tool ignores the flag), or in host mode when the command would not be
+   * sandboxed anyway (sandbox switched off, platform not enabled, command exempt), as reported by the engine's
+   * eligibility resolver. Container mode, or no resolver, keeps it in effect: the flag can widen a container's network.
+   */
+  private sandboxEscapeTakesEffect(input: Record<string, unknown>): boolean {
+    if (this.sandboxPolicy?.allowUnsandboxedCommands === false || isSandboxEscapeDisabled()) return false;
+    if (this.sandboxPolicy?.mode === 'container') return true;
+    if (!this.sandboxEligibilityResolver || typeof input.command !== 'string') return true;
+    return this.sandboxEligibilityResolver(input.command) === true;
+  }
+
   private bashAutoAllowedBySandbox(toolName: string, input: Record<string, unknown>): boolean {
     if (toolName !== 'bash' || typeof input.command !== 'string') return false;
     if (this.sandboxPolicy?.autoAllowBashIfSandboxed !== true) return false;
@@ -1079,8 +1093,9 @@ export class PermissionManager {
       if (denial) return 'deny';
     }
 
-    // dangerouslyDisableSandbox always requires explicit confirmation
-    if (toolName === 'bash' && coerceBool(input.dangerouslyDisableSandbox)) {
+    // dangerouslyDisableSandbox requires explicit confirmation whenever it would turn a sandbox off. When it changes
+    // nothing it is judged like any other command: it asked even in yolo with the sandbox switched off.
+    if (toolName === 'bash' && coerceBool(input.dangerouslyDisableSandbox) && this.sandboxEscapeTakesEffect(input)) {
       if (this.mode === 'deny-all') return 'deny';
       return 'ask';
     }
