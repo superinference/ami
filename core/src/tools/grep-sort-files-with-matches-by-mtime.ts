@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import { ToolResult } from '../types';
 import { isWSL } from '../utils/env';
-import { ORPHANED_PLUGIN_HOLD_DIRNAME } from './tool-utils';
+import { ORPHANED_PLUGIN_HOLD_DIRNAME, amiRuntimeExcludeGlobs } from './tool-utils';
 import { coerceBool, coerceNumber } from '../utils/coerce';
 import { toRgIgnoreGlob, toGrepExcludeGlob } from './read-ignore';
 
@@ -207,6 +207,8 @@ export function buildRgArgs(
   // (common's plugin-orphan-cache) hold stale SKILL.md/source until reclaimed;
   // never return matches from them (parity: the reference's getGlobExclusionsForPluginCache).
   args.push('--glob', `!${ORPHANED_PLUGIN_HOLD_DIRNAME}`);
+  // AMI's own runtime state (edit snapshots, worktree copies, …) is never a match.
+  for (const g of amiRuntimeExcludeGlobs()) args.push('--glob', `!${g}`);
   // Read-deny exclusions: hide files the permission layer forbids reading from EVERY
   // output mode (including content, which would otherwise print their lines). Negated
   // globs anchored per ripgrep's cwd-relative ignore rule. Parity: the reference GrepTool.

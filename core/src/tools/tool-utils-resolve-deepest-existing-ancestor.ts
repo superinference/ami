@@ -279,6 +279,16 @@ export const MAX_DIRS_TO_LIST = 5;
  * layer boundary (core must not import from common); keep the two in sync. */
 export const ORPHANED_PLUGIN_HOLD_DIRNAME = '.orphaned';
 
+/** AMI's own runtime state under a project's `.ami/`: pre-edit snapshots, the code copies of its worktrees, profiler
+ *  output and spill/cache files. The search tools never return them, since a snapshot of a renamed symbol reads like a live
+ *  hit; the config beside them (settings, skills, agents, rules, workflows, commands) stays searchable. */
+export const AMI_RUNTIME_DIRS: readonly string[] = ['file-history', 'worktrees', 'profiler', 'spill', 'cache', 'copy'];
+
+/** ripgrep/glob exclusion globs for {@link AMI_RUNTIME_DIRS}, at any depth (the search root may be above the project). */
+export function amiRuntimeExcludeGlobs(): string[] {
+  return AMI_RUNTIME_DIRS.map((d) => `**/.ami/${d}/**`);
+}
+
 /**
  * Render a quoted, truncated list of directories for an access-denied hint, e.g.
  * `'a', 'b', 'c', 'd', 'e', and 3 more`. De-duplicates and drops empties.

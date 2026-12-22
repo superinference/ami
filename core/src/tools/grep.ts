@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ToolDefinition, ToolContext, ToolResult } from '../types';
 import { isWSL } from '../utils/env';
-import { validatePatternAndPath, assertReadableTarget, rejectEscapingPattern, isUNCPath, ORPHANED_PLUGIN_HOLD_DIRNAME } from './tool-utils';
+import { validatePatternAndPath, assertReadableTarget, rejectEscapingPattern, isUNCPath, ORPHANED_PLUGIN_HOLD_DIRNAME, AMI_RUNTIME_DIRS } from './tool-utils';
 import { suggestSimilarPaths } from './path-suggest';
 import { coerceBool } from '../utils/coerce';
 import { prepareRipgrep } from './ripgrep-install';
@@ -293,11 +293,14 @@ Usage:
     }
 
     if (grepOutcome.output !== null) {
+      // grep(1) can only exclude directories by base name, which would also hide a project's own `cache/`: drop AMI's
+      // runtime state from its output instead, before ordering and paging.
+      const kept = dropAmiRuntimeLines(grepOutcome.output);
       // Same JS-side recency ordering for the grep-binary fallback, which otherwise
       // returns files in filesystem/readdir order (gap: inconsistent with the rg path).
       const ordered = outputMode === 'files_with_matches'
-        ? sortFilesWithMatchesByMtime(grepOutcome.output)
-        : grepOutcome.output;
+        ? sortFilesWithMatchesByMtime(kept)
+        : kept;
       const cleaned = ordered.replace(new RegExp(escapeRegExp(resolved) + '/', 'g'), '');
       const result = formatResult(cleaned, pattern, headLimit, offset, outputMode);
       if (grepOutcome.outputTruncated && !result.isError) {
@@ -341,6 +344,14 @@ Usage:
     }
   },
 };
+
+/** Output lines of grep(1) whose path (the part before the first `:`) lies in AMI's runtime state under `.ami/`. */
+const AMI_RUNTIME_LINE = new RegExp(`^[^:\\n]*?(?:^|/)\\.ami/(?:${AMI_RUNTIME_DIRS.map(escapeRegExp).join('|')})/[^\\n]*(?:\\n|$)`, 'gm');
+
+/** grep(1) output without the lines that come from AMI's runtime state. */
+export function dropAmiRuntimeLines(output: string): string {
+  return output.replace(AMI_RUNTIME_LINE, '');
+}
 
 // Keep the VCS metadata set aligned with buildRgArgs' --glob exclusions (git, svn, hg,
 // bzr, jj, sl) so the in-process fallback never searches an internal object store that
@@ -388,6 +399,7 @@ export function searchFilesForPattern(
       if (candidates.length >= FALLBACK_MAX_FILES || expired()) return;
       if (entry.isDirectory()) {
         if (FALLBACK_SKIP_DIRS.has(entry.name)) continue;
+        if (path.basename(dir) === '.ami' && AMI_RUNTIME_DIRS.includes(entry.name)) continue;
         collect(path.join(dir, entry.name));
         continue;
       }

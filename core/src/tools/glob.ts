@@ -5,7 +5,7 @@ import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ToolDefinition, ToolContext, ToolResult } from '../types';
-import { validatePatternAndPath, assertReadableTarget, rejectEscapingPattern, isUNCPath, ORPHANED_PLUGIN_HOLD_DIRNAME } from './tool-utils';
+import { validatePatternAndPath, assertReadableTarget, rejectEscapingPattern, isUNCPath, ORPHANED_PLUGIN_HOLD_DIRNAME, AMI_RUNTIME_DIRS } from './tool-utils';
 import { suggestSimilarPaths } from './path-suggest';
 import { isEagainStderr } from './grep';
 import { resolveRipgrepConfig, type RipgrepOverride } from './ripgrep-config';
@@ -342,6 +342,8 @@ export const globTool: ToolDefinition = {
     // a deliberate audit of orphaned versions still works (same escape hatch as
     // node_modules/.git above). Parity: the reference's getGlobExclusionsForPluginCache.
     if (!pattern.includes(ORPHANED_PLUGIN_HOLD_DIRNAME)) ignore.push(`**/${ORPHANED_PLUGIN_HOLD_DIRNAME}/**`);
+    // AMI's own runtime state under .ami/, unless the pattern names that directory itself.
+    for (const d of AMI_RUNTIME_DIRS) if (!pattern.includes(`.ami/${d}`)) ignore.push(`**/.ami/${d}/**`);
 
     // .gitignore respect (opt-in via AMI_GLOB_NO_IGNORE=false). Translate the
     // project's ignore sources into tinyglobby excludes so deliberately-excluded
