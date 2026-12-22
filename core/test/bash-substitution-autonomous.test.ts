@@ -11,7 +11,7 @@ import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { splitCommandSubstitutions, SUBSTITUTION_PLACEHOLDER as P } from '../src/tools/bash-command-substitution';
+import { splitCommandSubstitutions, hasCommandSubstitution, SUBSTITUTION_PLACEHOLDER as P } from '../src/tools/bash-command-substitution';
 import { bashPreflightBlock } from '../src/tools/bash-command-prelude';
 import { bashTool } from '../src/tools/bash';
 import { PermissionManager } from '../src/permissions';
@@ -34,10 +34,35 @@ describe('splitCommandSubstitutions', () => {
     ['echo `printf \\`x\\``', null],
     ['echo $(printf x', null],
     ['echo "$(printf x)', null],
+    // Inside a substitution body: escapes, quotes, nested substitutions and backticks.
+    ['echo $(printf \\) x)', { outer: `echo ${P}`, inner: ['printf \\) x'] }],
+    ["echo $(printf ')' )", { outer: `echo ${P}`, inner: ["printf ')'"] }],
+    ["echo $(printf 'x)", null],
+    ['echo $(printf "a $(printf b) c")', { outer: `echo ${P}`, inner: ['printf "a $(printf b) c"'] }],
+    ['echo $(printf "a \\" b")', { outer: `echo ${P}`, inner: ['printf "a \\" b"'] }],
+    ['echo $(printf "`id`")', null],
+    ['echo $(printf "$((1+1))")', null],
+    ['echo $(printf "$(printf x")', null],
+    ['echo $(printf "x)', null],
+    ['echo $(printf `date`)', { outer: `echo ${P}`, inner: ['printf `date`'] }],
+    ['echo $(printf `date)', null],
+    ['echo $( (cd /tmp && pwd) )', { outer: `echo ${P}`, inner: ['(cd /tmp && pwd)'] }],
+    ['echo $()', { outer: `echo ${P}`, inner: [] }],
+    ['echo `date', null],
+    ["echo 'x", null],
+    [Array.from({ length: 17 }, () => '$(true)').join(' '), null],
   ];
   for (const [cmd, want] of cases) {
     it(JSON.stringify(cmd), () => assert.deepEqual(splitCommandSubstitutions(cmd), want));
   }
+});
+
+describe('hasCommandSubstitution', () => {
+  it('spots $( and backticks, and nothing else', () => {
+    assert.equal(hasCommandSubstitution('echo $(date)'), true);
+    assert.equal(hasCommandSubstitution('echo `date`'), true);
+    assert.equal(hasCommandSubstitution('echo $HOME ${PWD}'), false);
+  });
 });
 
 describe('bash preflight: substitutions in the autonomous modes', () => {
