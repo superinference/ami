@@ -53,8 +53,20 @@ describe('splitCommandSubstitutions', () => {
     [Array.from({ length: 17 }, () => '$(true)').join(' '), null],
   ];
   for (const [cmd, want] of cases) {
-    it(JSON.stringify(cmd), () => assert.deepEqual(splitCommandSubstitutions(cmd), want));
+    it(JSON.stringify(cmd), () => {
+      const got = splitCommandSubstitutions(cmd);
+      assert.deepEqual(got && { outer: got.outer, inner: got.inner }, want);
+      if (got) assert.deepEqual(got.bodies.map(b => b.body), got.inner, 'bodies hold the same commands as inner');
+    });
   }
+});
+
+describe('splitCommandSubstitutions: which bodies sat inside double quotes', () => {
+  it('marks each body quoted or not', () => {
+    assert.deepEqual(splitCommandSubstitutions('echo "$(a)" $(b) "x `c` y" `d`')?.bodies, [
+      { body: 'a', quoted: true }, { body: 'b', quoted: false }, { body: 'c', quoted: true }, { body: 'd', quoted: false },
+    ]);
+  });
 });
 
 describe('hasCommandSubstitution', () => {

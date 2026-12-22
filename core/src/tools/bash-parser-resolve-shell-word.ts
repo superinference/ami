@@ -5,6 +5,8 @@
  * Extracts command structure (pipelines, lists, subshells) without tree-sitter.
  */
 
+import { splitCommandSubstitutions } from './bash-command-substitution';
+
 export interface CommandNode {
   type: 'simple' | 'pipeline' | 'list' | 'subshell' | 'command_substitution';
   command?: string;
@@ -129,9 +131,18 @@ export function scanOutputRedirections(command: string): RedirectionSpan[] {
  * subshells / command substitutions). Returns each redirect's `target` +
  * `operator`. Mirrors the reference's `IParsedCommand.getOutputRedirections()`.
  */
+/** The output redirections inside the double-quoted substitutions of `command`, at any depth. */
+function quotedSubstitutionRedirections(command: string): OutputRedirection[] {
+  const split = splitCommandSubstitutions(command);
+  if (!split) return [];
+  return split.bodies.flatMap(({ body, quoted }) => (quoted ? getOutputRedirections(body) : quotedSubstitutionRedirections(body)));
+}
+
 export function getOutputRedirections(input: string | CommandNode): OutputRedirection[] {
   if (typeof input === 'string') {
-    return scanOutputRedirections(input).map(({ target, operator }) => ({ target, operator }));
+    // The scanner skips quoted text, which hid a redirect inside a double-quoted substitution (`"$(echo x > HEAD)"`)
+    // from every write guard. It does see those of an unquoted substitution, so only quoted bodies are added.
+    return [...scanOutputRedirections(input).map(({ target, operator }) => ({ target, operator })), ...quotedSubstitutionRedirections(input)];
   }
   const out: OutputRedirection[] = [];
   const walk = (n: CommandNode): void => {

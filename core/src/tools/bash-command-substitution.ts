@@ -21,6 +21,8 @@ export interface SubstitutionSplit {
   outer: string;
   /** The commands the top-level substitutions run, in order. They can hold substitutions of their own. */
   inner: string[];
+  /** The same bodies, each with whether it sat inside double quotes, where a quote-skipping scanner does not look. */
+  bodies: Array<{ body: string; quoted: boolean }>;
 }
 
 /** Does the command contain a `$(` or a backtick outside single quotes? A cheap pre-check for {@link splitCommandSubstitutions}. */
@@ -86,6 +88,7 @@ function scanParenBody(s: string, start: number): number {
 export function splitCommandSubstitutions(command: string): SubstitutionSplit | null {
   if (command.includes('<<')) return null;
   const inner: string[] = [];
+  const bodies: Array<{ body: string; quoted: boolean }> = [];
   let outer = '';
   let inDouble = false;
   let i = 0;
@@ -116,6 +119,7 @@ export function splitCommandSubstitutions(command: string): SubstitutionSplit | 
       const body = command.slice(i + 2, end - 1);
       if (/(^|[\s;&|(])case\s/.test(body)) return null;
       inner.push(body.trim());
+      bodies.push({ body: body.trim(), quoted: inDouble });
       outer += SUBSTITUTION_PLACEHOLDER;
       i = end;
       continue;
@@ -126,6 +130,7 @@ export function splitCommandSubstitutions(command: string): SubstitutionSplit | 
       const body = command.slice(i + 1, end);
       if (body.includes('\\')) return null;
       inner.push(body.trim());
+      bodies.push({ body: body.trim(), quoted: inDouble });
       outer += SUBSTITUTION_PLACEHOLDER;
       i = end + 1;
       continue;
@@ -135,5 +140,5 @@ export function splitCommandSubstitutions(command: string): SubstitutionSplit | 
   }
   if (inDouble) return null;
   if (inner.length > MAX_SUBSTITUTIONS) return null;
-  return { outer, inner: inner.filter(s => s.length > 0) };
+  return { outer, inner: inner.filter(s => s.length > 0), bodies: bodies.filter(b => b.body.length > 0) };
 }

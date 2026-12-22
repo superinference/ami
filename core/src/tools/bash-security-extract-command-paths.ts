@@ -246,7 +246,10 @@ export function collectWriteTargets(command: string): string[] {
   // A redirect only to a benign sink (`2>/dev/null`, `>&2`, `2>&1`) writes nothing the user
   // owns, so it must not turn a read-only command's path arguments into write targets (it made
   // `ls .ami/ 2>/dev/null` look like a write into a config directory and stop for approval).
-  if (!writeVerb.test(command) && !(redirect.test(command) && !onlyBenignRedirects(command))) return [];
+  // The redirect test reads the command with its single-quoted text removed: a `>` there is literal (`--format='<%ae>'`,
+  // `grep '=>'`), and treating it as a redirect turned a read-only `git show … HEAD` into a write to HEAD.
+  const unquoted = withoutSingleQuotedText(command);
+  if (!writeVerb.test(command) && !(redirect.test(unquoted) && !onlyBenignRedirects(unquoted))) return [];
   const targets: string[] = [];
   // Redirect targets (incl. `>>` append and the `>|` noclobber-override form),
   // via the canonical quote-aware AST redirect scanner — one grammar, shared
@@ -327,6 +330,31 @@ const BENIGN_DEVICE_PATH = /^\/dev\/(null|zero|stdin|stdout|stderr|tty|full|rand
 const REDIRECT_OPERAND = /(?:^|[^<>])(?:\d*|&)>>?\|?\s*(&\d+|[^\s;|&<>()]+)/g;
 
 /** True when the command has redirects and every one of them goes to a benign sink. */
+/**
+ * `command` with the contents of its single-quoted spans (`'…'`, `$'…'`) blanked. Bash expands nothing inside them,
+ * so no redirect can start there. Double-quoted text is kept: `"$(cmd > f)"` redirects. A single quote inside double
+ * quotes, or one escaped with a backslash, opens no span. An unterminated span is kept as is, so an input this cannot
+ * read is judged on its full text.
+ */
+function withoutSingleQuotedText(command: string): string {
+  let out = '';
+  let inDouble = false;
+  for (let i = 0; i < command.length; i++) {
+    const c = command[i];
+    if (c === '\\') { out += command.slice(i, i + 2); i++; continue; }
+    if (c === '"') { inDouble = !inDouble; out += c; continue; }
+    if (c === "'" && !inDouble) {
+      const close = command.indexOf("'", i + 1);
+      if (close < 0) return command;
+      out += "''";
+      i = close;
+      continue;
+    }
+    out += c;
+  }
+  return out;
+}
+
 function onlyBenignRedirects(command: string): boolean {
   let seen = false;
   for (const m of command.matchAll(REDIRECT_OPERAND)) {
