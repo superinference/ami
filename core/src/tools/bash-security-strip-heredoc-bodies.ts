@@ -404,18 +404,20 @@ export function validateJqDangerous(command: string): SecurityCheckResult {
   return PASS;
 }
 
+/**
+ * A find/grep/xargs segment must not splice an unquoted variable or command expansion (`$VAR`, `${…}`, `` `cmd` ``)
+ * into its pattern or file list. Each segment is judged on its own: `;`, `&&`, `||`, `|`, `&` and fd redirects such
+ * as `2>&1` only join it to other segments, which the permission layer classifies one by one and whose destructive
+ * forms have their own guards, so `cd src && grep -rn TODO .` and `npm test 2>&1 | grep FAIL` run like any other
+ * compound command. Quoted text and backslash-escaped characters (find's `-exec … \;` terminator) are literals,
+ * and a `$` that starts no expansion (`grep -E ^foo$`) is a regex anchor.
+ */
 export function validateShellMetacharsInCommands(command: string): SecurityCheckResult {
-  // Drop backslash-escaped characters first: a `\;`/`\&`/`` \` ``/`\$` is a literal
-  // word argument, not a live shell metacharacter — most notably the standard POSIX
-  // `find … -exec cmd {} \;` terminator. Scanning the escape-stripped view keeps
-  // genuine injection (`find . ; rm`, `` find `id` ``) blocked while clearing the
-  // find/grep/xargs escaped-terminator false positive (parity: the reference treats `\;`
-  // as part of a word node, not an operator).
-  const stripped = command.replace(/\\./g, '');
-  // Exclude | (pipe) — piping to/from find/grep/xargs is normal shell usage
-  if (/\b(find|grep|xargs)\b/.test(stripped) && /[;&`$]/.test(stripped)) {
-    const hasQuoted = /(['"]).*[;&`$].*\1/.test(stripped);
-    if (!hasQuoted) return fail(CHECK_IDS.SHELL_METACHARS_IN_COMMANDS, 'Unquoted shell metacharacters in find/grep/xargs command');
+  for (const segment of splitShellSegments(command)) {
+    const unquoted = segment.replace(/\\./g, '').replace(/'[^']*'|"[^"]*"/g, ' ');
+    if (/\b(?:find|grep|xargs)\b/.test(unquoted) && /`|\$[\w{(@*#?$!-]/.test(unquoted)) {
+      return fail(CHECK_IDS.SHELL_METACHARS_IN_COMMANDS, 'Unquoted variable or command expansion in a find/grep/xargs argument: quote it');
+    }
   }
   return PASS;
 }

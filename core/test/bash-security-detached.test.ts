@@ -5,7 +5,7 @@
  * false positives on legitimate SWE-bench commands:
  *   - validateNewlines (multi-line compound commands)
  *   - validateRedirections (file output redirections)
- *   - validateShellMetacharsInCommands (2>&1 | grep patterns)
+ *   - validateShellMetacharsInCommands (unquoted expansions in find/grep/xargs)
  *
  * M10: this relaxation is OPT-IN. By default detached mode runs the SAME
  * validators as interactive mode — an unsupervised agent must not silently get
@@ -134,11 +134,16 @@ describe('validateBashSecurity — detached mode relaxation (opt-in)', () => {
   // identical to interactive mode. This is the core safety change.
   // -----------------------------------------------------------------------
 
-  it('blocks grep with 2>&1 pipe in detached mode by default (no opt-in)', () => {
+  it('runs grep with a 2>&1 pipe in detached mode by default, as interactive does', () => {
     const result = validateBashSecurity(
       'go test ./... 2>&1 | grep -v "no test"',
       { detachedMode: true },
     );
+    assert.equal(result.safe, true, result.message);
+  });
+
+  it('blocks an unquoted expansion in grep in detached mode by default (no opt-in)', () => {
+    const result = validateBashSecurity('go test ./... 2>&1 | grep -v $SKIP', { detachedMode: true });
     assert.equal(result.safe, false, 'detached must validate like interactive without opt-in');
   });
 
@@ -171,10 +176,8 @@ describe('validateBashSecurity — detached mode relaxation (opt-in)', () => {
   // Same commands BLOCKED in interactive mode (default)
   // -----------------------------------------------------------------------
 
-  it('blocks grep with shell metachar in interactive mode', () => {
-    const result = validateBashSecurity(
-      'go test ./... 2>&1 | grep -v "no test"',
-    );
+  it('blocks an unquoted expansion in grep in interactive mode', () => {
+    const result = validateBashSecurity('go test ./... 2>&1 | grep -v $SKIP');
     assert.equal(result.safe, false);
   });
 

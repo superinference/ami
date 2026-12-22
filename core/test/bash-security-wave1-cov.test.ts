@@ -765,8 +765,9 @@ describe('validateMidWordHash', () => {
 // ---------------------------------------------------------------------------
 
 describe('validateShellMetacharsInCommands', () => {
-  it('blocks an unquoted metacharacter in a find command', () => {
-    assert.equal(validateShellMetacharsInCommands('find . -name x && id').safe, false);
+  it('blocks an unquoted expansion in a find command, not the && after it', () => {
+    assert.equal(validateShellMetacharsInCommands('find . -name $X && id').safe, false);
+    assert.equal(validateShellMetacharsInCommands('find . -name x && id').safe, true);
   });
 
   it('allows a quoted metacharacter argument', () => {

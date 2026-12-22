@@ -81,7 +81,7 @@ describe('validateShellMetacharsInCommands — escaped metachars', () => {
   });
 
   it('still blocks genuine unescaped metacharacter injection near find', () => {
-    assert.equal(validateShellMetacharsInCommands('find . ; rm -rf /').safe, false);
+    assert.equal(validateShellMetacharsInCommands('find . -name $X ; rm x').safe, false);
     assert.equal(validateShellMetacharsInCommands('find . -name x `id`').safe, false);
   });
 });
@@ -115,7 +115,7 @@ describe('validateBashSecurity — find -exec \\; false-positive eliminated (E2E
   }
 
   const stillBlocked: Array<[string, number]> = [
-    ['find . ; rm -rf /', CHECK_IDS.SHELL_METACHARS_IN_COMMANDS],
+    ['find . -name $X ; rm x', CHECK_IDS.SHELL_METACHARS_IN_COMMANDS],
     ['find . -name x `id`', CHECK_IDS.SHELL_METACHARS_IN_COMMANDS],
     ['a=1 ; cmd2\\;cmd3', CHECK_IDS.BACKSLASH_ESCAPED_OPERATORS],
     ['ls -la &&', CHECK_IDS.DANGLING_OPERATOR],

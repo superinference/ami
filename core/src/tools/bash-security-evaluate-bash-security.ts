@@ -457,10 +457,9 @@ export function evaluateBashSecurity(command: string, options?: { detachedMode?:
   result = validateJqDangerous(command);
   if (!result.safe) return result;
 
-  // Detached mode (opt-in relaxation only): skip shell metachar validation in
-  // find/grep/xargs — pipes with fd redirects (2>&1 | grep) are standard build
-  // patterns. Without the explicit opt-in, detached runs this check exactly like
-  // interactive mode.
+  // Detached mode (opt-in relaxation only): skip the unquoted-expansion check in
+  // find/grep/xargs. Without the explicit opt-in, detached runs this check exactly
+  // like interactive mode.
   if (!relaxDetached) {
     result = validateShellMetacharsInCommands(command);
     if (!result.safe) return result;

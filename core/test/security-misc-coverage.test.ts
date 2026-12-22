@@ -306,10 +306,14 @@ describe('validateJqDangerous', () => {
 // ---------------------------------------------------------------------------
 
 describe('validateShellMetacharsInCommands', () => {
-  it('blocks unquoted metachar in find', () => {
-    const r = validateShellMetacharsInCommands('find . -name *.ts; rm -rf /');
+  it('blocks an unquoted expansion in find', () => {
+    const r = validateShellMetacharsInCommands('find . -name $PATTERN; echo done');
     assert.equal(r.safe, false);
     assert.equal(r.checkId, CHECK_IDS.SHELL_METACHARS_IN_COMMANDS);
+  });
+
+  it('does not judge the sequencing around find (destructive segments have their own guards)', () => {
+    assert.equal(validateShellMetacharsInCommands('find . -name *.ts; rm -rf /').safe, true);
   });
 
   it('blocks unquoted metachar in xargs', () => {
