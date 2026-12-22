@@ -34,7 +34,11 @@ export function hasCommandSubstitution(command: string): boolean {
  * Index just past the `)` closing the substitution whose body starts at `start`, or -1 when the body cannot be
  * scanned with certainty.
  */
-function scanParenBody(s: string, start: number): number {
+/** Substitutions nested deeper than this are not split (the scan recursed once per level and overflowed the stack). */
+export const MAX_SUBSTITUTION_NESTING = 1000;
+
+function scanParenBody(s: string, start: number, nesting = 1): number {
+  if (nesting > MAX_SUBSTITUTION_NESTING) return -1;
   let depth = 1;
   let i = start;
   while (i < s.length) {
@@ -54,7 +58,7 @@ function scanParenBody(s: string, start: number): number {
         if (s[i] === '`') return -1;
         if (s[i] === '$' && s[i + 1] === '(') {
           if (s[i + 2] === '(') return -1;
-          const end = scanParenBody(s, i + 2);
+          const end = scanParenBody(s, i + 2, nesting + 1);
           if (end < 0) return -1;
           i = end;
           continue;

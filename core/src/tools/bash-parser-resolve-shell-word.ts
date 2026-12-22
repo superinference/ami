@@ -6,6 +6,7 @@
  */
 
 import { splitCommandSubstitutions } from './bash-command-substitution';
+import { MAX_COMMAND_PARSE_DEPTH } from '../permissions-get-paths-for-permission-check';
 
 export interface CommandNode {
   type: 'simple' | 'pipeline' | 'list' | 'subshell' | 'command_substitution';
@@ -131,11 +132,22 @@ export function scanOutputRedirections(command: string): RedirectionSpan[] {
  * subshells / command substitutions). Returns each redirect's `target` +
  * `operator`. Mirrors the reference's `IParsedCommand.getOutputRedirections()`.
  */
-/** The output redirections inside the double-quoted substitutions of `command`, at any depth. */
-function quotedSubstitutionRedirections(command: string): OutputRedirection[] {
+/** What stands for the redirects of substitutions nested past the parse depth: a write to a target no guard can read. */
+export const TOO_DEEP_REDIRECTION: OutputRedirection = { target: '$(…)', operator: '>' };
+
+/**
+ * The output redirections inside the double-quoted substitutions of `command`, down to the parse depth
+ * (MAX_COMMAND_PARSE_DEPTH, as every other recursive walk of a command). A chain nested deeper overflowed
+ * the stack; past the bound it reports one redirect to an unreadable target, so the guards ask rather
+ * than miss a write hidden below the bound.
+ */
+function quotedSubstitutionRedirections(command: string, depth = 0): OutputRedirection[] {
   const split = splitCommandSubstitutions(command);
   if (!split) return [];
-  return split.bodies.flatMap(({ body, quoted }) => (quoted ? getOutputRedirections(body) : quotedSubstitutionRedirections(body)));
+  if (depth >= MAX_COMMAND_PARSE_DEPTH) return [TOO_DEEP_REDIRECTION];
+  return split.bodies.flatMap(({ body, quoted }) => (quoted
+    ? [...scanOutputRedirections(body).map(({ target, operator }) => ({ target, operator })), ...quotedSubstitutionRedirections(body, depth + 1)]
+    : quotedSubstitutionRedirections(body, depth + 1)));
 }
 
 export function getOutputRedirections(input: string | CommandNode): OutputRedirection[] {

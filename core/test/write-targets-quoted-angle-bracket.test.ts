@@ -6,6 +6,8 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { collectWriteTargets } from '../src/tools/bash-security-extract-command-paths';
 import { detectGitInternalWrite } from '../src/tools/bash-security-detect-compound-guards';
+import { getOutputRedirections, TOO_DEEP_REDIRECTION } from '../src/tools/bash-parser-resolve-shell-word';
+import { MAX_COMMAND_PARSE_DEPTH } from '../src/permissions';
 
 describe('a > inside single quotes is not a redirect', () => {
   const readOnly = [
@@ -53,4 +55,35 @@ it('finds a quoted substitution nested in an unquoted one', async () => {
   const { getOutputRedirections } = await import('../src/tools/bash-parser-resolve-shell-word');
   assert.deepEqual(getOutputRedirections('echo $(printf "$(echo x > HEAD)")'), [{ target: 'HEAD', operator: '>' }]);
   assert.deepEqual(getOutputRedirections('echo "`echo x > HEAD`"'), [{ target: 'HEAD', operator: '>' }]);
+});
+
+describe('redirects in quoted substitutions nested past the parse depth', () => {
+  const nest = (depth: number, inner: string) => {
+    let cmd = inner;
+    for (let i = 0; i < depth; i++) cmd = `echo "$(${cmd})"`;
+    return cmd;
+  };
+
+  it('a chain thousands of levels deep is read without overflowing the stack', () => {
+    const deep = 'echo ' + '"$('.repeat(20000) + 'rm -rf /' + ')"'.repeat(20000);
+    assert.doesNotThrow(() => getOutputRedirections(deep));
+  });
+
+  it('a redirect within the bound keeps its real target', () => {
+    const found = getOutputRedirections(nest(MAX_COMMAND_PARSE_DEPTH - 1, 'echo x > HEAD'));
+    assert.ok(found.some((r) => r.target === 'HEAD'), JSON.stringify(found));
+  });
+
+  it('a redirect hidden below the bound still reports a write, to an unreadable target', () => {
+    const found = getOutputRedirections(nest(MAX_COMMAND_PARSE_DEPTH + 2, 'echo x > HEAD'));
+    assert.ok(found.some((r) => r.target === TOO_DEEP_REDIRECTION.target), JSON.stringify(found));
+  });
+
+  it('below the bound nothing is read, so even a chain with no redirect reports the unreadable write', () => {
+    assert.deepEqual(getOutputRedirections(nest(MAX_COMMAND_PARSE_DEPTH + 2, 'echo x')), [TOO_DEEP_REDIRECTION]);
+  });
+
+  it('a shallow chain with no redirect reports none', () => {
+    assert.deepEqual(getOutputRedirections(nest(3, 'echo x')), []);
+  });
 });
