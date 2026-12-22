@@ -1,5 +1,6 @@
 // Split from bash-security.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { stripInvisibleUnicode } from './bash-security-strip-invisible-unicode';
+import { commandInvocations } from './bash-security-command-invocations';
 
 // `--upload-pack=<cmd>` / `--receive-pack=<cmd>` make git execute the given command
 // as the pack helper (for a local/file transport it runs locally) — the HackerOne
@@ -56,44 +57,46 @@ export function detectPersistenceCommands(command: string): { blocked: boolean; 
 
   // --- crontab ---
   // Block `crontab -e` (edit), `crontab -r` (remove), `crontab <file>` (install from file)
-  // Allow `crontab -l` (list — read-only)
-  // Use (?:^|[\s;|&(]) lookbehind to avoid matching crontab inside paths like /etc/crontab
-  if (/(?:^|[\s;|&(])crontab(?:\s|$)/.test(stripped)) {
-    // Allow crontab -l (listing is read-only), including combined flags like -l -u user
-    if (/(?:^|[\s;|&(])crontab\s+(-[^\s]*l|-l)\b/.test(stripped)) {
-      // But block if -l is combined with -e or -r in the same invocation
-      if (!/(?:^|[\s;|&(])crontab\b[^;|&]*\s-[^\s]*[er]/.test(stripped)) {
-        // Pure list — allowed
-      } else {
-        return { blocked: true, reason: 'crontab with edit/remove flag can establish persistence via scheduled tasks' };
-      }
-    } else {
+  // Allow `crontab -l` (list — read-only), including combined flags like -l -u user.
+  // Only where crontab is RUN (commandInvocations): `echo "edit it with crontab -e"`
+  // names it in text, `bash -c "crontab -e"` runs it.
+  for (const args of commandInvocations(stripped, 'crontab')) {
+    if (!/^-\S*l/.test(args)) {
       // Any other crontab usage: -e, -r, or crontab <file>
       return { blocked: true, reason: 'crontab can establish persistence via scheduled tasks' };
+    }
+    // A list flag combined with -e or -r in the same invocation
+    if (/(?:^|\s)-\S*[er]/.test(args)) {
+      return { blocked: true, reason: 'crontab with edit/remove flag can establish persistence via scheduled tasks' };
     }
   }
 
   // --- Writing to /etc/cron* directories ---
   // Blocks writes to /etc/crontab, /etc/cron.d/, /etc/cron.daily/, etc.
+  // cat/echo/printf write only through a redirection (or tee), matched here, so reading
+  // the system crontab (`cat /etc/crontab`) stays allowed.
   if (/\/etc\/cron/.test(stripped)) {
     // Check for write-intent commands targeting cron paths
-    if (/\b(cp|mv|tee|install|ln|cat|echo|printf)\b/.test(stripped) ||
-        />>?\s*\/etc\/cron/.test(stripped)) {
+    if (/\b(cp|mv|tee|install|ln)\b/.test(stripped) ||
+        />[>|]?\s*\/etc\/cron/.test(stripped)) {
       return { blocked: true, reason: 'writing to /etc/cron* can establish persistence via scheduled tasks' };
     }
   }
 
   // --- at command ---
-  // Block the `at` command (schedule future execution)
-  // Match `at` as a standalone command, not as part of other words (e.g. `cat`, `stat`)
+  // Block the `at` command (schedule future execution) where it is RUN, not where the
+  // word appears in text: `git commit -m "Retry at 3 failures"` and
+  // `echo "stopped at 115 lines"` are prose (commandInvocations).
   // Catch the `at -f <file> <time>` form FIRST: the generic check below also
   // matches `at -f` (via the `[+-]` alternative), so without this ordering the
   // file-specific reason would be dead/unreachable.
-  if (/(?:^|[\s;|&])at\s+-f\s/.test(stripped)) {
-    return { blocked: true, reason: 'at -f schedules future command execution from file — potential persistence vector' };
-  }
-  if (/(?:^|[\s;|&])at\s+(?:now|midnight|noon|teatime|\d|[+-])/i.test(stripped)) {
-    return { blocked: true, reason: 'at command schedules future command execution — potential persistence vector' };
+  for (const args of commandInvocations(stripped, 'at')) {
+    if (/^-f\s/.test(args)) {
+      return { blocked: true, reason: 'at -f schedules future command execution from file — potential persistence vector' };
+    }
+    if (/^(?:now|midnight|noon|teatime|\d|[+-])/i.test(args)) {
+      return { blocked: true, reason: 'at command schedules future command execution — potential persistence vector' };
+    }
   }
 
   // --- systemctl enable/start ---
@@ -109,8 +112,8 @@ export function detectPersistenceCommands(command: string): { blocked: boolean; 
   // Block writes to /etc/systemd/system/ or ~/.config/systemd/user/
   const systemdPaths = /(?:\/etc\/systemd\/system\/|~\/\.config\/systemd\/user\/|\.config\/systemd\/user\/)/;
   if (systemdPaths.test(stripped)) {
-    if (/\b(cp|mv|tee|install|ln|cat|echo|printf)\b/.test(stripped) ||
-        />>?\s*(?:\/etc\/systemd\/system\/|~\/\.config\/systemd\/user\/|\.config\/systemd\/user\/)/.test(stripped)) {
+    if (/\b(cp|mv|tee|install|ln)\b/.test(stripped) ||
+        />[>|]?\s*(?:\/etc\/systemd\/system\/|~\/\.config\/systemd\/user\/|\.config\/systemd\/user\/)/.test(stripped)) {
       return { blocked: true, reason: 'writing to systemd unit directory can establish persistent services' };
     }
   }

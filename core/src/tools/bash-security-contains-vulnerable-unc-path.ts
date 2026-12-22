@@ -3,6 +3,9 @@ import { CHECK_IDS, PASS, extractQuotedContent, fail, stripSafeRedirections } fr
 import type { SecurityCheckResult } from './bash-security-strip-invisible-unicode';
 import { stripHeredocBodies } from './bash-security-strip-heredoc-bodies';
 
+/** What to do instead of a refused `$()`: the refusal holds in every permission mode. */
+const SUBSTITUTION_HINT = '. Command substitution is refused in every mode: run the inner command on its own and use its output in the next command';
+
 export function validateCommentQuoteDesync(command: string): SecurityCheckResult {
   let inSingleQuote = false;
   let inDoubleQuote = false;
@@ -95,7 +98,7 @@ export function validateProcessSubstitution(command: string): SecurityCheckResul
 export function validateBacktickInjection(command: string): SecurityCheckResult {
   const cleaned = command.replace(/\\`/g, '');
   if (/`[^`]+`/.test(cleaned)) {
-    return fail(CHECK_IDS.BACKTICK_INJECTION, 'Backtick command substitution can execute arbitrary commands; use $() instead');
+    return fail(CHECK_IDS.BACKTICK_INJECTION, 'Backtick command substitution can execute arbitrary commands, and $() is refused too: run the inner command on its own and use its output in the next command');
   }
   return PASS;
 }
@@ -337,13 +340,13 @@ export function validateCommandSubstitution(
   ];
   for (const [pat, desc] of patterns) {
     if (pat.test(content)) {
-      return fail(CHECK_IDS.COMMAND_SUBSTITUTION, `Blocked: ${desc} detected`);
+      return fail(CHECK_IDS.COMMAND_SUBSTITUTION, `Blocked: ${desc} detected${desc.startsWith('$()') ? SUBSTITUTION_HINT : ''}`);
     }
   }
   // Double-quoted command substitution (execution) — checked separately so only
   // the executing `$(...)` form is caught inside double quotes.
   if (dq !== undefined && dq !== content && /\$\(/.test(dq)) {
-    return fail(CHECK_IDS.COMMAND_SUBSTITUTION, 'Blocked: $() command substitution detected');
+    return fail(CHECK_IDS.COMMAND_SUBSTITUTION, `Blocked: $() command substitution detected${SUBSTITUTION_HINT}`);
   }
   return PASS;
 }

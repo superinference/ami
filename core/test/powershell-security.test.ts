@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { CLM_ALLOWED_TYPES, normalizeTypeName, isClmAllowedType, detectUnsafeTypeCast, CODE_EXEC_CMDLETS, MODULE_LOADING_CMDLETS, WMI_CIM_CMDLETS, ALIAS_HIJACK_CMDLETS, ENV_WRITE_CMDLETS, detectUnsafeNewObject, detectStartProcessElevation, detectRuntimeStateHijack, detectEnvVarManipulation, detectDangerousPsCmdlets, detectStopParsingToken, detectDangerousPowerShellCommand, NETWORK_CMDLETS, FILEPATH_EXECUTION_CMDLETS, DANGEROUS_SCRIPT_BLOCK_CMDLETS, ARG_GATED_CMDLETS, POWERSHELL_NEVER_SUGGEST, isPowerShellNeverSuggest, COMMON_SWITCHES, COMMON_VALUE_PARAMS, COMMON_PARAMETERS, SCHEDULED_TASK_CMDLETS, detectFilePathExecution, detectForEachMemberName, detectScheduledTask, detectInvokeItem, detectScriptBlockInjection, detectDynamicCommandName, detectInvokeExpression, POWERSHELL_ACCEPT_EDITS_WRITE_CMDLETS, isAcceptEditsPowerShellWrite } from '../src/tools/powershell-security';
 import { validateBashSecurity, detectPowerShellExecution } from '../src/tools/bash-security';
@@ -159,6 +159,10 @@ describe('detectUnsafeTypeCast', () => {
 // detectPowerShellExecution flips these `safe: false` expectations back to true.
 // ---------------------------------------------------------------------------
 describe('CLM type-cast boundary wired into the permission path', () => {
+  // These cases send bare PowerShell through the bash validator, which applies the
+  // PowerShell rules only when the session's shell is PowerShell (or pwsh is named).
+  before(() => { process.env.AMI_DEFAULT_SHELL = 'powershell'; });
+  after(() => { delete process.env.AMI_DEFAULT_SHELL; });
   it('detectPowerShellExecution flags a non-allowlisted cast', () => {
     const r = detectPowerShellExecution("powershell -c \"[adsi]'LDAP://host'\"");
     assert.equal(r.blocked, true);
@@ -396,6 +400,10 @@ describe('detectStopParsingToken', () => {
 // detectInvokeExpression — standalone eval primitive (Claude checkInvokeExpression).
 // ---------------------------------------------------------------------------
 describe('detectInvokeExpression', () => {
+  // These cases send bare PowerShell through the bash validator, which applies the
+  // PowerShell rules only when the session's shell is PowerShell (or pwsh is named).
+  before(() => { process.env.AMI_DEFAULT_SHELL = 'powershell'; });
+  after(() => { delete process.env.AMI_DEFAULT_SHELL; });
   it('flags a bare Invoke-Expression with no download/base64 feeding it', () => {
     assert.equal(detectInvokeExpression('Invoke-Expression $payload').blocked, true);
     // Pipeline command position: $code | Invoke-Expression.
@@ -438,6 +446,10 @@ describe('detectInvokeExpression', () => {
 // call in detectPowerShellExecution flips every `safe:false` here back to true.
 // ---------------------------------------------------------------------------
 describe('detectDangerousPowerShellCommand aggregate + permission-path wiring', () => {
+  // These cases send bare PowerShell through the bash validator, which applies the
+  // PowerShell rules only when the session's shell is PowerShell (or pwsh is named).
+  before(() => { process.env.AMI_DEFAULT_SHELL = 'powershell'; });
+  after(() => { delete process.env.AMI_DEFAULT_SHELL; });
   it('returns the first matching detector reason', () => {
     assert.match(
       detectDangerousPowerShellCommand('New-Object System.Net.WebClient').reason!,
@@ -758,6 +770,10 @@ describe('detectDynamicCommandName', () => {
 // full bash-security validation path (same wiring Claude uses for pwsh).
 // ---------------------------------------------------------------------------
 describe('new PowerShell detectors — end-to-end via detectPowerShellExecution', () => {
+  // These cases send bare PowerShell through the bash validator, which applies the
+  // PowerShell rules only when the session's shell is PowerShell (or pwsh is named).
+  before(() => { process.env.AMI_DEFAULT_SHELL = 'powershell'; });
+  after(() => { delete process.env.AMI_DEFAULT_SHELL; });
   const cases: Array<[string, RegExp]> = [
     ['Start-Job payload.ps1', /script file/],
     ['Get-Process | ForEach-Object Kill', /method by name/],

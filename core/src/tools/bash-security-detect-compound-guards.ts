@@ -7,6 +7,7 @@ import { POWERSHELL_EXE_RE, PS_ALT_DASH_RE, cdTargetOfSegment, isSensitiveCdTarg
 import { stripSafeWrappers } from './bash-security-safe-wrappers';
 import { collectWriteTargets } from './bash-security-extract-command-paths';
 import { segmentBaseCommand } from './bash-security-sed-ast-validation';
+import { resolveDefaultShell } from '../utils/shell-build-ripgrep-shell-integration';
 
 const SHELL_STARTUP_RE = new RegExp(
   SHELL_STARTUP_FILES.map(f => f.replace('.', '\\.')).join('|'),
@@ -457,6 +458,13 @@ export function detectPowerShellExecution(command: string): { blocked: boolean; 
   if (/\bamsiinitfailed\b|\bamsiutils\b|\bamsicontext\b|\bamsisession\b/i.test(stripped)) {
     return { blocked: true, reason: 'PowerShell AMSI bypass blinds the Anti-Malware Scan Interface — security-weakening' };
   }
+
+  // Steps 5 and 6 are PowerShell language rules: they read `%` as ForEach-Object and
+  // `[type]` as a cast. Commands run in bash unless AMI_DEFAULT_SHELL selects
+  // PowerShell, so under bash PowerShell code only runs through a pwsh/powershell
+  // executable named in the command; without one, `| %s` in
+  // `git log --format='%h | %s'` is a printf directive, not a cmdlet.
+  if (resolveDefaultShell() !== 'powershell' && !POWERSHELL_EXE_RE.test(stripped)) return { blocked: false };
 
   // 5. Constrained-Language-Mode type-cast boundary. A cast / static-member
   //    access to any .NET type outside Microsoft's CLM safe-type allowlist
