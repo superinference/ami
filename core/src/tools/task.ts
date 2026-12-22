@@ -814,7 +814,10 @@ export const taskTool: ToolDefinition = {
     // omitted, the agent joins the currently-active team (if any) as before.
     const rawTeamName = input.team_name as string | undefined;
     const requestedTeamName = rawTeamName && rawTeamName.trim().length > 0 ? rawTeamName.trim() : undefined;
-    if (requestedTeamName && !(input.name as string | undefined)?.trim()) {
+    // A resumed agent is the agent it was: it keeps the name it was spawned under, which is what makes it a team member.
+    const resumedName = resumeResolution ? getAgentNameById(resumeResolution.resolvedId) : undefined;
+    const spawnName = (input.name as string | undefined)?.trim() || resumedName;
+    if (requestedTeamName && !spawnName) {
       return { output: 'Error: team_name requires name — an unnamed agent cannot join a team as an addressable member.', isError: true };
     }
     const resolvedTeam = requestedTeamName
@@ -1252,8 +1255,7 @@ export const taskTool: ToolDefinition = {
     // are exempt; every other spawn path is gated. A named teammate whose def later
     // narrowed its toolset re-gains the essential coordination tools via
     // {@link ensureTeammateCoordinationTools} below.
-    const isInProcessTeammateSpawn =
-      !!(input.name as string | undefined)?.trim() && !!resolvedTeam;
+    const isInProcessTeammateSpawn = !!spawnName && !!resolvedTeam;
     if (mode !== 'coordinator' && mode !== 'fork') {
       tools = filterTeammateOnlyTools(tools, isInProcessTeammateSpawn);
     }
@@ -1806,8 +1808,7 @@ export const taskTool: ToolDefinition = {
     // fall back to no name rather than register a degenerate key.
     // A resumed teammate keeps the name it was spawned under: without it the resumed run is an anonymous agent that never
     // rejoins the team, so it is not given the team's scratchpad grant and its writes there prompt (even under --yolo).
-    const rawAgentName = (input.name as string | undefined)
-      ?? (resumeResolution ? getAgentNameById(resumeResolution.resolvedId) : undefined);
+    const rawAgentName = (input.name as string | undefined) ?? resumedName;
     const sanitizedName = rawAgentName ? sanitizeAgentName(rawAgentName) : undefined;
     // Reclaim the name of a terminated prior agent (status-aware): a dead teammate
     // must not keep the canonical send_message/resume address while the respawn is

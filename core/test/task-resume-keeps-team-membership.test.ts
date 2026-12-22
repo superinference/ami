@@ -16,7 +16,7 @@ before(() => { dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-resume-team-
 after(() => { delete process.env.SUPERINFERENCE_DATA_DIR; fs.rmSync(dataDir, { recursive: true, force: true }); });
 
 describe('task: resuming a teammate', () => {
-  it('keeps its name, so it is still granted the team scratchpad', async () => {
+  it('keeps its name, so it is still granted the team scratchpad and its team tools', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-resume-cwd-'));
     const configs: EngineConfig[] = [];
     async function* submit() { yield { type: 'text_delta', text: 'ok' } as never; }
@@ -37,10 +37,44 @@ describe('task: resuming a teammate', () => {
         (cfg.permissionRules ?? []).filter((r) => r.tool === '*' && r.action === 'allow' && /\.ami\/teams\/crew\/memory\/\*\*$/.test(r.pattern ?? ''));
       assert.ok(scratchpad(configs[0]!).length > 0, 'the first run has the scratchpad grant');
       assert.ok(scratchpad(configs[1]!).length > 0, 'the resumed run has it too');
+      // Its prompt tells it to message the team, so it must keep the tool to do that, as the first run had.
+      const toolNames = (cfg: EngineConfig): string[] => ((cfg.tools ?? []) as Array<{ name: string }>).map((tt) => tt.name);
+      assert.ok(toolNames(configs[0]!).includes('send_message'), 'the first run can message its team');
+      assert.ok(toolNames(configs[1]!).includes('send_message'), 'the resumed run can still message its team');
+      for (const run of ['first', 'resumed'] as const) {
+        const cfg = configs[run === 'first' ? 0 : 1]!;
+        assert.equal(toolNames(cfg).includes('task_list'), toolNames(configs[0]!).includes('task_list'), `${run} run: same team task tools`);
+      }
       const pm = new PermissionManager('auto-allow', configs[1]!.permissionRules as PermissionRule[]);
       const note = path.join(tmp, '.ami/teams/crew/memory/notes.md');
       const verdict = pm.check('file_edit', { file_path: note });
       assert.notEqual(verdict.action, 'ask', 'a write to the team notes does not prompt');
+    } finally {
+      resetTeam(); resetAgentRegistry();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('accepts team_name on a resume without repeating the name, and still refuses an unnamed new agent', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-resume-cwd-'));
+    const configs: EngineConfig[] = [];
+    async function* submit() { yield { type: 'text_delta', text: 'ok' } as never; }
+    const ctx = {
+      cwd: tmp,
+      abortSignal: new AbortController().signal,
+      _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'm' },
+      _engineFactory: (c: EngineConfig) => { configs.push(c); return { submit, shutdown() {} } as never; },
+    } as unknown as ToolContext;
+    try {
+      await teamCreateTool.execute({ team_name: 'crew' }, ctx);
+      await taskTool.execute({ prompt: 'write it', name: 'worker', team_name: 'crew' }, ctx);
+      const first = getAgentByName('worker');
+      const resumed = await taskTool.execute({ prompt: 'again', resume: first!.taskId ?? (first as unknown as string), team_name: 'crew' }, ctx);
+      assert.doesNotMatch(resumed.output, /team_name requires name/);
+      assert.equal(configs.length, 2, 'the resumed run built its engine');
+      const unnamed = await taskTool.execute({ prompt: 'new one', team_name: 'crew' }, ctx);
+      assert.equal(unnamed.isError, true);
+      assert.match(unnamed.output, /team_name requires name/);
     } finally {
       resetTeam(); resetAgentRegistry();
       fs.rmSync(tmp, { recursive: true, force: true });
