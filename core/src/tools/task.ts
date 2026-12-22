@@ -54,6 +54,7 @@ import {
   TEAMMATE_ESSENTIAL_TOOLS,
   applyCustomAgentDenylist,
   buildCoordinatorWorkerContext,
+  ensureTeamBoardTools,
   ensureTeammateCoordinationTools,
   filterTeammateOnlyTools,
   resolveBubblePermissionMode,
@@ -1850,6 +1851,8 @@ export const taskTool: ToolDefinition = {
           allTools.getAll(),
         );
       }
+      // It is told the team board exists, so it has the board: the calling engine's board tools.
+      subConfig.tools = ensureTeamBoardTools(subConfig.tools as ToolDefinition[], context._searchableTools?.() ?? []);
     }
 
     // PARITY (additive): a named teammate spawned into a team (the active team, or a

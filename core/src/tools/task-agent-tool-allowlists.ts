@@ -208,6 +208,24 @@ export const TEAMMATE_ESSENTIAL_TOOLS = new Set([
 ]);
 
 /**
+ * The shared team board: a team member is told it exists and how to load it, and its notes carry the member as author.
+ * The tools are defined outside core, so a team member takes them from the calling engine's own tools.
+ */
+export const TEAM_BOARD_TOOL_NAMES = new Set([
+  'team_board_write', 'team_board_read', 'team_board_grep', 'team_board_unfold', 'team_board_retire',
+]);
+
+/** Add the calling engine's board tools that a team member does not have yet (none when the caller has no board). */
+export function ensureTeamBoardTools(
+  tools: ToolDefinition[],
+  callerTools: readonly ToolDefinition[],
+): ToolDefinition[] {
+  const present = new Set(tools.map(t => t.name));
+  const additions = callerTools.filter(t => TEAM_BOARD_TOOL_NAMES.has(t.name) && !present.has(t.name));
+  return additions.length > 0 ? [...tools, ...additions] : tools;
+}
+
+/**
  * Union the {@link TEAMMATE_ESSENTIAL_TOOLS} into an already-resolved tool set,
  * pulling the concrete tool definitions from `allTools`. Only tools that (a) exist
  * in the registry, (b) are not already present, and (c) are not baseline-denied
