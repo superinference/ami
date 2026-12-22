@@ -1,4 +1,5 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import * as path from 'path';
 import { pathWithinAmiWorktree } from './ami-worktree-path';
 
 // ---------------------------------------------------------------------------
@@ -206,6 +207,9 @@ export const SENSITIVE_SAFETY_PATHS = [
   '.vscode/', '.ssh/', '.gnupg/', '.aws/', '.config/',
 ];
 
+/** Folders under `.ami/` whose files are content (instructions), not configuration that runs or grants anything. */
+export const AMI_CONTENT_DIRS: ReadonlySet<string> = new Set(['skills', 'agents', 'commands']);
+
 /** Directory-style entries of {@link SENSITIVE_SAFETY_PATHS} (matched as a WHOLE path component). */
 const SENSITIVE_DIR_NAMES = SENSITIVE_SAFETY_PATHS.filter(e => e.endsWith('/')).map(e => e.slice(0, -1));
 /** File-style entries (matched as a whole component, or `<name>.<suffix>` such as `.bashrc.bak`). */
@@ -221,9 +225,14 @@ const SENSITIVE_FILE_NAMES = SENSITIVE_SAFETY_PATHS.filter(e => !e.endsWith('/')
 export function pathTouchesSensitiveSafetyPath(p: string): boolean {
   const inWorktree = pathWithinAmiWorktree(p);
   if (inWorktree !== null) return pathTouchesSensitiveSafetyPath(inWorktree);
-  const folded = normalizeCaseForComparison(p).replace(/\\/g, '/');
-  for (const comp of folded.split('/')) {
+  const folded = path.posix.normalize(normalizeCaseForComparison(p).replace(/\\/g, '/'));
+  const comps = folded.split('/');
+  for (let i = 0; i < comps.length; i++) {
+    const comp = comps[i]!;
     if (comp === '') continue;
+    // AMI's content folders (skills, agents, commands) hold text that does nothing until loaded, so writing one under
+    // yolo does not prompt. The rest of .ami/ (settings, hooks, plugins, worktrees) still does.
+    if (comp === '.ami' && AMI_CONTENT_DIRS.has(comps[i + 1] ?? '') && i + 2 < comps.length) continue;
     if (SENSITIVE_DIR_NAMES.includes(comp)) return true;
     for (const f of SENSITIVE_FILE_NAMES) {
       if (comp === f || comp.startsWith(f + '.')) return true;
