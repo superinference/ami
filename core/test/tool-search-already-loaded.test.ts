@@ -46,4 +46,16 @@ describe('tool_search select of a loaded tool', () => {
     const again = await toolSearchTool.execute({ query: 'select:alpha_tool,beta_tool' }, c);
     assert.equal(again.output, 'alpha_tool, beta_tool are already loaded: call them directly. A loaded tool stays loaded for the rest of the session.');
   });
+
+  it('names an unknown tool next to an already-loaded one, without sending a schema', async () => {
+    const c = ctx();
+    await toolSearchTool.execute({ query: 'select:alpha_tool' }, c);
+    const r = await toolSearchTool.execute({ query: 'select:alpha_tool,nope_tool' }, c);
+    assert.equal(r.isError, false);
+    const out = JSON.parse(r.output);
+    assert.deepEqual(out.tools, []);
+    assert.deepEqual(out.alreadyLoaded, ['alpha_tool']);
+    assert.deepEqual(out.notFound, ['nope_tool']);
+    assert.equal(out.note, undefined, 'nothing new was loaded');
+  });
 });
