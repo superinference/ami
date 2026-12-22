@@ -65,6 +65,16 @@ describe('send_message to a foreground teammate', () => {
     assert.notEqual(res.isError, true);
   });
 
+  it('a background teammate resumed in the foreground can be messaged, and the message waits in its mailbox', async () => {
+    pm.registerAgent('agent-fg1', { command: 'agent', description: 'reviewer', outputPath: path.join(dir, 'a.out'), abortFn: () => {}, agentName: 'reviewer' } as never);
+    pm.updateEntry('agent-fg1', { status: 'completed', exitCode: 0 });
+    await new Promise((r) => setTimeout(r, 5));
+    pm.registerForegroundAbort('agent-fg1', () => {}, { name: 'reviewer' });
+    const res = await sendMessageTool.execute({ to: 'reviewer', content: 'also check the edge case' }, ctx());
+    assert.notEqual(res.isError, true, String(res.output));
+    assert.equal(mailboxLength('agent-fg1'), 1);
+  });
+
   it('the refusal for a completed background agent also says how to continue', async () => {
     const bgCtx = { ...ctx(), processManager: { getStatus: () => 'completed', isActive: () => false } } as unknown as ToolContext;
     const res = await sendMessageTool.execute({ to: 'reviewer', content: 'x' }, bgCtx);

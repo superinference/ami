@@ -874,7 +874,20 @@ export class ProcessManager extends EventEmitter {
    * Answers for every agent through the same query, so a caller never has to know how it runs.
    */
   getStatus(taskId: string): TaskStatus | undefined {
-    return this.processes.get(taskId)?.status ?? this._foregroundAgents.get(taskId)?.status;
+    const rec = this.currentForegroundRun(taskId);
+    return rec ? rec.status : this.processes.get(taskId)?.status;
+  }
+
+  /**
+   * The foreground record of `taskId` when it is the agent's current run, else undefined. An id names one agent, and a
+   * resume reuses it: an agent that ran in the background and was resumed in the foreground (or the other way round)
+   * has a record of each kind, and the run that started last is the agent now.
+   */
+  private currentForegroundRun(taskId: string): ForegroundRecord | undefined {
+    const rec = this._foregroundAgents.get(taskId);
+    if (!rec) return undefined;
+    const entry = this.processes.get(taskId);
+    return !entry || rec.startTime >= entry.startTime ? rec : undefined;
   }
 
   /**
@@ -1211,9 +1224,11 @@ export class ProcessManager extends EventEmitter {
    */
   listAgents(): AgentView[] {
     const background: AgentView[] = [...this.processes.values()]
-      .filter((e) => e.kind === 'agent')
+      .filter((e) => e.kind === 'agent' && !this.currentForegroundRun(e.taskId))
       .map((e) => this.backgroundAgentView(e));
-    const foreground = [...this._foregroundAgents.values()].map((r) => this.foregroundAgentView(r));
+    const foreground = [...this._foregroundAgents.values()]
+      .filter((r) => this.currentForegroundRun(r.id) === r)
+      .map((r) => this.foregroundAgentView(r));
     return [...background, ...foreground].sort((a, b) => a.startTime - b.startTime);
   }
 
@@ -1232,7 +1247,7 @@ export class ProcessManager extends EventEmitter {
 
   /** One agent by task id, or undefined when the manager knows none (never started, or older than the kept history). */
   getAgent(taskId: string): AgentView | undefined {
-    const rec = this._foregroundAgents.get(taskId);
+    const rec = this.currentForegroundRun(taskId);
     if (rec) return this.foregroundAgentView(rec);
     const entry = this.processes.get(taskId);
     return entry && entry.kind === 'agent' ? this.backgroundAgentView(entry) : undefined;
@@ -1495,9 +1510,11 @@ export class ProcessManager extends EventEmitter {
    * check alone would wrongly report it as live.
    */
   isActive(taskId: string): boolean {
-    const entry = this.processes.get(taskId);
     // A foreground agent has no abort signal of its own here: it is active for as long as its run is.
-    if (!entry) return this._foregroundAgents.get(taskId)?.status === 'running';
+    const rec = this.currentForegroundRun(taskId);
+    if (rec) return rec.status === 'running';
+    const entry = this.processes.get(taskId);
+    if (!entry) return false;
     if (entry.status !== 'running') return false;
     if (entry._registered) {
       return !(entry._abortSignal?.aborted ?? true);

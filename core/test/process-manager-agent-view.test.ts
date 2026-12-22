@@ -129,6 +129,38 @@ describe('ProcessManager.listAgents', () => {
     pm.cleanup();
   });
 
+  it('a background agent resumed in the foreground is one agent: running, in its new run, everywhere', async () => {
+    const pm = newPm();
+    reg(pm, 'agent-1', { agentName: 'implementer' });
+    pm.updateEntry('agent-1', { status: 'completed', exitCode: 0 });
+    await new Promise((r) => setTimeout(r, 5));
+    pm.registerForegroundAbort('agent-1', () => {}, { name: 'implementer' });
+    assert.deepEqual(pm.listAgents().map((a) => [a.id, a.mode, a.status]), [['agent-1', 'foreground', 'running']]);
+    assert.equal(pm.getStatus('agent-1'), 'running', 'send_message must not refuse it as finished');
+    assert.equal(pm.isActive('agent-1'), true);
+    assert.equal(pm.getAgent('agent-1')!.status, 'running');
+    const activity = pm.summarizeActivity();
+    assert.deepEqual([activity.running.map((a) => a.id), activity.completed, activity.failed], [['agent-1'], 0, 0], 'the live line counts it once');
+    pm.finishForegroundAgent('agent-1', 'completed');
+    assert.deepEqual(pm.listAgents().map((a) => [a.id, a.mode, a.status]), [['agent-1', 'foreground', 'completed']]);
+    pm.cleanup();
+  });
+
+  it('a foreground agent resumed in the background is one agent: running, in its new run, everywhere', async () => {
+    const pm = newPm();
+    pm.registerForegroundAbort('agent-2', () => {}, { name: 'parser' });
+    pm.finishForegroundAgent('agent-2', 'completed');
+    await new Promise((r) => setTimeout(r, 5));
+    reg(pm, 'agent-2', { agentName: 'parser', abortSignal: new AbortController().signal });
+    assert.deepEqual(pm.listAgents().map((a) => [a.id, a.mode, a.status]), [['agent-2', 'background', 'running']]);
+    assert.equal(pm.getStatus('agent-2'), 'running');
+    assert.equal(pm.getAgent('agent-2')!.mode, 'background');
+    assert.equal(pm.isActive('agent-2'), true);
+    pm.updateEntry('agent-2', { status: 'completed', exitCode: 0 });
+    assert.equal(pm.isActive('agent-2'), false, 'its finished foreground run does not make it look active');
+    pm.cleanup();
+  });
+
   it('returns copies, so a caller cannot change what the manager keeps', () => {
     const pm = newPm();
     pm.registerForegroundAbort('agent-fg', () => {}, { label: 'x' });
