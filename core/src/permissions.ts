@@ -39,7 +39,7 @@ import { bashCommandTouchesSensitivePath, detectPathExpansionHazard, isUnvalidat
 import type { SafeCommandFlagDef } from './permissions-permission-verdict';
 import { containsShellSubstitution, hasUnbalancedQuotes } from './permissions-contains-shell-substitution';
 import type { DefaultPermissionPatterns } from './permissions-contains-shell-substitution';
-import { MAX_COMMAND_PARSE_DEPTH, SYSTEM_DIRECTORIES, detectHardlineCommand, getAutoAllowedPowerShellCmdlets, getPathsForPermissionCheck, ghArgsTargetForeignHost, hasSuspiciousPathPattern, isDangerousRemovalPath, isGitReadOnlyCommandSafe, isNormalizedGitCommand, unwrapShellControlStructures } from './permissions-get-paths-for-permission-check';
+import { MAX_COMMAND_PARSE_DEPTH, READABLE_SYSTEM_DIRECTORIES, SECRET_SYSTEM_READ_PATTERNS, SYSTEM_DIRECTORIES, detectHardlineCommand, getAutoAllowedPowerShellCmdlets, getPathsForPermissionCheck, ghArgsTargetForeignHost, hasSuspiciousPathPattern, isDangerousRemovalPath, isGitReadOnlyCommandSafe, isNormalizedGitCommand, unwrapShellControlStructures } from './permissions-get-paths-for-permission-check';
 import type { DestructivePattern } from './permissions-get-paths-for-permission-check';
 import { MAX_SUBCOMMANDS_FOR_SECURITY_CHECK, commandHasCdWriteDesync, countDirectoryChanges, isDisguisedBareGitRepo, patternWithRoot, splitCompoundCommand, stripOutputRedirections } from './permissions-strip-output-redirections';
 import type { BashCommandSpec } from './permissions-strip-output-redirections';
@@ -122,6 +122,20 @@ function teamScratchpadDirsOf(rules: readonly PermissionRule[]): string[] {
   return rules
     .filter((r) => r.action === 'allow' && r.tool === '*' && typeof r.pattern === 'string' && TEAM_SCRATCHPAD_RULE_PATTERN.test(r.pattern))
     .map((r) => path.resolve((r.pattern as string).slice(0, -3)));
+}
+
+/**
+ * Is `p` a single file rather than a directory or a glob? A path with glob characters is not; one that exists must
+ * not be a directory; one that does not exist (nothing to read) counts as a file.
+ */
+function isSingleExistingFileOrPlain(p: string): boolean {
+  if (/[*?[\]{}]/.test(p)) return false;
+  try {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- stat of a path already resolved for the check
+    return !fs.statSync(p).isDirectory();
+  } catch {
+    return true;
+  }
 }
 
 /** Strictness of a permission verdict, for keeping the strictest of several. */
@@ -1775,9 +1789,16 @@ export class PermissionManager {
     // a `/USR/bin` or `/Etc/passwd` reference cannot evade the system-dir guard
     // (gap U003). On Linux this is a no-op.
     const fResolved = normalizeCaseForComparison(resolved);
+    const lower = fResolved.toLowerCase();
+    if (SECRET_SYSTEM_READ_PATTERNS.some(re => re.test(lower))) return true;
     for (const sysDir of SYSTEM_DIRECTORIES) {
       const fSysDir = normalizeCaseForComparison(sysDir);
-      if (fResolved === fSysDir || fResolved.startsWith(fSysDir + path.sep)) return true;
+      if (fResolved === fSysDir || fResolved.startsWith(fSysDir + path.sep)) {
+        // A single file under a readable system directory is an ordinary out-of-workspace read. A directory or a
+        // glob there stays refused: a recursive search or a pattern would sweep up the secret files next to it.
+        if (fResolved !== fSysDir && READABLE_SYSTEM_DIRECTORIES.includes(sysDir) && isSingleExistingFileOrPlain(resolved)) continue;
+        return true;
+      }
     }
     return false;
   }

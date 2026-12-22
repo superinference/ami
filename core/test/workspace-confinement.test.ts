@@ -83,9 +83,8 @@ describe('workspace confinement — FORBIDDEN paths are denied (even inside cwd 
   const forbidden = [
     ['/etc/passwd', '/etc/passwd'],
     ['/etc exact', '/etc'],
-    ['/usr/bin/node', '/usr/bin/node'],
-    ['/bin/bash', '/bin/bash'],
-    ['/var/log/syslog', '/var/log/syslog'],
+    ['/etc/* glob', '/etc/*'],
+    ['/etc/shadow', '/etc/shadow'],
     ['/sys/x', '/sys/class/net'],
     ['/proc/x', '/proc/cpuinfo'],
     ['/dev/null', '/dev/null'],
@@ -93,6 +92,15 @@ describe('workspace confinement — FORBIDDEN paths are denied (even inside cwd 
   for (const [name, p] of forbidden) {
     it(`denies system path ${name}`, () => {
       assert.equal(pm().classifyReadAccess(p, CWD), 'deny');
+      assert.equal(pm().isPathAllowed(p, CWD), false);
+    });
+  }
+
+  // A single non-secret file under /usr, /bin or /var is an ordinary out-of-workspace read: it asks (never silently
+  // allowed), where it used to be refused outright.
+  for (const p of ['/usr/bin/node', '/bin/bash', '/var/log/syslog']) {
+    it(`asks before reading system file ${p}`, () => {
+      assert.equal(pm().classifyReadAccess(p, CWD), 'prompt');
       assert.equal(pm().isPathAllowed(p, CWD), false);
     });
   }

@@ -5,7 +5,7 @@ import 'child_process';
 import 'module';
 import { ToolDefinition, ToolContext, ToolResult, ImageContent } from '../types';
 import { getFileCache } from '../file-cache';
-import { resolveFilePath, detectEncoding, decodeBuffer, isBlockedPath, validateFilePath, normalizePathForComparison } from './tool-utils';
+import { resolveFilePath, detectEncoding, decodeBuffer, isBlockedPath, validateFilePath, normalizePathForComparison, isWithinWorkspaceRoots } from './tool-utils';
 import { isCredentialPath } from './bash-security';
 import { spillToolText } from './spill-output';
 import { compactTestLog, looksLikeSuiteLog } from './test-log';
@@ -477,9 +477,9 @@ export const fileReadTool: ToolDefinition = {
         // not spuriously judged outside an NFC-composed workspace root, and two
         // Unicode-equivalent paths cannot be treated as distinct. See
         // normalizePathForComparison.
-        const realTargetCmp = normalizePathForComparison(realTarget);
-        const cwdAbs = normalizePathForComparison(path.resolve(context.cwd));
-        if (!realTargetCmp.startsWith(cwdAbs + path.sep) && realTargetCmp !== cwdAbs) {
+        // Same roots as resolveFilePath: the cwd plus the read roots the permission layer granted for this call (a
+        // cwd-only test refused /etc/os-release -> /usr/lib/os-release after the read had been granted).
+        if (!isWithinWorkspaceRoots(realTarget, context.cwd, context.allowedReadRoots)) {
           return { output: `Error: Symlink resolves outside the workspace: ${realTarget}`, isError: true };
         }
         // PARITY (symlink read transparency): a read that silently follows a
