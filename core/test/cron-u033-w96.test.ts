@@ -207,7 +207,10 @@ describe('cron_run tool', () => {
     assert.equal(getScheduler(dir).get(id)!.lastRun, undefined);
     const r = await cronRunTool.execute!({ id }, ctx());
     assert.equal(r.isError, undefined);
-    assert.match(r.output, /Running scheduled task now \(on-demand\)/);
+    // Found in a recorded demo: "Running scheduled task now (on-demand)" read as "the job is running", and the model
+    // waited for a file that only it could write. The result says who does the work.
+    assert.match(r.output, /Nothing else runs this job: carry out the task below yourself, now, with your own tools/);
+    assert.match(cronRunTool.description, /you carry out that task yourself/);
     assert.match(r.output, /do the thing/);
     // Recurring job still present with its lifecycle advanced (lastRun stamped, and a
     // future nextRun still scheduled since it recurs).
