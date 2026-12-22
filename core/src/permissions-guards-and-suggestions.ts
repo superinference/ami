@@ -13,7 +13,7 @@ import type { FileOperationType, PermissionUpdate } from './permissions-validate
 import { BASH_CLASSIFICATION_RISK, collectToolInputText, extractBashCommandText } from './permissions-permission-prompt-result';
 import { HARDLINE_PATTERNS, DESTRUCTIVE_SQL_PATTERNS, containsShellSubstitution } from './permissions-contains-shell-substitution';
 import type { DefaultPermissionPatterns } from './permissions-contains-shell-substitution';
-import { AGENT_CONFIG_DIR_SEGMENTS, BUILD_CONFIG_PATH_PATTERNS, _REALPATH_MISS } from './permissions-get-paths-for-permission-check';
+import { AGENT_CONFIG_DIR_SEGMENTS, BUILD_CONFIG_PATH_PATTERNS, _REALPATH_MISS, pathWithinAmiWorktree } from './permissions-get-paths-for-permission-check';
 import { DESTRUCTIVE_COMMANDS, SAFE_COMMANDS } from './permissions-safe-command-catalog';
 import { getAutoAllowedPowerShellCmdlets } from './permissions-get-paths-for-permission-check';
 import { splitCompoundCommand } from './permissions-strip-output-redirections';
@@ -380,6 +380,8 @@ const AGENT_CONFIG_BASENAMES = new Set([
  * even in acceptEdits mode, mirroring the reference's isInClaudeFolder / isAgentSettingsFile.
  */
 export function isAgentConfigPath(filePath: string): boolean {
+  const inWorktree = pathWithinAmiWorktree(filePath);
+  if (inWorktree !== null) return isAgentConfigPath(inWorktree);
   const normalized = filePath.replace(/\\/g, '/');
   const segments = normalized.split('/');
   for (const seg of segments) {

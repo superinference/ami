@@ -1,4 +1,5 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { pathWithinAmiWorktree } from './permissions-get-paths-for-permission-check';
 
 // ---------------------------------------------------------------------------
 // Permission verdict hold-over
@@ -218,6 +219,8 @@ const SENSITIVE_FILE_NAMES = SENSITIVE_SAFETY_PATHS.filter(e => !e.endsWith('/')
  * separators (Windows paths). Case-folded on case-insensitive filesystems.
  */
 export function pathTouchesSensitiveSafetyPath(p: string): boolean {
+  const inWorktree = pathWithinAmiWorktree(p);
+  if (inWorktree !== null) return pathTouchesSensitiveSafetyPath(inWorktree);
   const folded = normalizeCaseForComparison(p).replace(/\\/g, '/');
   for (const comp of folded.split('/')) {
     if (comp === '') continue;
