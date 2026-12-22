@@ -12,6 +12,7 @@ import {
   joinLineContinuations,
 } from './bash-security';
 import { validateBashSecurity } from './bash-security';
+import { hasCommandSubstitution, splitCommandSubstitutions } from './bash-command-substitution';
 import { parsePluginHintTags, stripPluginHintTags, evaluatePluginHint, formatPluginHintNote, type PluginRecommendationHint } from '../plugins';
 import {
   FORK_RETRY_BASE_MS,
@@ -486,7 +487,7 @@ export function bashPreflightBlock(rawCommand: unknown, context: ToolContext): s
   if (bashpidCheck.blocked) return `Error: ${bashpidCheck.reason}`;
   const forcePush = detectForcePushToProtected(command);
   if (forcePush) return `Error: ${forcePush}`;
-  const secCheck = validateBashSecurity(command, { detachedMode: context.detachedMode, cwd: context.cwd });
+  const secCheck = validateBashSecurityForMode(command, context);
   if (!secCheck.safe) return `Error: ${secCheck.message}`;
   const credWrite = detectCredentialPathWrite(command);
   if (credWrite.blocked) return `Error: blocked — ${credWrite.description} (credential path, not allowed)`;
@@ -496,3 +497,32 @@ export function bashPreflightBlock(rawCommand: unknown, context: ToolContext): s
   if (exfil.blocked) return `Error: blocked — ${exfil.reason} (data exfiltration risk)`;
   return null;
 }
+
+/** Modes in which the user said not to be asked: there a command substitution may run once what it runs is checked. */
+const SUBSTITUTION_MODES: ReadonlySet<string> = new Set(['auto-allow', 'bypassPermissions']);
+
+/**
+ * The bash security validators, with command substitution allowed in the autonomous modes. The validators refuse
+ * every `$(…)` and backtick, since no rule can see what they run, which cost a yolo session a turn for each
+ * `cd "$(git rev-parse --show-toplevel)"`. In auto-allow and bypassPermissions a substitution now runs when the
+ * command around it passes the validators and every command inside it passes the whole preflight
+ * ({@link bashPreflightBlock}: destructive commands, credential and transcript writes, exfiltration, nested
+ * substitutions) as if it were run on its own. A command that cannot be split with certainty keeps the refusal, and
+ * every other mode keeps it as before.
+ */
+export function validateBashSecurityForMode(command: string, context: ToolContext): { safe: boolean; message?: string } {
+  const result = validateBashSecurity(command, { detachedMode: context.detachedMode, cwd: context.cwd });
+  if (result.safe || !SUBSTITUTION_MODES.has(context._parentPermissionMode ?? '') || !hasCommandSubstitution(command)) {
+    return result;
+  }
+  const split = splitCommandSubstitutions(command);
+  if (!split || split.inner.length === 0) return result;
+  const outer = validateBashSecurity(split.outer, { detachedMode: context.detachedMode, cwd: context.cwd });
+  if (!outer.safe) return outer;
+  for (const inner of split.inner) {
+    const block = bashPreflightBlock(inner, context);
+    if (block) return { safe: false, message: `inside a command substitution: ${block.replace(/^Error:\s*/, '')}` };
+  }
+  return { safe: true };
+}
+

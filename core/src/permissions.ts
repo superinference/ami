@@ -33,6 +33,7 @@ import { EXTERNAL_PERMISSION_MODES, PERMISSION_MODES, PERMISSION_MODE_ALIASES, c
 import type { AutoModeSafetyVerdict, BashClassification, DetectUnreachableRulesOptions, ExternalPermissionMode, PermissionMode, PermissionModeChange, PermissionModeChangeListener, PermissionRule, PermissionRuleSource, PermissionUpdateDestination, ShadowType, UnreachableRule } from './permissions-permission-mode-aliases';
 import { createPermissionRequestMessage } from './permissions-permission-prompt-result';
 import type { AutoModeSafetyClassifier, AutoModeScreen, DenyCheckResult, PermissionDecisionReason, PermissionExplanation, PermissionPromptToolType, RecentDenial } from './permissions-permission-prompt-result';
+import { hasCommandSubstitution, splitCommandSubstitutions } from './tools/bash-command-substitution';
 import { bashCommandTouchesSensitivePath, detectPathExpansionHazard, isUnvalidatableReadGlob, normalizeCaseForComparison, pathExpansionHazardReason, pathTouchesSensitiveSafetyPath, stripPathObscuring } from './permissions-permission-verdict';
 import type { SafeCommandFlagDef } from './permissions-permission-verdict';
 import { containsShellSubstitution, hasUnbalancedQuotes } from './permissions-contains-shell-substitution';
@@ -121,6 +122,12 @@ function teamScratchpadDirsOf(rules: readonly PermissionRule[]): string[] {
     .filter((r) => r.action === 'allow' && r.tool === '*' && typeof r.pattern === 'string' && TEAM_SCRATCHPAD_RULE_PATTERN.test(r.pattern))
     .map((r) => path.resolve((r.pattern as string).slice(0, -3)));
 }
+
+/** Strictness of a permission verdict, for keeping the strictest of several. */
+const VERDICT_RANK: Record<'allow' | 'deny' | 'ask', number> = { allow: 0, ask: 1, deny: 2 };
+
+/** Modes whose fast paths judge a bash command as a whole, so their substitutions are judged separately. */
+const AUTONOMOUS_SUBSTITUTION_MODES: ReadonlySet<string> = new Set(['auto-allow', 'bypassPermissions', 'auto']);
 
 export class PermissionManager {
   private mode: PermissionMode = 'ask';
@@ -992,8 +999,33 @@ export class PermissionManager {
 
   /**
    * Check whether a tool invocation is allowed, denied, or needs user input.
+   *
+   * In the autonomous modes a bash command's `$(…)` and backtick substitutions are judged as commands of their own as
+   * well: their fast paths saw `echo $(rm -rf ~)` as an `echo` and allowed it. The verdict is the strictest of the
+   * whole command, the command around the substitutions and each command inside them, so this only ever tightens.
+   * The other modes already decompose substitutions for deny rules and destructive commands.
    */
   async check(
+    toolName: string,
+    input: Record<string, unknown>,
+  ): Promise<'allow' | 'deny' | 'ask'> {
+    if (toolName !== 'bash' || typeof input.command !== 'string' || !hasCommandSubstitution(input.command) ||
+        !AUTONOMOUS_SUBSTITUTION_MODES.has(this.mode)) {
+      return this.checkWhole(toolName, input);
+    }
+    const split = splitCommandSubstitutions(input.command);
+    const parts = split ? [split.outer, ...split.inner] : [];
+    let strictest: 'allow' | 'deny' | 'ask' = 'allow';
+    for (const command of parts) {
+      const v = await this.check(toolName, { ...input, command });
+      if (VERDICT_RANK[v] > VERDICT_RANK[strictest]) strictest = v;
+    }
+    // Last, so the reason slots describe the command as written.
+    const whole = await this.checkWhole(toolName, input);
+    return VERDICT_RANK[whole] >= VERDICT_RANK[strictest] ? whole : strictest;
+  }
+
+  private async checkWhole(
     toolName: string,
     input: Record<string, unknown>,
   ): Promise<'allow' | 'deny' | 'ask'> {

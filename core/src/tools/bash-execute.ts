@@ -5,7 +5,6 @@ import { getSessionEnvironmentScript } from '../session-environment';
 import { SPAWN_FAILURE_EXIT_CODE } from '../utils/shell';
 import { coerceBool, parseOptionalBool } from '../utils/coerce';
 import {
-  validateBashSecurity,
   detectCredentialPathWrite,
   detectSessionTranscriptWrite,
   detectDataExfiltration,
@@ -75,6 +74,7 @@ import {
   nuclearBlockOutput,
   processPluginHints,
   resolveWorkingDirectory,
+  validateBashSecurityForMode,
 } from './bash-command-prelude';
 
 const _bashCache = new BashResultCache();
@@ -192,7 +192,7 @@ if (forcePush) {
   return { output: `Error: ${forcePush}`, isError: true };
 }
 
-const secCheck = validateBashSecurity(command, { detachedMode: context.detachedMode, cwd: context.cwd });
+const secCheck = validateBashSecurityForMode(command, context);
 if (!secCheck.safe) {
   return {
     output: `Error: ${secCheck.message}`,

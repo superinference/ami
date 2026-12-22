@@ -4,7 +4,7 @@ import type { SecurityCheckResult } from './bash-security-strip-invisible-unicod
 import { stripHeredocBodies } from './bash-security-strip-heredoc-bodies';
 
 /** What to do instead of a refused `$()`: the refusal holds in every permission mode. */
-const SUBSTITUTION_HINT = '. Command substitution is refused in every mode: run the inner command on its own and use its output in the next command';
+const SUBSTITUTION_HINT = '. Command substitution runs only in auto-allow (yolo) and bypassPermissions, once what it runs passes the same checks: here, run the inner command on its own and use its output in the next command';
 
 export function validateCommentQuoteDesync(command: string): SecurityCheckResult {
   let inSingleQuote = false;
@@ -98,7 +98,7 @@ export function validateProcessSubstitution(command: string): SecurityCheckResul
 export function validateBacktickInjection(command: string): SecurityCheckResult {
   const cleaned = command.replace(/\\`/g, '');
   if (/`[^`]+`/.test(cleaned)) {
-    return fail(CHECK_IDS.BACKTICK_INJECTION, 'Backtick command substitution can execute arbitrary commands, and $() is refused too: run the inner command on its own and use its output in the next command');
+    return fail(CHECK_IDS.BACKTICK_INJECTION, 'Backtick command substitution can execute arbitrary commands; it and $() run only in auto-allow (yolo) and bypassPermissions, once what they run passes the same checks: here, run the inner command on its own and use its output in the next command');
   }
   return PASS;
 }
