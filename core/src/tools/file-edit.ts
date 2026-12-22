@@ -789,7 +789,7 @@ export const fileEditTool: ToolDefinition = {
 
     if (resolved.endsWith('.ipynb')) {
       return {
-        output: `Error: Cannot edit Jupyter notebooks (.ipynb) with file_edit. Use notebook_edit instead, which understands cell structure and properly updates execution state.`,
+        output: `Error: Cannot edit Jupyter notebooks (.ipynb) with file_edit. Use notebook_edit instead, which understands cell structure and properly updates execution state; to create a new notebook, insert its first cell with notebook_edit.`,
         isError: true,
       };
     }

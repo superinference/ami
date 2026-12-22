@@ -87,6 +87,17 @@ interface NotebookContent {
   cells: NotebookCell[];
 }
 
+/** What a notebook created by an insert starts as: no cells, a Python 3 kernel, nbformat 4.5 (so cells carry ids). */
+const EMPTY_NOTEBOOK_JSON = JSON.stringify({
+  cells: [],
+  metadata: {
+    kernelspec: { display_name: 'Python 3', language: 'python', name: 'python3' },
+    language_info: { name: 'python' },
+  },
+  nbformat: 4,
+  nbformat_minor: 5,
+});
+
 export const notebookEditTool: ToolDefinition = {
   name: 'notebook_edit',
   summary: 'Replaces, inserts or deletes a cell in a Jupyter notebook.',
@@ -94,8 +105,11 @@ export const notebookEditTool: ToolDefinition = {
     'Replace, insert, or delete a specific cell in a Jupyter notebook (.ipynb file). ' +
     'Jupyter notebooks are interactive documents that combine code, text, and visualizations, ' +
     'commonly used for data analysis and scientific computing. The notebook_path must be an ' +
-    'absolute path. Use edit_mode=insert to add a new cell after the selected cell (or at the ' +
-    'end when no cell is selected); use edit_mode=delete to remove the selected cell.',
+    'absolute path. Use edit_mode=insert to add a new cell: given cell_number N it becomes cell N (the cell ' +
+    'there and those after it move down, so 0 puts it first), given cell_id it goes right after that cell, and ' +
+    'given neither it goes at the end. Inserting into a notebook that does not exist yet creates it, so build a ' +
+    'new notebook by inserting its cells in order without a cell_number. Use edit_mode=delete to remove the ' +
+    'selected cell.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -105,7 +119,9 @@ export const notebookEditTool: ToolDefinition = {
       },
       cell_number: {
         type: 'number',
-        description: '0-based cell index to edit. Ignored when cell_id resolves to a cell.',
+        description:
+          '0-based cell index: the cell to replace or delete, or for insert the index the new cell takes. ' +
+          'Ignored when cell_id resolves to a cell.',
       },
       cell_id: {
         type: 'string',
@@ -130,9 +146,9 @@ export const notebookEditTool: ToolDefinition = {
         description:
           'The type of edit to make. Defaults to "replace". "replace" overwrites the ' +
           'selected cell\'s source (resetting a code cell\'s execution state); "insert" ' +
-          'adds a NEW cell AFTER the selected cell (identified by cell_id/cell_number), or ' +
-          'at the end of the notebook when no cell is selected, and requires cell_type; ' +
-          '"delete" removes the selected cell.',
+          'adds a NEW cell at index cell_number, right after the cell named by cell_id, or ' +
+          'at the end of the notebook when neither is given, and requires cell_type (it ' +
+          'creates the notebook when the file does not exist); "delete" removes the selected cell.',
         enum: ['replace', 'insert', 'delete'],
       },
     },
@@ -305,7 +321,16 @@ export const notebookEditTool: ToolDefinition = {
       };
     }
 
-    if (context.filesRead && !context.filesRead.has(resolved)) {
+    // Inserting into a notebook that does not exist creates it: there is nothing to have read, nothing to snapshot.
+    const creating = !fs.existsSync(resolved);
+    if (creating && editMode !== 'insert') {
+      return {
+        output: `Error: Notebook file not found: ${resolved}. To create a new notebook, insert its first cell with edit_mode "insert".`,
+        isError: true,
+      };
+    }
+
+    if (!creating && context.filesRead && !context.filesRead.has(resolved)) {
       return {
         output: `Error: You must read ${resolved} with file_read before editing it. This prevents edits based on stale content.`,
         isError: true,
@@ -313,7 +338,7 @@ export const notebookEditTool: ToolDefinition = {
     }
 
     const nbCache = getFileCache(context.cwd, context.agentId);
-    const nbChange = nbCache.describeChange(resolved);
+    const nbChange = creating ? { changed: false as const } : nbCache.describeChange(resolved);
     if (nbChange.changed) {
       nbCache.delete(resolved);
       return { output: `Error: ${describeFileChangeMessage(nbChange.reason, 'editing the notebook')}`, isError: true };
@@ -323,10 +348,10 @@ export const notebookEditTool: ToolDefinition = {
     // Read as raw bytes so the original encoding (BOM / UTF-16) and line endings
     // can be preserved on write, mirroring file-edit.ts. Editing a UTF-16 or
     // BOM-prefixed / CRLF notebook as plain UTF-8 would otherwise silently rewrite
-    // its encoding and churn every line.
+    // its encoding and churn every line. A notebook being created starts as an empty nbformat 4.5 document.
     let rawBuf: Buffer;
     try {
-      rawBuf = await fs.promises.readFile(resolved);
+      rawBuf = creating ? Buffer.from(EMPTY_NOTEBOOK_JSON) : await fs.promises.readFile(resolved);
     } catch (err: unknown) {
       const msg = errorMessage(err);
       if (msg.includes('ENOENT')) {
@@ -572,17 +597,18 @@ export const notebookEditTool: ToolDefinition = {
     // persist the ORIGINAL notebook bytes in the project's file-history state folder BEFORE the
     // destructive write so a bad notebook edit can be recovered. Shared helper —
     // best-effort, never fails the edit.
-    await trackFileHistory(resolved, raw, context.cwd);
+    if (!creating) await trackFileHistory(resolved, raw, context.cwd);
 
     // FUNCTIONAL: preserve read-only / unwritable-target semantics under the atomic
     // write below. The atomic rename only needs a writable *directory*, so a
     // read-only *file* (whose parent dir is writable) would be silently clobbered by
     // the rename — the opposite of the old direct-writeFile behaviour, which failed.
     // Guard with an explicit writability pre-check so an unwritable target still
-    // surfaces an error. The notebook always exists here (it was read above), so this
-    // only rejects a genuinely unwritable target (never a missing file).
+    // surfaces an error. An existing notebook was read above, so this only rejects a
+    // genuinely unwritable target; a notebook being created only needs its directory.
     try {
-      await fs.promises.access(resolved, fs.constants.W_OK);
+      if (creating) await fs.promises.mkdir(path.dirname(resolved), { recursive: true });
+      else await fs.promises.access(resolved, fs.constants.W_OK);
     } catch {
       return {
         output: `Error writing notebook: target is read-only or not writable: ${resolved}`,
@@ -624,6 +650,8 @@ export const notebookEditTool: ToolDefinition = {
       };
     }
     getFileCache(context.cwd, context.agentId).setWritten(resolved, updatedJson);
+    // The agent wrote every byte of a notebook it created, so it may go on editing it without reading it first.
+    if (creating) context.filesRead?.add(resolved);
 
     if (!context.detachedMode) {
       try {
@@ -684,7 +712,7 @@ export const notebookEditTool: ToolDefinition = {
     if (affectedCellId !== undefined) structured.cell_id = affectedCellId;
 
     return {
-      output: `${modeLabel} in ${resolved} (language: ${nbLanguage}). Notebook now has ${newTotal} cell(s).${previewBlock}`,
+      output: `${creating ? 'Created the notebook. ' : ''}${modeLabel} in ${resolved} (language: ${nbLanguage}). Notebook now has ${newTotal} cell(s).${previewBlock}`,
       metadata: { ...structured },
     };
   },
