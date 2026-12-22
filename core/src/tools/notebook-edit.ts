@@ -569,7 +569,7 @@ export const notebookEditTool: ToolDefinition = {
     captureLspBaseline(resolved, context);
 
     // Pre-edit history snapshot (recovery/undo fallback), mirroring file-edit.ts:
-    // persist the ORIGINAL notebook bytes under <cwd>/.ami/file-history/ BEFORE the
+    // persist the ORIGINAL notebook bytes in the project's file-history state folder BEFORE the
     // destructive write so a bad notebook edit can be recovered. Shared helper —
     // best-effort, never fails the edit.
     await trackFileHistory(resolved, raw, context.cwd);

@@ -5,6 +5,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { notebookEditTool } from '../src/tools/notebook-edit';
 import { trackFileHistory, FILE_HISTORY_MAX_SNAPSHOTS } from '../src/tools/file-history';
+import { projectStateDir } from '../src/reference-journal';
 import type { ToolContext } from '../src/types';
 
 // U098 (wave 69) — additive parity improvements for notebook_edit:
@@ -56,7 +57,7 @@ afterEach(() => {
 });
 
 describe('notebook_edit w69 — pre-edit file-history snapshot', () => {
-  it('writes the ORIGINAL notebook content to .ami/file-history before a replace', async () => {
+  it('writes the ORIGINAL notebook content to the file-history state folder before a replace', async () => {
     const original = notebookJson([{ cell_type: 'code', source: 'print(1)' }]);
     const file = writeNotebook('nb.ipynb', [{ cell_type: 'code', source: 'print(1)' }]);
 
@@ -66,8 +67,10 @@ describe('notebook_edit w69 — pre-edit file-history snapshot', () => {
     );
     assert.equal(res.isError, undefined);
 
-    const histDir = path.join(tmpDir, '.ami', 'file-history');
+    const histDir = projectStateDir(tmpDir, 'file-history');
     const entries = fs.readdirSync(histDir).filter(e => e.startsWith('nb.ipynb.') && e.endsWith('.bak'));
+    // Nothing of AMI's lands in the project: a snapshot there would show up in searches and in git status.
+    assert.deepEqual(fs.readdirSync(tmpDir), ['nb.ipynb']);
     assert.equal(entries.length, 1, 'exactly one snapshot written');
     // Snapshot holds the pre-edit content, NOT the new content.
     const snap = fs.readFileSync(path.join(histDir, entries[0]), 'utf-8');
@@ -85,7 +88,7 @@ describe('notebook_edit w69 — pre-edit file-history snapshot', () => {
       { notebook_path: file, cell_number: 1, new_source: '', edit_mode: 'delete' },
       ctx(),
     );
-    const histDir = path.join(tmpDir, '.ami', 'file-history');
+    const histDir = projectStateDir(tmpDir, 'file-history');
     const entries = fs.readdirSync(histDir).filter(e => e.endsWith('.bak'));
     assert.equal(entries.length, 1);
   });
@@ -96,7 +99,7 @@ describe('notebook_edit w69 — pre-edit file-history snapshot', () => {
       // ensure distinct timestamps so sort order is stable
       await new Promise(r => setTimeout(r, 2));
     }
-    const histDir = path.join(tmpDir, '.ami', 'file-history');
+    const histDir = projectStateDir(tmpDir, 'file-history');
     const entries = fs.readdirSync(histDir).filter(e => e.endsWith('.bak'));
     assert.equal(entries.length, FILE_HISTORY_MAX_SNAPSHOTS);
   });

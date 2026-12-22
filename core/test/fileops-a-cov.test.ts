@@ -15,6 +15,7 @@ import {
   isGrepNoMatchExit,
 } from '../src/tools/grep';
 import { listDirTool } from '../src/tools/list-dir';
+import { projectStateDir } from '../src/reference-journal';
 import { grepHooks, runSearch } from '../src/tools/grep';
 import { encodeImageFile } from '../src/tools/file-read';
 import { getFileCache } from '../src/file-cache';
@@ -91,8 +92,9 @@ describe('fileEditTool – create / overwrite success paths', () => {
     assert.ok(res.output.includes('-old0'));
     assert.ok(res.output.includes('+new0'));
     // trackFileHistory created a backup
-    const histDir = path.join(tmpDir, '.ami', 'file-history');
+    const histDir = projectStateDir(tmpDir, 'file-history');
     assert.ok(fs.existsSync(histDir));
+    assert.equal(fs.existsSync(path.join(tmpDir, '.ami')), false, 'the backup is never written inside the project');
     assert.ok(fs.readdirSync(histDir).length >= 1);
   });
 
@@ -141,7 +143,7 @@ describe('fileEditTool – single replace success paths', () => {
 
   it('trackFileHistory prunes backups beyond the 20-entry cap', async () => {
     const fp = path.join(tmpDir, 'hist.txt');
-    const histDir = path.join(tmpDir, '.ami', 'file-history');
+    const histDir = projectStateDir(tmpDir, 'file-history');
     fs.mkdirSync(histDir, { recursive: true });
     const safe = 'hist.txt';
     // Pre-seed 25 old backups so the next edit triggers pruning.
@@ -1181,7 +1183,7 @@ describe('fileEditTool – deeper error paths', () => {
 
   it('prunes history even when an old backup entry cannot be unlinked', async () => {
     const fp = path.join(tmpDir, 'prune-me.txt');
-    const histDir = path.join(tmpDir, '.ami', 'file-history');
+    const histDir = projectStateDir(tmpDir, 'file-history');
     fs.mkdirSync(histDir, { recursive: true });
     const safe = 'prune-me.txt';
     // A directory named like a .bak entry: unlink on it rejects (.catch arm).
