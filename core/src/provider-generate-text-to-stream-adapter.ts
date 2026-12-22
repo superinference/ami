@@ -235,6 +235,25 @@ export function envApiTimeoutMs(env: NodeJS.ProcessEnv): number {
 }
 
 /**
+ * Default inactivity watchdog (ms): a stream that has sent nothing for this long, before or after its first chunk, is
+ * aborted and retried as `stream_idle`. Without a default nothing set it, so a provider that accepted the request and
+ * then went quiet held the turn until the hard request timeout, and the retry could hang the same way (seen in a
+ * recorded demo as a turn that never answered). Long enough for a reasoning model that is slow to send its first chunk.
+ */
+export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 180_000;
+
+/**
+ * The inactivity watchdog (ms) when the caller set none: `AMI_STREAM_IDLE_TIMEOUT_MS` if it is a number (0 turns
+ * the watchdog off), else {@link DEFAULT_STREAM_IDLE_TIMEOUT_MS}. Returns undefined when it is off.
+ */
+export function envStreamIdleTimeoutMs(env: NodeJS.ProcessEnv): number | undefined {
+  const raw = env.AMI_STREAM_IDLE_TIMEOUT_MS;
+  const n = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
+  if (Number.isFinite(n) && n >= 0) return n === 0 ? undefined : n;
+  return DEFAULT_STREAM_IDLE_TIMEOUT_MS;
+}
+
+/**
  * Build the user-facing request-timeout error, naming the configurable env var
  * and the current limit so the message is actionable (mirrors the reference's
  * "try increasing it" affordance) instead of a bare duration.
