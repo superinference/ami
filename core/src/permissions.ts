@@ -177,6 +177,8 @@ export class PermissionManager {
    *  later plan-mode exit can restore it (the reference's ToolPermissionContext.prePlanMode).
    *  Undefined when not in plan mode or when none was captured. */
   private _prePlanMode?: PermissionMode;
+  /** The session's plan file (absolute), set by the engine while a plan exists. */
+  private _planFile?: string;
   /** The DESIRED "run the auto-mode safety classifier while in plan mode" setting,
    *  read from the on-disk settings tiers (`useAutoModeDuringPlan`) by
    *  {@link loadTieredRules}. It is the intent; {@link _autoModeActiveDuringPlan} is
@@ -396,6 +398,27 @@ export class PermissionManager {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Register the session's plan file, or clear it with `undefined`. Plan mode tells the
+   * model to write its plan there, and the file lives under AMI's state directory,
+   * outside the workspace: it is readable in every mode, and in plan mode it is the one
+   * file the file tools may change.
+   */
+  setPlanFile(filePath: string | undefined): void {
+    this._planFile = filePath ? path.resolve(filePath) : undefined;
+  }
+
+  /** The roots the file tools may reach beyond the workspace: the granted read roots, plus the
+   *  plan file itself (not its directory). */
+  getToolAccessRoots(): string[] {
+    return this._planFile ? [...this.getAllowedReadRoots(), this._planFile] : this.getAllowedReadRoots();
+  }
+
+  /** Whether `filePath` is the registered plan file. */
+  private isPlanFile(filePath: string, cwd: string): boolean {
+    return this._planFile !== undefined && this.resolveForCheck(filePath, cwd) === this.resolveForCheck(this._planFile, cwd);
   }
 
   /** The user-granted read roots (absolute, normalized). For inspection/tests. */
@@ -1145,6 +1168,11 @@ export class PermissionManager {
       }
       const readOnlyTools = new Set(['file_read', 'grep', 'glob', 'list_dir', 'web_fetch', 'web_search', 'search_symbols', 'tool_search', 'task_tracker', 'task_list', 'task_output', 'todo_read']);
       if (readOnlyTools.has(toolName)) return 'allow';
+      // The plan file is the one file plan mode lets the model write (setPlanFile).
+      // An explicit user deny rule still wins.
+      if (toolName === 'file_edit' && typeof input.file_path === 'string' && this.isPlanFile(input.file_path, process.cwd())) {
+        return this.anyDenyMatches(toolName, input) ? 'deny' : 'allow';
+      }
       // Auto-mode-during-plan (reconciled from the `useAutoModeDuringPlan` setting by
       // transitionPlanAutoMode): instead of hard-denying every non-read-only tool, the
       // call is SCREENED by the auto-mode classifier — screened autonomy while planning
@@ -1837,6 +1865,8 @@ export class PermissionManager {
     // auto-allowed even outside the launch workspace (parity: the reference's getScratchpadDir
     // allowlist). AFTER the forbidden guards so a credential/system path still denies.
     if (isScratchpadPath(resolved)) return 'allow';
+    // The plan file the engine registered (setPlanFile): where plan mode tells the model to write.
+    if (this.isPlanFile(filePath, cwd)) return 'allow';
     // TOCTOU: a path carrying shell-expansion syntax ($/%/leading '=') or an
     // unsupported tilde variant (~user/~+/~-) is validated as a literal here but
     // rewritten by the shell at execution, so it can never be silently auto-allowed
