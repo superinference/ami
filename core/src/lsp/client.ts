@@ -104,6 +104,8 @@ export class LSPClient implements DiagnosticSource {
   private diagnosticsByUri: Map<string, DiagnosticFile> = new Map();
   /** One-shot waiters resolved when the next publishDiagnostics for a path arrives. */
   private diagnosticWaiters: Map<string, Array<() => void>> = new Map();
+  /** Number of the newest `textDocument/diagnostic` pull per document URI; only its answer is delivered. */
+  private diagnosticPullSeq: Map<string, number> = new Map();
   /** Client-level notification handlers (apply to every server; survive respawns). */
   private notificationHandlers: Map<string, NotificationHandler[]> = new Map();
   /** Client-level server→client request handlers. */
@@ -1297,6 +1299,7 @@ export class LSPClient implements DiagnosticSource {
       contentChanges: [{ text: content }],
     }, 'change', filePath);
     log('lsp', `[LSP ${lang}] didChange ${filePath} (version=${version})`, undefined, 'debug');
+    void this.pullDiagnostics(conn, filePath);
   }
 
   async notifyDidSave(filePath: string, cwd: string): Promise<void> {
@@ -1325,10 +1328,41 @@ export class LSPClient implements DiagnosticSource {
     const conn = this.servers.get(lang)!;
     this.ensureDidOpen(conn, filePath);
     const key = normalizeDiagnosticPath(filePath);
-    if (!this.diagnosticsByUri.has(key)) {
+    if (this.pullsDiagnostics(conn)) {
+      await this.pullDiagnostics(conn, filePath, timeoutMs);
+    } else if (!this.diagnosticsByUri.has(key)) {
       await this.waitForDiagnostics(key, timeoutMs);
     }
     return this.diagnosticsByUri.get(key) ?? { uri: this.fileUri(filePath), diagnostics: [] };
+  }
+
+  /** Whether a server answers `textDocument/diagnostic` (LSP 3.17 pull diagnostics), per its initialize result. */
+  private pullsDiagnostics(conn: ServerConn): boolean {
+    return Boolean((conn.capabilities as { diagnosticProvider?: unknown } | undefined)?.diagnosticProvider);
+  }
+
+  /**
+   * Ask a pull-model server (one that advertises `diagnosticProvider`, such as TypeScript 7's native server, which
+   * never sends `publishDiagnostics`) for a document's diagnostics, and deliver a full report exactly as a pushed one.
+   * Only the newest pull per document is delivered, so a late answer about an older version cannot replace a newer
+   * one. A failed pull is logged and leaves the stored diagnostics as they were.
+   */
+  private async pullDiagnostics(conn: ServerConn, filePath: string, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS): Promise<void> {
+    if (!this.pullsDiagnostics(conn)) return;
+    const uri = this.fileUri(filePath);
+    const seq = (this.diagnosticPullSeq.get(uri) ?? 0) + 1;
+    this.diagnosticPullSeq.set(uri, seq);
+    try {
+      const report = await this.sendRequest<{ kind?: string; items?: unknown[] } | null>(
+        conn.language, 'textDocument/diagnostic', { textDocument: { uri } }, timeoutMs,
+      );
+      if (this.diagnosticPullSeq.get(uri) !== seq) return;
+      if (report?.kind === 'full' && Array.isArray(report.items)) {
+        this.deliverDiagnostics(conn.language, { uri, diagnostics: report.items });
+      }
+    } catch (e) {
+      log('lsp', `[LSP ${conn.language}] textDocument/diagnostic failed for ${filePath}: ${(e as Error).message}`, undefined, 'debug');
+    }
   }
 
   /** Snapshot of all files that currently have at least one diagnostic. */
