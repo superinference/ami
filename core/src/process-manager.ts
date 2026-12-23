@@ -47,7 +47,7 @@ export type { KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta }
 
 /**
  * The ONE description of an agent (a subagent or a teammate), whatever way it runs. Every consumer that lists or looks up
- * agents (the status line, the Agents tab, /fleet, /tasks, the team orchestration, send_message) reads this, so they cannot
+ * agents (the status line, the Agents tab, /agents running, the team orchestration, send_message) reads this, so they cannot
  * disagree about who is running.
  */
 export interface AgentView {
@@ -71,6 +71,8 @@ export interface AgentView {
   toolCount?: number;
   /** What it is doing right now (its latest tool call or progress line). */
   activity?: string;
+  /** What it was asked to do, when it was spawned with a task prompt. */
+  prompt?: string;
 }
 
 /** A foreground agent as the store keeps it. */
@@ -1286,6 +1288,7 @@ export class ProcessManager extends EventEmitter {
       ...(e.tokenCount ? { tokenCount: e.tokenCount } : {}),
       ...(e.toolCount ? { toolCount: e.toolCount } : {}),
       ...(activity ? { activity } : {}),
+      ...(e.agentPrompt ? { prompt: e.agentPrompt } : {}),
     };
   }
 
@@ -1799,6 +1802,8 @@ export class ProcessManager extends EventEmitter {
     teamName?: string;
     /** The name the agent was spawned under (its send_message address). */
     agentName?: string;
+    /** The task prompt the agent was spawned with, shown in its detail view. */
+    prompt?: string;
     /** Task kind for this registered entry (default `'agent'`). The background
      *  WORKFLOW run registers itself as kind `'workflow'` — a single tracked entry
      *  for the whole run, distinct from the per-agent `'agent'` entries its
@@ -1835,6 +1840,7 @@ export class ProcessManager extends EventEmitter {
       ...(opts.resumed ? { resumed: true } : {}),
       ...(opts.teamName ? { teamName: opts.teamName } : {}),
       ...(opts.agentName ? { agentName: opts.agentName } : {}),
+      ...(opts.prompt ? { agentPrompt: opts.prompt } : {}),
       proc: { pid: process.pid, kill: opts.abortFn } as any,
       outputFd: null,
       bytesWritten: 0,

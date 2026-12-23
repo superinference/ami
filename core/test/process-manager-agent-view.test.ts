@@ -29,6 +29,15 @@ describe('ProcessManager.listAgents', () => {
     pm.cleanup();
   });
 
+  it('a background agent carries the prompt it was spawned with, and nothing when it had none', () => {
+    const pm = newPm();
+    reg(pm, 'agent-p', { prompt: 'Draft the closing section' });
+    reg(pm, 'agent-q');
+    assert.equal(pm.getAgent('agent-p')?.prompt, 'Draft the closing section');
+    assert.equal('prompt' in (pm.getAgent('agent-q') ?? {}), false);
+    pm.cleanup();
+  });
+
   it('leaves out tasks that are not agents', () => {
     const pm = newPm();
     reg(pm, 'agent-1');

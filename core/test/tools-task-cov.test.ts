@@ -766,6 +766,46 @@ describe('taskTool — background event streaming', () => {
     }
   });
 
+  it('writes a streamed tool output once: its result adds only what the stream did not say', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'si-bg-stream-'));
+    const pm = new ProcessManager(tmp);
+    const forty = Array.from({ length: 40 }, (_, i) => `streamed line ${i + 1}`).join('\n');
+    try {
+      const events = [
+        { type: 'tool_use_start', toolName: 'bash', toolCallId: 'c1', input: { command: 'print forty lines' } },
+        { type: 'tool_use_progress', toolCallId: 'c1', data: `${forty.slice(0, 200)}` },
+        { type: 'tool_use_progress', toolCallId: 'c1', data: `${forty.slice(200)}\n` },
+        { type: 'tool_use_result', toolCallId: 'c1', toolName: 'bash', output: `${forty}\nExit code: 3`, isError: true },
+        // A result that does not repeat its stream (reformatted) is still written whole.
+        { type: 'tool_use_start', toolName: 'bash', toolCallId: 'c2', input: { command: 'other' } },
+        { type: 'tool_use_progress', toolCallId: 'c2', data: 'raw progress' },
+        { type: 'tool_use_result', toolCallId: 'c2', toolName: 'bash', output: 'formatted result', isError: false },
+        // A stream the result repeats exactly adds nothing, and the next line starts on its own row.
+        { type: 'tool_use_start', toolName: 'bash', toolCallId: 'c3', input: { command: 'echo same' } },
+        { type: 'tool_use_progress', toolCallId: 'c3', data: 'same' },
+        { type: 'tool_use_result', toolCallId: 'c3', toolName: 'bash', output: 'same', isError: false },
+        { type: 'text_delta', text: 'after' },
+      ];
+      const res = await taskTool.execute(
+        { prompt: 'stream bg', run_in_background: true, name: 'bg-stream', description: 'stream label' },
+        ctx({ cwd: tmp, _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'm' }, processManager: pm, _engineFactory: () => ({ submit: gen(events) }) }),
+      );
+      const taskId = res.output.match(/agent-[a-f0-9]+/)![0];
+      await sleep(120);
+      const content = fs.readFileSync(path.join(projectStateDir(tmp, 'tasks'), `${taskId}.output`), 'utf-8');
+      for (const n of [1, 20, 21, 40]) {
+        assert.equal(content.split(`streamed line ${n}\n`).length - 1, 1, `line ${n} is written once:\n${content}`);
+      }
+      assert.match(content, /streamed line 40\nExit code: 3\n/, 'the exit code the stream did not carry follows it');
+      assert.match(content, /raw progress\nformatted result\n/, 'a result that differs from its stream is written');
+      assert.match(content, /\nsame\n\nafter|\nsame\nafter/, 'a repeated result adds nothing');
+      assert.equal(content.split('same').length - 1, 2, `"same" appears in the command and the stream only:\n${content}`);
+    } finally {
+      pm.cleanup();
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
   it('writes a placeholder when a background agent produces no output', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'si-bg-empty-'));
     try {

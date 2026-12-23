@@ -1,3 +1,4 @@
+import { resultAfterStream, STREAMED_TEXT_CAP } from './task-output-after-stream';
 import * as fs from 'fs';
 import { sanitizeAgentName } from './agent-name';
 export { sanitizeAgentName, AGENT_NAME_RESERVED_CHARS } from './agent-name';
@@ -417,6 +418,8 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
   const bgStartedAt = p.startedAt ?? Date.now();
   const fd = fs.openSync(outputPath, OUTPUT_FILE_OPEN_FLAGS);
   const w = (s: string) => { try { fs.writeSync(fd, s); } catch { /* fd closed */ } };
+  // What each running tool call streamed so far, so its result does not write it a second time.
+  const streamedByCall = new Map<string, string>();
   // Preserve any output accumulated before an auto-background promotion.
   if (result) w(result);
   const bgStallMs = parsePositiveIntEnv(process.env.AMI_SUBAGENT_STALL_TIMEOUT_MS, SUBAGENT_STALL_TIMEOUT_MS);
@@ -504,13 +507,27 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
         w(`\n▸ ${event.toolName} ${summary}\n`);
       }
       if (event.type === 'tool_use_progress') {
-        w(event.data || '');
+        const data = event.data || '';
+        const id = event.toolCallId;
+        if (id) {
+          const sofar = streamedByCall.get(id) ?? '';
+          if (sofar.length < STREAMED_TEXT_CAP) streamedByCall.set(id, sofar + data);
+        }
+        w(data);
       }
       if (event.type === 'tool_use_result') {
-        const lines = event.output.split('\n');
-        const preview = lines.slice(0, 20).join('\n');
-        const suffix = lines.length > 20 ? `\n  ... (${lines.length - 20} more lines)` : '';
-        w(`${preview}${suffix}\n`);
+        // A streamed tool's output is already in the file: add only what its result says beyond it.
+        const streamed = event.toolCallId ? streamedByCall.get(event.toolCallId) : undefined;
+        if (event.toolCallId) streamedByCall.delete(event.toolCallId);
+        const rest = resultAfterStream(event.output, streamed);
+        if (rest) {
+          const lines = rest.split('\n');
+          const preview = lines.slice(0, 20).join('\n');
+          const suffix = lines.length > 20 ? `\n  ... (${lines.length - 20} more lines)` : '';
+          w(`${streamed && !streamed.endsWith('\n') ? '\n' : ''}${preview}${suffix}\n`);
+        } else if (streamed && !streamed.endsWith('\n')) {
+          w('\n');
+        }
       }
       if (event.type === 'usage_update') {
         bgTotalTokens = event.stats?.totalTokens ?? bgTotalTokens;
@@ -1943,6 +1960,7 @@ export const taskTool: ToolDefinition = {
           resumed: !!resumeTarget,
           ...(resolvedTeamName ? { teamName: resolvedTeamName } : {}),
           ...(agentName ? { agentName } : {}),
+          prompt,
         });
         context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName);
       }
@@ -2264,6 +2282,7 @@ export const taskTool: ToolDefinition = {
             resumed: !!resumeTarget,
             ...(resolvedTeamName ? { teamName: resolvedTeamName } : {}),
             ...(agentName ? { agentName } : {}),
+            prompt,
           });
           context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName);
         }

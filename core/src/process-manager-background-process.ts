@@ -327,6 +327,8 @@ export interface BackgroundProcess {
   teamName?: string;
   /** The name the agent was spawned under (its send_message address); undefined for an unnamed agent. */
   agentName?: string;
+  /** What the agent was asked to do: the task prompt it was spawned with. */
+  agentPrompt?: string;
   /**
    * Per-task ATTENTION sub-state (see {@link TaskAttentionState}) — orthogonal to
    * the lifecycle {@link status}. Lets a still-`running` task signal that it is
