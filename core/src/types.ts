@@ -126,7 +126,12 @@ export interface ToolContext {
    *  instead of blocking the full duration. Parity: the reference's SleepTool polls
    *  `hasCommandsInQueue()` and wakes within ~1s of an inbound channel message. */
   hasQueuedInput?: () => boolean;
+  /** Live output of this call (a command's stdout, streamed match lines), appended by the host as is: a chunk
+   *  carries its own newlines. Not for a state like "waiting…" or "40%" — that is {@link onStatus}. */
   onProgress?: (data: string) => void;
+  /** One line saying what this call is doing now ("waiting for agent dev (running, 4s elapsed)", "[██  ] 40%"). It
+   *  replaces the call's previous status and is not part of its output. */
+  onStatus?: (text: string) => void;
   /** Tracks file paths that have been read during this session.
    *  Used by file_edit to enforce read-before-write. */
   filesRead?: Set<string>;

@@ -140,9 +140,9 @@ export const endConversationTool: ToolDefinition = {
     // 3. Final-state flush: emit a terminal progress line (if the host wired one)
     //    so any buffered UI state is flushed before teardown. (parity: final flush)
     const endedAt = new Date().toISOString();
-    if (context.onProgress) {
+    if (context.onStatus) {
       try {
-        context.onProgress(
+        context.onStatus(
           `Ending conversation (${reason})${summary ? ` — ${summary}` : ''}`,
         );
       } catch {

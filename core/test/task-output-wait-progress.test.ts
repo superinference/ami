@@ -4,13 +4,15 @@ import { taskOutputTool } from '../src/tools/task-output';
 import type { ToolContext } from '../src/types';
 
 describe('task_output live wait progress (gap: live "waiting for task" progress)', () => {
-  it('emits onProgress each poll while blocking, then returns the completed result', async () => {
+  it('reports the wait as the call\'s status each poll (never as output), then returns the completed result', async () => {
     let calls = 0;
     const progress: string[] = [];
+    const output: string[] = [];
     const ctx = {
       cwd: '/tmp',
       abortSignal: new AbortController().signal,
-      onProgress: (d: string) => progress.push(d),
+      onStatus: (d: string) => progress.push(d),
+      onProgress: (d: string) => output.push(d),
       processManager: {
         getOutput: () => {
           calls++;
@@ -28,15 +30,19 @@ describe('task_output live wait progress (gap: live "waiting for task" progress)
     assert.ok(progress.length >= 1, 'should emit at least one progress tick while waiting');
     assert.ok(progress.every(p => p.includes('bg-1')), 'progress mentions the task id');
     assert.match(progress[0], /waiting for task/);
+    // A status replaces the previous one; sent as output, each poll was glued onto the last in the live view.
+    assert.deepEqual(output, [], 'the wait sends nothing through the output channel');
   });
 
   it('names a named agent by its kind and name, the way every other surface names it', async () => {
     let calls = 0;
     const progress: string[] = [];
+    const output: string[] = [];
     const ctx = {
       cwd: '/tmp',
       abortSignal: new AbortController().signal,
-      onProgress: (d: string) => progress.push(d),
+      onStatus: (d: string) => progress.push(d),
+      onProgress: (d: string) => output.push(d),
       processManager: {
         displayName: (id: string) => (id === 'agent-c872f0223ceaeb4f' ? 'reviewer' : undefined),
         taskKind: () => 'agent',
@@ -51,10 +57,12 @@ describe('task_output live wait progress (gap: live "waiting for task" progress)
 
   it('does not emit progress when the task is already terminal (no blocking)', async () => {
     const progress: string[] = [];
+    const output: string[] = [];
     const ctx = {
       cwd: '/tmp',
       abortSignal: new AbortController().signal,
-      onProgress: (d: string) => progress.push(d),
+      onStatus: (d: string) => progress.push(d),
+      onProgress: (d: string) => output.push(d),
       processManager: {
         getOutput: () => ({ status: 'completed', exitCode: 0, elapsedMs: 10, output: 'x\n' }),
       },

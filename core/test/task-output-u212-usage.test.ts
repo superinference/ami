@@ -76,7 +76,7 @@ describe('task_output U212: esc interrupt affordance in the wait progress line',
             : { status: 'completed', exitCode: 0, elapsedMs: 1200, output: 'done' };
         },
       },
-      { onProgress: (d: string) => progress.push(d) },
+      { onStatus: (d: string) => progress.push(d) },
     );
     await taskOutputTool.execute!({ task_id: 'bg-1', wait: true, timeout_ms: 5000 }, c);
     assert.ok(progress.length >= 1, 'emits a progress tick while waiting');

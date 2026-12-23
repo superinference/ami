@@ -46,6 +46,9 @@ export type EngineEvent =
   | { type: 'tool_call_generating'; toolName: string; toolIndex: number; argsDelta: string }
   | { type: 'tool_use_start'; toolName: string; toolCallId: string; input: Record<string, unknown> }
   | { type: 'tool_use_progress'; toolCallId: string; data: string;
+      /** `data` is the call's status (one line that replaces its previous status: waiting, still running,
+       *  N%), not output to append. Absent for output. */
+      status?: true;
       /** Live wall-clock seconds the underlying command/task has been running, so a
        *  frontend can show a ticking "(1m3s · N lines)" affordance on a slow in-flight
        *  call without re-parsing `data`. Revealed only past the

@@ -156,7 +156,7 @@ export function createMcpTool(
       mcpManager.on?.('notification', elicitListener);
 
       // Forward the server's in-flight `notifications/progress` for THIS call as a
-      // live progress hint (started → N% bar / message) through context.onProgress,
+      // live progress hint (started → N% bar / message) as the call's status (context.onStatus),
       // which the tool executor surfaces as a `tool_use_progress` EngineEvent the
       // TUI and detached runner both render — so a long MCP call shows advancing
       // progress instead of a silent spinner (parity: services/mcp/client.ts:1846-1892,
@@ -165,11 +165,11 @@ export function createMcpTool(
       const callName = serverName + ':' + toolName;
       const progressListener = (ev: { name?: string; percent?: number; message?: string }) => {
         if (ev && ev.name === callName) {
-          context.onProgress?.(formatMcpProgressLine({ percent: ev.percent, message: ev.message }));
+          context.onStatus?.(formatMcpProgressLine({ percent: ev.percent, message: ev.message }));
         }
       };
       mcpManager.on?.('tool-progress', progressListener);
-      context.onProgress?.(`Running ${toolName}…`);
+      context.onStatus?.(`Running ${toolName}…`);
       const removeProgressListener = () => mcpManager.removeListener?.('tool-progress', progressListener);
 
       const timeoutMs = getMcpToolTimeout();

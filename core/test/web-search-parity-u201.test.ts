@@ -92,14 +92,17 @@ describe('parseDuckDuckGoResults — malformed uddg redirect', () => {
 describe('webSearchTool.execute — live progress affordances', () => {
   it('emits a "Searching:" hint before the fetch and a "Found N results" hint after parse', async () => {
     const progress: string[] = [];
+    const output: string[] = [];
     const result = await webSearchTool.execute(
       { query: 'alpha docs' },
       ctx({
         _webSearchHooks: hooks(),
-        onProgress: (d) => progress.push(d),
+        onStatus: (d) => progress.push(d),
+        onProgress: (d) => output.push(d),
       }),
     );
     assert.equal(result.isError, undefined);
+    assert.deepEqual(output, [], 'search hints are the call\'s status, never its output');
     assert.ok(
       progress.some((p) => /Searching:\s*"alpha docs"/.test(p)),
       `expected a Searching hint, got: ${JSON.stringify(progress)}`,

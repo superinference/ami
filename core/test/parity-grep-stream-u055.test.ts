@@ -96,15 +96,15 @@ describe('runSearch — streams complete lines through onProgress as chunks arri
     // Two writes: the first lands mid-line (no trailing newline on 'b:2:').
     child.stdout.emit('data', Buffer.from('a:1:x\r\nb:2:'));
     // Only the first complete line is painted; the partial 'b:2:' is held.
-    assert.deepEqual(lines, ['a:1:x']);
+    assert.deepEqual(lines, ['a:1:x\n']);
     child.stdout.emit('data', Buffer.from('y\nc:3:z'));
     // 'b:2:y' completed across the boundary; 'c:3:z' still partial.
-    assert.deepEqual(lines, ['a:1:x', 'b:2:y']);
+    assert.deepEqual(lines, ['a:1:x\n', 'b:2:y\n']);
 
     child.emit('close', 0, null);
     const outcome = await p;
     // Final remainder flushed exactly once on the clean close.
-    assert.deepEqual(lines, ['a:1:x', 'b:2:y', 'c:3:z']);
+    assert.deepEqual(lines, ['a:1:x\n', 'b:2:y\n', 'c:3:z\n']);
     // The authoritative buffered output is unchanged (full raw stdout).
     assert.equal(outcome.output, 'a:1:x\r\nb:2:y\nc:3:z');
   });
@@ -119,11 +119,11 @@ describe('runSearch — streams complete lines through onProgress as chunks arri
     const p = runSearch(['pat', '/tmp'], 'rg', ctx({ onProgress: (d) => lines.push(d), abortSignal: ac.signal }), 0);
 
     child.stdout.emit('data', Buffer.from('hit:1:found\npartial-tail'));
-    assert.deepEqual(lines, ['hit:1:found']);
+    assert.deepEqual(lines, ['hit:1:found\n']);
     setImmediate(() => ac.abort());
     await p;
     // The partial trailing line from the killed process is never painted.
-    assert.deepEqual(lines, ['hit:1:found']);
+    assert.deepEqual(lines, ['hit:1:found\n']);
   });
 
   it('does NOT flush a torn tail on timeout', async () => {
@@ -137,7 +137,7 @@ describe('runSearch — streams complete lines through onProgress as chunks arri
     child.stdout.emit('data', Buffer.from('hit:1:found\ntorn'));
     const outcome = await p;
     assert.equal(outcome.timedOut, true);
-    assert.deepEqual(lines, ['hit:1:found']);
+    assert.deepEqual(lines, ['hit:1:found\n']);
   });
 
   it('buffers normally and never throws when no onProgress sink is provided', async () => {
@@ -186,7 +186,8 @@ describe('grepTool.execute — forwards context.onProgress for early-result stre
     // painted incrementally: the first two as complete lines (the partial
     // 'app.ts:2:be' + 'ta' joined across the chunk boundary), the last via the
     // clean-close remainder flush — proving the whole wired path end to end.
-    assert.deepEqual(painted, ['app.ts:1:alpha', 'app.ts:2:beta', 'app.ts:3:gamma']);
+    // Each line keeps its newline: the host appends progress as raw output, so without it the lines ran together.
+    assert.deepEqual(painted, ['app.ts:1:alpha\n', 'app.ts:2:beta\n', 'app.ts:3:gamma\n']);
     // The authoritative buffered result still carries the full output.
     assert.match(result.output, /gamma/);
   });

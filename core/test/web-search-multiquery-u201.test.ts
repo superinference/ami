@@ -113,7 +113,7 @@ describe('webSearchTool.execute — multi-query in one call', () => {
       { query: 'alpha', queries: ['beta'] },
       ctx({
         _webSearchHooks: mockHooks({ alpha: { body: ddgFor('Alpha') }, beta: { body: ddgFor('Beta') } }),
-        onProgress: (d) => progress.push(d),
+        onStatus: (d) => progress.push(d),
       }),
     );
     assert.ok(progress.some((p) => /Searching: "alpha"/.test(p)));

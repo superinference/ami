@@ -158,7 +158,7 @@ describe('file_images mcp kind', () => {
 // ---------------------------------------------------------------------------
 
 describe('createMcpTool.execute progress forwarding', () => {
-  it('emits a started hint and forwards server progress for THIS call via onProgress', async () => {
+  it('reports a started hint and the server\'s progress for THIS call as its status, never as output', async () => {
     const mgr = new MockManager(async function (this: unknown, name) {
       // Server pushes a determinate progress update mid-call (routed by the client
       // as a `tool-progress` event keyed by the <server>:<tool> name), plus one for
@@ -169,8 +169,10 @@ describe('createMcpTool.execute progress forwarding', () => {
     });
     const progress: string[] = [];
     const tool = createMcpTool('srv', 'tl', 'desc', {});
-    const res = await tool.execute({}, makeContext(mgr, { onProgress: (d: string) => progress.push(d) }));
+    const output: string[] = [];
+    const res = await tool.execute({}, makeContext(mgr, { onStatus: (d: string) => progress.push(d), onProgress: (d: string) => output.push(d) }));
     assert.equal(res.output, 'ok');
+    assert.deepEqual(output, []);
     assert.ok(progress.includes('Running tl…'), 'a started hint is emitted');
     assert.ok(progress.some(p => /] 40% halfway$/.test(p)), 'the matching progress update is forwarded');
     assert.ok(!progress.some(p => /99%/.test(p)), 'a progress update for a different call is ignored');
@@ -179,14 +181,14 @@ describe('createMcpTool.execute progress forwarding', () => {
   it('detaches the progress listener after the call settles', async () => {
     const mgr = new MockManager(async () => 'ok');
     const tool = createMcpTool('srv', 'tl', 'desc', {});
-    await tool.execute({}, makeContext(mgr, { onProgress: () => {} }));
+    await tool.execute({}, makeContext(mgr, { onStatus: () => {} }));
     assert.equal(mgr.listenerCount('tool-progress'), 0, 'no leaked tool-progress listener');
   });
 
   it('detaches the progress listener even when the call rejects', async () => {
     const mgr = new MockManager(async () => { throw new Error('boom'); });
     const tool = createMcpTool('srv', 'tl', 'desc', {});
-    const res = await tool.execute({}, makeContext(mgr, { onProgress: () => {} }));
+    const res = await tool.execute({}, makeContext(mgr, { onStatus: () => {} }));
     assert.equal(res.isError, true);
     assert.equal(mgr.listenerCount('tool-progress'), 0, 'listener detached on failure');
   });

@@ -500,7 +500,7 @@ export function runSearch(
       if (!onProgress) return;
       const split = splitStreamLines(progressRemainder, chunk);
       progressRemainder = split.remainder;
-      for (const line of split.lines) onProgress(line);
+      for (const line of split.lines) onProgress(line + '\n');
     };
 
     let child: ReturnType<typeof spawn>;
@@ -634,7 +634,7 @@ export function runSearch(
         // Clean close: flush the last partial line (no trailing newline) that was
         // held back as the remainder. Only here — a torn tail from a timed-out /
         // signalled / aborted process is never flushed.
-        if (onProgress && progressRemainder) onProgress(stripTrailingCR(progressRemainder));
+        if (onProgress && progressRemainder) onProgress(stripTrailingCR(progressRemainder) + '\n');
         settle({ output: stdout });
         return;
       }

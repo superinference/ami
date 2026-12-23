@@ -312,7 +312,7 @@ export const taskOutputTool: ToolDefinition = {
         // renderToolUseProgressMessage — it tells the user the blocking
         // wait is interruptible (AMI honours esc→abort at L227), instead of the
         // wait looking like an opaque hang.
-        context.onProgress?.(`waiting for ${waitTarget} (${result.status}, ${secs}s elapsed; esc to give additional instructions)`);
+        context.onStatus?.(`waiting for ${waitTarget} (${result.status}, ${secs}s elapsed; esc to give additional instructions)`);
         await new Promise(r => setTimeout(r, WAIT_POLL_INTERVAL_MS));
         result = context.processManager.getOutput(taskId, tail, filterRe, readBytes);
       }

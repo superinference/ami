@@ -200,7 +200,7 @@ async function runSingleSearch(
   // Live progress affordance (parity with the reference's WebSearch 'query_update'):
   // surface what is being searched before the (potentially multi-second) fetch
   // so the TUI/CLI shows activity instead of going silent until completion.
-  context.onProgress?.(`Searching: "${query}"`);
+  context.onStatus?.(`Searching: "${query}"`);
 
   try {
     const { body, statusCode } = await hooks.httpGet(searchUrl, context.abortSignal);
@@ -228,7 +228,7 @@ async function runSingleSearch(
 
     // Live progress affordance (parity with the reference's 'search_results_received'):
     // report how many results came back for this query.
-    context.onProgress?.(`Found ${results.length} results for "${query}"`);
+    context.onStatus?.(`Found ${results.length} results for "${query}"`);
 
     if (results.length === 0) return { query, results: [] };
 
@@ -411,7 +411,7 @@ export const webSearchTool: ToolDefinition = {
         queryList.map(qq => runSingleSearch(qq, allowedDomains, blockedDomains, context, hooks)),
       );
       const succeeded = outcomes.filter(o => o.results !== undefined).length;
-      context.onProgress?.(`Did ${succeeded} search${succeeded === 1 ? '' : 'es'} of ${queryList.length}`);
+      context.onStatus?.(`Did ${succeeded} search${succeeded === 1 ? '' : 'es'} of ${queryList.length}`);
       const output = capResultSize(
         formatMultiResults(outcomes, Date.now() - start) + SOURCES_DIRECTIVE,
       );

@@ -97,17 +97,19 @@ describe('end-conversation parity (additive superset)', () => {
 
   // --- Fix 3: final-state flush ---
   describe('final-state flush', () => {
-    it('emits a terminal progress line when the host wired onProgress', async () => {
+    it('reports a terminal status line when the host wired onStatus, and no output', async () => {
       const seen: string[] = [];
-      const c = ctx({ onProgress: (d) => seen.push(d) });
+      const output: string[] = [];
+      const c = ctx({ onStatus: (d) => seen.push(d), onProgress: (d) => output.push(d) });
       await endConversationTool.execute({ reason: 'bye' }, c);
+      assert.deepEqual(output, []);
       assert.equal(seen.length, 1);
       assert.match(seen[0], /Ending conversation/);
     });
 
-    it('a throwing onProgress sink does not break shutdown', async () => {
+    it('a throwing onStatus sink does not break shutdown', async () => {
       const c = ctx({
-        onProgress: () => {
+        onStatus: () => {
           throw new Error('sink down');
         },
       });
