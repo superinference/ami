@@ -9,12 +9,9 @@
 // (default < no-telemetry < essential-traffic; most-restrictive signal wins),
 // extended with AMI-native env-var names.
 
-/** Standard env-flag truthiness: anything set and not '', '0', 'false', 'no', 'off'. */
-export function isEnvTruthy(v: string | undefined): boolean {
-  if (v === undefined) return false;
-  const s = v.trim().toLowerCase();
-  return s !== '' && s !== '0' && s !== 'false' && s !== 'no' && s !== 'off';
-}
+import { isEnvTruthy } from './utils/env';
+// The env-bool reader lives in utils/env (one vocabulary); re-exported for this module's importers.
+export { isEnvTruthy };
 
 /** Ordered privacy tiers; a more-restrictive signal always wins. */
 export const PRIVACY_LEVELS = ['default', 'no-telemetry', 'essential-traffic'] as const;

@@ -2,6 +2,7 @@
 import * as path from 'path';
 import { TEAM_LEAD_NAME } from './send-message';
 import { log as coreLog } from '../logger';
+import { parseEnvFlag } from '../utils/env';
 import { AgentColorName } from '../skills';
 
 /**
@@ -63,10 +64,7 @@ export const ENV_PLAN_MODE_REQUIRED = 'AMI_TEAMMATE_PLAN_MODE_REQUIRED';
  * only fills in when nothing higher in the precedence chain supplied a value.
  */
 export function envBool(name: string): boolean | undefined {
-  const v = envIdentity(name);
-  if (v === undefined) return undefined;
-  const l = v.toLowerCase();
-  return l === '1' || l === 'true' || l === 'yes' || l === 'on';
+  return parseEnvFlag(envIdentity(name));
 }
 
 /**

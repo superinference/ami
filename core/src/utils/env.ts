@@ -165,8 +165,30 @@ export function parseEnvFloat(envVar: string | undefined, fallback: number): num
   return n;
 }
 
+/**
+ * The one env-bool vocabulary. Every env-bool reader in AMI (isEnvTruthy, parseEnvFlag,
+ * parseEnvBool, isEnvDefinedFalsy) uses these words, so a knob set to `disabled` is off
+ * everywhere and `enabled` is on everywhere.
+ */
 const ENV_TRUE = new Set(['1', 'true', 'yes', 'on', 'y', 't', 'enable', 'enabled']);
 const ENV_FALSE = new Set(['0', 'false', 'no', 'off', 'n', 'f', 'disable', 'disabled', '']);
+
+/** Is this knob on? Set and not an off word (`0`, `false`, `no`, `off`, `n`, `f`,
+ *  `disable`, `disabled`) and not empty. Any other value counts as on. */
+export function isEnvTruthy(v: string | undefined): boolean {
+  return v !== undefined && !ENV_FALSE.has(v.trim().toLowerCase());
+}
+
+/** Three-state: `true` for an on word, `false` for an off word, `undefined` when unset,
+ *  empty or unrecognized, so a caller's `??` chain falls through. */
+export function parseEnvFlag(raw: string | undefined): boolean | undefined {
+  if (raw === undefined) return undefined;
+  const v = raw.trim().toLowerCase();
+  if (v === '') return undefined;
+  if (ENV_TRUE.has(v)) return true;
+  if (ENV_FALSE.has(v)) return false;
+  return undefined;
+}
 
 /**
  * Parse an environment variable as a boolean using the conventional set of
@@ -188,27 +210,27 @@ export function parseEnvBool(envVar: string | undefined, fallback = false): bool
 }
 
 /**
- * The reference-parity "explicit opt-out" falsy vocabulary for {@link isEnvDefinedFalsy}
- * — a strict subset of {@link parseEnvBool}'s falsy tokens. An empty string is
- * deliberately NOT in this set: a variable set to `""` reads as *unset*, not as an
- * explicit disable, so a default-ON knob stays on. Mirrors `envUtils.isEnvDefinedFalsy`.
+ * The explicit opt-out words for {@link isEnvDefinedFalsy}: the off words without the
+ * empty string. A variable set to `""` reads as *unset*, not as an explicit disable, so
+ * a default-ON knob stays on.
  */
-const ENV_DEFINED_FALSY = new Set(['0', 'false', 'no', 'off']);
+const ENV_DEFINED_FALSY = new Set([...ENV_FALSE].filter((w) => w !== ''));
 
 /**
  * Three-state env-flag check: `true` ONLY when a variable is *explicitly set to a
- * falsy word* (`0`/`false`/`no`/`off`, case- and whitespace-insensitive), and
+ * off word* (`0`/`false`/`no`/`off`/`n`/`f`/`disable`/`disabled`, case- and
+ * whitespace-insensitive), and
  * `false` for everything else — including unset (`undefined`), an empty string,
  * and arbitrary non-falsy text. This is the distinction a plain truthy check
  * cannot express: it lets a caller tell "the user turned this OFF" apart from "the
  * user did not set it", so a default-ON capability only flips off on an explicit
- * opt-out. A `boolean` is accepted for parity with the reference signature
- * (already-coerced config values): `false` → defined-falsy.
+ * opt-out. A `boolean` is accepted for already-coerced config values: `false` →
+ * defined-falsy.
  *
  * Canonical home for the helper every layer shares (the MCP IDE auto-connect
  * override, the CLI update-check / syntax-highlight / personality opt-outs) — a
- * single definition instead of a per-site re-derivation (§0b.6). Mirrors the reference
- * Code's `envUtils.isEnvDefinedFalsy`, the hard-opt-out companion to a truthy check.
+ * single definition instead of a per-site re-derivation — the hard-opt-out companion
+ * to {@link isEnvTruthy}.
  */
 export function isEnvDefinedFalsy(value: string | boolean | undefined): boolean {
   if (value === undefined) return false;

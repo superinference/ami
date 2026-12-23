@@ -12,6 +12,7 @@ import { resolveRipgrepConfig, type RipgrepOverride } from './ripgrep-config';
 import { prepareRipgrep } from './ripgrep-install';
 import { toAnyDepthGlob } from './read-ignore';
 import { collectGitignoreGlobs } from '../workspace-indexer';
+import { isEnvDefinedFalsy, isEnvTruthy } from '../utils/env';
 
 const MAX_RESULTS = 100;
 // Cap the total joined output so a huge match set can't blow the context window.
@@ -51,20 +52,7 @@ export const GLOB_RIPGREP_ENV = 'AMI_GLOB_RG';
 
 /** True when the G5 ripgrep route is opted in via the env flag. */
 export function isRipgrepGlobEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  const v = (env[GLOB_RIPGREP_ENV] ?? '').trim().toLowerCase();
-  return v !== '' && v !== '0' && v !== 'false' && v !== 'no' && v !== 'off';
-}
-
-/**
- * Parse an env flag whose default is TRUE: unset or empty → true; only an
- * explicit falsey token ('0'/'false'/'no'/'off') flips it to false. Mirrors
- * the reference's `isEnvTruthy(env || 'true')` convention for its glob toggles
- * (so an empty string counts as unset, not as "false").
- */
-function envFlagDefaultTrue(raw: string | undefined): boolean {
-  const v = (raw ?? '').trim().toLowerCase();
-  if (v === '') return true;
-  return v !== '0' && v !== 'false' && v !== 'no' && v !== 'off';
+  return isEnvTruthy(env[GLOB_RIPGREP_ENV]);
 }
 
 /**
@@ -74,7 +62,7 @@ function envFlagDefaultTrue(raw: string | undefined): boolean {
  */
 export const GLOB_HIDDEN_ENV = 'AMI_GLOB_HIDDEN';
 export function globIncludesHidden(env: NodeJS.ProcessEnv = process.env): boolean {
-  return envFlagDefaultTrue(env[GLOB_HIDDEN_ENV]);
+  return !isEnvDefinedFalsy(env[GLOB_HIDDEN_ENV]);
 }
 
 /**
@@ -86,7 +74,7 @@ export function globIncludesHidden(env: NodeJS.ProcessEnv = process.env): boolea
  */
 export const GLOB_NO_IGNORE_ENV = 'AMI_GLOB_NO_IGNORE';
 export function globRespectsGitignore(env: NodeJS.ProcessEnv = process.env): boolean {
-  return !envFlagDefaultTrue(env[GLOB_NO_IGNORE_ENV]);
+  return isEnvDefinedFalsy(env[GLOB_NO_IGNORE_ENV]);
 }
 
 /** Top-level keys the glob tool accepts. Any other key is rejected (strict schema,
