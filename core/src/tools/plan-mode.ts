@@ -372,7 +372,7 @@ export const planModeTool: ToolDefinition = {
         output:
           `Exiting plan mode. Plan submitted for user approval${planWasEdited ? ' (user-edited)' : ''}.\n\n` +
           `Plan file: ${planPath}\n\n--- Plan Content ---\n${echoed}\n--- End Plan ---\n\n` +
-          'Next: await user approval. Once approved, implement the plan step by step and track progress with todo_write.',
+          'Next: await user approval. Once approved, implement the plan step by step and track progress with task_tracker.',
         isError: false,
       };
     }

@@ -68,11 +68,12 @@ export function sanitizeTaskListId(raw: unknown): string {
  * while isolated sessions keep separate state. Mirrors the reference's
  * `getTaskListId()` priority waterfall.
  */
-export function resolveTaskListId(explicit?: string): string {
+export function resolveTaskListId(explicit?: string, sessionId?: string): string {
   return (
     sanitizeTaskListId(explicit) ||
     sanitizeTaskListId(process.env.AMI_TASK_LIST_ID) ||
     sanitizeTaskListId(process.env.CLAUDE_CODE_TASK_LIST_ID) ||
+    sanitizeTaskListId(sessionId) ||
     DEFAULT_TASKS_MODE_TASK_LIST_ID
   );
 }

@@ -59,7 +59,6 @@ export const AMI_TO_CLAUDE_TOOL: Record<string, string> = {
   skill: 'Skill',
   task: 'Task',
   workflow: 'Task',
-  todo_write: 'TodoWrite',
   task_tracker: 'TodoWrite',
   plan_mode: 'EnterPlanMode',
   tool_search: 'ToolSearch',

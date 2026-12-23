@@ -1,14 +1,14 @@
 /**
- * U007 / w108 — three hook-payload / lifecycle parity gaps.
+ * U007 / w108 — three hook-payload / lifecycle gaps.
  *
- * Gap A (PreToolUse tool-use summary + requestPrompt): Claude Code passes
- *   `tool.getToolUseSummary(input)` and `toolUseContext.requestPrompt` into the
- *   PreToolUse hook. AMI's preToolUse payload was only {event,tool_name,tool_input}.
+ * Gap A (PreToolUse tool-use summary + requestPrompt): a PreToolUse hook needs a
+ *   one-line summary of the call and the prompt that led to it.
+ *   AMI's preToolUse payload was only {event,tool_name,tool_input}.
  *   Now it carries `tool_use_summary` (a generic one-line summary) and, when known,
  *   `request_prompt`. RED: those keys are absent without the serialize change.
  *
- * Gap B (REPL hook context fields): Claude Code's REPLHookContext exposes
- *   systemPrompt + user/system context bags to post-sampling + stop hooks. AMI now
+ * Gap B (REPL hook context fields): post-sampling and stop hooks need the system
+ *   prompt and the user/system context bags. AMI now
  *   serializes `system_prompt`/`user_context`/`system_context` when the engine
  *   populated them. RED: those keys are absent without the serialize change.
  *
@@ -57,7 +57,7 @@ describe('U007/w108 Gap A — buildToolUseSummary (generic tool-use summary)', (
     assert.ok(s.endsWith('...)'), 'elided with an ellipsis');
   });
   it('falls back to the bare tool name when no recognizable primary argument', () => {
-    assert.equal(buildToolUseSummary('todo_write', { todos: [] }), 'todo_write');
+    assert.equal(buildToolUseSummary('enter_worktree', { todos: [] }), 'enter_worktree');
     assert.equal(buildToolUseSummary('noop', { command: '   ' }), 'noop');
   });
 });

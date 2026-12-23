@@ -283,14 +283,14 @@ export const ENGINE_EVENT_TYPES = [
   'skill_improvement', 'agent_turn_stop', 'done',
 ] as const;
 
-/** A single todo item as rendered to the user (T1/T5). `id` is optional
- *  (the reference parity); `activeForm` is the present-continuous label shown while
- *  the item is in progress. */
+/** One task of the session's checklist (task_tracker's list) as the frontends draw it. `activeForm` is the
+ *  present-continuous label shown while it is in progress; `blockedBy` lists the ids of the tasks it waits on. */
 export interface TodoItemView {
   id?: string;
   content: string;
-  status: 'pending' | 'in_progress' | 'completed' | 'cancelled';
+  status: 'pending' | 'in_progress' | 'completed';
   activeForm?: string;
+  blockedBy?: string[];
 }
 
 /**

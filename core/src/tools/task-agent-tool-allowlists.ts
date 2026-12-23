@@ -109,7 +109,7 @@ export const ASYNC_AGENT_ALLOWED_TOOLS = new Set([
   'web_search', 'web_fetch',
   'bash',
   'file_edit', 'notebook_edit',
-  'todo_write',
+  'task_tracker',
   'skill', 'tool_search',
   'structured_output',
   'enter_worktree', 'exit_worktree',

@@ -13,11 +13,6 @@ import {
   setSearchableTools,
   toolSearchTool,
 } from '../src/tools/tool-search';
-import {
-  todoWriteTool,
-  resetTodos,
-  getTodos,
-} from '../src/tools/todo-write';
 import { isSensitivePath, detectEncoding, decodeBuffer, encodeText, isNonUtfEncoding } from '../src/tools/tool-utils';
 import type { ToolDefinition, ToolContext } from '../src/types';
 
@@ -286,58 +281,6 @@ describe('tool-search', () => {
   });
 });
 
-// ===========================================================================
-// todo-write.ts
-// ===========================================================================
-describe('todo-write', () => {
-  test('replace mode with all status icons; undefined todos defaults to empty first', async () => {
-    resetTodos();
-    // undefined todos -> [] ; merge undefined -> false
-    const empty = await todoWriteTool.execute({});
-    assert.match(empty.output, /0 items/);
-
-    const r = await todoWriteTool.execute({
-      todos: [
-        { id: '1', content: 'done thing', status: 'completed' },
-        { id: '2', content: 'working', status: 'in_progress', activeForm: 'Working on it' },
-        { id: '3', content: 'cancelled thing', status: 'cancelled' },
-        { id: '4', content: 'todo thing', status: 'pending' },
-      ],
-    });
-    assert.match(r.output, /\[x\] 1: done thing/);
-    assert.match(r.output, /\[>\] 2: working/);
-    assert.match(r.output, /\[-\] 3: cancelled thing/);
-    assert.match(r.output, /\[ \] 4: todo thing/);
-    assert.equal(getTodos().length, 4);
-  });
-
-  test('merge mode updates existing by id and appends new', async () => {
-    resetTodos();
-    await todoWriteTool.execute({ todos: [{ id: 'a', content: 'first', status: 'pending' }] });
-    const r = await todoWriteTool.execute({
-      todos: [
-        { id: 'a', content: 'first updated', status: 'completed' },
-        { id: 'b', content: 'second', status: 'pending' },
-      ],
-      merge: true,
-    });
-    assert.match(r.output, /first updated/);
-    assert.match(r.output, /second/);
-    assert.equal(getTodos().length, 2);
-  });
-
-  test('3+ completed triggers verification suggestion', async () => {
-    resetTodos();
-    const r = await todoWriteTool.execute({
-      todos: [
-        { id: '1', content: 'a', status: 'completed' },
-        { id: '2', content: 'b', status: 'completed' },
-        { id: '3', content: 'c', status: 'completed' },
-      ],
-    });
-    assert.match(r.output, /Verification required/);
-  });
-});
 
 // ===========================================================================
 // tool-utils.ts — sensitive paths, symlink reads, encodings

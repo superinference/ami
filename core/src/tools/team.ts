@@ -807,9 +807,9 @@ export const teamDeleteTool: ToolDefinition = {
     // Drop this process's bound self identity now that the team is gone (parity:
     // team context is cleared on disband).
     clearSelfIdentity();
-    // Unbind the team-scoped task list: subsequent task_tracker calls fall back to
-    // the default list now that the team (and its 1:1 task list) is gone.
-    setTaskPersistPath(context.cwd);
+    // Unbind the team-scoped task list: subsequent task_tracker calls go back to the
+    // session's own checklist now that the team (and its 1:1 task list) is gone.
+    setTaskPersistPath(context.cwd, undefined, context.sessionId);
     // Drop this team from session-cleanup tracking — it is already cleaned, so the
     // shutdown sweep must not try again (parity: unregisterTeamForSessionCleanup).
     unregisterTeamForSessionCleanup(name);

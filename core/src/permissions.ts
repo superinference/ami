@@ -1227,7 +1227,7 @@ export class PermissionManager {
         if (this.autonomousSafetyRequiresPrompt(toolName, input)) return 'ask';
         return this.applyAutoModeSafetyClassifier(toolName, input);
       }
-      const readOnlyTools = new Set(['file_read', 'grep', 'glob', 'list_dir', 'web_fetch', 'web_search', 'search_symbols', 'tool_search', 'task_tracker', 'task_list', 'task_output', 'todo_read']);
+      const readOnlyTools = new Set(['file_read', 'grep', 'glob', 'list_dir', 'web_fetch', 'web_search', 'search_symbols', 'tool_search', 'task_tracker', 'task_list', 'task_output']);
       if (readOnlyTools.has(toolName)) return 'allow';
       // The plan file is the one file plan mode lets the model write (setPlanFile).
       // An explicit user deny rule still wins.

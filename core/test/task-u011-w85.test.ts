@@ -152,7 +152,7 @@ describe('describeActivity — tool name + salient input hint', () => {
     assert.equal(describeActivity('file_read', { file_path: '/a/b.ts' }), 'file_read(/a/b.ts)');
   });
   it('falls back to a bare label when no salient input is present', () => {
-    assert.equal(describeActivity('todo_write', { todos: [] }), 'tool:todo_write');
+    assert.equal(describeActivity('enter_worktree', { todos: [] }), 'tool:enter_worktree');
     assert.equal(describeActivity('glob', undefined), 'tool:glob');
   });
   it('collapses whitespace and caps the hint length', () => {

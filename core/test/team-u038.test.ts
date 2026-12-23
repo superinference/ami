@@ -44,8 +44,8 @@ describe('U038 team_create — task-list binding, roster, scoping knobs, atomic 
 
   // --- Gap 5: shared task-list tied to team (Team = Project = TaskList) ---
   it('binds a team-scoped task list on create and unbinds on delete', async () => {
-    // Simulate the engine arming the DEFAULT task list before any team exists.
-    setTaskPersistPath(tmp);
+    // Simulate the engine arming the session's own task list before any team exists.
+    setTaskPersistPath(tmp, undefined, 'sess-u038');
     const r = await teamCreateTool.execute({ team_name: 'squad' }, ctx());
     assert.equal(r.isError, undefined);
 
@@ -53,16 +53,17 @@ describe('U038 team_create — task-list binding, roster, scoping knobs, atomic 
     const t1 = await taskTrackerTool.execute({ action: 'create', subject: 'scoped task' }, ctx());
     assert.ok(!t1.isError, `task create failed: ${t1.output}`);
     const scoped = path.join(projectStateDir(tmp), 'tasks-squad.json');
-    const defaultFile = path.join(projectStateDir(tmp), 'tasks.json');
+    const sessionFile = path.join(projectStateDir(tmp), 'tasks-sess-u038.json');
     assert.ok(fs.existsSync(scoped), 'team-scoped tasks file should exist');
-    assert.ok(!fs.existsSync(defaultFile), 'default tasks file must not be written while a team is bound');
+    assert.ok(!fs.existsSync(sessionFile), "the session's tasks file must not be written while a team is bound");
 
-    // Deleting the team unbinds the list; subsequent tasks fall back to default.
+    // Deleting the team unbinds the list; subsequent tasks go back to the session's own list.
     const d = await teamDeleteTool.execute({}, ctx());
     assert.equal(d.isError, undefined);
-    const t2 = await taskTrackerTool.execute({ action: 'create', subject: 'default task' }, ctx());
+    const t2 = await taskTrackerTool.execute({ action: 'create', subject: 'session task' }, ctx());
     assert.ok(!t2.isError, `task create failed: ${t2.output}`);
-    assert.ok(fs.existsSync(defaultFile), 'default tasks file should be written after team_delete');
+    assert.ok(fs.existsSync(sessionFile), "the session's tasks file is written after team_delete");
+    assert.ok(!fs.existsSync(path.join(projectStateDir(tmp), 'tasks.json')), 'nothing goes to the shared default list');
   });
 
   // --- Gap 2: pre-declaring team members / agent types at creation ---

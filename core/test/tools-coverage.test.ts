@@ -2,7 +2,7 @@
  * Extra coverage tests for low-coverage tool files.
  * Targets uncovered lines in: skill.ts, workflow.ts, team.ts,
  * send-message.ts, exit-worktree.ts, task.ts, task-tracker.ts,
- * todo-write.ts, config-tool.ts, mcp-tool.ts, mcp-resources.ts,
+ * config-tool.ts, mcp-tool.ts, mcp-resources.ts,
  * mcp-auth.ts.
  */
 
@@ -33,7 +33,6 @@ import {
   getTaskState,
   setTaskPersistPath,
 } from '../src/tools/task-tracker';
-import { todoWriteTool, resetTodos, getTodos } from '../src/tools/todo-write';
 import { configTool } from '../src/tools/config-tool';
 import { createMcpTool } from '../src/tools/mcp-tool';
 import {
@@ -2223,142 +2222,6 @@ describe('taskTrackerTool — hook manager', () => {
 // TODO WRITE TOOL — lines 17, 34, 52-56
 // =========================================================================
 
-describe('todoWriteTool — coverage', () => {
-  beforeEach(() => { resetTodos(); });
-
-  it('has correct definition', () => {
-    assert.equal(todoWriteTool.name, 'todo_write');
-    assert.equal(todoWriteTool.isReadOnly, false);
-    assert.ok(todoWriteTool.inputSchema.required?.includes('todos'));
-  });
-
-  it('writes todos and returns formatted summary', async () => {
-    const r = await todoWriteTool.execute({
-      todos: [
-        { id: '1', content: 'First task', status: 'pending' },
-        { id: '2', content: 'Second task', status: 'in_progress', activeForm: 'Doing second task' },
-        { id: '3', content: 'Done task', status: 'completed' },
-      ],
-    }, ctx());
-
-    assert.ok(!r.isError);
-    assert.ok(r.output.includes('3 items'));
-    assert.ok(r.output.includes('[ ] 1: First task'));
-    assert.ok(r.output.includes('[>] 2: Second task'));
-    assert.ok(r.output.includes('[x] 3: Done task'));
-  });
-
-  it('renders cancelled status with [-] icon', async () => {
-    const r = await todoWriteTool.execute({
-      todos: [{ id: 'c1', content: 'Cancelled', status: 'cancelled' }],
-    }, ctx());
-
-    assert.ok(r.output.includes('[-] c1: Cancelled'));
-  });
-
-  it('replaces all todos when merge is false', async () => {
-    await todoWriteTool.execute({
-      todos: [{ id: '1', content: 'Original', status: 'pending' }],
-    }, ctx());
-    await todoWriteTool.execute({
-      todos: [{ id: '2', content: 'New', status: 'pending' }],
-      merge: false,
-    }, ctx());
-
-    const todos = getTodos();
-    assert.equal(todos.length, 1);
-    assert.equal(todos[0].id, '2');
-  });
-
-  it('merges todos by id when merge is true', async () => {
-    await todoWriteTool.execute({
-      todos: [
-        { id: '1', content: 'First', status: 'pending' },
-        { id: '2', content: 'Second', status: 'pending' },
-      ],
-    }, ctx());
-
-    await todoWriteTool.execute({
-      todos: [
-        { id: '2', content: 'Updated second', status: 'completed' },
-        { id: '3', content: 'Third', status: 'pending' },
-      ],
-      merge: true,
-    }, ctx());
-
-    const todos = getTodos();
-    assert.equal(todos.length, 3);
-    assert.equal(todos[0].id, '1');
-    assert.equal(todos[0].content, 'First');
-    assert.equal(todos[1].id, '2');
-    assert.equal(todos[1].content, 'Updated second');
-    assert.equal(todos[1].status, 'completed');
-    assert.equal(todos[2].id, '3');
-  });
-
-  it('handles empty todo array', async () => {
-    const r = await todoWriteTool.execute({ todos: [] }, ctx());
-    assert.ok(r.output.includes('0 items'));
-  });
-
-  it('resetTodos clears all', async () => {
-    await todoWriteTool.execute({
-      todos: [{ id: '1', content: 'X', status: 'pending' }],
-    }, ctx());
-    resetTodos();
-    assert.equal(getTodos().length, 0);
-  });
-
-  it('shows verification suggestion when 3+ items completed', async () => {
-    const r = await todoWriteTool.execute({
-      todos: [
-        { id: '1', content: 'A', status: 'completed' },
-        { id: '2', content: 'B', status: 'completed' },
-        { id: '3', content: 'C', status: 'completed' },
-      ],
-    }, ctx());
-    assert.ok(r.output.includes('Verification required'));
-  });
-
-  it('does not show verification suggestion for < 3 completed', async () => {
-    const r = await todoWriteTool.execute({
-      todos: [
-        { id: '1', content: 'A', status: 'completed' },
-        { id: '2', content: 'B', status: 'completed' },
-        { id: '3', content: 'C', status: 'pending' },
-      ],
-    }, ctx());
-    assert.ok(!r.output.includes('Verification required'));
-  });
-
-  it('returns metadata with old and new todo IDs', async () => {
-    await todoWriteTool.execute({
-      todos: [{ id: 'old-1', content: 'Old', status: 'pending' }],
-    }, ctx());
-
-    const r = await todoWriteTool.execute({
-      todos: [{ id: 'new-1', content: 'New', status: 'pending' }],
-    }, ctx());
-
-    // The result includes metadata property (accessed via cast)
-    const metadata = (r as any).metadata;
-    assert.ok(metadata);
-    assert.ok(Array.isArray(metadata.oldTodos));
-    assert.ok(Array.isArray(metadata.newTodos));
-    assert.ok(metadata.oldTodos.includes('old-1'));
-    assert.ok(metadata.newTodos.includes('new-1'));
-  });
-
-  it('reports changed count in output', async () => {
-    const r = await todoWriteTool.execute({
-      todos: [
-        { id: '1', content: 'A', status: 'pending' },
-        { id: '2', content: 'B', status: 'pending' },
-      ],
-    }, ctx());
-    assert.ok(r.output.includes('2 changed'));
-  });
-});
 
 // =========================================================================
 // CONFIG TOOL — lines 36-41

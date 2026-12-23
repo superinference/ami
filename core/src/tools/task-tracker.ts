@@ -2,9 +2,9 @@ import * as fs from 'fs';
 import { projectStateDir } from '../reference-journal';
 import * as path from 'path';
 import { ToolDefinition, ToolResult, ToolContext } from '../types';
+import type { TodoItemView } from '../types';
 import { withFileLock } from '../utils/file-lock';
 import { log as debugLog } from '../logger';
-import { isTaskTrackerEnabled } from './tool-gates';
 import { DEFAULT_TASKS_MODE_TASK_LIST_ID, STATUS_ICONS, TASK_LOCK_OPTIONS, capOutput, emitTaskUpdated, normalizeOwner, parseTaskId, resolveTaskListId, resolveTaskWatchDebounceMs, taskFileName } from './task-tracker-emit-task-updated';
 import type { ExternalTaskChange, Task, TaskListWatcher, UnassignTasksResult } from './task-tracker-emit-task-updated';
 export { DEFAULT_TASKS_MODE_TASK_LIST_ID, DEFAULT_TASK_WATCH_DEBOUNCE_MS, emitTaskUpdated, normalizeOwner, parseTaskId, resolveTaskListId, resolveTaskWatchDebounceMs, sanitizeTaskListId } from './task-tracker-emit-task-updated';
@@ -52,8 +52,37 @@ export function getTaskState(): Map<number, Task> {
   return tasks;
 }
 
-export function setTaskPersistPath(cwd: string, listId?: string): void {
-  const resolved = resolveTaskListId(listId);
+/**
+ * A session switch (/resume) moves the checklist to the adopted session's own list, unless a
+ * team's list is bound (it stays the team's).
+ */
+export function followSessionChecklist(cwd: string, fromSessionId: string, toSessionId: string): void {
+  if (persistPath && path.basename(persistPath) === taskFileName(resolveTaskListId(undefined, fromSessionId))) {
+    setTaskPersistPath(cwd, undefined, toSessionId);
+  }
+}
+
+/** The checklist the frontends draw (the status-line panel, /todos, the resume recap): the visible tasks in id order. */
+export function checklistView(): TodoItemView[] {
+  return [...tasks.values()]
+    .filter((t) => !t.metadata?._internal)
+    .sort((x, y) => x.id - y.id)
+    .map((t) => ({
+      id: String(t.id),
+      content: t.subject,
+      status: t.status,
+      ...(t.activeForm ? { activeForm: t.activeForm } : {}),
+      ...(t.blockedBy.length > 0 ? { blockedBy: t.blockedBy.map(String) } : {}),
+    }));
+}
+
+/**
+ * Bind the task list to its file. `listId` (a team's name) wins, then AMI_TASK_LIST_ID, then
+ * `sessionId`: without a team or an override, each session keeps its own checklist, which a
+ * resumed session (same id) finds again on disk.
+ */
+export function setTaskPersistPath(cwd: string, listId?: string, sessionId?: string): void {
+  const resolved = resolveTaskListId(listId, sessionId);
   persistPath = path.join(projectStateDir(cwd), taskFileName(resolved));
   loadFromDisk();
 }
@@ -148,10 +177,13 @@ function isValidTaskRecord(t: unknown): t is Task {
  */
 function loadFromDisk(): void {
   if (!persistPath) return;
+  // The bound list is what is on disk: a list with no file yet starts empty, never with the
+  // tasks of the list bound before it (a session's checklist must not leak into a new team's).
+  tasks.clear();
+  nextId = 1;
   try {
     const raw = fs.readFileSync(persistPath, 'utf-8');
     const data = JSON.parse(raw) as { nextId?: number; tasks?: unknown[] };
-    tasks.clear();
     let maxId = 0;
     for (const t of Array.isArray(data.tasks) ? data.tasks : []) {
       if (!isValidTaskRecord(t)) continue;
@@ -507,10 +539,6 @@ const ALLOWED_INPUT_KEYS = new Set([
 export const taskTrackerTool: ToolDefinition = {
   name: 'task_tracker',
   summary: 'Creates and updates the tasks that track progress on larger work.',
-  // Gated by the task-tracker enablement knob (default ON) so an SDK/headless caller
-  // can opt the richer task tool out and rely on `todo_write` alone, mirroring the reference
-  // Code's `CLAUDE_CODE_ENABLE_TASKS` task-mode toggle. See {@link isTaskTrackerEnabled}.
-  isEnabled: () => isTaskTrackerEnabled(),
   description:
     'Create and manage tasks to track progress on complex work. This demonstrates thoroughness to the user and helps the user understand the progress of their requests, so keep the list honest and up to date. ' +
     'Actions: "create" (new task), "update" (change status/details), "list" (show all), "get" (single task), "delete" (remove), "claim" (atomically assign and start), "release" (give up a claim: clear owner and revert in_progress back to pending), "next" (find the next available task to work on), "status" (per-owner idle/busy introspection). ' +
@@ -594,6 +622,19 @@ export const taskTrackerTool: ToolDefinition = {
     TASK_READ_ACTIONS.has(input.action as string),
 
   async execute(input, context: ToolContext): Promise<ToolResult> {
+    // The checklist frontends draw is this list: tell them when a call changed what they show.
+    const before = JSON.stringify(checklistView());
+    const result = await runTaskAction(input, context);
+    const after = checklistView();
+    if (JSON.stringify(after) !== before) {
+      // A frontend's listener failing must not turn a done tool call into an error.
+      try { context?._emitChild?.({ type: 'todo_update', todos: after }); } catch { /* listener error is the frontend's */ }
+    }
+    return result;
+  },
+};
+
+async function runTaskAction(input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
     const action = input.action as string;
 
     // Strict schema: reject unknown/unexpected keys so malformed calls surface.
@@ -998,5 +1039,4 @@ export const taskTrackerTool: ToolDefinition = {
       default:
         return { output: `Error: unknown action "${action}". Must be one of: create, update, list, get, delete, claim, release, next, status.`, isError: true };
     }
-  },
-};
+}

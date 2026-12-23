@@ -9,7 +9,6 @@ import { toListEntryAgent } from '../src/session-session-list-entry';
 import { diffOps, createUnifiedPatch } from '../src/cost-tracker-create-unified-patch';
 import { getMediaSizeErrorMessage, getPdfPasswordProtectedErrorMessage } from '../src/error-classifier-safety-classifier-failure';
 import { readTeamFile, parseDeclaredMembers, parseTeamAllowedPaths } from '../src/tools/team-read-team-file';
-import { extractTodosFromTranscript } from '../src/tools/todo-write';
 import { classifyBashAccess, describeToolActivity } from '../src/tools/tool-activity-class';
 import { isArchivePathSafe, extractZip } from '../src/archive-safety';
 describe('empty statistics', () => {
@@ -73,13 +72,6 @@ describe('team declarations', () => {
 });
 
 describe('transcript and activity helpers', () => {
-  const call = (name: string, args: string) => ({ role: 'assistant', tool_calls: [{ function: { name, arguments: args } }] });
-
-  it('skip unrelated tool calls when restoring todos', () => {
-    const restored = extractTodosFromTranscript([call('todo_write', JSON.stringify({ todos: [] })), call('bash', '{}'), null] as never);
-    assert.deepEqual(restored, []);
-  });
-
   it('ignore blank command segments and describe calls without input', () => {
     assert.equal(typeof classifyBashAccess('ls /tmp/ ; ; cat x'), 'object');
     for (const tool of ['file_write', 'bash', 'grep']) assert.doesNotThrow(() => describeToolActivity(tool, undefined));

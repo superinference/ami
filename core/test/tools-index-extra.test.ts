@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as os from 'os';
 
-import { createDefaultTools, ToolRegistry, taskCompleteTool, taskOutputTool, taskKillTool, taskListTool, skillTool, cronCreateTool, cronDeleteTool, cronListTool, scheduleWakeupTool, enterWorktreeTool, exitWorktreeTool, sendMessageTool, sleepTool, workflowTool, briefTool, teamCreateTool, teamDeleteTool, todoWriteTool, configTool, syntheticOutputTool, lspDiagnosticsTool, lspReferencesTool, agenticFetchTool, scoutTool, webFetchTool, webSearchTool, resetTaskState, clearMailbox, resetAllMailboxes, resetCronScheduler, getCurrentTeam, resetTeam, resetTodos, getTodos, parseBashAST, extractCommands, PARSE_ABORTED, shouldUseSandbox, getSandboxStatus, resetSandboxCache, isReadOnlyBashCommand, BashResultCache, normalizeCommand, deobfuscateEnvExpansion, collapseWhitespace, sanitizeToolInput, detectPromptInjection, levenshteinDistance, suggestSimilarPaths, detectToolConflict, ToolRegistryGuard, RESERVED_TOOL_PREFIXES, parseWorkflowMeta, getWorkspaceIndexer } from '../src/tools/index';
+import { createDefaultTools, ToolRegistry, taskCompleteTool, taskOutputTool, taskKillTool, taskListTool, skillTool, cronCreateTool, cronDeleteTool, cronListTool, scheduleWakeupTool, enterWorktreeTool, exitWorktreeTool, sendMessageTool, sleepTool, workflowTool, briefTool, teamCreateTool, teamDeleteTool, taskTrackerTool, configTool, syntheticOutputTool, lspDiagnosticsTool, lspReferencesTool, agenticFetchTool, scoutTool, webFetchTool, webSearchTool, resetTaskState, clearMailbox, resetAllMailboxes, resetCronScheduler, getCurrentTeam, resetTeam, checklistView, parseBashAST, extractCommands, PARSE_ABORTED, shouldUseSandbox, getSandboxStatus, resetSandboxCache, isReadOnlyBashCommand, BashResultCache, normalizeCommand, deobfuscateEnvExpansion, collapseWhitespace, sanitizeToolInput, detectPromptInjection, levenshteinDistance, suggestSimilarPaths, detectToolConflict, ToolRegistryGuard, RESERVED_TOOL_PREFIXES, parseWorkflowMeta, getWorkspaceIndexer } from '../src/tools/index';
 
 // ---------------------------------------------------------------------------
 // ToolRegistry
@@ -118,7 +118,7 @@ describe('re-exported tool definitions via index', () => {
     skillTool, cronCreateTool, cronDeleteTool, cronListTool,
     scheduleWakeupTool, enterWorktreeTool, exitWorktreeTool,
     sendMessageTool, sleepTool, workflowTool, briefTool,
-    teamCreateTool, teamDeleteTool, todoWriteTool, configTool,
+    teamCreateTool, teamDeleteTool, taskTrackerTool, configTool,
     syntheticOutputTool, lspDiagnosticsTool, lspReferencesTool,
     agenticFetchTool, scoutTool, webFetchTool, webSearchTool,
   ];
@@ -150,13 +150,9 @@ describe('re-exported functions via index', () => {
     assert.equal(team, null);
   });
 
-  it('resetTodos and getTodos are callable', () => {
-    assert.equal(typeof resetTodos, 'function');
-    assert.equal(typeof getTodos, 'function');
-    resetTodos();
-    const todos = getTodos();
-    assert.ok(Array.isArray(todos));
-    assert.equal(todos.length, 0);
+  it('checklistView is callable and lists nothing after a reset', () => {
+    resetTaskState();
+    assert.deepEqual(checklistView(), []);
   });
 
     it('re-exports the PARSE_ABORTED sentinel and honours a parse budget', () => {

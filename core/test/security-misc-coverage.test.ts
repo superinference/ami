@@ -1571,9 +1571,11 @@ describe('createDefaultTools -- full tool set', () => {
     assert.ok(registry.get('team_delete'));
   });
 
-  it('includes todo_write tool', () => {
+  it('includes task_tracker as the one checklist tool, with no todo_write or todo_read', () => {
     const registry = createDefaultTools(os.tmpdir());
-    assert.ok(registry.get('todo_write'));
+    assert.ok(registry.get('task_tracker'));
+    assert.equal(registry.get('todo_write'), undefined);
+    assert.equal(registry.get('todo_read'), undefined);
   });
 
   it('includes config tool', () => {

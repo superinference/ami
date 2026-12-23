@@ -40,7 +40,6 @@ import { briefTool } from './brief';
 import { userMessageTool } from './user-message';
 import { surfaceAttachmentTool } from './surface-attachments';
 import { teamCreateTool, teamDeleteTool } from './team';
-import { todoWriteTool, todoReadTool } from './todo-write';
 import { configTool } from './config-tool';
 import { syntheticOutputTool } from './synthetic-output';
 import { lspDiagnosticsTool, lspReferencesTool } from './lsp-diagnostics';
@@ -201,8 +200,6 @@ export function createDefaultTools(_cwd: string): ToolRegistry {
     // plain prose so all user-facing output flows through this tool.
     userMessageTool,
     surfaceAttachmentTool,
-    todoWriteTool,
-    todoReadTool,
     configTool,
     syntheticOutputTool,
     agenticFetchTool,
@@ -278,7 +275,7 @@ export { taskTool } from './task';
 export { toolSearchTool, setSearchableTools, resolveSearchableTool, resolveSearchableSkill } from './tool-search';
 export { askUserQuestionTool } from './ask-user';
 export { gitCommitTool } from './git-commit';
-export { taskTrackerTool, resetTaskState } from './task-tracker';
+export { taskTrackerTool, resetTaskState, checklistView, followSessionChecklist } from './task-tracker';
 export { planModeTool } from './plan-mode';
 export { taskCompleteTool, resetCompletedTasks, normalizeTaskStatus, VALID_TASK_STATUSES } from './task-complete';
 export { taskOutputTool } from './task-output';
@@ -351,7 +348,6 @@ export type { SandboxDependencyCheck } from './bash-sandbox';
 export type { SandboxConfig } from './bash-sandbox';
 export { teamCreateTool, teamDeleteTool, getCurrentTeam, resetTeam, getSelfIdentity, getSelfPlanModeRequired, getSelfParentSessionId } from './team';
 export type { SelfIdentity } from './team';
-export { todoWriteTool, todoReadTool, resetTodos, getTodos, setTodos, formatTodoReadOutput, validateInProgressActiveForm, extractTodosFromTranscript, rehydrateTodosFromTranscript } from './todo-write';
 export { createMcpAuthTool } from './mcp-auth';
 export { createMcpTool, getMcpToolDisplayName } from './mcp-tool';
 export { createMcpConnectTool } from './mcp-connect';
@@ -396,7 +392,7 @@ export { levenshteinDistance, suggestSimilarPaths, suggestPathCorrection, sugges
 export type { PathSuggestionKind, PathCorrectionOptions, PathCorrectionResult, BasenameSearchOptions } from './path-suggest';
 export { detectToolConflict, ToolRegistryGuard, RESERVED_TOOL_PREFIXES } from './tool-registry-guard';
 export type { ToolConflict, ToolRegistryGuardOptions } from './tool-registry-guard';
-export { featureFlagEnvName, isFeatureEnabled, subsystemEnabled, WORKFLOW_SCRIPTS_FEATURE, CRON_FEATURE, AGENT_TEAMS_FEATURE, LSP_FEATURE, isTeammatesEnabled, isLspEnabled, isWorkflowScriptsEnabled, isCronEnabled, isTaskTrackerEnabled, TASK_TRACKER_ENV, TASK_TRACKER_FEATURE, CLAUDE_ENABLE_TASKS_ENV, AGENT_TEAMS_ENV, AGENT_TEAMS_ON_FLAG, AGENT_TEAMS_OFF_FLAG, LSP_ENV, WORKFLOW_SCRIPTS_ENV, CRON_ENV, DENY_TOOLS_ENV, parseDeniedTools, isToolDenied, RESERVED_PREFIXES_ENV, TRUSTED_SOURCES_ENV, parseToolRegistryGuardOptions } from './tool-gates';
+export { featureFlagEnvName, isFeatureEnabled, subsystemEnabled, WORKFLOW_SCRIPTS_FEATURE, CRON_FEATURE, AGENT_TEAMS_FEATURE, LSP_FEATURE, isTeammatesEnabled, isLspEnabled, isWorkflowScriptsEnabled, isCronEnabled, AGENT_TEAMS_ENV, AGENT_TEAMS_ON_FLAG, AGENT_TEAMS_OFF_FLAG, LSP_ENV, WORKFLOW_SCRIPTS_ENV, CRON_ENV, DENY_TOOLS_ENV, parseDeniedTools, isToolDenied, RESERVED_PREFIXES_ENV, TRUSTED_SOURCES_ENV, parseToolRegistryGuardOptions } from './tool-gates';
 export {
   getToolCategory,
   isMcpTool,

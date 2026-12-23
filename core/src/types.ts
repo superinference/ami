@@ -135,7 +135,7 @@ export interface ToolContext {
    *  guard — overwriting the whole file after seeing only part silently clobbers the
    *  unseen remainder. Parity: the reference's `readTimestamp.isPartialView`. */
   filesReadPartial?: Set<string>;
-  /** Session id for session/agent-scoped tool state (e.g. todo_write store, T2).
+  /** Session id for session/agent-scoped tool state (e.g. an agent's own state).
    *  Populated by the engine; absent in bare/test contexts (falls back to global). */
   sessionId?: string;
   /** Sub-agent id, when the tool runs inside a forked sub-engine. Combined with

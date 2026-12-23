@@ -199,7 +199,7 @@ describe('translateHookMatcher', () => {
     assert.equal(translateHookMatcher('MultiEdit'), 'file_edit');
     assert.equal(translateHookMatcher('Glob|Grep|LS'), 'glob|grep|list_dir');
     assert.equal(translateHookMatcher('WebFetch|WebSearch'), 'web_fetch|web_search');
-    assert.equal(translateHookMatcher('NotebookEdit|Task|TodoWrite'), 'notebook_edit|task|todo_write');
+    assert.equal(translateHookMatcher('NotebookEdit|Task|TodoWrite'), 'notebook_edit|task|task_tracker');
   });
 
   it('passes through unknown / already-AMI tokens and trims', () => {
