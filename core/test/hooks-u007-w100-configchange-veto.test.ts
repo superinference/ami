@@ -1,7 +1,7 @@
 /**
  * U007 / w100 — ConfigChange veto building block.
  *
- * Claude Code fires the ConfigChange hook BEFORE applying a detected settings
+ * The reference fires the ConfigChange hook BEFORE applying a detected settings
  * change and skips applying it entirely when `hasBlockingResult(results)` is true
  * (exit code 2 / decision 'block'). This is a security veto: a hook can block a
  * malicious or unexpected external edit of settings from being auto-loaded.

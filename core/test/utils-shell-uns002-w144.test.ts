@@ -18,7 +18,7 @@
  *    launch-failure message execCommand surfaces (echoes the bad configured value).
  *  - GIT_DEFAULT_LOCATIONS probe order lock: 64-bit before 32-bit (regression).
  *
- * Reference: Claude Code src/utils/windowsPaths.ts.
+ * Reference: The reference src/utils/windowsPaths.ts.
  */
 import { describe, it, mock, afterEach, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';

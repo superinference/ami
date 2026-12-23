@@ -65,7 +65,7 @@ afterEach(() => { resetAgentRegistry(); resetTeam(); });
 
 // ---------------------------------------------------------------------------
 // Gap U011/w84: resolveBubblePermissionMode — fork-child 'bubble' sentinel
-// (claudeRef tools/AgentTool/forkSubagent.ts:L67 — FORK_AGENT.permissionMode='bubble')
+// (FORK_AGENT.permissionMode='bubble')
 describe('resolveBubblePermissionMode — fork child defers to the parent stance', () => {
   it('rewrites the bubble sentinel to the parent live mode', () => {
     assert.equal(resolveBubblePermissionMode(FORK_BUBBLE_PERMISSION_MODE, 'acceptEdits'), 'acceptEdits');
@@ -84,7 +84,7 @@ describe('resolveBubblePermissionMode — fork child defers to the parent stance
 
 // ---------------------------------------------------------------------------
 // Gap U011/w84: collapseAgentTypeForAnalytics — privacy-safe analytics label
-// (claudeRef utils/agentContext.ts:L41-42 — isBuiltIn + 'user-defined' collapse)
+// (isBuiltIn + 'user-defined' collapse)
 describe('collapseAgentTypeForAnalytics — privacy-safe analytics label', () => {
   it('reports a built-in type verbatim', () => {
     assert.equal(collapseAgentTypeForAnalytics('explore', true), 'explore');
@@ -121,7 +121,7 @@ describe('task spawn — permission_mode bubble resolves to the parent stance', 
 
 // ---------------------------------------------------------------------------
 // Gap U011/w84: subagent attribution + lineage carried on the SubagentStart ctx
-// (claudeRef utils/agentContext.ts:L41-53, utils/forkedAgent.ts:L451-455)
+//
 describe('task spawn — SubagentStart ctx carries attribution + lineage', () => {
   it('a mode-only spawn fires SubagentStart exactly once with built-in attribution', async () => {
     const h = await runTask({ prompt: 'do x' }, { sessionId: 'sess-parent' });

@@ -4,7 +4,7 @@
  *  - G (gap 1) groupHooksByEventAndMatcher per-matcher PLUGIN attribution:
  *    `HookManager.describeEvents()` matcher groups now carry `pluginNames` (the
  *    distinct plugin bundles that bound a hook under that matcher), mirroring
- *    Claude Code's `pluginHook`/`pluginName` tagging in groupHooksByEventAndMatcher
+ *    the reference's `pluginHook`/`pluginName` tagging in groupHooksByEventAndMatcher
  *    (ref utils/hooks/hooksConfigManager.ts:L331-345). A user can now see WHICH
  *    plugin bound a matcher, not just that a `plugin` tier is involved.
  *

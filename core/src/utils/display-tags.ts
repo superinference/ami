@@ -61,8 +61,7 @@ export function stripDisplayTagsAllowEmpty(text: string): string {
  * Unlike {@link XML_TAG_BLOCK_PATTERN} (which strips ANY lowercase block), this
  * matches ONLY the injected-context families above so genuine user-typed markup —
  * lowercase HTML like `<code>foo</code>`, a `<div>`, a `<pre>` snippet — survives
- * untouched. Parity with the reference's `IDE_CONTEXT_TAGS_PATTERN`
- * (references/claude/claude-code-main/src/utils/displayTags.ts:41-43), widened to
+ * untouched. Parity with the reference's `IDE_CONTEXT_TAGS_PATTERN`, widened to
  * the tag set AMI actually appends. The `command-[\w-]*` / `local-command-[\w-]*`
  * arms cover the whole marker family with one bounded alternative; the
  * backreference (`\1`) requires an exactly-matching close so adjacent blocks stay
@@ -99,7 +98,7 @@ function escapeTagName(tag: string): string {
  * REMOVES wrapper blocks, this PULLS a named channel out of message content — e.g.
  * the command name/args/output markers a local slash-command turn carries
  * (`<command-name>`, `<bash-input>`, `<local-command-stdout>`). Parity: the reference's
- * `extractTag` (references/claude/claude-code-main/src/utils/messages.ts:633-687),
+ * `extractTag`,
  * used by `UserLocalCommandOutputMessage` to render local-command stdout/stderr.
  *
  * Behaviour matched to the reference:

@@ -331,7 +331,7 @@ export interface ActiveConfigSource {
 }
 
 // ---------------------------------------------------------------------------
-// Internal-write suppression (parity: the reference's changeDetector.ts
+// Internal-write suppression (parity: the reference's
 // markInternalWrite / consumeInternalWrite). When AMI writes a config file
 // itself (a `/config` change, an atomic-write helper), the directory watcher
 // observes that write and would otherwise reload + fire a config-change

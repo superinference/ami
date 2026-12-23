@@ -8,7 +8,6 @@ import {
 
 // ===========================================================================
 // Gap: FlagArgType per-flag argument-type system (none/number/string/char/{}/EOF)
-//   claudeRef references/claude/.../BashTool/readOnlyValidation.ts:L17-L50
 //
 // AMI's SAFE_COMMAND_FLAGS previously modeled flags as plain allowed/blocked
 // Sets with NO argument-type metadata, so validateCommandFlags never reasoned
@@ -81,7 +80,6 @@ describe('U003/w49: FlagArgType per-flag argument-type validation', () => {
 
 // ===========================================================================
 // Gap: Sensitive-path safety check still fires in autonomous (yolo/auto) mode
-//   claudeRef references/claude/.../types/permissions.ts:L312-L320
 //
 // The `auto-allow` (yolo) branch of check() previously returned 'allow' after
 // nothing but a deny-rule scan, so a bash credential read/exfil that did not

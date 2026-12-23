@@ -14,7 +14,6 @@ import {
 // TMPDIR) and expose the scratch dir to child processes via CLAUDE_CODE_TMPDIR
 // (AMI's AMI_SANDBOX_TMPDIR). Without TMPPREFIX a sandboxed zsh heredoc writes
 // scratch files to the host /tmp, leaking outside the sandbox scratch dir.
-// Ref: references/claude/claude-code-main/src/utils/shell/bashProvider.ts:L235-L247
 // ---------------------------------------------------------------------------
 
 function baseCfg(overrides: Partial<SandboxConfig> = {}): SandboxConfig {

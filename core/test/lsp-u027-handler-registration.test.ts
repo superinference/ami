@@ -11,7 +11,7 @@ import { __resetLoggerForTest, getInMemoryErrors } from '../src/logger';
 
 /**
  * E2E coverage for {@link LSPClient.registerDiagnosticHandlers} — AMI's analogue of
- * Claude Code's `registerLSPNotificationHandlers` (services/lsp/passiveFeedback.ts):
+ * the reference's `registerLSPNotificationHandlers` (services/lsp/passiveFeedback.ts):
  * it enumerates every server attempted this session, validates each can deliver
  * diagnostics, isolates per-server readiness failures (one bad server never masks
  * the rest), optionally attaches a central publishDiagnostics observer, logs the

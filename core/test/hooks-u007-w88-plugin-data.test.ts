@@ -3,7 +3,7 @@
  * CLAUDE_PLUGIN_DATA / getPluginDataDir, utils/hooks.ts).
  *
  * A plugin-contributed command hook already resolves its read-only bundle root via
- * `${CLAUDE_PLUGIN_ROOT}`. Claude Code ALSO gives such a hook a stable, writable
+ * `${CLAUDE_PLUGIN_ROOT}`. The reference ALSO gives such a hook a stable, writable
  * per-plugin data directory exported as CLAUDE_PLUGIN_DATA and substitutable as
  * `${CLAUDE_PLUGIN_DATA}`, so a hook can cache state that survives across sessions
  * separately from the bundle. AMI previously exposed NO data dir — `${CLAUDE_PLUGIN_DATA}`

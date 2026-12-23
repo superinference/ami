@@ -1,5 +1,5 @@
 // Gap U011/w88: DEAD-CHILD detection + bounded prune-and-retry for a background
-// sub-agent spawn (claudeRef utils/swarm/backends/ITermBackend.ts:L131-208 —
+// sub-agent spawn (
 // dead-target detection with bounded prune-and-retry that distinguishes a dead
 // resource from a systemic failure before mutating the running-agent roster;
 // PaneBackendExecutor.ts:L163-175 leader-exit cleanup of a spawned entry).

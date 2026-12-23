@@ -5,8 +5,7 @@ import { getCompoundCommandPrefixes, SUBCOMMAND_AWARE_ROOTS } from '../src/permi
 
 // ---------------------------------------------------------------------------
 // U345 (w112) — compound-prefix bare-root drop guard
-// (parity: references/claude/claude-code-main/src/utils/powershell/
-//  staticPrefix.ts L271-280 — getCompoundCommandPrefixesStatic collapse guard)
+// (parity: the reference — getCompoundCommandPrefixesStatic collapse guard)
 // ---------------------------------------------------------------------------
 
 const isAware = (root: string) => SUBCOMMAND_AWARE_ROOTS.has(root);

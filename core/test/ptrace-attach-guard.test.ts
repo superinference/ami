@@ -5,7 +5,7 @@ import { detectHardlineCommand, PermissionManager } from '../src/permissions';
 // Same-UID heap/credential scraping vectors. A prompt-injected command running
 // as AMI's own UID can attach a debugger/tracer to the agent (or a peer) process
 // and read provider API keys (ANTHROPIC_API_KEY / Bearer tokens) straight out of
-// its heap, or read them via /proc/<pid>/mem. Claude Code closes this with
+// its heap, or read them via /proc/<pid>/mem. The reference closes this with
 // prctl(PR_SET_DUMPABLE,0); AMI runs on Node (no libc FFI), so it blocks the
 // attach vectors unconditionally at the permission boundary instead.
 describe('Ptrace / heap-scraping attach guard (hardline)', () => {

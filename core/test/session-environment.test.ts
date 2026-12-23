@@ -14,7 +14,7 @@ import { bashTool } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
 
 /**
- * Persisted session-environment script (Claude Code `sessionEnvironment.ts`
+ * Persisted session-environment script (the reference
  * parity): CLAUDE_ENV_FILE/AMI_ENV_FILE handoff, per-hook env fragments with
  * deterministic ordering, tri-state cache + invalidation, cwd-fragment clearing,
  * and the Windows-unsupported branch.

@@ -3,7 +3,7 @@
  *
  * `core/src/tools/mailbox-fs.ts` is the durable transport that lets a teammate
  * running as a SEPARATE OS process of the same team receive messages (parity with
- * Claude Code's file-based `utils/teammateMailbox.ts` / `PaneBackendExecutor`
+ * the reference's file-based `utils/teammateMailbox.ts` / `PaneBackendExecutor`
  * `writeToMailbox`). It covers four confirmed gaps:
  *   - cross-process file-based mailbox (append/drain over a shared JSONL inbox),
  *   - per-team namespacing (`<teamsRoot>/<teamName>/inboxes/<agent>.jsonl`, default team),

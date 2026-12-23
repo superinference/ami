@@ -1,7 +1,7 @@
 /**
  * U015 — PowerShell/NTFS git-internal path-arg normalization (parity gaps 8-11).
  *
- * Claude Code's PowerShellTool/gitSafety.ts canonicalizes a raw arg before the
+ * the reference's canonicalizes a raw arg before the
  * git-internal prefix match so a hook-injection target cannot dodge the guard via
  * PS/Windows idioms that resolve to the same file: colon-bound params
  * (`/Path:hooks`), the `FileSystem::` provider prefix, drive-relative `C:foo`,

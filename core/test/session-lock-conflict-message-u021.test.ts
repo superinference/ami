@@ -12,8 +12,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // U021 — user-facing lock-conflict message naming the holder PID
-// (parity: references/claude/claude-code-main/src/utils/nativeInstaller/pidLock.ts
-//  L248-254 — "Cannot acquire lock for <name> - held by PID <pid>")
+// (parity: the reference — "Cannot acquire lock for <name> - held by PID <pid>")
 // ---------------------------------------------------------------------------
 
 function tmpDir(): string {

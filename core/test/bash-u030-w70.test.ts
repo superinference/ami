@@ -10,7 +10,7 @@ import type { ToolContext } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // Unit U030 (wave 70) — additive model-facing guidance on the bash tool, matching
-// Claude Code's BashTool/PowerShellTool prompt sections:
+// the reference's BashTool/PowerShellTool prompt sections:
 //  - working-directory stability: avoid `cd`, use absolute paths (prompt.ts:L334)
 //  - parallel-tool-call composition guidance (prompt.ts:L297-L302)
 //  - anti-retry-loop / anti-poll guidance (prompt.ts:L310-L328)

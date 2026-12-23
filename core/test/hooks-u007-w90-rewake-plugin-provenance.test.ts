@@ -4,7 +4,7 @@
  *
  * A backgrounded (asyncRewake) hook that completes/blocks emits a `hookRewake`
  * event the engine turns into a `[hookRewake:<event>] <message>` system message.
- * Claude Code attributes such a wake to the PLUGIN that installed the hook (its
+ * The reference attributes such a wake to the PLUGIN that installed the hook (its
  * `pluginName`/`pluginId`). AMI previously emitted an ANONYMOUS rewake — the
  * payload carried only `{ event, message }`, so a plugin-contributed hook's wake
  * was indistinguishable from a filesystem hook's.

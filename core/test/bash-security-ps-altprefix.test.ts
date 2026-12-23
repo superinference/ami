@@ -1,8 +1,7 @@
 /**
  * the reference-parity hardening for detectPowerShellExecution in bash-security.ts.
  *
- * Gap: references/claude/claude-code-main/src/tools/PowerShellTool/powershellSecurity.ts
- *   L67-L100 — "Alternative parameter-prefix recognition for PowerShell flags
+ * Gap: the reference — "Alternative parameter-prefix recognition for PowerShell flags
  *   (/, en-dash U+2013, em-dash U+2014, horizontal-bar U+2015) plus
  *   parameter-abbreviation matching (psExeHasParamAbbreviation /
  *   commandHasArgAbbreviation)".

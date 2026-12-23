@@ -523,7 +523,7 @@ describe('discoverPlugins + loadCommands', () => {
     assert.ok(found[0].hooksFile && found[0].hooksFile.endsWith('hooks.json'));
   });
 
-  it('resolves hooks/hooks.json via the Claude Code convention fallback', () => {
+  it('resolves hooks/hooks.json via the reference convention fallback', () => {
     const root = path.join(tmpDir, 'with-hooks-subdir');
     writeManifest(root, '.ami-plugin', { name: 'h2', version: '1.0.0' });
     fs.mkdirSync(path.join(root, 'hooks'));

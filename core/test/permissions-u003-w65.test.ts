@@ -13,7 +13,6 @@ import {
 
 // ---------------------------------------------------------------------------
 // Gap: DROP SCHEMA in destructive SQL patterns
-//   claudeRef .../BashTool/destructiveCommandWarning.ts:L71-74
 //   Claude's SQL pattern covers DROP of TABLE/DATABASE/SCHEMA; AMI lacked the
 //   SCHEMA arm, so `DROP SCHEMA public CASCADE` escaped the SQL destructive branch.
 // ---------------------------------------------------------------------------
@@ -36,7 +35,6 @@ describe('U003/w65: DROP SCHEMA classified destructive', () => {
 // ---------------------------------------------------------------------------
 // Gap: `srun` (SLURM) + `stdbuf` treated as command wrappers so the inner
 //      command is unwrapped and classified.
-//   claudeRef .../utils/bash/specs/srun.ts:L3-29, specs/index.ts:L6-17
 //   `srun`/`stdbuf` were absent from permissions.ts SHELL_WRAPPERS, so
 //   `srun mkfs /dev/sda` classified on the opaque `srun` token and the inner
 //   destructive command was never reached by base-name matching.
@@ -79,7 +77,6 @@ describe('U003/w65: srun/stdbuf wrapper unwrapping', () => {
 // ---------------------------------------------------------------------------
 // Gap: respectsDoubleDash — POSIX `--` end-of-options handling in the flag
 //      validator, with a per-command opt-out for tools that ignore `--`.
-//   claudeRef .../utils/shell/readOnlyCommandValidation.ts:L26-38 + readOnlyValidation.ts:L46-49
 //   validateCommandFlags had no `--` concept; a `--`-respecting tool's post-`--`
 //   token is a positional, not a flag. find does NOT honor `--` for its
 //   expression primaries (respectsDoubleDash:false) so a post-`--` `-delete`
@@ -130,7 +127,6 @@ describe('U003/w65: respectsDoubleDash / POSIX `--` handling', () => {
 // ---------------------------------------------------------------------------
 // Gap: normalizeCaseForComparison — case-fold path-boundary comparisons on
 //      case-insensitive filesystems (macOS/Windows).
-//   claudeRef .../utils/permissions/filesystem.ts:L81-92 + permissionOptions.tsx:L20-39
 //   On a case-insensitive FS `.SSH/` and `.ssh/` name the same file; AMI's
 //   case-sensitive safety-path `includes()` failed open there, and the workspace
 //   containment prefix test wrongly treated a differently-cased path as outside.

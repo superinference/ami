@@ -1,8 +1,7 @@
 /**
  * U051 — user env-var capability override for pinned third-party / gateway models.
  *
- * Mirrors the reference's get3PModelCapabilityOverride
- * (references/claude/claude-code-main/src/utils/model/modelSupportOverrides.ts:L4-L50):
+ * Mirrors the reference's get3PModelCapabilityOverride:
  *  - ignored on a first-party endpoint (no custom *_BASE_URL set);
  *  - a tier with no pin OR an unset capability list → undefined (falls through);
  *  - an EMPTY capability list ('') → false ("supports nothing"), distinct from unset;

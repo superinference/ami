@@ -19,7 +19,7 @@ import { PermissionManager } from '../src/permissions';
 //    token, so the operand (`KILL`/`L`/…) was mistaken for the wrapped command —
 //    hiding the REAL argv[0] (e.g. a `sed -e 'w FILE'` write, or an `rm -rf`)
 //    from every per-segment validator / the destructive classifier. Parity:
-//    Claude Code's per-wrapper command-spec option model
+//    the reference's per-wrapper command-spec option model
 //    (utils/bash/specs/{timeout,stdbuf,nice}.ts isCommand + value-option skip).
 //
 // 2. Harness side-channel marker-tag neutralization at the model boundary.
@@ -27,7 +27,7 @@ import { PermissionManager } from '../src/permissions';
 //    trusted harness side channel, so its appearance in TOOL/HOOK output is
 //    necessarily forged prompt-injection. sanitizeToolOutput now neutralizes it
 //    (hook output already did via the now-shared escapeHarnessMarkerTags). Parity:
-//    Claude Code strips its `<claude-code-hint/>` side channel from tool output
+//    The reference strips its `<claude-code-hint/>` side channel from tool output
 //    (utils/claudeCodeHints.ts).
 // ---------------------------------------------------------------------------
 

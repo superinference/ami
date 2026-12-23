@@ -8,7 +8,7 @@ import {
 } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
-// Fix 1: normalizePermissionMode accepts Claude Code's `default` wire name and
+// Fix 1: normalizePermissionMode accepts the reference's `default` wire name and
 //        other non-canonical spellings (additive acceptance).
 //
 // RED (revert fix): drop the alias lookup in normalizePermissionMode (restore
@@ -17,7 +17,7 @@ import {
 // GREEN: with the alias table it returns 'ask'.
 // ---------------------------------------------------------------------------
 describe('normalizePermissionMode — the reference wire-name + alias parity', () => {
-  it("maps Claude Code's `default` mode to AMI's `ask` (not null)", () => {
+  it("maps the reference's `default` mode to AMI's `ask` (not null)", () => {
     // Discriminator: the OLD code returned null here; the fix returns 'ask'.
     assert.equal(normalizePermissionMode('default'), 'ask');
   });

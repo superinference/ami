@@ -17,7 +17,6 @@ import {
 
 // ---------------------------------------------------------------------------
 // PermissionUpdate: addRules
-//   claudeRef utils/permissions/PermissionUpdate.ts:L55-95 (applyPermissionUpdate)
 //            utils/permissions/PermissionUpdateSchema.ts (discriminated union)
 // ---------------------------------------------------------------------------
 describe('U003/w66: applyUpdate addRules', () => {
@@ -59,7 +58,6 @@ describe('U003/w66: applyUpdate addRules', () => {
 
 // ---------------------------------------------------------------------------
 // PermissionUpdate: removeRules (normalized parse→serialize match)
-//   claudeRef utils/permissions/PermissionUpdate.ts (removeRules + normalization)
 // ---------------------------------------------------------------------------
 describe('U003/w66: applyUpdate removeRules normalized', () => {
   it('removes a stored tool-wide rule via a Bash(*) suggestion (normalization)', () => {
@@ -87,7 +85,6 @@ describe('U003/w66: applyUpdate removeRules normalized', () => {
 
 // ---------------------------------------------------------------------------
 // PermissionUpdate: replaceRules (atomic swap of a behavior+destination set)
-//   claudeRef utils/permissions/PermissionUpdate.ts:L98-120
 // ---------------------------------------------------------------------------
 describe('U003/w66: applyUpdate replaceRules', () => {
   it('atomically replaces all allow rules of a destination', () => {
@@ -113,7 +110,6 @@ describe('U003/w66: applyUpdate replaceRules', () => {
 
 // ---------------------------------------------------------------------------
 // PermissionUpdate: addDirectories / removeDirectories (read-access boundary)
-//   claudeRef utils/permissions/PermissionUpdate.ts (addDirectories/removeDirectories)
 // ---------------------------------------------------------------------------
 describe('U003/w66: applyUpdate directories', () => {
   it('adds and removes workspace read roots', () => {
@@ -150,7 +146,6 @@ describe('U003/w66: applyUpdate setMode', () => {
 
 // ---------------------------------------------------------------------------
 // applyUpdates: batch (one-click "accept all suggestions")
-//   claudeRef utils/permissions/PermissionUpdate.ts:L196 (applyPermissionUpdates)
 //            components/permissions/shellPermissionHelpers.tsx (batched suggestions)
 // ---------------------------------------------------------------------------
 describe('U003/w66: applyUpdates batch', () => {
@@ -170,7 +165,6 @@ describe('U003/w66: applyUpdates batch', () => {
 
 // ---------------------------------------------------------------------------
 // createPermissionRetryMessage
-//   claudeRef utils/messages.ts:L4354-4367
 // ---------------------------------------------------------------------------
 describe('U003/w66: createPermissionRetryMessage', () => {
   it('joins commands into an "Allowed …" notice', () => {
@@ -183,7 +177,6 @@ describe('U003/w66: createPermissionRetryMessage', () => {
 
 // ---------------------------------------------------------------------------
 // grantRetryForDenials: grant-and-retry recovery
-//   claudeRef commands/permissions/permissions.tsx:L5-9 (onRetryDenials)
 //            components/permissions/rules/PermissionRuleList.tsx (grant+retry)
 // ---------------------------------------------------------------------------
 describe('U003/w66: grantRetryForDenials', () => {

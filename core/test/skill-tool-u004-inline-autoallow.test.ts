@@ -10,7 +10,7 @@ import type { ToolContext } from '../src/types';
 // the `_engineSetActiveSkill` hook — the same canonical scopedToolAllowRules
 // derivation the forked-skill path applies to the sub-engine, now applied to the
 // inline (same-session) path too. Decoupled from isStanceSkill. Parity with
-// Claude Code's security-review command, which injects a command's allowed-tools
+// the reference's security-review command, which injects a command's allowed-tools
 // into alwaysAllowRules.command for the duration of that command.
 // ===========================================================================
 

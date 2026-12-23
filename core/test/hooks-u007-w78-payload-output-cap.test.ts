@@ -3,9 +3,9 @@
  *
  * Covers three confirmed parity gaps in core/core/src/hooks.ts:
  *  - PermissionRequest / PermissionDenied hooks receive a `tool_use_id`
- *    correlation id (Claude Code's permission-prompt-tool input schema).
+ *    correlation id (the reference's permission-prompt-tool input schema).
  *  - PostToolUseFailure hooks receive `error`, `is_interrupt` and `tool_use_id`
- *    (Claude Code discriminates a user interrupt from an ordinary error and ties
+ *    (the reference discriminates a user interrupt from an ordinary error and ties
  *    the failure back to the exact call), plus snake-case `is_error`.
  *  - Command-hook stdout/stderr capture is bounded in memory (head-preserving)
  *    so a hook that floods a stream cannot OOM the agent, mirroring the reference's

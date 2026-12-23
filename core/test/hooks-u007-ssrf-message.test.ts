@@ -6,7 +6,7 @@
  * metadata address (the SSRF guard in runHttpHook), but it did so SILENTLY: a
  * non-fail-closed hook returned '' (plain allow, no notice) and a fail-closed
  * hook denied with a generic "HTTP hook failed (fail-closed)" reason that named
- * neither the blocked host nor a stable error code. This locks in Claude Code's
+ * neither the blocked host nor a stable error code. This locks in the reference's
  * ssrfError affordance: a user-facing, host-naming message tagged with the stable
  * ERR_HTTP_HOOK_BLOCKED_ADDRESS code — surfaced as a DENY reason when
  * onFailure:block, else as a non-blocking SYSTEM notice (never silently dropped).

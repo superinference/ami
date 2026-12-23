@@ -6,7 +6,7 @@
  * tool + team disband path):
  *
  *  - getLastPeerDmSummary + idle_notification summary auto-derivation
- *    (Claude Code utils/teammateMailbox.ts getLastPeerDmSummary feeding the
+ *    (the reference's getLastPeerDmSummary feeding the
  *    idle_notification summary): a teammate that omits an idle summary has it
  *    auto-filled from its LAST peer DM so the lead sees what it was coordinating
  *    on, without the teammate restating it. Peer/lead/"*" exclusion matches

@@ -3,7 +3,7 @@
  *
  * 1. Abort-signal awareness during Stop / SubagentStop hook execution. A user
  *    interrupt (Ctrl-C / turn abort) mid-chain must STOP the remaining hook chain
- *    immediately (Claude Code's stopHooks abort check). Before the fix executeStop
+ *    immediately (the reference's stopHooks abort check). Before the fix executeStop
  *    / executeSubagentStop ran every registered hook regardless of ctx.abortSignal.
  *    RED discriminator: with an already-aborted signal the later hooks still ran.
  *
@@ -11,7 +11,7 @@
  *    command hook gets CLAUDE_PLUGIN_ROOT (+ AMI_PLUGIN_ROOT alias) in its child
  *    env and has `${CLAUDE_PLUGIN_ROOT}` substituted in its command, so it can
  *    reference files co-located with its bundle regardless of the session cwd
- *    (Claude Code's CLAUDE_PLUGIN_ROOT substitution + registerSkillHooks skillRoot).
+ *    (the reference's CLAUDE_PLUGIN_ROOT substitution + registerSkillHooks skillRoot).
  *    RED discriminator: before the fix the placeholder was passed through verbatim
  *    and no CLAUDE_PLUGIN_ROOT env was set.
  */

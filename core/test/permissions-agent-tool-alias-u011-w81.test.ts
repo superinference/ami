@@ -12,7 +12,7 @@ import {
 // ===========================================================================
 // U011 / w81 — gap: canonical + legacy agent-tool wire-name constants and the
 // `Agent` → `task` permission alias (parity: AgentTool/constants.ts
-// AGENT_TOOL_NAME='Agent', LEGACY_AGENT_TOOL_NAME='Task'). Claude Code's CURRENT
+// AGENT_TOOL_NAME='Agent', LEGACY_AGENT_TOOL_NAME='Task'). the reference's CURRENT
 // subagent-tool wire name is `Agent`; AMI's tool is `task`. A permission rule or
 // imported Claude settings file that names `Agent(...)` must gate AMI's `task`
 // tool exactly as `task(...)` / the legacy `Task(...)` does.

@@ -13,7 +13,6 @@ import type { ProviderConfig } from '../src/types';
 // U020 / w83 — AWS short-term (STS) credential boundary validation for the
 // amazon-bedrock path.
 //
-// Reference: references/claude/claude-code-main/src/utils/aws.ts:L24-L47
 //   `isValidAwsStsOutput` — a defensive typeguard that rejects a non-object,
 //   a missing/non-object `Credentials`, and any AccessKeyId/SecretAccessKey/
 //   SessionToken that is not a present, NON-EMPTY string, before the secret

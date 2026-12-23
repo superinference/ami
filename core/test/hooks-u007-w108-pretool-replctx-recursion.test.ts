@@ -15,7 +15,7 @@
  * Gap C (prompt/agent-hook recursion guard): a prompt/agent hook drives a sub-engine;
  *   if that sub-engine re-fires UserPromptSubmit hooks it recurses infinitely. AMI
  *   now short-circuits executeUserPromptSubmit while an engine-backed hook runs
- *   (Claude Code's execPromptHook bypasses processUserInput for the same reason).
+ *   (the reference's execPromptHook bypasses processUserInput for the same reason).
  *   RED: without the guard the nested executeUserPromptSubmit runs its hooks.
  */
 import { describe, it, after } from 'node:test';

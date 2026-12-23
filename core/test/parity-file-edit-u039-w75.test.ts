@@ -13,7 +13,7 @@
 //    settings.json/settings.local.json that would INTRODUCE an invalid
 //    permissions.{allow,deny,ask} rule into a previously-valid file is blocked,
 //    reusing the ONE canonical filterInvalidPermissionRules validator (parity:
-//    Claude Code's validateInputForSettingsFileEdit permission-rule validation).
+//    the reference's validateInputForSettingsFileEdit permission-rule validation).
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';

@@ -6,7 +6,7 @@ import { redactCredentials, findCredentials, getCredentialLabel } from '../src/c
 // ---------------------------------------------------------------------------
 // U069 — Structurally-anchored OpenAI standard (user) API key parity.
 //
-// Claude Code's secretScanner `openai-api-key` rule anchors on the mandatory
+// the reference's secretScanner `openai-api-key` rule anchors on the mandatory
 // `T3BlbkFJ` infix. Besides the scoped `sk-(proj|svcacct|admin)-…T3BlbkFJ…`
 // form (already covered), it carries the standard user-key form
 // `sk-<20>T3BlbkFJ<20>`. AMI previously had NO structural rule for that form —

@@ -5,7 +5,7 @@
  *
  * A plugin-contributed command hook already resolves its read-only bundle root
  * (`${CLAUDE_PLUGIN_ROOT}`) and a persistent per-plugin data dir (`${CLAUDE_PLUGIN_DATA}`).
- * Claude Code ALSO threads the plugin's user-configured option VALUES to the hook:
+ * The reference ALSO threads the plugin's user-configured option VALUES to the hook:
  *   - each saved `userConfig` value is exported as `CLAUDE_PLUGIN_OPTION_<KEY>`, and
  *   - `${user_config.<key>}` placeholders in the command + args are substituted.
  * AMI previously exposed NEITHER — `${user_config.X}` passed through verbatim and no

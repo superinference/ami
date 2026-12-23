@@ -17,7 +17,7 @@ import { getScheduler, resetScheduler } from '../src/cron';
 import type { ToolContext } from '../src/types';
 
 // Parity tests for the ScheduleWakeup (/loop pacing) tool as an additive superset
-// of Claude Code's behaviour: delay clamp/rounding, stop short-circuit, no-op
+// of the reference's behaviour: delay clamp/rounding, stop short-circuit, no-op
 // streak semantics, sentinel prompt passthrough, and error surfacing.
 describe('scheduleWakeupTool — parity', () => {
   let tmpDir: string;

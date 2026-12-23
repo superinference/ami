@@ -8,7 +8,7 @@ import { suggestAllowPrefix } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
 // U003 — wrapper-aware permission-rule prefix derivation
-// (parity: references/claude/claude-code-main/src/utils/bash/prefix.ts
+// (parity: the reference
 //  getCommandPrefixStatic / handleWrapper — bounded recursion + composed prefix)
 // ---------------------------------------------------------------------------
 

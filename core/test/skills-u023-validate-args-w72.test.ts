@@ -2,7 +2,7 @@
 //
 // Parity gap: AMI's validateSkillArgs previously hard-coded `valid: true` in every
 // path, so a caller that trusts `.valid` to gate oversized/abusive invocation args
-// could NEVER reject — the boolean was inert. Claude Code's comparable skill-input
+// could NEVER reject — the boolean was inert. the reference's comparable skill-input
 // validators return a concrete negative result on a hard-cap breach. These tests
 // lock in `valid: false` whenever ANY hard cap is exceeded, and `valid: true` for
 // in-bounds args. RED before the skills.ts fix (the breach cases returned `true`).

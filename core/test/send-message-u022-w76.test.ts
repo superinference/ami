@@ -4,7 +4,7 @@
  *
  *  - Teammate blocked-on-plan-approval state tracking + reset on leader response —
  *    utils/inProcessTeammateHelpers.ts setAwaitingPlanApproval / handlePlanApprovalResponse
- *    (L48-L83). Claude tracks a per-teammate `awaitingPlanApproval` boundary state and
+ *    (L48-L83). The reference tracks a per-teammate `awaitingPlanApproval` boundary state and
  *    resets it exactly when a plan_approval_response arrives from the lead, so a teammate
  *    can submit a plan, block awaiting the lead, and be cleanly unblocked. AMI constructed
  *    and routed both plan_approval messages but tracked NO blocked state — the

@@ -1,9 +1,9 @@
 /**
  * U051 (w69) — model-capabilities parity additions:
  *  - hasUltrathinkKeyword / findThinkingTriggerPositions (inline reasoning
- *    escalation keyword) — parity with references/claude .../utils/thinking.ts.
+ *    escalation keyword) — parity with the reference.
  *  - get3PModelFallbackSuggestion (version-downgrade fallback on a 3P endpoint)
- *    — parity with references/claude .../services/api/errors.ts:L936-L959.
+ *    — parity with the reference.
  */
 import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';

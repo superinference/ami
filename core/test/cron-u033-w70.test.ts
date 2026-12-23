@@ -4,7 +4,7 @@
  * Gaps implemented here (see plannings/parity/gaps.jsonl, target core/core/src/cron.ts):
  *
  *  - Durable-teammate orphan guard (upstreamRef:
- *    src/tools/ScheduleCronTool/CronCreateTool.ts:L105-114). Claude rejects a
+ *    src/tools/ScheduleCronTool/CronCreateTool.ts:L105-114). The reference rejects a
  *    durable cron created inside a teammate/sub-agent context (errorCode 4) because
  *    the teammate does not persist across sessions, so the durable job's stored
  *    agentId would orphan on restart. AMI now rejects create({ durable:true, agentId })

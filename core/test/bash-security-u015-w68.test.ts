@@ -9,7 +9,7 @@ import {
 // ---------------------------------------------------------------------------
 // U015 (wave 68) parity hardening for core/core/src/tools/bash-security.ts
 //
-// Gap — balanced-delimiter arm of Claude Code's hasMalformedTokens
+// Gap — balanced-delimiter arm of the reference's hasMalformedTokens
 // (shellQuote.ts L145-161): a token with an unbalanced {}, (), or [] is a
 // malformed token that can hide an injected command when re-tokenized. AMI's
 // validateBraceExpansion already blocked the EXCESS-CLOSER direction

@@ -1,6 +1,6 @@
 /**
  * Unit tests (U019/w108) for best-effort process hardening — the pure-Node port of
- * Claude Code's setNonDumpable()/PR_SET_DUMPABLE defense-in-depth. On Linux it
+ * the reference's setNonDumpable()/PR_SET_DUMPABLE defense-in-depth. On Linux it
  * clears /proc/self/coredump_filter so heap pages (holding live API keys/session
  * tokens) are excluded from any core dump, blocking same-UID heap-scraping via a
  * core file. All platform/fs/env dependencies are injected so NO real /proc is

@@ -3,7 +3,7 @@
  * server→client MCP notification params at the trust boundary (U041).
  *
  * Covers the consolidated "schema-validated inbound notification handling" parity
- * gaps (Claude Code validates inbound notification params with a zod schema in
+ * gaps (the reference validates inbound notification params with a zod schema in
  * setNotificationHandler before dispatch; AMI mirrors that with a plain-TS
  * structural validator, matching core/'s no-zod convention): a malformed /
  * wrong-typed notification payload from an untrusted server MUST be rejected at the

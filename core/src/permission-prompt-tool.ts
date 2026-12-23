@@ -3,8 +3,7 @@
  *
  * Parity: the reference's `--permission-prompt-tool <name>` routes every non-interactive
  * ("ask") permission decision through a named tool, whose JSON result is validated against
- * `permissionToolOutputSchema` and normalized into an allow/deny decision
- * (references/claude/claude-code-main/src/utils/permissions/PermissionPromptToolResultSchema.ts).
+ * `permissionToolOutputSchema` and normalized into an allow/deny decision.
  *
  * This is the self-contained, dependency-free validator half of that feature: it parses the
  * tool's raw JSON output into a {@link PermissionPromptToolDecision}, tolerating the same SDK

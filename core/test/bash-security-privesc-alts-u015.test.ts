@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { detectPrivilegeEscalation, validateBashSecurity } from '../src/tools/bash-security';
 
 // detectPrivilegeEscalation previously blocked ONLY `sudo`, letting modern/
-// alternative privilege-escalation front-ends through. Claude Code's
+// alternative privilege-escalation front-ends through. the reference's
 // privilege-escalation prefix denylist (BashTool/bashPermissions.ts) lists
 // sudo + doas + pkexec; run0 (systemd's sudo successor) and su are the same
 // root-escalation vector and are additionally blocked (superset hardening).

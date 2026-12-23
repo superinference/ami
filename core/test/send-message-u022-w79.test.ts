@@ -10,7 +10,7 @@ import { __resetLoggerForTest } from '../src/logger';
 // U022 (w79) — Cross-session (uds:) local-peer capability made DISCOVERABLE +
 // OBSERVABLE.
 //
-// Gap: references/claude/.../tools/SendMessageTool/prompt.ts:L6-L21 — Claude's
+// Gap: the reference — Claude's
 // prompt documents the cross-session targeting affordance (a reachable peer is
 // alive; "no busy state; messages enqueue and drain at the receiver's next tool
 // round") so the MODEL knows it can hand a message to an agent in a separate

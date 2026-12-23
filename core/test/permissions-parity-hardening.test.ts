@@ -11,11 +11,11 @@ import {
 } from '../src/permissions';
 
 // Parity hardening batch — fully-core permission refinements that bring the bash
-// classifier and the permission check() flow in line with Claude Code's
+// classifier and the permission check() flow in line with the reference's
 // read-only validator and bypass-immunity ordering.
 
 // --- Gap: blanket $-substitution rejection on ALL auto-allowed safe prefixes ---
-// Claude rejects any `$VAR`/`$(cmd)` on an auto-allowed external/compound command
+// The reference rejects any `$VAR`/`$(cmd)` on an auto-allowed external/compound command
 // (git/gh/docker AND npm/go/cargo/make): the validator sees the literal text but
 // the shell expands it at runtime — a parser differential that can smuggle a
 // non-read subcommand or leak a secret via an error message.

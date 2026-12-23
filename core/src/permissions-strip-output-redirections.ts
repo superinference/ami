@@ -141,8 +141,7 @@ export function countDirectoryChanges(command: string): number {
 
 /**
  * Resolve a FILE permission-rule pattern to its `(relativePattern, root)` pair,
- * mirroring the reference's `patternWithRoot`
- * (references/claude/claude-code-main/src/utils/permissions/filesystem.ts L852-917).
+ * mirroring the reference's `patternWithRoot`.
  *
  * The pattern's leading sigil chooses the directory it is anchored to, so the SAME
  * rule string resolves to the SAME file regardless of which settings tier it came

@@ -9,7 +9,7 @@ import { getInMemoryErrors, __resetLoggerForTest } from '../src/logger';
 
 /**
  * U027 — graceful aggregated shutdown with per-server failure reporting (parity
- * with Claude Code's `LSPServerManager.shutdown`, which settles every server stop
+ * with the reference's `LSPServerManager.shutdown`, which settles every server stop
  * via Promise.allSettled and aggregates the rejections into ONE error). AMI's
  * `shutdown()` stays non-blocking (synchronous state clear — a superset) but now
  * reports, rather than swallows, which servers failed to stop.

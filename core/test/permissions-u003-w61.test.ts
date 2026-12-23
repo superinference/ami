@@ -13,7 +13,6 @@ import {
 // ---------------------------------------------------------------------------
 // Gap: ps — detect BSD-style 'e' modifier (env exposure) in letter-only tokens
 //   WITHOUT over-blocking UNIX `-e` (select all).
-//   claudeRef references/claude/.../BashTool/readOnlyValidation.ts:L418-L429
 //
 // Before: ps config blocked the bare token 'e', and validateCommandFlags only
 // inspects dash-prefixed args — so `ps -e` (safe UNIX select-all) was flag='e'
@@ -49,7 +48,6 @@ describe('U003/w61: ps BSD `e` modifier vs UNIX -e', () => {
 //   and restrict `help` to bash-builtin help flags (help is often aliased to
 //   man). Wires the implemented-but-unwired detectUnsafeHelpCommand into the
 //   classifier.
-//   claudeRef references/claude/.../BashTool/readOnlyValidation.ts:L304-L332
 // ---------------------------------------------------------------------------
 describe('U003/w61: man/help unsafe-flag gating', () => {
   const pm = new PermissionManager('ask');
@@ -92,7 +90,6 @@ describe('U003/w61: man/help unsafe-flag gating', () => {
 //   commands (parser-differential defense). containsShellSubstitution is now a
 //   quote-state machine covering special parameters ($@ $* $# $? $! $$ $0-9 $-)
 //   and correctly handling single-quote escape semantics.
-//   claudeRef references/claude/.../BashTool/readOnlyValidation.ts:L1328-L1369,L1600-1669
 // ---------------------------------------------------------------------------
 describe('U003/w61: containsShellSubstitution special parameters', () => {
   it('still detects $VAR', () => {
@@ -150,7 +147,6 @@ describe('U003/w61: containsShellSubstitution special parameters', () => {
 // ---------------------------------------------------------------------------
 // Gap: recognize `time` as a command wrapper so safety/permission analysis
 //   unwraps to the INNER command (parity with the reference's `time` command spec).
-//   claudeRef references/claude/.../utils/bash/specs/time.ts:L3-L11
 // ---------------------------------------------------------------------------
 describe('U003/w61: `time` command-wrapper unwrapping', () => {
   const pm = new PermissionManager('ask');
@@ -175,7 +171,6 @@ describe('U003/w61: `time` command-wrapper unwrapping', () => {
 // ---------------------------------------------------------------------------
 // Gap: ToolPermissionContext.prePlanMode — remember and restore the permission
 //   mode a session was in before entering plan mode.
-//   claudeRef references/claude/.../types/permissions.ts:L426-L441
 // ---------------------------------------------------------------------------
 describe('U003/w61: prePlanMode capture + restore', () => {
   it('captures the prior mode when entering plan', () => {

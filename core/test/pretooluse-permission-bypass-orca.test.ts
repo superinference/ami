@@ -1,7 +1,7 @@
 /**
  * orca::bounded-fail-open-fail-closed-hook-chain — PreToolUse explicit-approve bypass.
  *
- * A PreToolUse hook that EXPLICITLY approves via Claude Code's
+ * A PreToolUse hook that EXPLICITLY approves via the reference's
  * `permissionDecision: 'allow'` / `decision: 'approve'` now surfaces as
  * `{ action: 'allow', permissionBypass: true }` so the consumer (tool-executor) can
  * bypass a would-be interactive permission prompt. A bare no-objection allow (exit 0,

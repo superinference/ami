@@ -13,7 +13,7 @@
  * such a blob straight into the AWS/Bedrock client surfaces later as an opaque 403
  * with no hint that the credential material itself was malformed.
  *
- * {@link isValidAwsStsOutput} is a faithful port of the reference's typeguard
+ * {@link isValidAwsStsOutput} is a counterpart of the reference's typeguard
  * (utils/aws.ts): it asserts the STS output is an object carrying a `Credentials`
  * object whose `AccessKeyId` / `SecretAccessKey` / `SessionToken` are present,
  * string-typed, and non-empty. {@link assertValidStsEnvCredentials} reconstructs

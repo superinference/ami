@@ -9,8 +9,7 @@ import { contentToTexts } from '../session';
  * On-demand ADVISOR tool: a model-initiated second opinion from a stronger
  * reviewer model, with the whole conversation auto-forwarded.
  *
- * Parity target: the reference's `advisor` server-tool (references/claude/
- * claude-code-main/src/utils/advisor.ts) — a tool the MAIN model calls at
+ * Parity target: the reference's `advisor` server-tool — a tool the MAIN model calls at
  * junctures it chooses (before committing to an approach, when stuck, before
  * declaring done); the entire conversation (task, every tool call, every result)
  * is forwarded to a STRONGER reviewer model which returns ADVICE while the same

@@ -15,7 +15,7 @@ import {
 //   Gap 41 (ami-partial) — Actionable, SECURITY/semantics-aware validation feedback
 //     for invalid config VALUES. AMI's getConfigValidationTip previously returned
 //     only a GENERIC per-kind tip ("Valid values: …", "Must be a positive, finite
-//     number.", etc.). Claude Code's getValidationTip is FIELD-SPECIFIC: it explains
+//     number.", etc.). the reference's getValidationTip is FIELD-SPECIFIC: it explains
 //     what each permission mode does, what cleanupPeriodDays=0 means, how the default
 //     shell routes `!` input, etc. This adds field-specific OVERRIDES on top of the
 //     generic fallback (purely additive — the generic path is preserved for every

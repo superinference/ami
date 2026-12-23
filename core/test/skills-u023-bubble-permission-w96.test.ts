@@ -1,5 +1,5 @@
 // U023-w96 — `bubble` permission mode as an AGENT-DEFINITION knob (parity with
-// Claude Code's async/background-agent `bubble` permission mode, runAgent.ts:L440-L463).
+// the reference's async/background-agent `bubble` permission mode, runAgent.ts:L440-L463).
 //
 // AMI already resolved the `'bubble'` sentinel on the fork/`permission_mode` TOOL-INPUT
 // path (resolveBubblePermissionMode + FORK_BUBBLE_PERMISSION_MODE). This closes the

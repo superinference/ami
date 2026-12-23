@@ -10,7 +10,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // U003 / w92 — per-first-subcommand DEPTH_RULES compound keys
-// (parity: references/claude/claude-code-main/src/utils/shell/specPrefix.ts
+// (parity: the reference
 //  DEPTH_RULES compound keys `gcloud compute`:6 / `gcloud beta`:6 + the bare
 //  `dotnet`:3 entry, resolved by calculateDepth's `${command} ${sub}` lookup)
 // ---------------------------------------------------------------------------

@@ -8,7 +8,7 @@ import {
 } from '../src/tools/command-preview';
 
 describe('previewCommand (task command truncation parity)', () => {
-  it('exposes Claude Code\'s display caps (2 lines / 160 chars)', () => {
+  it('exposes the reference\'s display caps (2 lines / 160 chars)', () => {
     assert.equal(MAX_COMMAND_DISPLAY_LINES, 2);
     assert.equal(MAX_COMMAND_DISPLAY_CHARS, 160);
   });

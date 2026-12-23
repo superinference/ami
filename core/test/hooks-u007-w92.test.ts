@@ -1,7 +1,7 @@
 /**
  * U007-w92 — agent-hook verification system prompt + transcript path parity.
  *
- *  Claude Code's execAgentHook (utils/hooks/execAgentHook.ts:L107-L153) runs a
+ *  the reference's execAgentHook (utils/hooks/execAgentHook.ts:L107-L153) runs a
  *  stop-condition verification agent with a DEDICATED system prompt that (a) frames
  *  the verification task, (b) tells the agent WHERE the conversation transcript is
  *  and that it may read it, (c) nudges it to "use as few steps as possible - be

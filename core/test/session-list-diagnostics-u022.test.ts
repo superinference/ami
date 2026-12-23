@@ -7,7 +7,7 @@ import * as os from 'os';
 import { SessionManager, SESSION_SKIP_REASONS } from '../src/session';
 import type { Session, SessionListDiagnostics } from '../src/session';
 
-// Unit U022 / gap: references/claude/claude-code-main/src/utils/sessionStorage.ts
+// Unit U022 / gap: the reference
 // "Resume-discovery diagnostics (how many sessions found/enriched/filtered and why
 //  each was hidden)". AMI's SessionManager.list() silently dropped unreadable/filtered
 // rows; listWithDiagnostics()/list({diagnostics}) now tallies found/listed/skipped-by-

@@ -7,7 +7,7 @@ import type { ProviderConfig, ProviderSubsystem } from '../src/types';
 // ---------------------------------------------------------------------------
 // U244 — Model-recovery notification (fallback → primary).
 //
-// Claude Code announces BOTH directions of a capacity-driven model swap: the
+// The reference announces BOTH directions of a capacity-driven model swap: the
 // demotion to a fallback model AND the return to the primary once demand eases
 // (query.ts recordError/recordSuccess recovery path). AMI already surfaces the
 // demotion (engine emits provider_changed on recordError), but recordSuccess

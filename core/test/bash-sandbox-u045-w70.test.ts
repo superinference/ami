@@ -12,7 +12,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // UNIT U045 (w70) — WSL1-vs-WSL2 sandbox platform-support gating (parity with
-//   Claude Code's isSupportedPlatform() WSL special-casing:
+//   the reference's isSupportedPlatform() WSL special-casing:
 //   commands/sandbox-toggle/sandbox-toggle.tsx L14-30). WSL2 runs a real Linux
 //   kernel (user namespaces + unshare work → sandbox runs); WSL1 is a syscall-
 //   translation shim with NO namespace support, so the host sandbox cannot run

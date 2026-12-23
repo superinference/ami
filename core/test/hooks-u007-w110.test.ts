@@ -2,7 +2,7 @@
  * U007 / w110 — hooks.ts parity additions:
  *
  *  - Parallel OBSERVATIONAL hook execution (gap: "parallel hook execution with
- *    per-hook timeouts"). Claude Code fans an event's hooks out in parallel
+ *    per-hook timeouts"). The reference fans an event's hooks out in parallel
  *    (matchingHooks.map(async …), utils/hooks.ts L2142); AMI had awaited each
  *    fire-and-forget hook serially in a for-loop so N independent notification/
  *    idle/file-change hooks stacked their latency. {@link
@@ -13,12 +13,12 @@
  *    systemMessages surfaced" + "surfacing hook systemMessages and failed hook
  *    output error vs non-error"). A watcher hook's USER-facing `systemMessage` is
  *    forwarded on a `hookNotify` event (isError=false) and a failed watcher hook's
- *    error on the same channel (isError=true) — Claude Code's fileChangedWatcher
+ *    error on the same channel (isError=true) — the reference's fileChangedWatcher
  *    `setEnvHookNotifier((text, isError) => …)` (fileChangedWatcher.ts L90-L105,
  *    L162-L169). Previously the stdout/systemMessage and failures were dropped.
  *
  *  - Structured-output enforcement nudge (gap: "stop-hook enforcement nudge when
- *    the required structured-output tool was not called"). Claude Code's
+ *    the required structured-output tool was not called"). the reference's
  *    registerStructuredOutputEnforcement (hookHelpers.ts L66-L83) re-prompts a run
  *    that stopped without calling the output tool. AMI adds an opt-in
  *    `enforceStructuredOutput` on agent hooks: an agent hook that stops without a
@@ -147,7 +147,7 @@ describe('HookManager — FileChanged/CwdChanged notify channel (w110)', () => {
 });
 
 describe('buildStructuredOutputEnforcementNudge (w110)', () => {
-  it('names the tool verbatim (Claude Code hookHelpers.ts wording)', () => {
+  it('names the tool verbatim (the reference wording)', () => {
     assert.equal(
       buildStructuredOutputEnforcementNudge('verification_output'),
       'You MUST call the verification_output tool to complete this request. Call this tool now.',

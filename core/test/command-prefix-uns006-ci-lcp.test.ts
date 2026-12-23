@@ -10,8 +10,7 @@ import { getCompoundCommandPrefixes, SUBCOMMAND_AWARE_ROOTS } from '../src/permi
 // ---------------------------------------------------------------------------
 // UNS006 — Per-subcommand prefix suggestions for compound commands, collapsed
 // via CASE-INSENSITIVE word-aligned longest-common-prefix.
-// Parity: references/claude/claude-code-main/src/utils/powershell/
-//   staticPrefix.ts L188-316 — getCompoundCommandPrefixesStatic groups by root
+// Parity: the reference — getCompoundCommandPrefixesStatic groups by root
 //   (lowercased key), collapses each group via wordAlignedLCP (case-insensitive
 //   word comparison, first-seen casing emitted), and drops a group whose LCP is
 //   a bare subcommand-aware root.

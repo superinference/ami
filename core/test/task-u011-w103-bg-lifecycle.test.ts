@@ -75,7 +75,7 @@ async function runBackground(
 }
 
 // ---------------------------------------------------------------------------
-// Gap U011 (claudeRef utils/agentContext.ts + swarm async lifecycle): a BACKGROUND
+// Gap U011 (+ swarm async lifecycle): a BACKGROUND
 // subagent must fire the SAME SubagentStart/Stop lifecycle hooks — carrying the
 // discriminated-union agentContextKind — that a foreground subagent does. Before
 // this, the background spawn path fired NO lifecycle hook at all.

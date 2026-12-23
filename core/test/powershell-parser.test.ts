@@ -1,7 +1,7 @@
 /**
  * Tests for the PowerShell AST-based structural command analyser
  * (src/tools/powershell-parser.ts), mirroring the reference's
- * references/claude/claude-code-main/src/utils/powershell/parser.ts.
+ * the reference.
  *
  * Covers the five confirmed parity gaps for this file:
  *  - U141/structural analysis: the raw-JSON → ParsedPowerShellCommand transform

@@ -7,7 +7,7 @@ import { HookManager } from '../src/hooks';
 
 // U007 / w95 parity:
 //  - SessionContext.signal + CompactContext.signal: cooperative cancellation of the
-//    in-process session/compact lifecycle hook chains (Claude Code threads
+//    in-process session/compact lifecycle hook chains (the reference threads
 //    AbortSignal.timeout(sessionEndTimeoutMs) / abortController.signal into
 //    executeSessionEndHooks / executePreCompactHooks).
 //  - Per-item admin-trust gate at frontmatter/bundle hook registration

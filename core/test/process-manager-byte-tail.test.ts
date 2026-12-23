@@ -30,7 +30,7 @@ async function cleanupPm(pm: ProcessManager | null): Promise<void> {
 
 // ---------------------------------------------------------------------------
 // GAP U031: byte-bounded tail read of task output + total-line extrapolation.
-// Claude Code's getTaskOutput/tailFile reads only the last maxBytes of the log
+// the reference's getTaskOutput/tailFile reads only the last maxBytes of the log
 // (bounded memory/IO) and reports bytesTotal + an extrapolated line count so the
 // model knows how much earlier output was elided. AMI previously read the WHOLE
 // file into memory on every poll and reported no total-size / line signal.

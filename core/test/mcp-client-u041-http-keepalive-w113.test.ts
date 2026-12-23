@@ -2,7 +2,7 @@
  * U041 (wave w113) — additive MCP client parity: PROACTIVE Streamable-HTTP
  * keep-alive DATA frames to defeat proxy idle-timeout RSTs.
  *
- * Gap: Claude Code's WebSocketTransport.startKeepaliveInterval() sends a real DATA
+ * Gap: the reference's WebSocketTransport.startKeepaliveInterval() sends a real DATA
  * frame ({"type":"keep_alive"}) every ~5min because ping/pong control frames (and
  * SSE comment frames) do NOT reset an intermediary proxy's idle timer (e.g.
  * Cloudflare's 5-min window). AMI's persistent MCP Streamable-HTTP transport only

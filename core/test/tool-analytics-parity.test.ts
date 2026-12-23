@@ -4,7 +4,7 @@ import * as assert from 'node:assert/strict';
 import { ToolAnalytics } from '../src/tool-analytics';
 
 // Parity-hardening coverage for tool-usage analytics as an additive superset of
-// Claude Code's tool-usage reporting. Each block is a RED-GREEN reproducer:
+// the reference's tool-usage reporting. Each block is a RED-GREEN reproducer:
 // it fails against the pre-fix behaviour and passes with the hardening in place.
 
 describe('ToolAnalytics parity — case-insensitive tool key normalization', () => {
@@ -56,7 +56,7 @@ describe('ToolAnalytics parity — duration sanitization', () => {
 });
 
 describe('ToolAnalytics parity — success metrics', () => {
-  // GAP: only errorRate was exposed; Claude Code reports success counts/rates.
+  // GAP: only errorRate was exposed; the reference reports success counts/rates.
   it('exposes successCount and successRate complementary to errors', () => {
     const ta = new ToolAnalytics();
     ta.record('bash', 100, false);

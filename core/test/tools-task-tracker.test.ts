@@ -146,7 +146,7 @@ describe('taskTrackerTool — get', () => {
 
   it('returns a graceful non-error "not found" for a non-existent task (PARITY)', async () => {
     const result = await taskTrackerTool.execute({ action: 'get', task_id: '99' }, ctx());
-    // Claude Code's TaskGet returns a normal result for a missing id, not an error.
+    // the reference's TaskGet returns a normal result for a missing id, not an error.
     assert.equal(result.isError, false);
     assert.ok(result.output.includes('not found'));
   });

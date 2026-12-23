@@ -12,7 +12,7 @@ import {
 // UNIT U045 — parity hardening for the host bash sandbox (bash-sandbox.ts):
 //   G1/G2: deny sandbox writes to settings/config + auto-loaded
 //          skills/commands/agents dirs (config-rewrite / privilege-escalation
-//          escape) — Claude Code sandbox-adapter.ts L230-255.
+//          escape) — The reference sandbox-adapter.ts L230-255.
 //   G3:    bare-repo .git-file poisoning defense (ro-bind the files git's
 //          is_git_directory() keys on) — sandbox-adapter.ts L257-280.
 //   G4:    failIfUnavailable — fail-closed hard gate when the sandbox cannot

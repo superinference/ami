@@ -9,7 +9,7 @@ import type { ToolContext } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // U031 / w79: markTeammateIdle wires the process-manager idle flag (parity:
-// Claude Code's InProcessTeammateTask isIdle) so a leader awaiting an idle
+// the reference's InProcessTeammateTask isIdle) so a leader awaiting an idle
 // transition via waitForIdle is woken event-driven. Red-green: reverting the
 // `context.processManager?.markIdle?.(taskId, true)` line fails this test.
 // ---------------------------------------------------------------------------

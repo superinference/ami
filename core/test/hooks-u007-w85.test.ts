@@ -3,18 +3,18 @@
  *
  *  R1. Agent-hook model defaults to the operator-configured small/fast model
  *      (getSmallFastModel) when `hook.model` is unset, just like prompt hooks —
- *      Claude Code's execAgentHook `model: hook.model ?? getSmallFastModel()`
+ *      the reference's execAgentHook `model: hook.model ?? getSmallFastModel()`
  *      (execAgentHook.ts:L118). Previously only prompt hooks got the fast default.
  *  R2. interpolateHookHeaderEnv surfaces an `onWarn(name)` callback for each
  *      distinct env var referenced in a header value that is NOT on the allowlist
- *      (Claude Code's "env var $<name> not in allowedEnvVars, skipping
+ *      (the reference's "env var $<name> not in allowedEnvVars, skipping
  *      interpolation" warning — execHttpHook.ts:L89-108).
  *  R3. A Stop hook that prevents continuation without a `stopReason` is given the
  *      canonical default wording "Stop hook prevented continuation"
  *      (formatHookStoppedContinuation / DEFAULT_STOP_HOOK_PREVENT_REASON) —
- *      Claude Code's hook_stopped_continuation attachment default (stopHooks.ts:L268-280).
+ *      the reference's hook_stopped_continuation attachment default (stopHooks.ts:L268-280).
  *  R4. A failing SessionEnd hook is surfaced on the `hookError` channel instead of
- *      being swallowed into the debug log (Claude Code writes 'SessionEnd hook
+ *      being swallowed into the debug log (the reference writes 'SessionEnd hook
  *      failed: …' to stderr — utils/hooks.ts:L4127-4134).
  */
 import { describe, it, afterEach } from 'node:test';

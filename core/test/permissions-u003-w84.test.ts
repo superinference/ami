@@ -1,6 +1,6 @@
 /**
  * U003 / wave w84 — permissions.ts parity hardening (three genuinely-missing
- * capabilities ported from Claude Code's permission layer).
+ * capabilities ported from the reference's permission layer).
  *
  *  1. Preserve unrecognized keys on the permissions.json round-trip
  *     (permissionsLoader.ts L193-L216/L277-L295: Claude spreads `...settingsData`
@@ -11,7 +11,7 @@
  *     top-level keys and saveRules re-emits them.
  *
  *  2. Dedup-on-add with legacy-name normalization
- *     (permissionsLoader.ts L244-L285: Claude builds a normalized Set of existing
+ *     (permissionsLoader.ts L244-L285: The reference builds a normalized Set of existing
  *     rules and skips duplicates; the roundtrip parse→serialize normalization at
  *     L184-191/L263-269 makes a legacy alias — `Bash` — match its canonical form
  *     `bash`). AMI's addRule did a bare `unshift` with no duplicate check, so

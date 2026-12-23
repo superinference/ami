@@ -5,11 +5,11 @@
  * Gaps covered:
  *  - SessionStart/Setup hook result `additionalContexts[]` are accumulated across
  *    EVERY hook and surfaced as one combined list for a single
- *    hook_additional_context attachment (Claude Code's SessionStart/Setup
+ *    hook_additional_context attachment (the reference's SessionStart/Setup
  *    additionalContexts aggregation). Previously SessionStart only recognised
  *    initialUserMessage/systemMessage and Setup returned void.
  *  - PostCompact hook receives the generated `compactSummary` + `trigger`
- *    (Claude Code's executePostCompactHooks input) and may return a
+ *    (the reference's executePostCompactHooks input) and may return a
  *    `userDisplayMessage` that is surfaced to the user. Previously PostCompact
  *    got only {messageCount, tokenEstimate} and returned void.
  *  - `decisionClassification` enum (user_temporary | user_permanent |

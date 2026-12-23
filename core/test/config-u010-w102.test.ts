@@ -1,7 +1,7 @@
 /**
  * U010 / w102 — config.ts parity additions:
- *   - isVoiceModeEnabled / voiceEnabled knob (Claude Code's isVoiceModeEnabled gate)
- *   - hasAutoModeOptIn / autoAllowOptIn knob (Claude Code's hasAutoModeOptIn signal)
+ *   - isVoiceModeEnabled / voiceEnabled knob (the reference's isVoiceModeEnabled gate)
+ *   - hasAutoModeOptIn / autoAllowOptIn knob (the reference's hasAutoModeOptIn signal)
  *   - omitWhenEqualsDefault + toPersistableEffort (store-as-default-sentinel hygiene)
  *   - migrateConfigKey + runConfigKeyMigrations (idempotent, guarded config-key rename)
  *   - addItemToJSONCArray (comment-preserving JSONC array append)

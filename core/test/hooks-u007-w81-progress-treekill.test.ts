@@ -1,7 +1,7 @@
 /**
  * Unit U007 (w81) — two self-contained core/core/src/hooks.ts parity gaps.
  *
- * 1. Running-hook progress affordance (Claude Code's hook_progress /
+ * 1. Running-hook progress affordance (the reference's hook_progress /
  *    getHookDisplayText). HookManager now emits `hookProgress` when a
  *    config-registered command/prompt/http/agent hook starts running and
  *    `hookResolved` (with `success`) when it settles — for BOTH the synchronous
@@ -10,7 +10,7 @@
  *    The display label is the author-supplied `statusMessage` when present, else
  *    the hook's own (sanitized) content.
  *
- * 2. Process-tree kill on hook timeout (Claude Code's treeKill). A command hook
+ * 2. Process-tree kill on hook timeout (the reference's treeKill). A command hook
  *    that backgrounds a grandchild (`... & sleep`) previously leaked that
  *    grandchild when the hook timed out, because only the direct `bash -c` child
  *    was SIGKILLed. runCommandHookAsync now reaps the whole tree via killTree, so

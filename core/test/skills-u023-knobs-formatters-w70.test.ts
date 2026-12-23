@@ -5,7 +5,7 @@ import { skillHasOnlySafeProperties } from '../src/tools/skill-resolve-skill-tar
 
 // ---------------------------------------------------------------------------
 // U023-w70 — additive skill/agent config knobs + display formatters that mirror
-// Claude Code building blocks AMI's core skills library was missing.
+// The reference building blocks AMI's core skills library was missing.
 // ---------------------------------------------------------------------------
 
 describe('isSkillImmediate (parity: the reference command `immediate`)', () => {

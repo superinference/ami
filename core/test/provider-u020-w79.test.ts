@@ -7,7 +7,7 @@ import type { ProviderConfig, Message, StreamChunk } from '../src/types';
 // U020 / w79 — retry status distinguishes a connection-level failure (no HTTP
 // response) from a real HTTP status.
 //
-// Parity gap (references/claude/.../entrypoints/sdk/coreSchemas.ts:L1572-1588):
+// Parity gap:
 // Claude's SDKAPIRetryMessageSchema types `error_status: z.number().nullable()`
 // and documents it is "null for connection errors (e.g. timeouts) that had no
 // HTTP response." AMI previously collapsed that case to the sentinel `0`, which

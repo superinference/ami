@@ -129,7 +129,7 @@ describe('resolveReadDirs (cross-agent spend aggregation)', () => {
     assert.deepEqual(resolveReadDirs({ CLAUDE_CONFIG_DIR: '~/ami' } as any), [path.join(os.homedir(), 'ami')]);
     assert.deepEqual(resolveReadDirs({ SUPERINFERENCE_DATA_DIR: '~/sup' } as any), [path.join(os.homedir(), 'sup')]);
   });
-  it('defaults to BOTH ~/.ami and ~/.claude (read Claude Code spend too)', () => {
+  it('defaults to BOTH ~/.ami and ~/.claude (read the reference spend too)', () => {
     const dirs = resolveReadDirs({} as any);
     assert.ok(dirs.includes(path.join(os.homedir(), '.ami')));
     assert.ok(dirs.includes(path.join(os.homedir(), '.claude')));

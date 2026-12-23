@@ -19,7 +19,7 @@ function cfg(overrides: Partial<ProviderConfig>): ProviderConfig {
 }
 
 describe('model aliases — canonical table', () => {
-  it('MODEL_ALIASES is Claude Code\'s canonical 7-value set', () => {
+  it('MODEL_ALIASES is the reference\'s canonical 7-value set', () => {
     assert.deepEqual([...MODEL_ALIASES], [
       'sonnet', 'opus', 'haiku', 'best', 'sonnet[1m]', 'opus[1m]', 'opusplan',
     ]);

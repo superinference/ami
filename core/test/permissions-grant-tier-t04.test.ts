@@ -3,7 +3,7 @@
  * `permissionGrantTier` + `isSessionOnlyGrant`.
  *
  * These are the single canonical source distinguishing a SESSION-ONLY grant
- * (`allow_session`, Claude Code's `accept-session` / the `s` / confirm:cycleMode
+ * (`allow_session`, the reference's `accept-session` / the `s` / confirm:cycleMode
  * keybinding) from a PERSISTED-ALWAYS grant (`allow_pattern`). The tool-executor uses
  * `isSessionOnlyGrant` to decide whether to flush a standing rule to disk, so the
  * mapping below is load-bearing — a regression here silently changes whether a scoped

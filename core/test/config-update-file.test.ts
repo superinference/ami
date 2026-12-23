@@ -14,7 +14,7 @@ import type { ToolContext } from '../src/types';
 
 /**
  * Covers the guarded functional config writer `updateConfigFile` (parity:
- * Claude Code's saveGlobalConfig/saveConfigWithLock lost-update + auth-loss
+ * the reference's saveGlobalConfig/saveConfigWithLock lost-update + auth-loss
  * guard) and its wiring into the `config` tool's write path.
  */
 describe('updateConfigFile (guarded functional read-modify-write)', () => {

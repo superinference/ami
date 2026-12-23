@@ -8,7 +8,7 @@ import type { ProviderConfig, ProviderSubsystem } from '../src/types';
 // ---------------------------------------------------------------------------
 // U244 — Server-directed (Retry-After) cooldown/backoff delay.
 //
-// Claude Code's getRetryDelay (services/api/withRetry.ts:530-548) parses the
+// the reference's getRetryDelay (services/api/withRetry.ts:530-548) parses the
 // server `retry-after` header and uses it verbatim as the delay, only falling
 // back to exponential backoff when the server did not direct one. AMI already
 // parses the header (rate-limit-parser) but the coordinator did NOT feed it into

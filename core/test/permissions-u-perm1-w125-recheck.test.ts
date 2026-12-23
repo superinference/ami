@@ -7,7 +7,7 @@ import { PermissionManager } from '../src/permissions';
 
 // U-perm1 / w125 — recheckPermission core primitive.
 //
-// Claude Code's ToolUseConfirm.recheckPermission() re-runs the decision for a
+// the reference's ToolUseConfirm.recheckPermission() re-runs the decision for a
 // still-open permission request when the rules change concurrently. AMI's core
 // enabler is PermissionManager.onPermissionStateChanged(): a multi-subscriber
 // notification fired on every decision-affecting mutation (rule add/remove, mode

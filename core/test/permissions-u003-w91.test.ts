@@ -14,7 +14,7 @@ import { stripLeadingNoopCd, countDirectoryChanges, commandHasCdWriteDesync, SAF
 //     subcommand before counting cd commands / per-subcommand evaluation.
 //
 //  2. SAFE_ENV_VARS allowlist coverage: pytest config, extended locale,
-//     color/display tooling, and Go build flags that Claude treats as safe
+//     color/display tooling, and Go build flags that the reference treats as safe
 //     environment-assignment prefixes for permission stripping.
 // ===========================================================================
 

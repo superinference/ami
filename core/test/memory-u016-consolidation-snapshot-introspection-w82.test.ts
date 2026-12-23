@@ -7,7 +7,7 @@
  *   2. AGENT-MEMORY SNAPSHOT lifecycle introspection — a no-PII `agent_memory_snapshot`
  *      diagnostic ({ action, scope }) emitted when the drift check decides to
  *      initialize / prompt-update, and when a sync marker is saved (parity with
- *      Claude Code's snapshot-sync `logForDebugging` lines,
+ *      the reference's snapshot-sync `logForDebugging` lines,
  *      tools/AgentTool/agentMemorySnapshot.ts:L74-76,L154-159,L169-171).
  *
  * Run: cd core/core && node --import tsx --test test/memory-u016-consolidation-snapshot-introspection-w82.test.ts

@@ -1,7 +1,7 @@
 /**
  * U055 — Per-file read-ignore / read-deny exclusions in search (parity).
  *
- * Claude Code injects the permission layer's file-READ deny patterns into ripgrep as
+ * The reference injects the permission layer's file-READ deny patterns into ripgrep as
  * negated globs (`--glob !pattern`) so a file the user forbade reading (e.g. `.env`,
  * credentials) never surfaces in Grep output — in EVERY output mode, including content
  * mode which would otherwise print its matching LINES. AMI previously injected only a

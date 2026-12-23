@@ -8,7 +8,7 @@ import { HookManager } from '../src/hooks';
 import { fsHooks } from '../src/logger';
 
 // ---------------------------------------------------------------------------
-// once:true hooks — removed ONLY after a SUCCESSFUL execution (Claude Code's
+// once:true hooks — removed ONLY after a SUCCESSFUL execution (the reference's
 // onHookSuccess semantics). A once hook that errors / times out / is blocked by
 // an error stays registered to retry; a clean run self-removes. Covers both the
 // synchronous and the fire-and-forget async paths, plus the observable

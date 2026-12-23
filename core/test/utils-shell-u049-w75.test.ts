@@ -94,7 +94,7 @@ describe('U049 resolveDefaultTimeoutMs', () => {
     assert.equal(DEFAULT_TIMEOUT_MS, 120_000);
   });
 
-  it('honors AMI_DEFAULT_TIMEOUT_MS (e.g. Claude Code 30-minute default)', () => {
+  it('honors AMI_DEFAULT_TIMEOUT_MS (e.g. the reference 30-minute default)', () => {
     process.env.AMI_DEFAULT_TIMEOUT_MS = String(30 * 60 * 1000);
     assert.equal(resolveDefaultTimeoutMs(), 1_800_000);
   });

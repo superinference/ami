@@ -8,7 +8,7 @@
  *    a single file write instead of one write per fired job.
  *
  * Mirrors the reference's createCronScheduler() options (getNextFireTime / isKilled /
- * batched markCronTasksFired) in references/claude/.../utils/cronScheduler.ts.
+ * batched markCronTasksFired) in the reference.
  */
 
 import { describe, it, beforeEach, afterEach } from 'node:test';

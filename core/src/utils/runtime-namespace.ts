@@ -10,8 +10,7 @@
  * sidecars): two instances in one project derive the SAME scratch path and can
  * clobber each other's in-progress write, corrupting the target on rename.
  *
- * Parity: the reference's `getSwarmSocketName()`
- * (references/claude/claude-code-main/src/utils/swarm/constants.ts:L7-L14) embeds
+ * Parity: the reference's `getSwarmSocketName()` embeds
  * `process.pid` (`claude-swarm-${process.pid}`) into its ephemeral swarm socket for
  * exactly this reason — a per-process token so concurrent instances get isolated
  * runtime namespaces rather than sharing/clobbering one. This module generalizes

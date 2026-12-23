@@ -7,7 +7,7 @@ import { expandPath, isPathWithin, abbreviateHome, stripTrailingSep } from '../s
 // ===========================================================================
 // Core-parity additions for utils/path.ts.
 //
-// Each block below targets a specific functional gap vs. Claude Code's path
+// Each block below targets a specific functional gap vs. the reference's path
 // utilities and is RED-GREEN validated: with the corresponding implementation
 // reverted/stubbed the assertion fails; with it in place it passes.
 // ===========================================================================

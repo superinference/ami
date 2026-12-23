@@ -1,5 +1,5 @@
 // U007 (w82) — hooks.ts additive parity features:
-//   - GAP 101/102: hasPendingToolCalls() idle-boundary helper (Claude Code's
+//   - GAP 101/102: hasPendingToolCalls() idle-boundary helper (the reference's
 //     hasToolCallsInLastAssistantTurn) + the `is_idle` stdin flag serialized to
 //     pre/postSampling hooks so a background/maintenance hook can self-gate and
 //     run ONLY when the agent is idle (not mid tool-chain).

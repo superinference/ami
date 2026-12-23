@@ -1,5 +1,5 @@
 /**
- * U007 / w99 — fresh mid-session re-read of the hooks config (Claude Code's
+ * U007 / w99 — fresh mid-session re-read of the hooks config (the reference's
  * updateHooksConfigSnapshot / hooksConfigSnapshot.ts:L99-124).
  *
  * AMI loaded hooks exactly once at startup; an external edit to .ami/hooks.json /

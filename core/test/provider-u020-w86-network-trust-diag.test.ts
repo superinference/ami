@@ -4,8 +4,8 @@
 // Parity unit U020 (wave 86) — CA-cert & TLS-proxy RESOLUTION diagnostics trail
 // in core/core/src/provider.ts.
 //
-// Gap: references/claude/claude-code-main/src/utils/caCertsConfig.ts:L41-L87
-//   "Debug/introspection trail for CA-cert & TLS-proxy resolution" — Claude logs
+// Gap: the reference
+//   "Debug/introspection trail for CA-cert & TLS-proxy resolution" — The reference logs
 //   each CA-cert / proxy resolution step via logForDebugging so an operator can
 //   audit HOW the trust store / proxy routing was resolved. AMI previously only
 //   emitted a human `log('provider', …)` line at dispatcher creation and had NO

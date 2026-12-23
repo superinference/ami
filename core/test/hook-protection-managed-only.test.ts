@@ -67,7 +67,7 @@ describe('filterManagedOnlyHooks', () => {
 
 // ---------------------------------------------------------------------------
 // E2E: the predicate is wired into HookManager.loadFromFile — a PLUGIN-sourced
-// hook is stripped under allowManagedHooksOnly (Claude Code's getHooksConfig
+// hook is stripped under allowManagedHooksOnly (the reference's getHooksConfig
 // skips plugin matchers under the policy) but loads when the policy is off.
 // ---------------------------------------------------------------------------
 describe('HookManager.loadFromFile — managed-only strips plugin hooks (E2E)', () => {

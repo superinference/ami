@@ -11,8 +11,8 @@ import {
 
 // ---------------------------------------------------------------------------
 // Spec-driven command-prefix extraction: flag-value skipping
-// (parity: references/claude/claude-code-main/src/utils/shell/specPrefix.ts
-//  + utils/powershell/staticPrefix.ts command-spec option schema)
+// (parity: the reference
+//  + the reference command-spec option schema)
 // ---------------------------------------------------------------------------
 
 test('getSimpleCommandPrefix skips leading global flags + their values to find the subcommand', () => {

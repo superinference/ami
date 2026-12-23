@@ -5,7 +5,7 @@
  * model):
  *
  *  A. Stop-hook summary (stopHooks.ts createStopHookSummaryMessage / hookInfos):
- *     after a Stop-hook chain, Claude builds a per-hook timing + error summary
+ *     after a Stop-hook chain, the reference builds a per-hook timing + error summary
  *     ("Ran N stop hook(s)", wall-clock total, per-hook failures, prevented
  *     continuation) and yields a user-visible "Stop hook failed: ..." warning on
  *     an error. AMI's executeStop previously only swallowed per-hook errors into

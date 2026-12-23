@@ -23,7 +23,7 @@ import {
 
 // U113 — parity: declarative per-tool `isEnabled()` feature-flag gate.
 // Every conditionally-registered subsystem tool now carries its own
-// `ToolDefinition.isEnabled()` predicate (Claude Code's `Tool.isEnabled()`),
+// `ToolDefinition.isEnabled()` predicate (the reference's `Tool.isEnabled()`),
 // and `createDefaultTools` honors it uniformly via `filterAvailableTools`
 // instead of hand-rolled `if (gate())` blocks — one declarative mechanism.
 

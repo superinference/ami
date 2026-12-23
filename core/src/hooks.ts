@@ -239,7 +239,7 @@ export class HookManager extends EventEmitter {
     super();
     // Feed the replayable hook-lifecycle buffer from the live EventEmitter
     // channel so progress/resolved events emitted before a subscriber attaches
-    // are not lost (the reference's hookEvents.ts pending-buffer guarantee).
+    // are not lost (the reference's pending-buffer guarantee).
     this.on('hookProgress', (p: HookProgressEvent) =>
       this.publishHookLifecycle({ phase: 'progress', event: p.event, hookType: p.hookType, label: p.label, hookId: p.hookId, hookName: p.hookName }));
     this.on('hookResolved', (p: HookProgressEvent & { success?: boolean }) =>
@@ -249,10 +249,10 @@ export class HookManager extends EventEmitter {
   /**
    * Publish a hook-lifecycle event to the attached subscriber, or buffer it in a
    * bounded FIFO (dropping the oldest past {@link MAX_PENDING_HOOK_EVENTS}) when
-   * none is attached. Parity with the reference's hookEvents.ts `emit`.
+   * none is attached. Parity with the reference's `emit`.
    */
   private publishHookLifecycle(e: HookLifecycleEvent): void {
-    // Honour the all-events gate (the reference's hookEvents.ts `shouldEmit`): when a
+    // Honour the all-events gate (the reference's `shouldEmit`): when a
     // consumer has quieted the channel via setAllHookEventsEnabled(false), only the
     // ALWAYS_EMITTED_HOOK_EVENTS allowlist (sessionStart/setup) still flows.
     if (!shouldEmitHookLifecycle(e.event, this._allHookEventsEnabled)) return;
@@ -399,7 +399,7 @@ export class HookManager extends EventEmitter {
     const hooks = this._callbackHooks.get(event) || [];
     hooks.push(callback);
     this._callbackHooks.set(event, hooks);
-    // Per-callback timeout (the reference addFunctionHook `timeout`): bound a
+    // Per-callback timeout (the reference's addFunctionHook `timeout`): bound a
     // slow/stuck in-process callback so it cannot stall the turn.
     if (timeoutMs !== undefined) this._callbackTimeouts.set(callback, timeoutMs);
     // Scoping metadata (matcher/skillRoot/sessionId/id) for matcher-gated dispatch
@@ -436,7 +436,7 @@ export class HookManager extends EventEmitter {
     errorMessage: string,
     options?: { timeout?: number; id?: string; matcher?: string; skillRoot?: string; sessionId?: string; statusMessage?: string; internal?: boolean },
   ): string {
-    // Build the canonical FunctionHook record (the reference's sessionHooks.ts
+    // Build the canonical FunctionHook record (the reference's
     // shape) so its id/timeout defaults and schema fields live in one place.
     const spec: FunctionHook = {
       type: 'function',
@@ -753,7 +753,7 @@ export class HookManager extends EventEmitter {
    *  (statusMessage when set, else the hook's sanitized content — the same
    *  getHookDisplayText the audit view uses, so progress + audit stay in sync),
    *  and the stable per-hook id/name ({@link computeHookId}) that correlates this
-   *  hook's progress/streaming/resolved emissions (the reference hookId/hookName). */
+   *  hook's progress/streaming/resolved emissions (the reference's hookId/hookName). */
   private hookProgressPayload(
     config: CommandHookConfig | PromptHookConfig | HttpHookConfig | AgentHookConfig,
     event: string,
@@ -845,7 +845,7 @@ export class HookManager extends EventEmitter {
       // `<event>-hook-<index>.sh` fragment (e.g. `export FOO=bar`,
       // `source .venv/bin/activate`) into this dir and it is folded into the
       // script prepended to subsequent bash commands, so hook-exported env
-      // persists across stateless tool calls (the reference CLAUDE_ENV_FILE parity).
+      // persists across stateless tool calls (the reference's CLAUDE_ENV_FILE parity).
       SUPERINFERENCE_SESSION_ENV_DIR: sessionEnvDirPath(this._sessionId),
     };
     // Per-hook env-file path (the reference's hookIndex-derived CLAUDE_ENV_FILE):
@@ -1331,7 +1331,7 @@ export class HookManager extends EventEmitter {
         coreLog('hooks', `strictPluginOnlyCustomization: skipping untrusted frontmatter hook (${raw.event})${srcSuffix}`);
         continue;
       }
-      // isAgent remap (the reference registerFrontmatterHooks isAgent=true): a subagent
+      // isAgent remap (the reference's registerFrontmatterHooks isAgent=true): a subagent
       // completing fires SubagentStop, NOT Stop — so an agent's frontmatter `stop` hook
       // would never run if left as-is. Convert it to `subagentStop` so the hook the
       // agent declared actually fires on that agent's completion. Skills (isAgent=false)
@@ -1398,7 +1398,7 @@ export class HookManager extends EventEmitter {
             // interactive permission prompt rather than allowing/denying outright.
             // The sentinel carries the optional reason to show at the prompt; a
             // MODIFY-style updatedInput can also travel with it when the hook wants
-            // the user to approve a rewritten input (the reference hookPermissionResult
+            // the user to approve a rewritten input (the reference's hookPermissionResult
             // { behavior:'ask', updatedInput, message }).
             if (result.startsWith('ASK:')) return { action: 'ask', reason: result.slice(4).trim() || undefined };
             if (result.startsWith('MODIFY:')) {
@@ -1562,7 +1562,7 @@ export class HookManager extends EventEmitter {
             // so a lingering child process cannot outlive teardown. When the caller
             // supplied an explicit lifecycle signal (an earlier /clear cancel), the
             // child is torn down on EITHER the caller's cancel OR the budget deadline
-            // (the reference SessionContext signal parity).
+            // (the reference's SessionContext signal parity).
             const budgetSignal = AbortSignal.timeout(getSessionEndHookTimeoutMs());
             const endSignal = ctx.signal ? AbortSignal.any([ctx.signal, budgetSignal]) : budgetSignal;
             await this.runArmHook(hookConfig, cwd, eventData, endSignal, this.sessionEndHooks, fn, 'sessionEnd');
@@ -1597,7 +1597,7 @@ export class HookManager extends EventEmitter {
             const eventData = serializeHookEvent({ event: 'preCompact', messageCount: ctx.messageCount, trigger: ctx.trigger, customInstructions: ctx.customInstructions ?? undefined });
             // Thread the compaction's abort signal so a spawned PreCompact command
             // hook is killed the instant the user interrupts the compaction, rather
-            // than lingering until its own timeout (the reference CompactContext signal).
+            // than lingering until its own timeout (the reference's CompactContext signal).
             const result = await this.runArmHook(hookConfig, cwd, eventData, ctx.signal, this.preCompactHooks, fn, 'preCompact');
             const parsed = tryParseHookJson(result);
             if (parsed) {
@@ -1675,7 +1675,7 @@ export class HookManager extends EventEmitter {
                 if (isHookDecisionClassification(parsed.decisionClassification)) out.decisionClassification = parsed.decisionClassification;
                 return out;
               }
-              // Strict rejection (the reference parseHookOutput): an unrecognized
+              // Strict rejection (the reference's parseHookOutput): an unrecognized
               // decision/permissionDecision value is a validation error, not a
               // silent no-op. Fail CLOSED so a typo can't let a tool through.
               const invalid = unknownHookDecisionError(parsed as Record<string, unknown>);
@@ -2202,7 +2202,7 @@ export class HookManager extends EventEmitter {
       for (const hook of this.sessionStartHooks) {
         // Cooperative cancellation: a supplied deadline/cancel signal stops the
         // in-process SessionStart chain mid-flight so a slow callback cannot block
-        // startup (the reference SessionContext signal parity).
+        // startup (the reference's SessionContext signal parity).
         if (ctx.signal?.aborted) { coreLog('hooks', 'SessionStart hooks interrupted by abort signal'); break; }
         try {
           const result = await raceAbort(Promise.resolve(hook(ctx)), ctx.signal);
@@ -2313,7 +2313,7 @@ export class HookManager extends EventEmitter {
       let userDisplayMessage: string | undefined;
       for (const hook of this.preCompactHooks) {
         // Cooperative cancellation: the user aborting the compaction stops the
-        // in-process PreCompact chain mid-flight (the reference CompactContext signal).
+        // in-process PreCompact chain mid-flight (the reference's CompactContext signal).
         if (ctx.signal?.aborted) { coreLog('hooks', 'PreCompact hooks interrupted by abort signal'); break; }
         try {
           const r = await raceAbort(Promise.resolve(hook(ctx)), ctx.signal);
@@ -2388,7 +2388,7 @@ export class HookManager extends EventEmitter {
       return;
     }
     return this.withConcurrencyGate('userPromptSubmit', async (): Promise<UserPromptSubmitHookResult | void> => {
-      // Aggregate ALL contributions (the reference AggregatedHookResult), not
+      // Aggregate ALL contributions (the reference's AggregatedHookResult), not
       // last-wins: every UserPromptSubmit hook's context + block reason is kept.
       const additionalContexts: string[] = [];
       const systemMessages: string[] = [];
@@ -2586,7 +2586,7 @@ export class HookManager extends EventEmitter {
   }
 
   async executeCwdChanged(ctx: CwdChangedContext): Promise<void> {
-    // No-op short-circuit (the reference `onCwdChangedForHooks`: `if (oldCwd ===
+    // No-op short-circuit (the reference's `onCwdChangedForHooks`: `if (oldCwd ===
     // newCwd) return`). When the "change" lands on the same directory the cwd did
     // not actually move, so clearing the session-env cache and firing CwdChanged
     // hooks would be wasted work with observable side effects (a spurious env
@@ -2594,7 +2594,7 @@ export class HookManager extends EventEmitter {
     if (ctx.oldCwd === ctx.newCwd) return;
     // The cwd changed: drop stale directory-scoped env fragments and invalidate
     // the persisted session-environment cache so the next bash command re-reads
-    // it (the reference `clearCwdEnvFiles` / `invalidateSessionEnvCache` parity).
+    // it (the reference's `clearCwdEnvFiles` / `invalidateSessionEnvCache` parity).
     await clearCwdEnvFiles(this._sessionId);
     invalidateSessionEnvCache();
     return this.withConcurrencyGate('cwdChanged', async () => {
@@ -2614,7 +2614,7 @@ export class HookManager extends EventEmitter {
    * {@link emitHookNotify} notify channel (isError=true), instead of only
    * `coreLog`-ing it internally. These hooks fire from fire-and-forget fs-watch /
    * cwd-change call sites (no generator to yield from), so a misconfigured watcher
-   * hook would otherwise fail silently forever (the reference's fileChangedWatcher.ts
+   * hook would otherwise fail silently forever (the reference's
    * routes each failed hook's error to the notify callback — L99-L105). Operator-
    * facing (debug log + analytics via the engine's `hookError` listener); never fed
    * to the model.
@@ -3052,7 +3052,7 @@ export class HookManager extends EventEmitter {
             } else if (trimmed.startsWith('{')) {
               // The output LOOKED like a single JSON object but was malformed, and
               // no embedded JSON decision line was found — surface it as a
-              // validation error (the reference parseHookOutput), NOT opaque text.
+              // validation error (the reference's parseHookOutput), NOT opaque text.
               return `SYSTEM:${sanitizeHookOutput(formatHookValidationError(trimmed, parseErr))}`;
             }
           }
@@ -3069,7 +3069,7 @@ export class HookManager extends EventEmitter {
               return `SYSTEM:${sanitizeHookOutput(spoof)}`;
             }
             const parsed: HookDecisionOutput = unwrapHookSpecificOutput(rawParsed);
-            // Strict shape validation (the reference parseHookOutput): a KNOWN
+            // Strict shape validation (the reference's parseHookOutput): a KNOWN
             // decision field with a wrong-typed value is malformed output, not a
             // silent no-op. Surface it as a validation error + failed run so a
             // `once` hook retries instead of mis-acting on e.g. continue:"yes".
@@ -3091,7 +3091,7 @@ export class HookManager extends EventEmitter {
             // suppressOutput: a JSON hook result with suppressOutput:true hides
             // the plain-text success surface — return '' instead of echoing the
             // (otherwise decision-less) JSON back as a system message. Explicit
-            // decision/systemMessage results above take precedence (the reference).
+            // decision/systemMessage results above take precedence.
             if (parsed.suppressOutput) return '';
           }
           // No JSON decision (plain-text / DENY:/SYSTEM: prefixes, or a decision-less

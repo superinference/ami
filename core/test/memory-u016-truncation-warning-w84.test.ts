@@ -3,14 +3,14 @@
  * rules-directory reads. Closes the following confirmed parity gaps:
  *
  *   - "Visible truncation/cap warning when the memory index is clipped"
- *     (Claude Code memdir/memdir.ts `truncateEntrypointContent`): AMI silently
+ *     (the reference's `truncateEntrypointContent`): AMI silently
  *     capped loaded memories at MAX_MEMORY_FILES (slice, comment only). Now
  *     `getMemoryContext` surfaces a Memory Health Warning naming how many topic
  *     files exist vs. how many were loaded, so the model can self-correct an
  *     overgrown index. Backed by `loadMemoriesWithMeta().totalFound` (pre-cap).
  *
  *   - "rules-directory readdir distinguishes expected vs unexpected errors"
- *     (Claude Code the reference's markdown-memory module `processMdRules`): `loadRulesDirectory` /
+ *     (the reference's markdown-memory module `processMdRules`): `loadRulesDirectory` /
  *     `loadRulesForFile` wrapped the whole readdir in `catch {}` → a transient
  *     EACCES/EIO was indistinguishable from a missing dir. Now an unexpected
  *     errno is surfaced via the memory logger (ENOENT/ENOTDIR stay silent).

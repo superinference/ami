@@ -1,6 +1,6 @@
 /**
  * U055 — streaming line output with cross-chunk remainder carry (parity with
- * Claude Code's `ripGrepStream`, references/claude/claude-code-main/src/utils/ripgrep.ts:L295-L343).
+ * the reference's `ripGrepStream`).
  *
  * AMI's `runSearch` previously only had the fully-buffered path (wait for 'close',
  * parse all stdout at once). These tests cover the added incremental path:

@@ -28,7 +28,7 @@ after(() => {
 // Gap 1 — session-stable base-realpath memoization
 // (parity: the reference's memoize(getPathsForPermissionCheck) /
 //  getResolvedWorkingDirPaths for session-stable config paths,
-//  references/claude/.../utils/permissions/pathValidation.ts:L101-128,L130-146)
+//  the reference)
 // ---------------------------------------------------------------------------
 
 test('resolveSessionStableBaseRealpath returns the canonical realpath for a base', () => {
@@ -70,7 +70,7 @@ test('canonical fast-path still DENIES a symlink hop to a forbidden target (full
 // ---------------------------------------------------------------------------
 // Gap 4 — pluggable per-tool custom validation (getCustomValidation)
 // (parity: the reference's toolValidationConfig customValidation hook,
-//  references/claude/.../utils/settings/permissionValidation.ts:L137-153)
+//  the reference)
 // ---------------------------------------------------------------------------
 
 test('getCustomValidation returns a validator for registry tools, normalizing the name', () => {

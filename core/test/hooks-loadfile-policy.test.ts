@@ -169,7 +169,7 @@ describe('HookManager — loadFromFile policies', () => {
     writeAmi({ hooks: [{ event: 'preToolUse', hook: { type: 'command', command: 'echo project' } }] });
 
     // A lower-privilege (non-managed) disableAllHooks cannot disable managed hooks —
-    // it only suppresses non-managed ones (Claude Code's managed > non-managed rule).
+    // it only suppresses non-managed ones (the reference's managed > non-managed rule).
     hm.setDisableAllHooks(true, false);
     assert.equal(hm.isAllHooksDisabled(), false, 'non-managed disable does NOT set the global kill-switch');
     assert.equal(hm.isAllowManagedHooksOnly(), true, 'it collapses to allowManagedHooksOnly');

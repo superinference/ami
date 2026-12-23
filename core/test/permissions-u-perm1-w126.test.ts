@@ -5,7 +5,7 @@ import type { OutOfWorkspacePathDisposition } from '../src/permissions';
 
 // U-perm1 / w126 — acceptEdits CWD scoping for out-of-workspace paths.
 //
-// Claude Code's acceptEdits fast path is CWD-scoped: edits are auto-accepted WITHIN
+// the reference's acceptEdits fast path is CWD-scoped: edits are auto-accepted WITHIN
 // the launch cwd, but a path OUTSIDE the cwd is CLASSIFIED (subjected to consent),
 // not blanket-granted ("allowed in CWD, classified outside CWD" —
 // classifierDecision.ts safe-set doc comment + modeValidation CWD fast-path).

@@ -1,7 +1,6 @@
 /**
  * Parity tests for structured output-redirection + pipe-segment accessors on the
- * bash parser, mirroring the reference's IParsedCommand
- * (references/claude/claude-code-main/src/utils/bash/ParsedCommand.ts):
+ * bash parser, mirroring the reference's IParsedCommand:
  *
  *   - OutputRedirection { target, operator } captured on the AST (truncate `>`
  *     vs append `>>`),

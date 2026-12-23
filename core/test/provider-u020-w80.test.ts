@@ -14,12 +14,12 @@ import {
 // U020 / w80 — two additive provider parity improvements:
 //
 //  1. Header-safe validation of externally-supplied `anthropic-beta` tokens
-//     (references/claude/.../src/utils/betas.ts:L33-87 `filterAllowedSdkBetas`).
+//     (the reference's `filterAllowedSdkBetas`).
 //     AMI keeps its operator ANTHROPIC_BETAS escape hatch but now drops any
 //     malformed/injection-unsafe token instead of forwarding it verbatim.
 //
 //  2. Cross-session prompt-cache scope knob `AMI_PROMPT_CACHE_SCOPE`
-//     (references/claude/.../src/utils/api.ts:L80-84 `CacheScope`): a
+//     (the reference's `CacheScope`): a
 //     'global'/'org' scope on cache_control + the accompanying
 //     PROMPT_CACHING_SCOPE_BETA so scoped requests are not rejected.
 //

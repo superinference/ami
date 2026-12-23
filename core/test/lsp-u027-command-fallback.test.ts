@@ -1,6 +1,6 @@
 /**
  * U027 parity: ordered-candidate binary fallback for an LSP server command
- * (Claude Code's alternate-binary fallback chains, e.g. uvx→pipx→pip→pip3).
+ * (the reference's alternate-binary fallback chains, e.g. uvx→pipx→pip→pip3).
  *
  * Covers:
  *  - firstAvailableBinary — returns the first installed candidate in preference

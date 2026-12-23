@@ -143,7 +143,7 @@ describe('getMediaSizeErrorMessage dispatch', () => {
 });
 
 describe('media-limits constants', () => {
-  it('match the Claude Code API limits', () => {
+  it('match the reference API limits', () => {
     assert.equal(API_PDF_MAX_PAGES, 100);
     assert.equal(PDF_TARGET_RAW_SIZE, 20 * 1024 * 1024);
   });

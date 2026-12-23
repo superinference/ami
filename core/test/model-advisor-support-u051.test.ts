@@ -3,10 +3,8 @@
 //
 // Unit U051 — per-model capability gate for a secondary advisor/architect model.
 //
-// Mirrors the reference's modelSupportsAdvisor
-// (references/claude/claude-code-main/src/utils/advisor.ts:L88-L96) and the
-// no-arg advisor status "(inactive)" state gated on the current base model
-// (references/claude/claude-code-main/src/commands/advisor.ts:L31-L36):
+// Mirrors the reference's modelSupportsAdvisor and the
+// no-arg advisor status "(inactive)" state gated on the current base model:
 // the secondary model only runs when the current MAIN-LOOP model is
 // advisor-capable (Opus/Sonnet 4.6+). AMI applies the same version-aware family
 // match so a non-capable base model reports its configured architect model as

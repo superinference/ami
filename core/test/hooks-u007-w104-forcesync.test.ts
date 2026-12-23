@@ -1,8 +1,7 @@
 /**
  * U007 (w104) — forceSyncExecution for SessionStart / Setup lifecycle hooks
  * (the reference parity: executeSessionStartHooks / executeSetupHooks
- * `forceSyncExecution` option — references/claude/claude-code-main/src/utils/
- * sessionStart.ts:L17, L139, L179-L207).
+ * `forceSyncExecution` option — the reference).
  *
  * Behavior: a lifecycle hook that self-declares `async:true` is normally
  * fire-and-forget (backgrounded) — runArmHook returns '' and executeSessionStart

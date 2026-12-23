@@ -4,7 +4,7 @@
  * Gap (confirmed): AMI's prompt/agent (engine-backed) hooks previously emitted
  * only a start (`hookProgress`) and an end (`hookResolved`) lifecycle event —
  * the live incremental-output streaming wired in w103 was gated to `command`
- * hooks only (`config.type === 'command'`). Claude Code's execPromptHook /
+ * hooks only (`config.type === 'command'`). the reference's execPromptHook /
  * execAgentHook surface a LIVE progress affordance while the model streams
  * (`toolUseContext.setResponseLength(len => len + content.length)`), so an
  * operator sees the hook producing output instead of a silent multi-second hang.

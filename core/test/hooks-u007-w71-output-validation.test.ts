@@ -2,11 +2,11 @@
  * Unit U007 (wave w71) — core/core/src/hooks.ts parity gaps:
  *
  *  - validateHookDecisionOutput: strict shape/type validation of a parsed hook
- *    JSON output before any field is acted on (Claude Code parseHookOutput /
+ *    JSON output before any field is acted on (the reference's parseHookOutput /
  *    hookJSONOutputSchema safeParse). A KNOWN field with a wrong-typed value is a
  *    malformed-output validation error, not a silent mis-interpretation.
  *  - HookDecisionOutput.async / asyncTimeout: runtime async-declaration output knob
- *    (Claude Code AsyncHookJSONOutput), type-validated.
+ *    (the reference's AsyncHookJSONOutput), type-validated.
  *  - formatHookDenyReason: event-specific descriptive deny/feedback wording
  *    (phase-specific default instead of a bare 'Hook blocked').
  *  - translateHookMatcher: ExitPlanMode / ExitPlanModeV2 → plan_mode so a

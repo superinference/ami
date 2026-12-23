@@ -11,8 +11,7 @@ import {
 } from '../src/model-capabilities';
 
 // ---------------------------------------------------------------------------
-// U051 — gap: "human readable token counts in user facing warnings"
-// (references/claude/.../utils/format.ts). getModelSwitchWarning must render
+// U051 — gap: "human readable token counts in user facing warnings". getModelSwitchWarning must render
 // token/window figures via the canonical compact formatter, not raw integers.
 // ---------------------------------------------------------------------------
 
@@ -34,7 +33,7 @@ describe('U051: formatTokenCount (canonical compact token formatter)', () => {
 
 // ---------------------------------------------------------------------------
 // U051 — gap: "thinking budget tied to the model's actual output cap"
-// (references/claude/.../utils/context.ts getMaxThinkingTokensForModel).
+// (the reference's getMaxThinkingTokensForModel).
 // claudeReasoningCapabilities must derive maxThinkingBudget from the model's
 // real output ceiling (upperLimit - 1) instead of a flat 128k for every
 // Opus/Sonnet model.

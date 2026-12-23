@@ -19,7 +19,7 @@
  *
  *  - Visible hook execution errors (toolHooks.ts:L152-185): a hook that throws/times
  *    out on the fail-OPEN path emits a `hookError` event instead of silently
- *    returning '' (Claude Code's hook_error_during_execution attachment).
+ *    returning '' (the reference's hook_error_during_execution attachment).
  */
 
 import { describe, it, beforeEach, after } from 'node:test';

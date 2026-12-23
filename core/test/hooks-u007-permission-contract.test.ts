@@ -1,7 +1,7 @@
 /**
  * U007 — PermissionRequest hook contract parity (core/core/src/hooks.ts).
  *
- * Claude Code's permission `runHooks` threads `permissionMode` + `suggestions`
+ * the reference's permission `runHooks` threads `permissionMode` + `suggestions`
  * into a PermissionRequest hook and lets its decision carry, on ALLOW, an
  * `updatedInput` rewrite and durable `updatedPermissions` rule mutations, and on
  * DENY an `interrupt` flag that aborts the whole turn. The engine abort signal is

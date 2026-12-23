@@ -6,7 +6,7 @@ import { CredentialPool } from '../src/credential-pool';
 // empty/whitespace-only strings. A credential is later placed verbatim into an
 // Authorization / x-api-key HTTP header; a value containing a newline, carriage
 // return, tab, or other control character can never be a valid header value and
-// is a header-injection / request-corruption risk. Claude treats API-key
+// is a header-injection / request-corruption risk. The reference treats API-key
 // material with explicit shape awareness (the sk-ant recognizer); AMI must at
 // minimum refuse structurally-impossible key values before admitting them to the
 // secret store. Trimming handles *surrounding* whitespace; this guard catches

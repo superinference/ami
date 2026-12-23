@@ -8,7 +8,7 @@ import type { ToolContext, EngineConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // Gap U011/w86: 'inherit' routes through permission-mode-aware runtime model
-// resolution (claudeRef utils/model/agent.ts:L80-88 — getRuntimeMainLoopModel).
+// resolution (getRuntimeMainLoopModel).
 // When a subagent inherits the parent model, it must re-resolve it the way the
 // main loop would at spawn time (e.g. the deferred `opusplan` alias runs Opus in
 // plan mode and Sonnet during execution) instead of copying the raw string.

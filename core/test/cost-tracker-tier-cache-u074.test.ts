@@ -2,7 +2,7 @@
  * U074 — estimateUsageCost: service-tier (batch −50%) + 1-hour cache-write (2×) re-pricing.
  *
  * Covers the parity gap (services/api/emptyUsage.ts: service_tier / cache_creation ephemeral
- * 1h-vs-5m / speed): a session Claude Code actually billed at batch (−50%) or at the 1h
+ * 1h-vs-5m / speed): a session the reference actually billed at batch (−50%) or at the 1h
  * cache-write rate must NOT be re-priced at the standard/5m rate by the cross-agent spend view.
  *
  * Run: cd core/core && node --import tsx --test test/cost-tracker-tier-cache-u074.test.ts

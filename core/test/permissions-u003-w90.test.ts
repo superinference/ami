@@ -14,9 +14,7 @@ import {
 // `discriminatedUnion` over `type` with an enum `behavior`, an enum `destination`,
 // and typed rule/directory arrays, so a malformed update (unknown type, missing
 // behavior, non-array rules, bad destination, bogus mode, non-string directory)
-// is rejected WHOLE at the entry boundary before anything is applied
-// (references/claude/claude-code-main/src/utils/permissions/PermissionUpdateSchema.ts
-// L27-L77). AMI previously applied `PermissionUpdate`s straight through
+// is rejected WHOLE at the entry boundary before anything is applied. AMI previously applied `PermissionUpdate`s straight through
 // `PermissionManager.applyUpdate` with NO runtime validation, even though they
 // arrive from untrusted surfaces (a delegated permission-prompt tool's JSON reply
 // — core/src/permission-prompt-tool.ts only array-checks `updatedPermissions` — and

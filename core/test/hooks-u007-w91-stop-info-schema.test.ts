@@ -4,7 +4,7 @@
  *
  *  A. StopHookInfo per-hook reporting fields `command` + `promptText`
  *     (query/stopHooks.ts:L198-253 — createStopHookSummaryMessage's hookInfos).
- *     Claude Code's per-hook stop summary identifies WHICH hook ran/failed by its
+ *     the reference's per-hook stop summary identifies WHICH hook ran/failed by its
  *     command / prompt text, not just by an ordinal index. AMI's StopHookInfo
  *     previously carried only `durationMs` + `error`, so a failing/slow Stop hook
  *     in a multi-hook chain could not be attributed to its config. Now a Stop hook

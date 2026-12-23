@@ -135,7 +135,7 @@ describe('hooks.ts — command hook exit codes around runCommandHookAsync', () =
     assert.match(String(decision.reason), /nope/);
   });
 
-  // Red-green for the Claude Code exit-code contract: only exit 2 blocks; any
+  // Red-green for the reference exit-code contract: only exit 2 blocks; any
   // OTHER non-zero exit is a non-blocking error (surface stderr, allow the tool).
   it('other non-zero exit (e.g. 3) is NON-blocking — tool is NOT denied', async () => {
     const hm = new HookManager();

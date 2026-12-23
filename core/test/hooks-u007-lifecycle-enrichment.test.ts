@@ -303,7 +303,7 @@ describe('U007 G4 — SessionStart source enum + model/agent_type payload', () =
 
 // ---------------------------------------------------------------------------
 // Fail-soft discriminator validation (schema-parity): an unrecognized
-// source/reason/trigger is logged but never throws (Claude Code accepts the
+// source/reason/trigger is logged but never throws (the reference accepts the
 // documented enum; AMI warns rather than failing the lifecycle event).
 // ---------------------------------------------------------------------------
 

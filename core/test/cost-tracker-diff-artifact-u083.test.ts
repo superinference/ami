@@ -14,7 +14,7 @@ import {
 // ---------------------------------------------------------------------------
 // U083 — Prompt-state diff artifact on a prompt-cache break.
 //
-// Claude Code serializes the before/after prompt state (model + system prompt +
+// The reference serializes the before/after prompt state (model + system prompt +
 // sorted per-tool name/description/schema) and writes a unified diff to a temp
 // file whose path is surfaced in the break warning. These tests exercise the AMI
 // port: buildDiffableContent(), createUnifiedPatch(), writeCacheBreakDiff(), and

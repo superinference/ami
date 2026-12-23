@@ -1,6 +1,6 @@
 /**
  * U027 parity: ordered Python package-manager detection + install-command
- * construction (Claude Code's detectPythonPackageManager / installIt2,
+ * construction (the reference's detectPythonPackageManager / installIt2,
  * utils/swarm/backends/it2Setup.ts:L40-72).
  *
  * Covers:

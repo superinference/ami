@@ -2,7 +2,7 @@
  * Parity tests (U103) for the `authenticate` tool's `force` re-login option and
  * the manager's {@link McpManager.forgetOAuthToken} that backs it.
  *
- * Claude Code's `mcp xaa login --force` (xaaIdpCommand.ts:L158-L196) ignores any
+ * the reference's `mcp xaa login --force` (xaaIdpCommand.ts:L158-L196) ignores any
  * cached id_token and re-logs in — useful after a server-side revocation — and,
  * absent `--force`, short-circuits when a valid token is cached. AMI previously
  * re-authenticated only reactively on a 401 and the `authenticate` tool just

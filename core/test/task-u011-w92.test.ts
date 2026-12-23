@@ -15,7 +15,7 @@ import type { ToolContext } from '../src/types';
 // Gap U011/w92: Reverse-lookup of a (background) agent's DISPLAY LABEL — prefer
 // the agent's registered @name (reverse-looked-up from the registry by taskId),
 // then its task description, then a prompt preview, then the raw taskId. Parity
-// with Claude Code's useSwarmBanner, which reverse-looks-up the agent's @name
+// with the reference's useSwarmBanner, which reverse-looks-up the agent's @name
 // from the registry and only falls back to the task description when no name is
 // registered (components/PromptInput/useSwarmBanner.ts:L105-L122).
 //

@@ -9,8 +9,7 @@
  * declared as a uuid, or a transcript `uuid`/`parentUuid` field (AMI mints those
  * via `crypto.randomUUID`, so they ARE canonical UUIDs).
  *
- * Parity: the reference's `validateUuid` (references/claude/claude-code-main/
- * src/utils/uuid.ts:L12-L17): accept `unknown`, type-guard to a string, match the
+ * Parity: the reference's `validateUuid`: accept `unknown`, type-guard to a string, match the
  * anchored canonical regex, and return the narrowed string or `null` — never
  * throw. Case-insensitive so an upper-case UUID is accepted too.
  */

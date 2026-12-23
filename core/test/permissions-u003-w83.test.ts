@@ -1,7 +1,7 @@
 /**
  * U003 / wave w83 — permissions.ts parity hardening.
  *
- * Covers two genuinely-missing capabilities ported from Claude Code:
+ * Covers two genuinely-missing capabilities ported from the reference:
  *
  *  1. Bounded recursive command decomposition (DoS guard). AMI's
  *     extractBaseCommands / extractCommandSubstitutions recurse into

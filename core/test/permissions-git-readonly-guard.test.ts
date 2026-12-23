@@ -10,7 +10,7 @@ import { isReadOnlyBashCommand } from '../src/tools/bash-cache';
 // --- classification: dangerous git forms must NOT auto-classify as 'safe' -----
 // These forms match a git SAFE_PREFIX (git branch/tag/remote/log/...) but smuggle
 // a WRITE (ref creation, remote mutation, --output file write) or a sandbox escape
-// (cd into an attacker dir, then git runs planted .git/hooks). Claude Code's
+// (cd into an attacker dir, then git runs planted .git/hooks). the reference's
 // read-only validator (readOnlyCommandValidation.ts) rejects every one of these.
 
 test('git branch <name> (ref creation) is not auto-safe', () => {

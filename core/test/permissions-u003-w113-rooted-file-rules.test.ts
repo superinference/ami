@@ -14,8 +14,7 @@ import {
 //
 // Parity: the reference resolves each Edit/Read file rule against a root derived
 // from the pattern's leading sigil before matching
-// (references/claude/claude-code-main/src/utils/permissions/filesystem.ts
-// patternWithRoot L852-917 / matchingRuleForInput L955). AMI previously matched
+// (patternWithRoot L852-917 / matchingRuleForInput L955). AMI previously matched
 // file rules as a RAW glob against the literal path string, so a root-relative
 // rule (`//abs/**`), a home-relative rule (`~/x`) or a project-relative rule
 // (`/src/**`) silently never matched the absolute path they name — AMI even

@@ -3,7 +3,7 @@
  * path of the worktree it created, from stdout (first non-empty line) or
  * `hookSpecificOutput.worktreePath`. executeWorktreeCreate returns the FIRST
  * non-empty path so the caller uses it as the created worktree instead of the
- * default `.ami/worktrees/<slug>` location (Claude Code's executeWorktreeCreateHook).
+ * default `.ami/worktrees/<slug>` location (the reference's executeWorktreeCreateHook).
  *
  * Covers gaps:
  *   - WorktreeCreate hook returning `worktreePath` (stdout / hookSpecificOutput.worktreePath)

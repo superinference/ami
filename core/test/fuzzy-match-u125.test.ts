@@ -1,5 +1,5 @@
 // Parity unit U125 — fuzzy-match.ts quote-style preservation + post-apply no-op
-// identity check (vs Claude Code's FileEditTool/utils.ts).
+// identity check (vs the reference's).
 //
 // Two behavior gaps are closed here, each as a RED-GREEN reproducer:
 //
@@ -15,7 +15,7 @@
 //
 //   2. A located edit whose replacement is byte-identical to the matched region
 //      (normalization/reindent/quote-restyling erased the change) was reported
-//      as a SUCCESSFUL edit. Claude Code's post-apply identity check rejects it.
+//      as a SUCCESSFUL edit. the reference's post-apply identity check rejects it.
 //      RED: remove the `newContent === content` check in fuzzyFindAndReplace ->
 //      the no-op is reported as a success instead of NOOP_EDIT_ERROR.
 import { describe, it, beforeEach, afterEach } from 'node:test';

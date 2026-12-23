@@ -185,7 +185,7 @@ describe('CLM type-cast boundary wired into the permission path', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Dangerous-cmdlet config lists (mirrors the reference's dangerousCmdlets.ts). The
+// Dangerous-cmdlet config lists (mirrors the reference's). The
 // detectors below consume these, so they are the single source of truth.
 // ---------------------------------------------------------------------------
 describe('PowerShell dangerous-cmdlet config lists', () => {
@@ -503,7 +503,7 @@ describe('detectDangerousPowerShellCommand aggregate + permission-path wiring', 
 
 // ---------------------------------------------------------------------------
 // Categorized dangerous-cmdlet config lists (network / filepath-exec /
-// scriptblock) — mirrors the reference's dangerousCmdlets.ts data structures.
+// scriptblock) — mirrors the reference's data structures.
 // ---------------------------------------------------------------------------
 describe('categorized dangerous-cmdlet config lists', () => {
   it('NETWORK_CMDLETS covers the web-request/exfil cmdlets', () => {
@@ -767,7 +767,7 @@ describe('detectDynamicCommandName', () => {
 
 // ---------------------------------------------------------------------------
 // End-to-end: the new detectors flow through detectPowerShellExecution and the
-// full bash-security validation path (same wiring Claude uses for pwsh).
+// full bash-security validation path (same wiring the reference uses for pwsh).
 // ---------------------------------------------------------------------------
 describe('new PowerShell detectors — end-to-end via detectPowerShellExecution', () => {
   // These cases send bare PowerShell through the bash validator, which applies the

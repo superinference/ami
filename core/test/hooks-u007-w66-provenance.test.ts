@@ -11,7 +11,7 @@ import {
 } from '../src/hooks';
 
 // U007-w66 — per-hook plugin provenance + display-label introspection
-// (Claude Code's ViewHookMode: hookSourceDescriptionDisplayString + pluginName,
+// (the reference's ViewHookMode: hookSourceDescriptionDisplayString + pluginName,
 // per-type content label, and statusMessage display text).
 
 describe('U007-w66 G14 — hookContentLabel: per-type content field label', () => {

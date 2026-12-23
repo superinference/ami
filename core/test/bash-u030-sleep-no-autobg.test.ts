@@ -4,7 +4,7 @@
  * Gap: on a null-exitCode timeout AMI unconditionally auto-moved the command to
  * the background via processManager.spawn for ANY command — including a bare
  * `sleep`, which just keeps a pointless process alive as a background task.
- * Claude gates auto-backgrounding through `isAutobackgroundingAllowed`
+ * The reference gates auto-backgrounding through `isAutobackgroundingAllowed`
  * (DISALLOWED_AUTO_BACKGROUND_COMMANDS = ['sleep']) so sleep is never
  * auto-backgrounded; it surfaces a plain timeout error instead.
  *
@@ -51,7 +51,7 @@ describe('U030 isAutobackgroundingAllowed (pure helper)', () => {
   });
 
   it('allows a compound command whose LEADING token is not sleep', () => {
-    // Claude gates on the leading token only — `build && sleep 600` still
+    // The reference gates on the leading token only — `build && sleep 600` still
     // auto-backgrounds because the first command is `build`, not `sleep`.
     assert.equal(isAutobackgroundingAllowed('build && sleep 600'), true);
   });

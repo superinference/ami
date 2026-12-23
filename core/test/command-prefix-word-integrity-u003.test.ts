@@ -8,8 +8,7 @@ import { suggestAllowPrefix } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
 // U003 — word-integrity / over-approval boundary check
-// (parity: references/claude/claude-code-main/src/utils/powershell/staticPrefix.ts
-//  L89-140 — a persisted rule must never match more than the approved invocation;
+// (parity: the reference — a persisted rule must never match more than the approved invocation;
 //  a quoted argv element must never be split into multiple prefix words)
 // ---------------------------------------------------------------------------
 

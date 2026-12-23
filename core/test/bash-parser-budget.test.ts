@@ -9,7 +9,7 @@ import {
 // Parity: the reference's bash parser enforces a wall-clock timeout
 // (PARSE_TIMEOUT_MS=50) and a node-count budget (MAX_NODES=50_000) and returns a
 // dedicated PARSE_ABORTED sentinel (distinct from `null`) that callers MUST treat
-// fail-CLOSED. See references/claude/claude-code-main/src/utils/bash/parser.ts
+// fail-CLOSED. See the reference
 // (L86-136) and bashParser.ts (L20-33).
 
 describe('bash-parser resource budget + PARSE_ABORTED sentinel', () => {

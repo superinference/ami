@@ -1,7 +1,7 @@
 /**
  * bounded-call.test.ts — unit tests for the `boundedCall` timeout-race wrapper.
  *
- * `boundedCall(fn, opts)` generalizes Claude Code's computer-use `drainRunLoop(fn)`
+ * `boundedCall(fn, opts)` generalizes the reference's computer-use `drainRunLoop(fn)`
  * wrapper (utils/computerUse/drainRunLoop.ts): a timeout race that is SAFE against an
  * orphaned-promise late rejection (no-op `.catch`) and against a synchronous throw
  * from the work factory (release-on-sync-throw via finally), plus an optional

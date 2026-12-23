@@ -8,7 +8,7 @@
  *     auto-stash is always identifiable in `git stash list`. AMI's helper
  *     previously REQUIRED a message. It now accepts none and generates
  *     `${AUTO_STASH_MESSAGE_PREFIX} - <ISO timestamp>` (re-branded from Claude's
- *     "Claude Code auto-stash - <ISO>").
+ *     "The reference auto-stash - <ISO>").
  *   - UNTRACKED PRESERVATION: Claude stages untracked files before `git stash push`
  *     so they are not lost. AMI reaches the SAME guarantee via `git stash push -u`
  *     (untracked files are included in the stash); this test proves an untracked

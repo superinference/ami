@@ -6,7 +6,7 @@ import type { ToolContext } from '../src/types';
 // ---------------------------------------------------------------------------
 // U050 gap — lifecycle debug introspection trail for task pickup/claim/release.
 //
-// Claude Code's task watcher emits a logForDebugging trail ('Found available task
+// the reference's task watcher emits a logForDebugging trail ('Found available task
 // #N', 'Failed to claim task #N: <reason>', 'releasing claim') so an operator can
 // introspect why an autonomous/teammate agent did or did not pick up a task. AMI's
 // claim/release/owner mutations were silent. The trail is routed through the shared

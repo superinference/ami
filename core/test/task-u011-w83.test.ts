@@ -49,7 +49,7 @@ async function runTask(
 
 // ---------------------------------------------------------------------------
 // Gap U011/w83: resolveSpawnTaskId — resume reuses the ORIGINAL taskId
-// (claudeRef utils/task/framework.ts:L74-117 — resume re-registers under the same id)
+// (resume re-registers under the same id)
 describe('resolveSpawnTaskId — resume reuses the original taskId, fresh spawn mints a new one', () => {
   it('a fresh spawn (no resume) mints a new unique agent id', () => {
     const a = resolveSpawnTaskId(undefined);

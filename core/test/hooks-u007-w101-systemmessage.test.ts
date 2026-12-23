@@ -1,7 +1,7 @@
 /**
  * U007 / w101 — hook `systemMessage` is a USER-facing warning channel.
  *
- * Claude Code's `systemMessage` field is documented as "Warning message shown to
+ * the reference's `systemMessage` field is documented as "Warning message shown to
  * the user" and is yielded as a dedicated `hook_system_message` attachment,
  * DISTINCT from the model-facing `additionalContext`. AMI historically collapsed
  * `systemMessage` into model context (never shown to the human). This locks in the

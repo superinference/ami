@@ -5,7 +5,7 @@
  * AMI's save-destination metadata advertises the project-local tier as "gitignored
  * — not shared with collaborators" (common/src/permission-save-destinations.ts), but
  * nothing used to enforce it. `PermissionManager.saveRulesToDestination` now calls
- * `addFileGlobRuleToGitignore` on a `localSettings` write — exactly as Claude Code
+ * `addFileGlobRuleToGitignore` on a `localSettings` write — exactly as the reference
  * does for its `localSettings` write (utils/settings/settings.ts L508-514) — so the
  * promise is actually kept.
  *

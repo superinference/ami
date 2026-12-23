@@ -63,7 +63,7 @@ describe('tool pattern classification', () => {
       assert.equal(isFilePatternTool(t), true, t);
       assert.equal(isBashPrefixTool(t), false, t);
     }
-    // Alias resolution: Claude names map through normalizeToolName first.
+    // Alias resolution: The reference names map through normalizeToolName first.
     assert.equal(isFilePatternTool('Edit'), true);
     assert.equal(isFilePatternTool('Read'), true);
     assert.equal(isFilePatternTool('Write'), true); // Write → file_edit

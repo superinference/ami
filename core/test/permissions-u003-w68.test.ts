@@ -8,8 +8,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // U003-w68 — Spec-driven flag-value skipping in the bash CLASSIFIER + rule base
-// extraction (gap: references/claude/claude-code-main/src/utils/shell/specPrefix.ts
-//   L40-137 findFirstSubcommand/flagTakesArg; utils/powershell/staticPrefix.ts
+// extraction (gap: the reference findFirstSubcommand/flagTakesArg; the reference
 //   command-spec option schema). Before this, a global flag BEFORE the subcommand
 // defeated SAFE_PREFIXES / DOCKER_SAFE_SUBCOMMANDS matching — `git -C /repo status`
 // tested only `git`, `git -C`, `git -C /repo` (never `git status`) and the docker

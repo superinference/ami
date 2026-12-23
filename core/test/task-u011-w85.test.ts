@@ -60,7 +60,7 @@ afterEach(() => { resetAgentRegistry(); resetTeam(); });
 
 // ---------------------------------------------------------------------------
 // Gap U011/w85: filterOrphanedToolResults + sanitizeTranscriptForReplay
-// (claudeRef tools/AgentTool/resumeAgent.ts:L70-74 — filterUnresolvedToolUses +
+// (filterUnresolvedToolUses +
 //  filterOrphanedToolResults sanitize a persisted transcript before replay)
 describe('filterOrphanedToolResults — drop tool_results with no matching tool_use', () => {
   it('removes a tool message whose tool_call_id is unreferenced', () => {
@@ -116,7 +116,7 @@ describe('task fork spawn — seeds a sanitized parent transcript (no orphaned t
 
 // ---------------------------------------------------------------------------
 // Gap U011/w85: isInterruptedFinalText — a synthetic/interrupted final deliverable
-// is a FAILURE (claudeRef tools/AgentTool/AgentTool.tsx:L1205-1218)
+// is a FAILURE
 describe('isInterruptedFinalText — detect a synthetic/interrupted ending', () => {
   it('matches the server-error and tool-call interrupt sentinels', () => {
     assert.equal(isInterruptedFinalText('work [Response interrupted by server error]'), true);
@@ -145,7 +145,7 @@ describe('task spawn — an interrupted final turn is returned as a failure', ()
 
 // ---------------------------------------------------------------------------
 // Gap U011/w85: recent-activity trail (name+input) surfaced on a stalled subagent
-// (claudeRef tasks/LocalMainSessionTask.ts:L421-468 — progress recentActivities)
+// (progress recentActivities)
 describe('describeActivity — tool name + salient input hint', () => {
   it('appends a compact input hint when a salient field is present', () => {
     assert.equal(describeActivity('bash', { command: 'git status' }), 'bash(git status)');
@@ -181,7 +181,7 @@ describe('buildRecentActivityTrail — render the recent-activity window', () =>
 
 // ---------------------------------------------------------------------------
 // Gap U011/w85: applyPlanReadOnlyBash — structural read-only bash for plan agents
-// (claudeRef tools/AgentTool/built-in/planAgent.ts:L47-48)
+//
 describe('applyPlanReadOnlyBash — structural read-only bash for a plan agent', () => {
   const bash: ToolDefinition = {
     name: 'bash',

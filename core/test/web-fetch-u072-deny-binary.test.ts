@@ -7,10 +7,8 @@
  *     +xml, application/javascript, form-urlencoded). The old allow-list only
  *     caught image/*, zip, octet-stream, so an unknown binary type (font/woff2,
  *     video/mp4, application/wasm, …) LEAKED raw bytes into the model context.
- *     Reference: claude-code-main/src/utils/mcpOutputStorage.ts:L120-L136.
  *  2. searchHint tool-def field so ToolSearch can find web_fetch by intent
  *     synonyms that are not in its name/description.
- *     Reference: claude-code-main/src/tools/WebFetchTool/WebFetchTool.ts:L68.
  *
  * Everything drives the REAL tools via seams; no socket is opened.
  */

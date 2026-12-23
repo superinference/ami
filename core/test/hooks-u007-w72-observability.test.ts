@@ -5,7 +5,7 @@
  *
  *  - execHttpHook.ts "http hook execution introspection debug logging": log the
  *    outbound request target ("HTTP hook POST to <url>") AND the response
- *    ("response status <code>, body length <n>") — Claude Code's
+ *    ("response status <code>, body length <n>") — the reference's
  *    logForDebugging lines around the axios call.
  *  - execHttpHook.ts "specific http hook failure message / error logging":
  *    a transport error / timeout surfaces its underlying detail in the DENY

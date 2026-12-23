@@ -8,7 +8,7 @@ import { ProcessManager, formatStoppedByUserNotification } from '../src/process-
 // ---------------------------------------------------------------------------
 // Parity: single-shot stop of ALL running background agents (ESC / kill-all)
 // + ONE aggregate "stopped by the user" model-facing notification. Mirrors
-// Claude Code's useCancelRequest.killAllAgentsAndNotify (filters to local_agent
+// the reference's useCancelRequest.killAllAgentsAndNotify (filters to local_agent
 // running tasks, kills them all, enqueues a single summary).
 // Red-green: reverting killAllAgents()/formatStoppedByUserNotification fails here.
 // ---------------------------------------------------------------------------

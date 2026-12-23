@@ -1,9 +1,9 @@
 /**
  * U051 (w76) — model-capabilities parity additions:
  *  - getModelSwitchWarning: actionable `/compact` remediation command in the
- *    Critical/Warning branches (parity with references/claude .../components/TokenWarning.tsx:169).
+ *    Critical/Warning branches (parity with the reference).
  *  - getAvailableContextUpgrade: forward larger-context-variant descriptor
- *    {alias,name,multiplier} (parity with references/claude .../utils/model/contextWindowUpgradeCheck.ts:L9-L47).
+ *    {alias,name,multiplier} (parity with the reference).
  *  - deriveMaxThinkingBudget: a completion cap learned from a live /models payload
  *    (warmed from the on-disk cache) bounds the thinking budget, not just output
  *    (parity with the reference's getMaxThinkingTokensForModel deriving from the live cap).

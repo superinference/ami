@@ -9,9 +9,9 @@ import { HookManager, MAX_AGENT_TURNS } from '../src/hooks';
 // U007 / w105
 //
 // Gap 13 — AbortSignal passed into in-process ('callback') hooks for cooperative
-//          cancellation (Claude Code's HookCallback `abort` arg).
+//          cancellation (the reference's HookCallback `abort` arg).
 // Gap 24 — Max-turns introspection/diagnostic distinct from a timeout for agent
-//          hooks (Claude Code's "Agent hook did not complete within N turns").
+//          hooks (the reference's "Agent hook did not complete within N turns").
 // ---------------------------------------------------------------------------
 
 const tmpDirs: string[] = [];

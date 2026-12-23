@@ -19,7 +19,7 @@ import { validateBashSecurity, CHECK_IDS } from '../src/tools/bash-security.ts';
 //        is still rejected). AMI previously only re-ran the command-substitution
 //        check on the remainder.
 //
-//  Gap 3 (validateRedirections, bashSecurity.ts L875-903) — Claude emits two
+//  Gap 3 (validateRedirections, bashSecurity.ts L875-903) — The reference emits two
 //    distinct, consequence-explaining messages: input `<` "could read sensitive
 //    files", output `>` "could write to arbitrary files". AMI collapsed both into
 //    one terse "unquoted redirect operators detected" with no rationale.

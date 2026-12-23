@@ -12,7 +12,7 @@
  *    with the `>nul` → `/dev/null` POSIX repair), NOT `cmd`; a missing git-bash
  *    surfaces an actionable exit-126 launch failure.
  *
- * Reference: Claude Code src/utils/windowsPaths.ts (findExecutable L29-80,
+ * Reference: The reference src/utils/windowsPaths.ts (findExecutable L29-80,
  * findGitBashPath L98-125, cwd-shadow filter L65).
  */
 import { describe, it, mock, afterEach, beforeEach } from 'node:test';

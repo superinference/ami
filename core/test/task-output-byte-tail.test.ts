@@ -6,7 +6,7 @@ import type { ToolContext } from '../src/types';
 
 /**
  * U031 wiring: the task_output tool must read the task log with a BYTE CEILING
- * (bounded memory/IO — Claude Code's tailFile) and surface the process manager's
+ * (bounded memory/IO — the reference's tailFile) and surface the process manager's
  * extrapolated total-line estimate so the model knows roughly how much output
  * exists above the shown tail.
  */

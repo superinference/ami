@@ -2,7 +2,7 @@
  * U016 (wave 70) — memory.ts parity gap: user-facing memory/instruction-file
  * HEALTH DIAGNOSTICS surfaced through /doctor.
  *
- * Claude Code's buildMemoryDiagnostics (utils/status.tsx + doctorContextWarnings.ts
+ * the reference's buildMemoryDiagnostics (utils/status.tsx + doctorContextWarnings.ts
  * + statusNoticeDefinitions.tsx) walks every loaded memory / CLAUDE.md / AGENTS.md
  * file and emits a user-visible warning for each file over the recommended
  * MAX_MEMORY_CHARACTER_COUNT ("Large <path> will impact performance (N chars > M) ·

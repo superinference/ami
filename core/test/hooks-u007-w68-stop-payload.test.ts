@@ -1,7 +1,7 @@
 /**
  * U007 / w68 — Stop hook stdin payload parity (the reference's StopHookInput).
  *
- * Claude Code passes a Stop hook two fields on stdin so the hook can make a
+ * The reference passes a Stop hook two fields on stdin so the hook can make a
  * decision without reading the transcript file:
  *   - `stop_hook_active`: true when this Stop is a RE-ENTRANT continuation (a
  *     previous Stop hook blocked turn-end and forced another loop) — a hook reads

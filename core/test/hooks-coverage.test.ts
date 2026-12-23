@@ -121,7 +121,7 @@ describe('loadFromFile — trusted workspace project hooks', () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('translates Claude Code tool-name matchers to AMI names', () => {
+  it('translates the reference tool-name matchers to AMI names', () => {
     assert.equal(translateHookMatcher('Bash'), 'bash');
     assert.equal(translateHookMatcher('Edit|Write'), 'file_edit|file_edit');
     assert.equal(translateHookMatcher('WebFetch'), 'web_fetch');
@@ -1281,7 +1281,7 @@ describe('runHookByType — command hook JSON output', () => {
 
     const decision = await hm.executePreToolUse(makePreToolUseCtx());
     // U007 w77: a hook's ASK: no longer silently downgrades to allow — it becomes
-    // an 'ask' decision that forces the interactive permission prompt (Claude Code
+    // an 'ask' decision that forces the interactive permission prompt (the reference
     // permissionDecision:'ask' parity), carrying the hook's reason.
     assert.equal(decision.action, 'ask');
     assert.equal((decision as { reason?: string }).reason, 'needs confirmation');

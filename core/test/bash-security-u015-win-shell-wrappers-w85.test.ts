@@ -13,7 +13,7 @@ import {
  * (core/core/src/permissions.ts SHELL_WRAPPERS, which feeds the bash-security
  * command decomposition `extractBaseCommands`).
  *
- * Claude Code maintains DANGEROUS_SHELL_PREFIXES = {sh, bash, zsh, fish, csh,
+ * The reference maintains DANGEROUS_SHELL_PREFIXES = {sh, bash, zsh, fish, csh,
  * tcsh, ksh, dash, cmd, cmd.exe, powershell, powershell.exe, pwsh, pwsh.exe,
  * bash.exe} and refuses to treat any of them as a bare permission-granting
  * prefix — allowing e.g. `bash` or `powershell` as a prefix would let any

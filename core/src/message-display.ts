@@ -5,7 +5,7 @@
  * rendered — the branching logic a frontend needs, kept out of any UI layer so both
  * the CLI and any other frontend derive identical states from the same source.
  *
- * Parity targets (the reference):
+ * Parity targets:
  *  - `UserToolResultMessage` 4-way result discrimination (canceled/rejected/interrupted/error/success)
  *  - `AssistantToolUseMessage` queued (requested-but-not-started) tool-call state
  *  - `SystemTextMessage` severity-level styling + verbose-gated info suppression
@@ -103,8 +103,7 @@ export function isInjectedUserMessage(m: Message): boolean {
  * every human-turn count / lookup so engine-injected framing (system-reminder
  * blocks, the SI retrieval prefix, meta nudges) never inflates the tally.
  *
- * Parity: the reference's `isHumanTurn` discriminant
- * (references/claude/claude-code-main/src/utils/messagePredicates.ts:L6-8),
+ * Parity: the reference's `isHumanTurn` discriminant,
  * adapted to AMI's schema (tool results are `role:'tool'`, so the `toolUseResult`
  * half is structural; the `!isMeta` half plus injected-message exclusion is here).
  */

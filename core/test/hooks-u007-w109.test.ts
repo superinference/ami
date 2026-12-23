@@ -4,11 +4,11 @@
  *  - getPluginAffectingSettingsSnapshot() + reloadPluginHooksIfChanged():
  *    a deterministic key-sorted snapshot of the inputs that affect which plugin
  *    hooks load, used to SKIP a redundant clear+re-register when nothing changed
- *    (Claude Code's loadPluginHooks "skipping reload, plugin-affecting settings
+ *    (the reference's loadPluginHooks "skipping reload, plugin-affecting settings
  *    unchanged" path). (gap keys: loadPluginHooks settings-change hot-reload ×2)
  *
  *  - RuntimeHookMeta.internal + getSummary split: a system-registered in-process
- *    callback (Claude Code's HookCallback `internal:true`) is hidden from the
+ *    callback (the reference's HookCallback `internal:true`) is hidden from the
  *    user-facing `callbackHooks` count and reported separately as
  *    `internalCallbackHooks`, while still firing normally. (gap key:
  *    sessionFileAccessHooks in-process callback `internal` flag)
@@ -154,7 +154,7 @@ describe('HookManager — internal (system) callback hooks hidden from the user 
     let internalFired = false;
     // A user-configured runtime callback (default: NOT internal).
     hm.registerCallback('preToolUse', async () => { userFired = true; });
-    // A system-registered internal callback (Claude Code HookCallback internal:true).
+    // A system-registered internal callback (the reference's HookCallback internal:true).
     hm.registerCallback('preToolUse', async () => { internalFired = true; }, undefined, { internal: true });
 
     const summary = hm.getSummary();

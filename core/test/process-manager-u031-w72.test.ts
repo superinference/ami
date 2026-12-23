@@ -30,7 +30,7 @@ function registerAgentEntry(pm: ProcessManager, id: string, tmp: string, label =
 
 // ---------------------------------------------------------------------------
 // Feature 1 — GAP: a background AGENT had no live tool-call progress counter.
-//   Claude Code exposes task.progress.toolCount (alongside tokenCount). AMI only
+//   The reference exposes task.progress.toolCount (alongside tokenCount). AMI only
 //   tracked tokenCount; updateEntry now accepts toolCount and task_list renders it.
 // ---------------------------------------------------------------------------
 describe('ProcessManager — toolCount progress field (GAP: no tool-call counter)', () => {

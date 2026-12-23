@@ -1,7 +1,7 @@
 /**
  * Bash-tool functional parity: BASH_MAX_OUTPUT_LENGTH is honored.
  *
- * GAP: Claude Code's Bash tool caps command output at a configurable number of
+ * GAP: the reference's Bash tool caps command output at a configurable number of
  * characters via the BASH_MAX_OUTPUT_LENGTH env var. In AMI that var was already
  * registered as a SAFE_ENV_VAR tuning knob (env-protection.ts) and merged by the
  * config layer, but the bash tool never READ it — the cap was the hardcoded

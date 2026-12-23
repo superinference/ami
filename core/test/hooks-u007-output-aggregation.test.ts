@@ -6,11 +6,11 @@
  *    additionalContexts + blockingErrors from every matching hook (vs the old
  *    last-wins overwrite). Mirrors the reference's AggregatedHookResult which
  *    collects additionalContexts: string[] / blockingErrors: HookBlockingError[].
- *  - [17] PostToolUse hooks may emit `updatedMCPToolOutput` (Claude Code's key
+ *  - [17] PostToolUse hooks may emit `updatedMCPToolOutput` (the reference's key
  *    for MCP tool-output rewrites) as an alias of AMI's `updatedToolOutput`.
  *  - [26] Strict rejection of an unrecognized `decision` / `permissionDecision`
  *    value: a typo'd permission decision fails CLOSED (deny with a validation
- *    reason) instead of being silently ignored (Claude Code parseHookOutput
+ *    reason) instead of being silently ignored (the reference's parseHookOutput
  *    throws "Unknown hook decision type").
  */
 

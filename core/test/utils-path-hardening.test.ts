@@ -8,7 +8,7 @@ import { expandPath, realpathNFC } from '../src/utils/path';
 // ===========================================================================
 // expandPath hardening — the reference path-utility parity (all additive).
 //
-// Each block targets one confirmed gap vs. Claude Code's utils/path.ts and is
+// Each block targets one confirmed gap vs. the reference's and is
 // RED-GREEN validated: with the corresponding guard reverted the assertion
 // fails; with it in place it passes.
 // ===========================================================================

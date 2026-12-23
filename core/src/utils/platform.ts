@@ -3,7 +3,7 @@
  * platform-conditional branch normalizes through, instead of the ad-hoc
  * `process.platform === 'win32'` / `!== 'linux'` string comparisons that were
  * scattered across the tree (repl, bash-sandbox, desktop-notify, tui-selection,
- * system-prompt, …). Parity with the reference's `utils/platform.ts` /
+ * system-prompt, …). Parity with the reference's /
  * `utils/systemDirectories.ts`:
  *
  *   - {@link getPlatform} returns the five-member {@link Platform} enum
@@ -254,7 +254,7 @@ export interface SystemDirectoriesOptions {
  * USERPROFILE folders on windows, standard `~/Desktop` etc. on macos). An
  * `unknown` platform falls back to the safe defaults AND emits a debug log so an
  * unrecognized runtime is observable rather than silently mis-handled. Faithful
- * port of the reference's `getSystemDirectories`.
+ * counterpart of the reference's `getSystemDirectories`.
  */
 export function getSystemDirectories(opts?: SystemDirectoriesOptions): SystemDirectories {
   const platform = opts?.platform ?? getPlatform();

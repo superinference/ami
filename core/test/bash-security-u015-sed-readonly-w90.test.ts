@@ -3,7 +3,7 @@
  *
  * Replaces the raw-string `-i` regex in the bash permission classifier with a
  * per-segment, quote-aware tokenized check (`isReadOnlySedCommand`). Mirrors
- * Claude Code's shell-quote-tokenized isReadOnlySed (BashTool/sedValidation.ts):
+ * the reference's shell-quote-tokenized isReadOnlySed (BashTool/sedValidation.ts):
  * a `sed` invocation is read-only (auto-approvable) only when it has NO in-place
  * write flag, detected by tokenizing each sed segment rather than substring-
  * matching any `-...i` anywhere on the line.

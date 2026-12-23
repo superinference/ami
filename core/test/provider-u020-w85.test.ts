@@ -9,7 +9,7 @@ import { __resetLoggerForTest } from '../src/logger';
 // ---------------------------------------------------------------------------
 // U020 w85 — provider-SDK transport diagnostics (response status + errors)
 //
-// Parity gap: references/claude/claude-code-main/src/services/api/client.ts
+// Parity gap: the reference
 // createStderrLogger (L73-86) forwards provider-SDK ERROR/WARN/INFO/DEBUG lines
 // to the debug sink. AMI already traces the REQUEST (withRequestIdDebugTrace) and
 // routes debug output to stderr when isDebugToStderr(); the missing legs are the

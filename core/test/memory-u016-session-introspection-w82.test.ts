@@ -1,7 +1,7 @@
 /**
  * U016 (wave 82) — memory.ts parity gap: SESSION-MEMORY INTROSPECTION.
  *
- * Claude Code surfaces the session-memory notes file path (`getSessionMemoryPath`,
+ * The reference surfaces the session-memory notes file path (`getSessionMemoryPath`,
  * services/SessionMemory/sessionMemoryUtils.ts) and emits observable introspection
  * events on both the WRITE path (`tengu_session_memory_file_read` content-length
  * tracking, sessionMemory.ts:L228-230) and the LOAD path

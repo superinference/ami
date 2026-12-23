@@ -4,7 +4,7 @@
  *
  * Parity gap covered (verified=confirmed, ami-missing):
  *  - Async per-shell environment overrides (getEnvironmentOverrides), the hook
- *    Claude Code's ShellProvider exposes to compute extra env per shell family
+ *    the reference's ShellProvider exposes to compute extra env per shell family
  *    just before spawn, MAY performing async initialization — the reference cites
  *    tmux socket setup for bash (shellProvider.ts:L28-32 / bashProvider.ts:L208).
  *    AMI previously passed env verbatim via options.env with no per-shell async

@@ -263,9 +263,7 @@ export type PermissionUpdate =
  * mode, or a non-string directory) must be REJECTED whole rather than partially
  * applied — a single acceptance boundary mirroring the reference's
  * `PermissionUpdateSchema` Zod `discriminatedUnion` with its enum `behavior` /
- * `destination` and typed rule/directory arrays
- * (references/claude/claude-code-main/src/utils/permissions/PermissionUpdateSchema.ts
- * L27-L77).
+ * `destination` and typed rule/directory arrays.
  *
  * Returns `{ valid: true }` for a well-formed update, else `{ valid: false, error }`
  * naming the first problem. Pure + synchronous; the enforcement point is

@@ -23,7 +23,7 @@ const NEWLY_COVERED_CODES = [
 ];
 
 describe('SSL_ERROR_CODES — canonical set parity', () => {
-  it('contains the full OpenSSL/TLS breadth Claude Code tracks', () => {
+  it('contains the full OpenSSL/TLS breadth the reference tracks', () => {
     for (const code of [
       'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
       'CERT_SIGNATURE_FAILURE', 'CERT_NOT_YET_VALID', 'CERT_HAS_EXPIRED', 'CERT_REVOKED', 'CERT_REJECTED',

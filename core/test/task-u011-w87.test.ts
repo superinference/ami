@@ -56,8 +56,7 @@ afterEach(() => { resetAgentRegistry(); resetTeam(); });
 
 // ---------------------------------------------------------------------------
 // Gap U011/w87: persistent subagentDefaultModel config knob with tri-state
-// "Default → follow leader" semantics (claudeRef
-// tools/shared/spawnMultiAgent.ts:L72-82 getDefaultTeammateModel +
+// "Default → follow leader" semantics (getDefaultTeammateModel +
 // utils/swarm/teammateModel.ts:L4-10 persistent teammateDefaultModel).
 // ---------------------------------------------------------------------------
 describe('resolveSubagentDefaultModel — tri-state knob resolution', () => {

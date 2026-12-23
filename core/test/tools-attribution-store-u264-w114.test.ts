@@ -108,7 +108,7 @@ describe('U264/w114 — session effort counters', () => {
     recordUserPrompt(s);
     recordUserPrompt(s);
     // Second commit sees ONLY the 2 prompts since the baseline advance, not the
-    // cumulative 5 — the core of Claude Code's per-commit steer accounting.
+    // cumulative 5 — the core of the reference's per-commit steer accounting.
     assert.equal(computeCommitEffort(s).steers, 2);
   });
 

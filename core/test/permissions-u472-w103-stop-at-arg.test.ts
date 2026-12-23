@@ -19,8 +19,7 @@ import {
 // spec `depth` (git stays at the two-word default so the 3rd, transient
 // token is never reached). These tests lock that behavior as an explicit
 // parity regression surface for the reference's shouldStopAtArg + calculateDepth
-// leaf-subcommand cap
-// (references/claude/claude-code-main/src/utils/shell/specPrefix.ts:L140-241):
+// leaf-subcommand cap:
 // a widening of SUBCOMMAND_SHAPE_RE or a depth bump that let a path / URL /
 // ref leak into a stored grant would fail here.
 // ---------------------------------------------------------------------------

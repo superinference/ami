@@ -1,7 +1,7 @@
 /**
  * U007-w107 — core unit coverage for the Stop-hook blocking-feedback formatter.
  *
- * Claude Code frames a Stop hook's blocking error with per-event wording before
+ * The reference frames a Stop hook's blocking error with per-event wording before
  * re-injecting it into the model's context (`getStopHookMessage`,
  * utils/hooks.ts:L1894-L1896 → `Stop hook feedback:\n<error>`). The engine
  * (common/src/engine.ts) uses this helper so the model can attribute the
@@ -13,7 +13,7 @@ import * as assert from 'node:assert/strict';
 import { formatStopHookBlockingMessage } from '../src/hooks';
 
 describe('U007-w107: formatStopHookBlockingMessage', () => {
-  it('frames a blocking error with Claude Code getStopHookMessage wording', () => {
+  it('frames a blocking error with the reference getStopHookMessage wording', () => {
     assert.equal(
       formatStopHookBlockingMessage('tests are failing'),
       'Stop hook feedback:\ntests are failing',

@@ -1,7 +1,7 @@
 // Parity unit U039 (wave w77) — symlink-target boundary disclosure on a blocked
 // file_edit write.
 //
-// Claude Code's edit-approval prompt surfaces the symlink boundary to the user
+// the reference's edit-approval prompt surfaces the symlink boundary to the user
 // (ShowInIDEPrompt): when an edit target is a symlink it discloses the resolved
 // target and whether it redirects inside or outside the working directory, so the
 // user understands the redirection they are approving. AMI takes a STRONGER

@@ -4,7 +4,7 @@
  * Covers the confirmed gaps for core/core/src/tools/web-utils.ts:
  *  - SSRF block messages carry an allowed-alternative affordance (the loopback
  *    "allowed for local dev" clause) so the error is self-correcting — parity
- *    with Claude Code's ssrfError (ssrfGuard.ts:L287). Applied to the private-
+ *    with the reference's ssrfError (ssrfGuard.ts:L287). Applied to the private-
  *    hostname, private-IP, and redirect block messages.
  *  - Redirect-limit error names the ceiling: "Too many redirects (exceeded N
  *    hops)" instead of a bare "Too many redirects" — parity with the reference's

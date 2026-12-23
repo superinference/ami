@@ -8,7 +8,7 @@ import type { ToolContext } from '../src/types';
  * U055 — grep must advertise a curated `searchHint` so `tool_search` can surface it
  * by capability synonyms NOT already in the name/description (e.g. "contents"), the
  * same discovery affordance every other first-class tool already carries. Parity:
- * Claude Code's GrepTool `searchHint: 'search file contents with regex (ripgrep)'`.
+ * the reference's GrepTool `searchHint: 'search file contents with regex (ripgrep)'`.
  *
  * RED (before the fix): grep has no `searchHint`, and the standalone word "contents"
  * appears nowhere in its name/description, so a `+contents` required-term query

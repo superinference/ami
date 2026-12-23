@@ -3,7 +3,7 @@
  * (ref utils/hooks/execHttpHook.ts:L14-41,L174-217 + the low "Proxy config knobs
  * for HTTP hooks (HTTP_PROXY/HTTPS_PROXY/NO_PROXY) + maxRedirects:0").
  *
- * Claude Code's execHttpHook routes the POST through a configured proxy and, in
+ * the reference's execHttpHook routes the POST through a configured proxy and, in
  * that case, SKIPS the local SSRF/pinned-DNS guard: the proxy performs DNS for
  * the target and enforces its own egress allowlist (applying the guard would
  * instead validate the proxy's own — possibly private — address and wrongly block

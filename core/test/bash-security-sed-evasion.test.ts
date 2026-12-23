@@ -8,7 +8,7 @@ import {
 
 // ---------------------------------------------------------------------------
 // Parity hardening (U015): close two sed denylist evasions that AMI's
-// address/delimiter-aware detectors leaked but Claude Code's
+// address/delimiter-aware detectors leaked but the reference's
 // containsDangerousOperations rejects (sedValidation.ts L488-L552):
 //   A. backslash-delimited substitution carrying a write (`w`) / execute (`e`)
 //      operation — AMI's `s(...)` detectors require a non-backslash delimiter

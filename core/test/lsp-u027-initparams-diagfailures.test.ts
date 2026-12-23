@@ -4,7 +4,7 @@
  *  1. Full InitializeParams — the client now sends `clientInfo` (name+real
  *     version, from the single version source of truth), a `locale` derived from
  *     the environment, and `trace: 'off'` in the `initialize` handshake, matching
- *     Claude Code's complete InitializeParams (services/lsp/LSPClient.ts). Proven
+ *     the reference's complete InitializeParams (services/lsp/LSPClient.ts). Proven
  *     end-to-end by a mock server that records the exact params it received.
  *
  *  2. Per-server consecutive diagnostic-failure tracking — when delivering a

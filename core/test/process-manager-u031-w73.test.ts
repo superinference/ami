@@ -31,7 +31,7 @@ function registerAgentEntry(pm: ProcessManager, id: string, tmp: string, label =
 // ---------------------------------------------------------------------------
 // Feature 1 — GAP (AsyncAgentDetailDialog L100-101): a background agent had no
 //   separate FINAL-result token/tool totals distinct from the LIVE progress
-//   counters. Claude Code shows a finished agent's `result` stats separately from
+//   counters. The reference shows a finished agent's `result` stats separately from
 //   the in-flight `progress` stats. updateEntry now records resultTokenCount /
 //   resultToolCount and task_list prefers them for a terminal agent (fallback to
 //   the live counter when a legacy producer never set them).
@@ -104,7 +104,7 @@ describe('ProcessManager — result-vs-live stats (GAP: no final-result totals)'
 // ---------------------------------------------------------------------------
 // Feature 2 — GAP (CoordinatorAgentStatus L168-183): a background agent had no
 //   live progress SUMMARY (what it is doing now) nor an activity-direction
-//   indicator. Claude Code's progress.summary takes precedence over the static
+//   indicator. the reference's progress.summary takes precedence over the static
 //   description, and progress.lastActivity drives an idle/active indicator.
 //   updateEntry now records progressSummary and stamps lastActivity on any live
 //   progress signal; task_list surfaces both for a running agent.

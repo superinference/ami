@@ -10,7 +10,7 @@ import {
 
 /**
  * U050 — background subagent live-turn retention + phase tracking (PARITY with
- * Claude Code's DreamTask live-display state). Covers the bounded ring buffer
+ * the reference's DreamTask live-display state). Covers the bounded ring buffer
  * (MAX_TURNS=30 default), the 'starting'|'updating' sub-phase flip on the first
  * file-mutating tool_use, the env-waterfall retention resolver, and the
  * file-mutating-tool predicate.
@@ -37,7 +37,7 @@ describe('U050 background-live-turns — phase', () => {
     assert.equal(t.phase, 'updating');
   });
 
-  it('recognises Claude Code tool names (Edit/Write/MultiEdit/NotebookEdit)', () => {
+  it('recognises the reference tool names (Edit/Write/MultiEdit/NotebookEdit)', () => {
     const t = new BackgroundLiveTurns();
     t.recordToolUse('Edit');
     assert.equal(t.phase, 'updating');

@@ -4,7 +4,7 @@
 // Parity unit U020 / w91 — memoized per-(model, settings) Anthropic beta
 // assembly with an explicit cache-clear (core/core/src/provider.ts).
 //
-// Gap: Claude Code memoizes beta assembly per model id (getAllModelBetas /
+// Gap: The reference memoizes beta assembly per model id (getAllModelBetas /
 // getModelBetas, lodash memoize) and exposes clearBetasCaches() to invalidate it
 // when provider/settings/experiment state changes (utils/betas.ts L234, L430-434,
 // auth.ts L1240). AMI recomputed its beta set inline on every request with no

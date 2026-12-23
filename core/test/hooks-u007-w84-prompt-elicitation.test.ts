@@ -2,12 +2,12 @@
  * the reference -> AMI parity (U007, wave 84): hook-driven prompt-elicitation protocol.
  *
  * Reference:
- *  - references/claude/claude-code-main/src/types/hooks.ts:L26-L47
+ *  - the reference
  *      (promptRequestSchema: {prompt,message,options:[{key,label,description?}]}
  *       + PromptResponse {prompt_response, selected})
- *  - references/claude/claude-code-main/src/components/hooks/PromptDialog.tsx
+ *  - the reference
  *      (hook presents selectable options; chosen key returned to the hook)
- *  - references/claude/claude-code-main/src/utils/hooks.ts:L1060-L1109
+ *  - the reference
  *      (stdout line-scan for PromptRequest JSON -> answer on stdin, request lines
  *       stripped from captured stdout by content match; stdin kept open for the
  *       response round-trip)

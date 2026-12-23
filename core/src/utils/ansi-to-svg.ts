@@ -1,8 +1,7 @@
 /**
  * Render ANSI-escaped terminal text to a standalone, shareable SVG string.
  *
- * AMI's counterpart to the reference's `ansiToSvg()` share affordance
- * (references/claude/claude-code-main/src/utils/ansiToSvg.ts): a terminal
+ * AMI's counterpart to the reference's `ansiToSvg()` share affordance: a terminal
  * surface (a `/stats` dashboard, a conversation transcript, any captured tool
  * output) is turned into a self-contained vector image that renders identically
  * everywhere and stays crisp at any zoom — the text-based sibling of the

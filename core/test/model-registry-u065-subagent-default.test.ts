@@ -1,7 +1,7 @@
 /**
  * U065 — provider-aware default subagent/teammate model.
  *
- * Gap: Claude Code's getHardcodedTeammateModelFallback (utils/swarm/teammateModel.ts:L1-L10)
+ * Gap: the reference's getHardcodedTeammateModelFallback (utils/swarm/teammateModel.ts:L1-L10)
  * returns a PROVIDER-CORRECT model id for a teammate the user never configured
  * (firstParty/bedrock/vertex/foundry). AMI's task tool, when NO model is resolvable
  * from any source, previously could dispatch an empty model id. These tests pin the

@@ -4,19 +4,19 @@
  * progress infrastructure (no parallel module, no duplication):
  *
  *  1. Per-hook named lifecycle events — `hookId` + `hookName` on the
- *     progress/resolved lifecycle events (Claude Code hookEvents.ts
+ *     progress/resolved lifecycle events (the reference's
  *     HookStartedEvent/HookResponseEvent carry a stable hookId + hookName).
  *     AMI previously emitted only {phase,event,hookType,label,success}.
  *  2. Explicit 3-way `outcome` on the SYNC resolved lifecycle event
  *     ('success' | 'error' | 'cancelled'), consolidated through the shared
- *     `classifyHookOutcome` helper (Claude Code's HookResponseEvent.outcome).
+ *     `classifyHookOutcome` helper (the reference's HookResponseEvent.outcome).
  *     Previously only the async `hookResponse` path had the 3-way classification
  *     (inline); the sync `hookResolved` had only a boolean.
  *  3. `startHookProgressInterval` — the progress-polling helper with an
  *     intervalMs default, gated by the all-events allowlist, dedup on output,
- *     unref'd, returning a stop closure (Claude Code hookEvents.ts).
+ *     unref'd, returning a stop closure.
  *  4. Live hook progress streaming — incremental stdout/stderr published on the
- *     lifecycle channel WHILE a command hook runs (Claude Code emitHookProgress
+ *     lifecycle channel WHILE a command hook runs (the reference's emitHookProgress
  *     driven by startHookProgressInterval), instead of only start + end.
  *
  * RED on revert: each assertion below references a symbol/field that does not

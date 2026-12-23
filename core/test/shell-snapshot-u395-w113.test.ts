@@ -1,7 +1,7 @@
 /**
  * U395 (w113) — shell-snapshot parity hardening.
  *
- * Two confirmed gaps against Claude Code's ShellSnapshot.ts:
+ * Two confirmed gaps against the reference's:
  *
  *  1. Output-size boundary + post-creation verification (ShellSnapshot.ts:L469,
  *     L521-568). The capture subprocess is capped at maxBuffer=1MB, and after a

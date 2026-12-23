@@ -8,13 +8,13 @@ import {
 } from '../src/tools/bash-parser';
 import { validateASTCommands, CHECK_IDS } from '../src/tools/bash-security';
 
-// Parity: the reference's treeSitterAnalysis.ts exposes a single structured result
+// Parity: the reference's exposes a single structured result
 // (DangerousPatterns { hasCommandSubstitution, hasProcessSubstitution,
 // hasParameterExpansion, hasHeredoc, hasComment } + CompoundStructure
 // { hasCompoundOperators, hasPipeline, hasSubshell, hasCommandGroup, operators[],
 // segments[] }) so consumers read reusable boolean fields instead of each
 // re-scanning the string. See
-// references/claude/claude-code-main/src/utils/bash/treeSitterAnalysis.ts:L45-L64.
+// the reference.
 
 describe('analyzeCommandStructure — DangerousPatterns', () => {
   it('detects $(...) command substitution (unquoted)', () => {

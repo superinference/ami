@@ -2,7 +2,7 @@
  * Parity tests for the MCP `authenticate` pseudo-tool's authorization-URL
  * surfacing, structured status enum, tri-state reconnect reporting, and the
  * `/mcp` recovery affordance (src/tools/mcp-auth.ts) — additive parity with
- * Claude Code's McpAuthTool (McpAuthOutput.status: 'auth_url'|'unsupported'|'error').
+ * the reference's McpAuthTool (McpAuthOutput.status: 'auth_url'|'unsupported'|'error').
  *
  * Each test is a RED-GREEN reproducer: it discriminates the hardened behavior
  * from the pre-fix behavior (it fails if the corresponding change is reverted).

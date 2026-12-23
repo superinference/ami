@@ -2,7 +2,7 @@
  * U049 (w68) — Shell-environment snapshot sourcing (user aliases / functions /
  * options / PATH) for core/core/src/utils/shell.ts.
  *
- * Parity gaps covered (the reference ShellSnapshot.ts + shell/bashProvider.ts):
+ * Gaps covered (the reference's bash provider):
  *  - Shell snapshot sourcing: capture the user's interactive aliases/functions/
  *    options/PATH once per session and source them before each command so a
  *    model-run `bash -c` behaves like the user's interactive shell
@@ -16,7 +16,7 @@
  *
  * Aliases are re-applied via `eval` (a second parse pass) because a shell parses
  * a whole command line before executing, so a just-sourced alias would not
- * expand without it — the exact reason Claude wraps the user command in `eval`.
+ * expand without it — the exact reason the reference wraps the user command in `eval`.
  */
 import { describe, it, mock, afterEach, beforeEach } from 'node:test';
 import * as assert from 'node:assert/strict';

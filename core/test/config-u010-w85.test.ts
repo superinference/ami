@@ -3,7 +3,7 @@
 //  1. ConfigService.stop() is now AWAIT-able: it returns a Promise that resolves only
 //     once every live fs.FSWatcher has emitted its 'close' event, so a test/shutdown can
 //     await the watcher being FULLY stopped before deleting the watched directory (parity:
-//     Claude Code's changeDetector.dispose() returning the watcher close() promise — the
+//     the reference's changeDetector.dispose() returning the watcher close() promise — the
 //     documented teardown ENOENT race). The synchronous teardown still runs before the
 //     promise is returned, so fire-and-forget callers are unaffected.
 //

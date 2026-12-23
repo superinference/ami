@@ -6,7 +6,7 @@ import { isToolReadOnlyForInput, isToolConcurrencySafe } from '../src/tools/inde
 // ---------------------------------------------------------------------------
 // U050 gap — read-only / concurrency-safe task-listing boundary.
 //
-// Claude Code ships task LISTING/GET as dedicated tools declaring isReadOnly=>true
+// The reference ships task LISTING/GET as dedicated tools declaring isReadOnly=>true
 // AND isConcurrencySafe=>true, so a pure task read joins the concurrent read batch
 // and never becomes a serial write barrier. AMI consolidates read + write into one
 // task_tracker tool whose STATIC isReadOnly must stay false (it can mutate), so a
