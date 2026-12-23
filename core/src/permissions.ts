@@ -311,7 +311,6 @@ export class PermissionManager {
    *  {@link configWriteGrantKey}. In memory only: never persisted. */
   private sessionConfigWriteGrants = new Set<string>();
   /** Team scratchpad folders (`.ami/teams/<team>/memory`) granted to this agent by code: file tools may write there even though `.ami/` is a sensitive folder. */
-  private teamScratchpadDirs: string[] = [];
 
   // Denial circuit breaker — abort after too many consecutive or total denials
   private consecutiveDenials = 0;
@@ -323,7 +322,6 @@ export class PermissionManager {
     if (mode) this.applyMode(mode, 'init');
     if (rules) {
       this.rules = [...rules];
-      this.teamScratchpadDirs = teamScratchpadDirsOf(this.rules);
     }
     if (allowedRoots) for (const r of allowedRoots) this.registerAllowedRoot(r);
     // A session launched directly in bypassPermissions has bypass available, so a
@@ -897,11 +895,15 @@ export class PermissionManager {
     return false;
   }
 
-  /** Is `target` (absolute, or relative to the working directory) inside a team scratchpad folder this agent was granted? */
+  /**
+   * Is `target` (absolute, or relative to the working directory) inside a team scratchpad folder this agent was granted?
+   * Read from the rules as they are now: a lead is granted its scratchpad when it creates the team, after this manager exists.
+   */
   private inTeamScratchpad(target: string): boolean {
-    if (this.teamScratchpadDirs.length === 0) return false;
+    const dirs = teamScratchpadDirsOf(this.rules);
+    if (dirs.length === 0) return false;
     const abs = this.resolveForCheck(target, process.cwd());
-    return this.teamScratchpadDirs.some((dir) => {
+    return dirs.some((dir) => {
       const root = this.resolveForCheck(dir, process.cwd());
       return abs === root || abs.startsWith(root + path.sep);
     });

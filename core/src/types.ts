@@ -201,6 +201,9 @@ export interface ToolContext {
     name: string | undefined,
     scopedAllowRules?: Array<{ tool: string; pattern?: string; action: 'allow' }>,
   ) => void;
+  /** Give the calling engine's session the allow rules for its team's scratchpad, replacing any it had (team_create);
+   *  an empty list takes them away (team_delete). The agents a lead spawns get the same rules at spawn. */
+  _engineSetTeamScratchpadRules?: (rules: import('./permissions').PermissionRule[]) => void;
   /** Signal the engine to load a deferred tool into the active set (tool_search select). */
   /** Returns false when the tool was already loaded (so the caller need not send its schema again). */
   _loadDeferredTool?: (name: string) => boolean | void;

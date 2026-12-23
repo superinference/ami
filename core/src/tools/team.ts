@@ -717,11 +717,11 @@ export const teamCreateTool: ToolDefinition = {
     // teammate, solo) are surfaced from one canonical vocabulary.
     const roleLabel = self.role === 'lead' ? 'team lead' : self.role === 'teammate' ? 'agent on this team' : 'solo agent';
     const roleNote = ` You are the ${roleLabel} (self: ${self.agentName}).`;
-    // Advertise the shared scratchpad dir (parity: the reference's coordinator exposes the
-    // scratchpadDir) so the lead knows where durable cross-agent knowledge lives;
-    // spawned teammates get prompt-free read/write there (teamScratchpadRules).
+    // Advertise the shared scratchpad dir so the lead knows where durable cross-agent knowledge lives. The lead gets
+    // prompt-free read/write there now, as each agent it spawns does (teamScratchpadRules); team_delete takes it back.
     const scratchpadDir = path.join(teamDir, TEAM_SCRATCHPAD_SUBDIR);
-    teamDebug(`Team ${name} shared scratchpad: ${scratchpadDir} (prompt-free for agents)`);
+    context._engineSetTeamScratchpadRules?.(teamScratchpadRules(context.cwd, currentTeam));
+    teamDebug(`Team ${name} shared scratchpad: ${scratchpadDir} (prompt-free for the lead and its agents)`);
     const scratchpadNote = ` ${teamScratchpadNote(scratchpadDir)}`;
     return {
       output: `Team "${name}" created${renamed}. Team file: ${teamFilePath(teamDir)}. Lead agent id: ${leadAgentId}.${declaredNote}${roleNote}${scratchpadNote} ` +
@@ -813,6 +813,8 @@ export const teamDeleteTool: ToolDefinition = {
     // Drop this team from session-cleanup tracking — it is already cleaned, so the
     // shutdown sweep must not try again (parity: unregisterTeamForSessionCleanup).
     unregisterTeamForSessionCleanup(name);
+    // The scratchpad is gone with the team, and so is the lead's grant on it.
+    context._engineSetTeamScratchpadRules?.([]);
     teamDebug(`Disbanded team ${name} (${worktreesRemoved} worktree(s) removed)`);
     const wtNote = worktreesRemoved > 0
       ? ` and ${worktreesRemoved} worktree${worktreesRemoved === 1 ? '' : 's'}`
