@@ -113,8 +113,8 @@ export const PM_LIFECYCLE_PHASES = ['spawn', 'register', 'start', 'kill', 'inter
 export type PmLifecyclePhase = (typeof PM_LIFECYCLE_PHASES)[number];
 
 /**
- * GATED diagnostic trace seam for task lifecycle transitions (parity with the reference
- * Code's InProcessBackend per-transition debug trace). Default no-op — like
+ * GATED diagnostic trace seam for task lifecycle transitions (parity with the reference's
+ * InProcessBackend per-transition debug trace). Default no-op — like
  * {@link pmLogHooks}, a run produces NO trace output until a frontend/test attaches
  * a real sink, so this is the "gate": wire a non-no-op `onLifecycle` to turn tracing
  * on. Each of {@link ProcessManager}'s lifecycle transitions ({@link PmLifecyclePhase})
@@ -335,8 +335,8 @@ export function buildCompletionSummary(
 }
 
 /**
- * Compute a background task's elapsed wall-clock duration, mirroring the reference
- * Code's CoordinatorAgentStatus/useElapsedTime formula:
+ * Compute a background task's elapsed wall-clock duration, mirroring the reference's
+ * CoordinatorAgentStatus/useElapsedTime formula:
  *   Math.max(0, (endTime ?? now) - startTime - totalPausedMs)
  * i.e. FREEZE at `endTime` once the task is terminal (so viewing a finished task
  * long after it ended doesn't show an ever-growing figure), SUBTRACT the time the

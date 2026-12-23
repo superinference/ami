@@ -504,8 +504,8 @@ export class HookManager extends EventEmitter {
     return this.removeRuntimeHooksWhere(meta => meta.sessionId === sessionId);
   }
 
-  /** Tear down every runtime callback registered by a given skill root (the reference
-   *  Code's skill-scoped teardown on stance deactivation). Returns the count removed. */
+  /** Tear down every runtime callback registered by a given skill root (the reference's
+   *  skill-scoped teardown on stance deactivation). Returns the count removed. */
   removeBySkillRoot(skillRoot: string): number {
     return this.removeRuntimeHooksWhere(meta => meta.skillRoot === skillRoot);
   }
@@ -693,8 +693,8 @@ export class HookManager extends EventEmitter {
     arr: T[],
     fn: T,
     event: string,
-    // Force an `async:true` hook to run SYNCHRONOUSLY for this invocation (the reference
-    // Code's forceSyncExecution). Threaded only by the sessionStart/setup arms from
+    // Force an `async:true` hook to run SYNCHRONOUSLY for this invocation (the reference's
+    // forceSyncExecution). Threaded only by the sessionStart/setup arms from
     // SessionContext.forceSyncExecution; every other caller leaves it false so the
     // hook's own `async` flag governs as before.
     forceSync = false,
@@ -1526,7 +1526,7 @@ export class HookManager extends EventEmitter {
             const eventData = serializeHookEvent({ event: 'sessionStart', sessionId: ctx.sessionId, source: ctx.source, model: ctx.model ?? this._providerConfig?.model, agentType: ctx.agentType });
             // Thread the session lifecycle signal so a spawned SessionStart command
             // hook is killed when the session-start deadline/cancel fires (the reference
-            // Code SessionContext signal parity).
+            // SessionContext signal parity).
             const result = await this.runArmHook(hookConfig, cwd, eventData, ctx.signal, this.sessionStartHooks, fn, 'sessionStart', ctx.forceSyncExecution ?? false);
             const watchPaths = this.registerWatchPaths('sessionStart', result);
             // the reference accumulates `additionalContexts[]` from every SessionStart
@@ -2381,8 +2381,8 @@ export class HookManager extends EventEmitter {
   async executeUserPromptSubmit(ctx: UserPromptContext): Promise<UserPromptSubmitHookResult | void> {
     // Recursion guard: when an engine-backed (prompt/agent) hook is running, its
     // sub-engine's submit must NOT re-fire UserPromptSubmit hooks — that would
-    // re-enter runEngineHook and recurse until resources are exhausted (the reference
-    // Code's execPromptHook bypasses processUserInput for exactly this reason).
+    // re-enter runEngineHook and recurse until resources are exhausted (the reference's
+    // execPromptHook bypasses processUserInput for exactly this reason).
     if (this._engineHookDepth > 0) {
       coreLog('hooks', 'userPromptSubmit skipped: inside an engine-backed hook run (recursion guard)');
       return;
@@ -2524,8 +2524,8 @@ export class HookManager extends EventEmitter {
     }
     return this.withConcurrencyGate('setup', async (): Promise<{ additionalContexts?: string[] } | void> => {
       // Accumulate model-facing additionalContexts across every Setup hook into a
-      // single combined list for one hook_additional_context attachment (the reference
-      // Code's Setup additionalContexts aggregation).
+      // single combined list for one hook_additional_context attachment (the reference's
+      // Setup additionalContexts aggregation).
       const additionalContexts: string[] = [];
       for (const hook of this.setupHooks) {
         try {
@@ -2564,8 +2564,8 @@ export class HookManager extends EventEmitter {
   /**
    * Execute WorktreeCreate hooks. A provider hook may return a `worktreePath`
    * (from stdout or hookSpecificOutput.worktreePath); the FIRST non-empty path
-   * wins and is returned so the caller uses it as the created worktree (the reference
-   * Code's executeWorktreeCreateHook — first successful non-empty output). A plain
+   * wins and is returned so the caller uses it as the created worktree (the reference's
+   * executeWorktreeCreateHook — first successful non-empty output). A plain
    * void return across all hooks is the observe-only case.
    */
   async executeWorktreeCreate(ctx: WorktreeContext): Promise<{ worktreePath?: string } | void> {

@@ -61,8 +61,8 @@ export interface CommandSpecOption {
 }
 
 /**
- * A declarative model of one command's arguments and options. Mirrors the reference
- * Code's `CommandSpec`.
+ * A declarative model of one command's arguments and options. Mirrors the reference's
+ * `CommandSpec`.
  */
 export interface CommandSpec {
   name: string;

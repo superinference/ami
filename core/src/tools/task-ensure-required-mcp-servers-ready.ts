@@ -397,8 +397,8 @@ export function filterIncompleteToolCalls(messages: Message[]): Message[] {
  * turn when ANY of its tool_calls is unanswered, which strands the tool_results of
  * its OTHER (answered) calls — a result block with no preceding tool_use. A provider
  * rejects an orphaned tool_result just as it rejects an orphaned tool_use, so the
- * seed must be reconciled in BOTH directions before it is replayed. Mirrors the reference
- * Code's `filterOrphanedToolResults` (resumeAgent.ts:L70-74), the sibling of its
+ * seed must be reconciled in BOTH directions before it is replayed. Mirrors the reference's
+ * `filterOrphanedToolResults` (resumeAgent.ts:L70-74), the sibling of its
  * `filterUnresolvedToolUses`.
  */
 export function filterOrphanedToolResults(messages: Message[]): Message[] {

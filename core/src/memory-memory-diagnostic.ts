@@ -104,8 +104,8 @@ export interface MemoryDiagnostic {
   /**
    * `true` when the offending file is AMI-MANAGED memory (inside the auto-memory
    * tree — stored/session/team memory), `false` when it is a USER-MANAGED
-   * instruction file (CLAUDE.md / AGENTS.md / `.ami/rules/*`). Mirrors the reference
-   * Code's `isAutoManagedMemoryFile` classification so a UI can route a managed
+   * instruction file (CLAUDE.md / AGENTS.md / `.ami/rules/*`). Mirrors the reference's
+   * `isAutoManagedMemoryFile` classification so a UI can route a managed
    * file to `/memory` and an instruction file to a plain editor.
    */
   managed?: boolean;
@@ -172,8 +172,8 @@ export const FRONTMATTER_MAX_LINES = 30;
 
 /**
  * The unified memory-source taxonomy — WHERE an instruction/memory originated,
- * as a first-class label distinct from its {@link MemoryType}. Parity with the reference
- * Code's `MEMORY_TYPE_VALUES` (utils/memory/types.ts): User, Project, Local,
+ * as a first-class label distinct from its {@link MemoryType}. Parity with the reference's
+ * `MEMORY_TYPE_VALUES` (utils/memory/types.ts): User, Project, Local,
  * Managed, AutoMem and (feature-gated) TeamMem. AMI previously collapsed Local
  * (`*.local.md`), AutoMem (auto-captured stored memory) and Team (shared store)
  * all into `'user'`; they are now tagged distinctly so `/memory`, diagnostics and

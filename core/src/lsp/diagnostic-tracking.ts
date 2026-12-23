@@ -75,8 +75,8 @@ export function areDiagnosticsEqual(a: Diagnostic, b: Diagnostic): boolean {
 }
 
 /**
- * PARITY (additive): stable content key for a single diagnostic, mirroring the reference
- * Code's `createDiagnosticKey` (LSPDiagnosticRegistry.ts L106-124). Serializes the
+ * PARITY (additive): stable content key for a single diagnostic, mirroring the reference's
+ * `createDiagnosticKey` (LSPDiagnosticRegistry.ts L106-124). Serializes the
  * dedup-identity field set — `message`, `severity`, `range`, `source`, `code` — in
  * a FIXED key order (so two structurally-identical diagnostics always produce the
  * same string) with `source`/`code` defaulting to `null`. This is the canonical

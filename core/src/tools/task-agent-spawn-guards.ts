@@ -321,8 +321,8 @@ export function isOneShotAgent(subagentType: string | undefined, mode: string): 
 }
 
 /**
- * STRUCTURAL read-only-bash boundary for a plan-required subagent (parity: the reference
- * Code's planAgent, which keeps bash for read-only investigation — ls, git
+ * STRUCTURAL read-only-bash boundary for a plan-required subagent (parity: the reference's
+ * planAgent, which keeps bash for read-only investigation — ls, git
  * status/log/diff, find, grep, cat, head, tail — but prohibits mutating shell
  * commands, planAgent.ts:L47-48). A plan-required spawn already clamps its permission
  * mode to `plan` ({@link applyPlanRequirement}), so a mutating bash command is denied

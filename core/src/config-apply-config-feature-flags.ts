@@ -65,8 +65,8 @@ export function applyConfigGitignore(
  * Bridge the persisted {@link ProjectConfig.autoCompactEnabled} knob into the existing
  * `SUPERINFERENCE_DISABLE_AUTO_COMPACT` env knob that
  * {@link import('../../common/src/context-manager').isAutoCompactDisabled} reads — so a
- * user can persist "turn auto-compaction off" in project/user config (parity: the reference
- * Code's `autoCompactEnabled` toggle). An explicit disable env var (either the
+ * user can persist "turn auto-compaction off" in project/user config (parity: the reference's
+ * `autoCompactEnabled` toggle). An explicit disable env var (either the
  * `SUPERINFERENCE_` or the Claude-compatible `DISABLE_AUTO_COMPACT` alias) already in
  * `target` WINS; otherwise `autoCompactEnabled === false` arms the disable. Unset/
  * `true` is a no-op (auto-compaction stays on, the default).

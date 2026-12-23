@@ -26,8 +26,8 @@ export function formatBackgroundCompletionNote(event: CompletedTaskEvent): strin
 
 /**
  * Payload for the 'killed' introspection event emitted by {@link ProcessManager.kill}.
- * Lets a frontend/engine trace WHY a background process ended (parity with the reference
- * Code's `LocalShellTask ${taskId} kill requested` debug log) and whether the
+ * Lets a frontend/engine trace WHY a background process ended (parity with the reference's
+ * `LocalShellTask ${taskId} kill requested` debug log) and whether the
  * subsequent completion note was suppressed as noise.
  */
 export interface KilledTaskEvent {

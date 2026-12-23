@@ -325,8 +325,8 @@ export function mergeConfigs(
   // Managed feature-restriction map is AUTHORITATIVE: a lower tier may ADD denies for
   // new policies (handled by the deep-merge in the loop), but a managed deny can never
   // be RELAXED by a lower layer re-allowing it. Re-apply the managed entries ON TOP so
-  // each managed `{ allowed }` wins per-policy (deny-wins / admin-wins). Parity: the reference
-  // Code's policyLimits being sourced from the managed/enterprise tier only.
+  // each managed `{ allowed }` wins per-policy (deny-wins / admin-wins). Parity: the reference's
+  // policyLimits being sourced from the managed/enterprise tier only.
   if (managedConfig?.policyRestrictions) {
     merged.policyRestrictions = deepMergeConfigObjects(
       merged.policyRestrictions as Record<string, unknown> | undefined,

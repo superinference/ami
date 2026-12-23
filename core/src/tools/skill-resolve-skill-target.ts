@@ -174,8 +174,8 @@ export function skillBaseDir(skill: SkillDefinition | null | undefined): string 
 /**
  * Prepend a "Base directory for this skill: <dir>" pointer to a disk-based skill's
  * content so the model can Read/Grep the skill's sibling reference files on demand
- * without the author having to template `${SKILL_DIR}` by hand (parity with the reference
- * Code's bundled/disk skill base-dir injection). No-op for built-in/in-memory
+ * without the author having to template `${SKILL_DIR}` by hand (parity with the reference's
+ * bundled/disk skill base-dir injection). No-op for built-in/in-memory
  * skills and idempotent (never double-prepends). Pure + exported for testability.
  */
 export function withSkillBaseDir(content: string, skill: SkillDefinition | null | undefined): string {

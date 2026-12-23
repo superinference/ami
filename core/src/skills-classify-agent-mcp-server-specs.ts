@@ -3,8 +3,8 @@ import type { McpServerConfig } from './mcp/manager';
 import type { AgentDefinition } from './skills-agent-definition';
 
 /**
- * Resolve the model string to DISPLAY for an agent row/detail (parity with the reference
- * Code's `resolveAgentModelDisplay`, agentDisplay.ts): the agent's own declared
+ * Resolve the model string to DISPLAY for an agent row/detail (parity with the reference's
+ * `resolveAgentModelDisplay`, agentDisplay.ts): the agent's own declared
  * {@link AgentDefinition.model} when set, otherwise the `defaultModel` the caller
  * supplies as the effective subagent default (AMI's equivalent of the reference's
  * `getDefaultSubagentModel()` — typically the session's current model a
@@ -26,8 +26,8 @@ export function resolveAgentModelDisplay(
 }
 
 /**
- * Collapse an agent's scoped-skills allowlist for display (parity with the reference
- * Code's AgentDetail skills list: `skills.length > 10 ? '${n} skills' :
+ * Collapse an agent's scoped-skills allowlist for display (parity with the reference's
+ * AgentDetail skills list: `skills.length > 10 ? '${n} skills' :
  * skills.join(', ')`). An agent that declares many skills shows a `'N skills'`
  * count instead of an overwhelming comma list; `undefined`/empty yields `''`.
  */

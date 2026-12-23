@@ -13,8 +13,8 @@ import {
 // Gap A (bashSecurity.ts: malformed-token injection via real parse) —
 //   AMI's validateMalformedTokenInjection used a naive `.split(quote).length`
 //   quote counter that (1) miscounts quotes nested inside the other quote type
-//   and (2) only fired when a quote was lexically adjacent to a separator. Claude
-//   Code's hasMalformedTokens walks the raw command with BASH quoting semantics
+//   and (2) only fired when a quote was lexically adjacent to a separator. the reference's
+//   hasMalformedTokens walks the raw command with BASH quoting semantics
 //   (backslash escapes the next char outside single quotes; no escapes inside
 //   single quotes) and flags an ODD count of unescaped `"` or `'` whenever a
 //   command separator is present — independent of adjacency. This both FIXES a

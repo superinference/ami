@@ -102,8 +102,8 @@ export interface AgentDefinition {
    *  (parity with the reference's agent `skills` allowlist). Normalized via
    *  {@link parseAgentSkills}. */
   skills?: string[];
-  /** Agent-lifecycle hooks declared in the agent's frontmatter (parity with the reference
-   *  Code's agent `hooks` field + registerFrontmatterHooks with `isAgent=true`).
+  /** Agent-lifecycle hooks declared in the agent's frontmatter (parity with the reference's
+   *  agent `hooks` field + registerFrontmatterHooks with `isAgent=true`).
    *  When a NAMED subagent carries these, they are registered on its spawned
    *  sub-engine for the duration of that agent's run and torn down when it finishes
    *  — so an individual agent definition can declare its own scoped hooks instead of

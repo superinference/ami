@@ -67,8 +67,8 @@ export interface IDEPathConverter {
  * Returns `false` only when the path is a WSL UNC path (`\\wsl.localhost\<d>\...`
  * or `\\wsl$\<d>\...`) whose distro `<d>` differs from `wslDistroName`. Any
  * non-UNC path (a plain drive path, a POSIX path, …) is considered a match and
- * returns `true`, because there is no distro to mismatch. Parity with the reference
- * Code's `checkWSLDistroMatch`.
+ * returns `true`, because there is no distro to mismatch. Parity with the reference's
+ * `checkWSLDistroMatch`.
  */
 export function checkWSLDistroMatch(windowsPath: string, wslDistroName: string): boolean {
   const wslUncMatch = windowsPath.match(WSL_UNC_PATH_RE);

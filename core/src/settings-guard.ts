@@ -26,8 +26,8 @@ export const MANAGED_ONLY_KEYS = new Set([
   // ones only (user/project self-authorization is dropped and "always allow"
   // persistence is refused). Like its `allowManaged*Only` siblings this is an
   // admin policy, so it is managed-only — a project/local/env/cli file setting it
-  // would let the restricted tier grant itself the lockdown. Parity: the reference
-  // Code's `allowManagedPermissionRulesOnly` policy.
+  // would let the restricted tier grant itself the lockdown. Parity: the reference's
+  // `allowManagedPermissionRulesOnly` policy.
   'allowManagedPermissionRulesOnly',
   // Per-surface policy that locks customization (skills/agents/hooks/mcp) to
   // plugin-provided sources only, blocking user/project tiers. An admin lockdown,

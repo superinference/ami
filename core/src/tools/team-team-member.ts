@@ -6,8 +6,8 @@ import { parseEnvFlag } from '../utils/env';
 import { AgentColorName } from '../skills';
 
 /**
- * Structured, prefixed diagnostic line for a team-state mutation (parity: the reference
- * Code's `logForDebugging('[TeammateTool] …')`). Every add/remove/mode/active/
+ * Structured, prefixed diagnostic line for a team-state mutation (parity: the reference's
+ * `logForDebugging('[TeammateTool] …')`). Every add/remove/mode/active/
  * cleanup/reconnect action emits one so the swarm lifecycle is observable via the
  * `team` debug component (`AMI_DEBUG_COMPONENTS=team`), satisfying AMI's
  * introspection-on-every-change rule. Routed through the shared core logger — NOT
@@ -51,8 +51,8 @@ export const ENV_CC_AGENT_ID = 'CLAUDE_CODE_AGENT_ID';
 
 export const ENV_CC_PARENT_SESSION_ID = 'CLAUDE_CODE_PARENT_SESSION_ID';
 
-/** Env-var fallback for the per-teammate plan-mode-required gate (parity: the reference
- *  Code's `CLAUDE_CODE_PLAN_MODE_REQUIRED`). A spawned teammate process inherits
+/** Env-var fallback for the per-teammate plan-mode-required gate (parity: the reference's
+ *  `CLAUDE_CODE_PLAN_MODE_REQUIRED`). A spawned teammate process inherits
  *  the "must plan before writing code" enforcement through this when no in-process
  *  ALS / dynamic context carries it. */
 export const ENV_PLAN_MODE_REQUIRED = 'AMI_TEAMMATE_PLAN_MODE_REQUIRED';
@@ -275,8 +275,8 @@ export interface TeamFile {
    *  the reference's per-agent `tools` scoping knob). Stored on the team file so a
    *  teammate spawned into the team can be constrained the same way the lead is. */
   teamAllowedTools?: string[];
-  /** Pane ids the user has collapsed/hidden in the roster view (parity: the reference
-   *  Code's team-file `hiddenPaneIds` config knob). A member whose
+  /** Pane ids the user has collapsed/hidden in the roster view (parity: the reference's
+   *  team-file `hiddenPaneIds` config knob). A member whose
    *  {@link TeamMember.tmuxPaneId} is in this set projects to `isHidden: true`
    *  ({@link getTeammateStatuses}). Validated to a string array on read; a member
    *  removal scrubs its pane from here ({@link removeMemberByPaneId}). */

@@ -6,8 +6,8 @@ import { errorMessage } from '../credential-guard';
 export const DIAGNOSTIC_SEVERITY_NAMES = ['Error', 'Warning', 'Info', 'Hint'] as const;
 
 /**
- * Max bytes of a file we will stream into a language server. Matches the reference
- * Code's `MAX_LSP_FILE_SIZE_BYTES` (10MB). A larger file can OOM or wedge the
+ * Max bytes of a file we will stream into a language server. Matches the reference's
+ * `MAX_LSP_FILE_SIZE_BYTES` (10MB). A larger file can OOM or wedge the
  * server, so the open/change path skips reading it and the LSP tool reports it.
  */
 export const MAX_LSP_FILE_SIZE_BYTES = 10_000_000;
@@ -23,8 +23,8 @@ export const MAX_TOTAL_DIAGNOSTICS = 30;
 
 /**
  * PARITY (additive, resource-exhaustion boundary): max number of distinct files
- * whose baseline the {@link DiagnosticTracker} retains at once. Mirrors the reference
- * Code's `LRUCache({ max: MAX_DELIVERED_FILES })` (LSPDiagnosticRegistry.ts
+ * whose baseline the {@link DiagnosticTracker} retains at once. Mirrors the reference's
+ * `LRUCache({ max: MAX_DELIVERED_FILES })` (LSPDiagnosticRegistry.ts
  * L46-56) — "prevents unbounded memory growth in long sessions". AMI tracks a
  * per-file diagnostic baseline (an array of `Diagnostic` objects) keyed by
  * normalized path; without a bound, a long session that edits thousands of

@@ -89,8 +89,8 @@ export interface AgentMessage {
 }
 
 /**
- * Urgency discriminator for a plain-text teammate/user message. Mirrors the reference
- * Code's BriefTool status enum:
+ * Urgency discriminator for a plain-text teammate/user message. Mirrors the reference's
+ * BriefTool status enum:
  * - `normal`    — an ordinary reply to something just said (the default).
  * - `proactive` — an unsolicited surfacing the recipient needs to see now (a
  *                 blocker, a completion while it was away, an unprompted update).
@@ -191,8 +191,8 @@ export interface PermissionRequest {
   /**
    * The arguments of the worker's pending tool call, so the lead can inspect WHAT
    * the worker wants to run (e.g. the exact bash command / file path) before
-   * approving, and optionally return an edited `updatedInput`. Mirrors the reference
-   * Code's SwarmPermissionRequest `input`. Must be a plain object; a non-object is
+   * approving, and optionally return an edited `updatedInput`. Mirrors the reference's
+   * SwarmPermissionRequest `input`. Must be a plain object; a non-object is
    * dropped (the request still forwards with its tool/description).
    */
   input?: Record<string, unknown>;
@@ -242,8 +242,8 @@ export interface TeammateTerminated {
 
 /**
  * A worker asks the lead to approve network egress to a specific host that the
- * sandbox blocked. Routed to the lead (like permission_request). Mirrors the reference
- * Code's SandboxPermissionRequestMessage — AMI flattens the reference's `hostPattern`
+ * sandbox blocked. Routed to the lead (like permission_request). Mirrors the reference's
+ * SandboxPermissionRequestMessage — AMI flattens the reference's `hostPattern`
  * to a bare `host` and derives the worker identity from the trusted sender
  * rather than carrying workerId/workerName on the wire.
  */

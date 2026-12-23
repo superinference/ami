@@ -120,8 +120,8 @@ export function detectProvider(config: ProviderConfig): string {
   // Env-based detection for vertex
   if (process.env.ANTHROPIC_VERTEX_PROJECT_ID || process.env.CLAUDE_CODE_USE_VERTEX) return 'anthropic-vertex';
 
-  // Explicit opt-in toggle for the Azure/Microsoft Foundry route (parity with the reference
-  // Code's getAPIProvider CLAUDE_CODE_USE_FOUNDRY, utils/model/providers.ts:L11-L12).
+  // Explicit opt-in toggle for the Azure/Microsoft Foundry route (parity with the reference's
+  // getAPIProvider CLAUDE_CODE_USE_FOUNDRY, utils/model/providers.ts:L11-L12).
   // AMI represents Foundry as the `azure-openai` provider — model-capabilities'
   // getApiProviderClass maps azure-openai → the 'foundry' provider class. engine-factory
   // already recognizes these vars for the API-preconnect skip; routing here makes the

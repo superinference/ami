@@ -42,8 +42,8 @@ function activeFsMailbox():
 
 /**
  * Names of teammates reachable over the cross-process inbox tree (empty when the
- * file-backed transport is disabled or no team is established). Parity with the reference
- * Code's `ListPeers` peer discovery — a separate-process teammate is addressable by
+ * file-backed transport is disabled or no team is established). Parity with the reference's
+ * `ListPeers` peer discovery — a separate-process teammate is addressable by
  * bare name because its inbox file is enumerated here. Exposed for introspection and
  * the corrective "known agents" affordance.
  */
@@ -128,8 +128,8 @@ export function notifyLeadTeammateIdle(agentName: string): boolean {
  * orphaned and can release/reassign it — WITHOUT polling, and WITHOUT the dead agent
  * having to send anything itself (it may have crashed). This is the termination
  * counterpart of {@link notifyLeadTeammateIdle}: a clean finish pushes an
- * idle/available notice, an abnormal exit pushes a termination notice. Mirrors the reference
- * Code's killTeammate injecting a `teammate_terminated` system message into the lead's
+ * idle/available notice, an abnormal exit pushes a termination notice. Mirrors the reference's
+ * killTeammate injecting a `teammate_terminated` system message into the lead's
  * inbox (components/teams/TeamsDialog.tsx) and its always-run cleanup. The notice is
  * surfaced silently by the receive-side relay ({@link relayIncomingMessage} drops it),
  * never dumped as chatter. Routed through the canonical {@link enqueue} so it bumps the
@@ -191,7 +191,7 @@ function nextMessageId(): string {
  * before it is self-healed away. Complements MAX_MAILBOX (which bounds the COUNT):
  * this bounds the AGE, so a recipient that never drains but keeps being written to
  * cannot accumulate stale traffic indefinitely — the memory-growth vector the reference
- * Code guards with `cleanupOldResolutions`'s age-based pruning (maxAgeMs). The TTL
+ * guards with `cleanupOldResolutions`'s age-based pruning (maxAgeMs). The TTL
  * is deliberately generous (1h ≫ the sub-second cadence of a real tool round), so
  * it only engages on a long-dead/evicted recipient, never on live coordination.
  */
@@ -435,8 +435,8 @@ export function mailboxLength(agentName: string): number {
 
 /**
  * Monotonic count of deliveries made to an agent for its entire lifetime,
- * including waiter hand-offs. Starts at 0 for an unknown agent. Mirrors the reference
- * Code's Mailbox.revision getter — a cheap change/staleness signal.
+ * including waiter hand-offs. Starts at 0 for an unknown agent. Mirrors the reference's
+ * Mailbox.revision getter — a cheap change/staleness signal.
  */
 export function mailboxRevision(agentName: string): number {
   return mailboxRevisions.get(agentName) || 0;
@@ -552,8 +552,8 @@ export function peekMailbox(agentName: string): AgentMessage[] {
  * typed `source` field. A structured control message is 'task' for a work-
  * lifecycle type (task_assignment / idle_notification) and 'system' for every
  * other control type (shutdown/plan/permission/mode); plain text is 'user' when
- * it comes from the lead/main session and 'teammate' otherwise. Mirrors the reference
- * Code's MessageSource discrimination. ('tick' is reserved for timer-injected
+ * it comes from the lead/main session and 'teammate' otherwise. Mirrors the reference's
+ * MessageSource discrimination. ('tick' is reserved for timer-injected
  * messages, which do not flow through send_message.)
  */
 export function classifyMessageSource(content: string, from: string): MessageSource {
@@ -883,7 +883,7 @@ export const sendMessageTool: ToolDefinition = {
         // Widened to allow a structured OBJECT, not only a string, so the schema
         // advertises that typed control messages exist (schema-level discoverability
         // of the discriminated `type`/`approve` fields) and a cross-framework the reference
-        // Code peer that passes `message` as a typed object is accepted. Parity with
+        // peer that passes `message` as a typed object is accepted. Parity with
         // the reference's SendMessage Input.message discriminated object.
         type: ['string', 'object'],
         description:
@@ -1031,7 +1031,7 @@ export const sendMessageTool: ToolDefinition = {
     // its trusted name OR its raw agentId, and the recipient resolves to either
     // form, so compare the target against the FULL self-identity set rather than
     // a single string. Broadcast ("*") is never a self-send. (Mirrors the reference
-    // Code refusing to deliver a teammate message back to its own author.)
+    // refusing to deliver a teammate message back to its own author.)
     if (toRaw !== '*') {
       const selfIds = new Set<string>([from]);
       if (context.agentId) selfIds.add(context.agentId);
@@ -1228,7 +1228,7 @@ export const sendMessageTool: ToolDefinition = {
           // Auto-derive the idle summary from the teammate's LAST peer DM when the
           // model omitted one, so the lead sees what the teammate was last
           // coordinating on without the teammate restating it. Mirrors the reference
-          // Code feeding getLastPeerDmSummary into the idle_notification summary.
+          // feeding getLastPeerDmSummary into the idle_notification summary.
           let wire = content;
           let derivedTag = '';
           if (!structured.summary) {

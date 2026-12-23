@@ -15,8 +15,8 @@ export const agentSessionRegistry = new Map<string, string>();
 // WORKTREE created for an `isolation:"worktree"` spawn, or an explicit `cwd`
 // override). Lets `resume` restore the agent to the SAME files it was editing
 // instead of silently reverting to the parent cwd and stranding its in-progress
-// work. Only populated when the agent ran outside the parent cwd. Mirrors the reference
-// Code's per-agent worktree restoration on resume.
+// work. Only populated when the agent ran outside the parent cwd. Mirrors the reference's
+// per-agent worktree restoration on resume.
 export const agentCwdRegistry = new Map<string, string>();
 export const agentMetaRegistry = new Map<string, AgentMeta>();
 
@@ -46,8 +46,8 @@ export function getAgentNameById(taskId: string): string | undefined {
 }
 
 /**
- * Resolve a human-readable DISPLAY LABEL for a (background) agent, mirroring the reference
- * Code's `useSwarmBanner` reverse-lookup precedence (useSwarmBanner.ts:L105-L122):
+ * Resolve a human-readable DISPLAY LABEL for a (background) agent, mirroring the reference's
+ * `useSwarmBanner` reverse-lookup precedence (useSwarmBanner.ts:L105-L122):
  * prefer the agent's registered addressable `@name` — reverse-looked-up from the
  * agent registry by its `taskId` ({@link getAgentNameById}) — then its task
  * `description`, then a trimmed `prompt` preview, then the raw `taskId`, and only a

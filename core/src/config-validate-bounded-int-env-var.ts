@@ -5,8 +5,8 @@ import type { ProjectConfig } from './config';
 
 /**
  * Resolve the persisted {@link ProjectConfig.additionalDirectories} to a de-duped list
- * of absolute directory paths to add to the tool-access workspace (parity: the reference
- * Code's `permissions.additionalDirectories`). Relative entries resolve against the
+ * of absolute directory paths to add to the tool-access workspace (parity: the reference's
+ * `permissions.additionalDirectories`). Relative entries resolve against the
  * project root `cwd`; blank/non-string entries are dropped. Unioned with the
  * remembered `/add-dir` store into the PermissionManager allowed read roots at engine
  * setup. Takes the already-MERGED config (the accumulated cross-layer list) so there

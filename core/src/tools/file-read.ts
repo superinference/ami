@@ -360,7 +360,7 @@ export const fileReadTool: ToolDefinition = {
     // override (threaded via outputBudget) > hardcoded default. Strict per-field
     // validation in getFileReadingLimits guarantees no 0/NaN/Infinity cap, so a
     // malformed operator value can never disable the guard. (PARITY: the reference
-    // Code getDefaultFileReadingLimits.)
+    // getDefaultFileReadingLimits.)
     const limits = getFileReadingLimits({
       maxTokens: context.outputBudget?.fileReadMaxTokens,
       maxSizeBytes: context.outputBudget?.fileReadMaxSizeBytes,
@@ -412,8 +412,8 @@ export const fileReadTool: ToolDefinition = {
       // (EACCES/EPERM) is a permission problem, not a missing path — surface it
       // distinctly (with cwd context) rather than the misleading "not found", and
       // skip the ENOENT-only screenshot/not-found recovery below (retrying an
-      // alternate name for a file that exists makes no sense). Mirrors the reference
-      // Code's errno-distinguished file validation (BriefTool/attachments.ts).
+      // alternate name for a file that exists makes no sense). Mirrors the reference's
+      // errno-distinguished file validation (BriefTool/attachments.ts).
       const errno = (accessErr as NodeJS.ErrnoException | undefined)?.code;
       if (errno === 'EACCES' || errno === 'EPERM') {
         return {

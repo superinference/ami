@@ -160,8 +160,8 @@ export interface RuntimeMainLoopModelRequest {
 
 /**
  * Re-resolve a main-loop / inherited model the same way the running main loop would
- * at spawn time, instead of copying the configured string verbatim (parity: the reference
- * Code's `getRuntimeMainLoopModel`, which the agent-inherit path runs the parent
+ * at spawn time, instead of copying the configured string verbatim (parity: the reference's
+ * `getRuntimeMainLoopModel`, which the agent-inherit path runs the parent
  * model through — utils/model/agent.ts:L80-88). The behavioral difference AMI needs
  * is the DEFERRED `opusplan` alias: it resolves to Opus while the agent is in plan
  * mode (planning benefits from the strongest model) and to Sonnet during execution.

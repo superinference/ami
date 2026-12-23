@@ -460,8 +460,8 @@ function httpGetInternal(
 
 /**
  * `httpGet` with automatic exponential-backoff retry for TRANSIENT failures
- * (no-response network errors and 5xx server responses), parity with the reference
- * Code's `axiosGetWithRetry`. Non-transient outcomes (4xx, SSRF blocks, abort,
+ * (no-response network errors and 5xx server responses), parity with the reference's
+ * `axiosGetWithRetry`. Non-transient outcomes (4xx, SSRF blocks, abort,
  * bad URL) return/throw immediately — they are never retried. A cancelled/aborted
  * signal stops the backoff at once. ADDITIVE: a single successful first attempt
  * behaves exactly like `httpGet`.

@@ -53,8 +53,8 @@ export interface SkillDefinition {
   missingArgumentMessage?: string;
   /** When true, the skill may only run inside a git working tree — invoking it from a
    *  non-git cwd returns an up-front, explanatory precondition message instead of
-   *  letting a later worktree/PR step fail with a low-level error (parity with the reference
-   *  Code's `getIsGit()` guard in worktree-spawning commands like `/batch`). Checked by
+   *  letting a later worktree/PR step fail with a low-level error (parity with the reference's
+   *  `getIsGit()` guard in worktree-spawning commands like `/batch`). Checked by
    *  the skill tool via {@link isGitRepo}; declarative metadata (reviewed-safe). */
   requiresGitRepo?: boolean;
   /** Least-privilege sandbox for a FORKED skill (parity with the reference's forked-agent

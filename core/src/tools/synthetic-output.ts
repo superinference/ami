@@ -294,8 +294,8 @@ export const VERIFICATION_OUTPUT_SCHEMA: Record<string, unknown> = {
  *
  * It delegates to {@link createSyntheticOutputTool} (reusing its validate-then-
  * serialize `execute`, size cap and identity cache — no duplicated logic) and only
- * overrides the model-facing `name`/`description`/`searchHint`. Mirrors the reference
- * Code's `createStructuredOutputTool`, which clones `SyntheticOutputTool` and
+ * overrides the model-facing `name`/`description`/`searchHint`. Mirrors the reference's
+ * `createStructuredOutputTool`, which clones `SyntheticOutputTool` and
  * overrides its `prompt()` with the verification wording plus the `{ ok, reason }`
  * schema.
  */

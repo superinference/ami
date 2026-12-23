@@ -6,8 +6,8 @@ import * as os from 'node:os';
  * The binfmt_misc interop handler WSL registers so Windows `.exe`s can run from
  * inside the distro — the single most reliable on-disk WSL marker (present on
  * every WSL1/WSL2 distro, absent on native Linux), independent of whether the
- * interop env vars happen to be exported in the current shell. Parity with the reference
- * Code's `isWslEnvironment` (`utils/env.ts`), which keys solely off this file.
+ * interop env vars happen to be exported in the current shell. Parity with the reference's
+ * `isWslEnvironment` (`utils/env.ts`), which keys solely off this file.
  */
 export const WSL_INTEROP_MARKER = '/proc/sys/fs/binfmt_misc/WSLInterop';
 

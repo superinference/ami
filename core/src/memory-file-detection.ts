@@ -109,8 +109,8 @@ function filePathFromInput(toolName: string, input: unknown): string | null {
 
 /**
  * Classify a tool CALL (name + raw input) to its session-file type, checking an
- * explicit path first and the glob/pattern heuristics second — matching the reference
- * Code's `getSessionFileTypeFromInput` ordering. Returns `null` for a tool whose
+ * explicit path first and the glob/pattern heuristics second — matching the reference's
+ * `getSessionFileTypeFromInput` ordering. Returns `null` for a tool whose
  * input does not target a session file.
  */
 export function classifyToolSessionFileType(

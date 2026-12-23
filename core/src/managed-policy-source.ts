@@ -23,8 +23,8 @@ import { escapeRegExp } from './utils/string';
  *
  * Every read is TIMEOUT-BOUNDED ({@link MDM_SUBPROCESS_TIMEOUT_MS}) and NEVER throws
  * (a hung, missing, or malformed policy source yields `null`, not an exception), so a
- * broken enterprise policy source can never stall or crash startup. Parity: the reference
- * Code's `utils/settings/mdm/{constants,rawRead,settings}.ts` native-MDM acquisition.
+ * broken enterprise policy source can never stall or crash startup. Parity: the reference's
+ * `utils/settings/mdm/{constants,rawRead,settings}.ts` native-MDM acquisition.
  */
 
 /**

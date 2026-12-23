@@ -116,8 +116,8 @@ export interface AgentModelOption {
  * (no parallel label table). When `currentModel` is a concrete id that is NOT one
  * of the alias values — a custom or pinned full model id — it is injected at the
  * HEAD of the list labeled "Current model (custom ID)", so an edit flow round-trips
- * that custom id instead of silently overwriting it with an alias. Mirrors the reference
- * Code's getAgentModelOptions + ModelSelector custom-id injection
+ * that custom id instead of silently overwriting it with an alias. Mirrors the reference's
+ * getAgentModelOptions + ModelSelector custom-id injection
  * (components/agents/ModelSelector.tsx:L21-L38). The SINGLE source of the agent
  * model-choice catalog — consumed by the config tool's model section so the model
  * sees the same alias set the picker offers (consolidation: replaces the inline

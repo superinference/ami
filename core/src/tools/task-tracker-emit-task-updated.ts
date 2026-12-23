@@ -49,8 +49,8 @@ export interface Task {
 export const DEFAULT_TASKS_MODE_TASK_LIST_ID = 'tasklist';
 
 /**
- * Sanitize a task-list identifier for safe use in a file name — mirrors the reference
- * Code's `sanitizeForFilePath`: strip everything but ASCII letters, digits,
+ * Sanitize a task-list identifier for safe use in a file name — mirrors the reference's
+ * `sanitizeForFilePath`: strip everything but ASCII letters, digits,
  * hyphen and underscore so a list id can never escape the state dir via
  * traversal (`../`) or path separators. An id that sanitizes to empty is
  * treated as unset.

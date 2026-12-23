@@ -41,8 +41,8 @@ function getManagedConfigDefaultPath(): string {
  * The managed-config base file path. An explicit `SUPERINFERENCE_MANAGED_CONFIG`
  * env var always wins (testing / non-standard deployments); otherwise the default
  * is PLATFORM-SPECIFIC so an enterprise policy lands in the OS-conventional
- * machine-wide location an administrator actually writes to — mirroring the reference
- * Code's `getManagedFilePath` platform switch:
+ * machine-wide location an administrator actually writes to — mirroring the reference's
+ * `getManagedFilePath` platform switch:
  *
  *   - macOS   → `/Library/Application Support/SuperInference/config.json`
  *   - Windows → `%PROGRAMDATA%\SuperInference\config.json` (falls back to the

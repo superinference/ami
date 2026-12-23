@@ -389,8 +389,8 @@ export function extractServerMessage(data: unknown): string | undefined {
  * `error.config.data` (the POST body, which for auth/token exchanges holds the raw
  * credential) and `error.config.headers` (the `Authorization` header) are never
  * touched, so a secret in the outgoing request can never reach the log through
- * this path. Mirrors the explicit "do not log err.config.data" guard in the reference
- * Code's `api.ts` and the axios-error enrichment in its `errorLogSink`.
+ * this path. Mirrors the explicit "do not log err.config.data" guard in the reference's
+ * `api.ts` and the axios-error enrichment in its `errorLogSink`.
  */
 export function httpErrorContext(error: unknown): string {
   if (!error || typeof error !== 'object') return '';

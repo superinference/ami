@@ -215,8 +215,8 @@ export function getRemoteOriginUrl(cwd: string): string | null {
 
 /**
  * Trust classification of a repo's `origin` remote, used to pick a safe default
- * for identity-leaking behavior (commit/PR attribution). Parity with the reference
- * Code's repo-class gating (`getRepoClassCached()` →
+ * for identity-leaking behavior (commit/PR attribution). Parity with the reference's
+ * repo-class gating (`getRepoClassCached()` →
  * `internal`/`external`/`none`): the classification is keyed to whether the push
  * target is a remote the user positively owns.
  *

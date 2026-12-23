@@ -165,7 +165,7 @@ export const MAX_SUMMARY_PREVIEW_CHARS = 80;
 
 /**
  * Derive a short, whitespace-collapsed UI preview from a plain-text message. the reference
- * Code REQUIRES a `summary` on every string message (SendMessageTool validateInput)
+ * REQUIRES a `summary` on every string message (SendMessageTool validateInput)
  * so the UI always has a 5-10 word preview; AMI keeps the send working (superset —
  * no hard reject that would break the engine's plain-text teammate relay) and instead
  * DEFAULTS this preview onto the stored message when the model omits one. Collapses

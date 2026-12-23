@@ -286,8 +286,8 @@ export function validateFileWritePath(filePath: string): { valid: boolean; error
  * `'0o755'`). Returns undefined for absent/invalid input so the caller falls back
  * to the default (umask / preserved) permissions instead of applying a bogus
  * mode. Bounded to the standard permission range (<= 0o7777) so a wild value can
- * never request an unexpected setuid/sticky combination. Parity with the reference
- * Code's `{ mode }` option on its fs write helpers (create-with-exact-bits).
+ * never request an unexpected setuid/sticky combination. Parity with the reference's
+ * `{ mode }` option on its fs write helpers (create-with-exact-bits).
  */
 export function parseFileMode(raw: unknown): number | undefined {
   if (typeof raw === 'number') {

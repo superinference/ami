@@ -2,8 +2,8 @@
 import { MAX_ENTRYPOINT_LINES, MEMORY_INDEX_FILENAME, MEMORY_TYPES } from './memory-memory-diagnostic';
 
 /**
- * Per-type memory taxonomy guidance surfaced in the system prompt. Mirrors the reference
- * Code's `TYPES_SECTION_INDIVIDUAL` (memdir/memoryTypes.ts): each type carries a
+ * Per-type memory taxonomy guidance surfaced in the system prompt. Mirrors the reference's
+ * `TYPES_SECTION_INDIVIDUAL` (memdir/memoryTypes.ts): each type carries a
  * rich <description>, <when_to_save> trigger, <how_to_use> cue, a <body_structure>
  * scaffold for the save-heavy types, and two eval-validated worked examples. This
  * replaces the bare 4-line type list — the model needs to recognize WHEN to write

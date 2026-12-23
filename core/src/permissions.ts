@@ -816,8 +816,8 @@ export class PermissionManager {
    *   - HOST mode (non-container): auto-allow ONLY the commands that WILL actually be
    *     wrapped by the host (unshare) auto-sandbox — reported by the injected
    *     {@link sandboxEligibilityResolver}. A sandbox-incompatible command returns
-   *     false here and falls through to a regular permission prompt (parity: the reference
-   *     Code's "auto-allow" sandbox mode — try sandboxed, else regular permissions).
+   *     false here and falls through to a regular permission prompt (parity: the reference's
+   *     "auto-allow" sandbox mode — try sandboxed, else regular permissions).
    * the reference's enterprise `sandbox.autoAllowBashIfSandboxed`.
    */
   /**

@@ -3,7 +3,7 @@
 // The tool-schema array renders at server position 2 (before the system prompt),
 // so any byte-level change to it busts the entire multi-K-token tool block AND
 // everything downstream in the provider's prompt cache. The churn sources the reference
-// Code guards against (dynamic tool.prompt() content, GrowthBook gate flips) plus
+// guards against (dynamic tool.prompt() content, GrowthBook gate flips) plus
 // the one that bites AMI in practice — an MCP server re-advertising the SAME tool
 // as a FRESH ToolDefinition object on reconnect / tools-changed, whose inputSchema
 // comes verbatim from the server and can differ only in key ORDER — all shift the

@@ -55,8 +55,8 @@ export function betaSettingsFingerprint(): string {
 
 /**
  * Env knobs that FORCE reasoning off for every request, regardless of the
- * per-session `--thinking` / `/thinking` config. AMI-native name first, the reference
- * Code's name as a drop-in alias. Mirrors the reference's `CLAUDE_CODE_DISABLE_THINKING`
+ * per-session `--thinking` / `/thinking` config. AMI-native name first, the reference's
+ * name as a drop-in alias. Mirrors the reference's `CLAUDE_CODE_DISABLE_THINKING`
  * gate (`hasThinking = … && !isEnvTruthy(CLAUDE_CODE_DISABLE_THINKING)`,
  * services/api/claude.ts). Routed through the standard not-enabled path so an
  * always-on-thinking model still receives the minimal config it requires (sending
@@ -402,8 +402,8 @@ export function buildRepairToolCall(tools: ToolDefinition[]): ToolCallRepairFunc
 
 /**
  * Sentinel error text for an empty / degenerate response stream — the stream
- * ended without producing ANY content, tool call, or finish-step. Mirrors the reference
- * Code's "Stream ended without receiving any events" (claude.ts), which treats
+ * ended without producing ANY content, tool call, or finish-step. Mirrors the reference's
+ * "Stream ended without receiving any events" (claude.ts), which treats
  * two proxy failure modes as a retryable failure rather than a silent empty turn:
  * (1) no events at all — a proxy returned HTTP 200 with a non-SSE body; and
  * (2) a message_start was received but zero content blocks completed AND no

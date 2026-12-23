@@ -8,8 +8,8 @@ import type { FileImagesKind } from './file-read-detect-image-format-from-buffer
 
 /**
  * Parse a file_read output that carries extracted images, returning the kind, the
- * text, and the image blocks. Returns null for any other output. Mirrors the reference
- * Code's notebook/PDF image-output extraction.
+ * text, and the image blocks. Returns null for any other output. Mirrors the reference's
+ * notebook/PDF image-output extraction.
  */
 export function parseFileImagesOutput(output: string): { kind: FileImagesKind; text: string; images: ImageContent[] } | null {
   if (typeof output !== 'string') return null;
@@ -141,8 +141,8 @@ export function applyReadTokenBudget(
  * Options that shape the Read tool's self-description/schema so it HONESTLY
  * reflects the runtime's real capabilities and the operator's prompt-shaping
  * knobs. Defaults mirror a fully-capable runtime with all guidance on, so the
- * advertised description equals the historical static string. Mirrors the reference
- * Code's prompt.ts (isPDFSupported) + limits.ts (includeMaxSizeInPrompt /
+ * advertised description equals the historical static string. Mirrors the reference's
+ * prompt.ts (isPDFSupported) + limits.ts (includeMaxSizeInPrompt /
  * targetedRangeNudge) description gating.
  */
 export interface FileReadDescriptionOptions extends FileReadPromptFlags {

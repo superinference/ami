@@ -211,8 +211,8 @@ export function isStructuredProtocolMessage(content: string): boolean {
 /**
  * A brief, one-line summary of a shutdown message with a distinct format per state
  * (request / approved / rejected), for inbox/queue listings and concise relay into
- * context. Returns null when the content is not a shutdown message. Mirrors the reference
- * Code's ShutdownMessage.getShutdownMessageSummary; `from` (the envelope sender) is
+ * context. Returns null when the content is not a shutdown message. Mirrors the reference's
+ * ShutdownMessage.getShutdownMessageSummary; `from` (the envelope sender) is
  * woven into the summary the way the reference reads it off the payload.
  */
 export function getShutdownMessageSummary(content: string, from?: string): string | null {

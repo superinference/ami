@@ -98,8 +98,8 @@ export interface Session {
      *  persisted so `--resume` can reconcile a resumed session against the live
      *  environment (flip into/out of coordinator mode to match) instead of silently
      *  running under whatever the current env dictates. Absent on sessions saved before
-     *  mode tracking existed → reconciliation is a no-op (back-compat). Parity: the reference
-     *  Code's `matchSessionMode` / persisted session mode. */
+     *  mode tracking existed → reconciliation is a no-op (back-compat). Parity: the reference's
+     *  `matchSessionMode` / persisted session mode. */
     operatingMode?: SessionOperatingMode;
     /** Serialized cost state (cumulative cost + input/output tokens + request count,
      *  `serializeCostState` JSON) at save time, so `--resume` of the SAME session can

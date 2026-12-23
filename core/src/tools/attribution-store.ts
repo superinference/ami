@@ -261,8 +261,8 @@ export interface FileAttribution {
 
 /**
  * Versioned, structured attribution payload for a commit — the durable schema a
- * git note (or any downstream tool) can persist and re-parse. Parity: the reference
- * Code's `AttributionData` (commitAttribution.ts L214-224), with vendor-neutral
+ * git note (or any downstream tool) can persist and re-parse. Parity: the reference's
+ * `AttributionData` (commitAttribution.ts L214-224), with vendor-neutral
  * naming (`agentChars`/`agentPercent` rather than `claude*`). The numeric
  * `version` discriminant lets the schema evolve without ambiguity.
  */
@@ -357,8 +357,8 @@ export function buildAttributionData(params: {
  * Serialize a session's live in-memory attribution (per-file contributions +
  * effort counters) into a full-state {@link AttributionSnapshot} anchored to
  * `messageId`. The snapshot is a COMPLETE dump, never a delta — so a restore reads
- * only the most-recent one (see {@link restoreAttributionStore}). Parity: the reference
- * Code's `stateToSnapshotMessage` (commitAttribution.ts L869-894).
+ * only the most-recent one (see {@link restoreAttributionStore}). Parity: the reference's
+ * `stateToSnapshotMessage` (commitAttribution.ts L869-894).
  */
 export function buildAttributionSnapshot(
   sessionId: string | undefined,

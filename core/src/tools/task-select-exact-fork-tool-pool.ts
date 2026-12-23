@@ -65,8 +65,8 @@ export function buildCacheStatsClause(cacheReadTokens: number, cacheHitRate: num
   return `, ${cacheReadTokens} cached tokens${rate}`;
 }
 
-/** Max recent tool activities retained for the live-progress trail (parity: the reference
- *  Code's MAX_RECENT_ACTIVITIES window on a backgrounded task's progress object). */
+/** Max recent tool activities retained for the live-progress trail (parity: the reference's
+ *  MAX_RECENT_ACTIVITIES window on a backgrounded task's progress object). */
 export const MAX_RECENT_ACTIVITIES = 5;
 
 /**

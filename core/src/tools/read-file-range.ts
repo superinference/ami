@@ -376,8 +376,8 @@ export async function readFileRange(
  * Read only the LAST `maxBytes` bytes of `filePath` (offset = max(0, size-maxBytes)),
  * so viewing the end of a huge log/journal never loads the whole file. Returns the
  * entire file when it is smaller than `maxBytes`, and an empty result for a 0-byte
- * file. Uses the same short-read loop as {@link readFileRange}. Mirrors the reference
- * Code's tailFile (utils/fsOperations.ts).
+ * file. Uses the same short-read loop as {@link readFileRange}. Mirrors the reference's
+ * tailFile (utils/fsOperations.ts).
  */
 export async function tailFile(filePath: string, maxBytes: number): Promise<ByteRangeResult> {
   const fh = await open(filePath, 'r');

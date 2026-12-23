@@ -71,8 +71,8 @@ export function parseDebugFilter(filterString?: string): DebugFilter | null {
 // Destination resolution — override the on-disk log location.
 // ---------------------------------------------------------------------------
 /**
- * Resolve the active log directory + file via a path waterfall (mirrors the reference
- * Code's getDebugLogPath): an explicit file override wins, then a directory
+ * Resolve the active log directory + file via a path waterfall (mirrors the reference's
+ * getDebugLogPath): an explicit file override wins, then a directory
  * override (AMI first, then the Claude-compatible env), else the default tmp
  * location. Resolved once per init so rotation and byte-accounting stay
  * consistent for the whole session.
@@ -241,8 +241,8 @@ function ensureDir(): void {
 // captured so a bug report never lacks the log). These knobs are the
 // Claude-compatible debug-mode signal that additionally FORCES logging on where
 // it would otherwise be suppressed (notably under `NODE_ENV=test`), and provide
-// the on/off affordance the reference exposes via `DEBUG`/`--debug`. Mirrors the reference
-// Code's isDebugMode / enableDebugLogging.
+// the on/off affordance the reference exposes via `DEBUG`/`--debug`. Mirrors the reference's
+// isDebugMode / enableDebugLogging.
 // ---------------------------------------------------------------------------
 // Mid-session runtime enable (the `/debug on` path). Starts false.
 let runtimeDebugEnabled = false;
@@ -468,8 +468,8 @@ const TAIL_READ_BYTES = 64 * 1024;
  * the size, positioned-read the trailing window (default 64KB), then keep the
  * last `maxLines` lines. Debug logs grow unbounded in long sessions, so a full
  * read would spike RSS. A missing file is special-cased (`missing: true`) so a
- * caller can distinguish "no log yet" from a real read failure. Mirrors the reference
- * Code's bundled debug-skill tail read.
+ * caller can distinguish "no log yet" from a real read failure. Mirrors the reference's
+ * bundled debug-skill tail read.
  */
 export function readLogTail(opts?: { file?: string; maxBytes?: number; maxLines?: number }): LogTailResult {
   const file = opts?.file ?? getLogPath();

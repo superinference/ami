@@ -9,8 +9,8 @@ import {
 } from '../src/permissions';
 
 // ---------------------------------------------------------------------------
-// U003 / w99 — injectable auto-mode safety classifier seam (parity with the reference
-// Code's transcript / yolo classifier: classifierApprovals.ts + useCanUseTool).
+// U003 / w99 — injectable auto-mode safety classifier seam (parity with the reference's
+// transcript / yolo classifier: classifierApprovals.ts + useCanUseTool).
 //
 // The deterministic permission engine is the floor. On the AUTONOMOUS auto-approve
 // path (`auto-allow` / `bypassPermissions` / inherited plan-bypass / screened

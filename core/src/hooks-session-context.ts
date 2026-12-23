@@ -162,8 +162,8 @@ export function hasPendingToolCalls(messages: Message[]): boolean {
 export interface PreToolUseContext extends HookContext {
   toolName: string;
   toolInput: Record<string, unknown>;
-  /** The originating user prompt for the turn that produced this tool call (the reference
-   *  Code's `toolUseContext.requestPrompt`). Serialized as `request_prompt` so a
+  /** The originating user prompt for the turn that produced this tool call (the reference's
+   *  `toolUseContext.requestPrompt`). Serialized as `request_prompt` so a
    *  PreToolUse guardrail hook can decide against the user's actual request, not
    *  just the mechanical tool input. Populated by the tool executor when known;
    *  omitted for synthetic/non-turn calls. */
@@ -305,7 +305,7 @@ export interface SessionContext {
    *  `agent_type` (the reference's SessionStart `agent_type`). */
   agentType?: string;
   /** Cooperative-cancellation deadline for the session lifecycle hooks. the reference
-   *  Code threads `AbortSignal.timeout(sessionEndTimeoutMs)` into
+   *  threads `AbortSignal.timeout(sessionEndTimeoutMs)` into
    *  executeSessionEndHooks (commands/clear/conversation.ts) so a slow in-process
    *  SessionStart/SessionEnd callback can observe the deadline and bail instead of
    *  blocking shutdown/clear. Threaded to in-process callbacks via {@link raceAbort}

@@ -381,8 +381,8 @@ export function computeHookId(event: string, hookType: HookConfigType, content: 
   return createHash('sha256').update(`${event}\0${hookType}\0${index}\0${content}`).digest('hex').slice(0, 12);
 }
 
-/** AMI's live-progress polling cadence (ms) for a running command hook. the reference
- *  Code's startHookProgressInterval defaults to 1000ms; AMI polls more frequently
+/** AMI's live-progress polling cadence (ms) for a running command hook. the reference's
+ *  startHookProgressInterval defaults to 1000ms; AMI polls more frequently
  *  so a short hook still surfaces at least one incremental update. */
 export const HOOK_PROGRESS_INTERVAL_MS = 250;
 

@@ -308,8 +308,8 @@ export const taskOutputTool: ToolDefinition = {
         // (mirrors the reference's "waiting for task" progress line). Emitted each poll
         // with the task id, status, and elapsed time.
         const secs = (result.elapsedMs / 1000).toFixed(0);
-        // The "esc to give additional instructions" affordance mirrors the reference
-        // Code's renderToolUseProgressMessage — it tells the user the blocking
+        // The "esc to give additional instructions" affordance mirrors the reference's
+        // renderToolUseProgressMessage — it tells the user the blocking
         // wait is interruptible (AMI honours esc→abort at L227), instead of the
         // wait looking like an opaque hang.
         context.onProgress?.(`waiting for ${waitTarget} (${result.status}, ${secs}s elapsed; esc to give additional instructions)`);

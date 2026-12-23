@@ -41,8 +41,8 @@ export function normalizePathForComparison(filePath: string): string {
   // NFC-normalize so the two Unicode spellings of the same filename (e.g. a
   // precomposed "é" U+00E9 vs the decomposed "e" + U+0301) collapse to ONE
   // comparison key — otherwise a path reached via a decomposed spelling would
-  // dodge a dedup/containment check that stored the composed form. Mirrors the reference
-  // Code's NFC normalization of resolved paths used for containment checks.
+  // dodge a dedup/containment check that stored the composed form. Mirrors the reference's
+  // NFC normalization of resolved paths used for containment checks.
   const normalized = path.normalize(filePath).normalize('NFC');
   if (isCaseInsensitiveFs()) {
     return normalized.replace(/\\/g, '/').toLowerCase();

@@ -184,8 +184,8 @@ export function findRemoteBase(
  * Return `true` when `cwd` is inside a git working tree, `false` otherwise (not a
  * repo, or git unavailable — fails CLOSED so a precondition guard treats "can't tell"
  * as "not a repo"). Delegates to `git rev-parse --is-inside-work-tree` via the shared
- * no-shell {@link runGit} runner (injection-safe, hard timeout). Parity with the reference
- * Code's `getIsGit()` precondition check (used by worktree-spawning commands like
+ * no-shell {@link runGit} runner (injection-safe, hard timeout). Parity with the reference's
+ * `getIsGit()` precondition check (used by worktree-spawning commands like
  * `/batch`). Shared helper so worktree-dependent callers don't each re-spawn git.
  */
 export function isGitRepo(cwd: string): boolean {

@@ -67,8 +67,8 @@ export function extractBedrockRegionPrefix(id: string): BedrockRegionPrefix | un
  * is first normalized to its trailing id. If the id already carries a recognized
  * region prefix it is REPLACED (`us.anthropic.claude-...` + `eu` →
  * `eu.anthropic.claude-...`); otherwise the prefix is PREPENDED
- * (`anthropic.claude-...` + `eu` → `eu.anthropic.claude-...`). Mirrors the reference
- * Code's applyBedrockRegionPrefix branch logic (utils/model/bedrock.ts).
+ * (`anthropic.claude-...` + `eu` → `eu.anthropic.claude-...`). Mirrors the reference's
+ * applyBedrockRegionPrefix branch logic (utils/model/bedrock.ts).
  */
 export function applyBedrockRegionPrefix(id: string, region: BedrockRegionPrefix): string {
   const base = extractModelIdFromArn(id);
@@ -79,8 +79,8 @@ export function applyBedrockRegionPrefix(id: string, region: BedrockRegionPrefix
 
 /**
  * Inherit a Bedrock cross-region inference-profile prefix from a PARENT model onto
- * a sub-agent's resolved model id — a data-residency boundary (parity: the reference
- * Code's subagent model resolution carrying the parent's region prefix,
+ * a sub-agent's resolved model id — a data-residency boundary (parity: the reference's
+ * subagent model resolution carrying the parent's region prefix,
  * `utils/model/agent.ts`). A sub-agent spawned by a Bedrock session must invoke a
  * profile in the SAME account region as its parent, or the call fails / silently
  * crosses regions. The prefix is inherited ONLY when the sub-agent's own id does

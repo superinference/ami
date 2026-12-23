@@ -119,8 +119,8 @@ const VALID_STATUSES = new Set(['pending', 'in_progress', 'completed']);
  * The non-mutating task_tracker actions. These read the store (or disk) but never
  * write it, so they are classified read-only per-invocation (see
  * `taskTrackerTool.isReadOnlyForInput`) — this is the single source of truth for
- * which actions join the concurrent read batch / auto-allow, mirroring the reference
- * Code's dedicated read-only TaskList/TaskGet tools.
+ * which actions join the concurrent read batch / auto-allow, mirroring the reference's
+ * dedicated read-only TaskList/TaskGet tools.
  */
 const TASK_READ_ACTIONS = new Set(['list', 'get', 'next', 'status']);
 

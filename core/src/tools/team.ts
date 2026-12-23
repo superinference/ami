@@ -328,8 +328,8 @@ export function restoreTeam(team: TeamFile, dir: string): void {
 }
 
 /**
- * Teams created THIS session that were not explicitly disbanded (parity: the reference
- * Code's `sessionCreatedTeams` Set + registerTeamForSessionCleanup). On an abnormal
+ * Teams created THIS session that were not explicitly disbanded (parity: the reference's
+ * `sessionCreatedTeams` Set + registerTeamForSessionCleanup). On an abnormal
  * exit (SIGINT/SIGTERM/crash) these are swept by {@link cleanupSessionTeams} so a
  * `.ami/teams/<name>/` directory is never orphaned. An explicit team_delete
  * unregisters its team ({@link unregisterTeamForSessionCleanup}) to avoid a
@@ -766,8 +766,8 @@ export const teamDeleteTool: ToolDefinition = {
       };
     }
 
-    // Tear down each teammate's git worktree before the team dir (parity: the reference
-    // Code's cleanupTeamDirectories removes directories AND per-teammate worktrees).
+    // Tear down each teammate's git worktree before the team dir (parity: the reference's
+    // cleanupTeamDirectories removes directories AND per-teammate worktrees).
     // Best-effort: a failed worktree removal must not block disbanding the team.
     let worktreesRemoved = 0;
     for (const m of currentTeam.members) {
@@ -978,8 +978,8 @@ export function setMultipleMemberModes(updates: Array<{ nameOrId: string; mode: 
 }
 
 /**
- * Cycle the permission mode of EVERY non-lead teammate in tandem (mirrors the reference
- * Code's `cycleAllTeammateModes`). Default rule: when the teammates' current modes
+ * Cycle the permission mode of EVERY non-lead teammate in tandem (mirrors the reference's
+ * `cycleAllTeammateModes`). Default rule: when the teammates' current modes
  * DIVERGE, reset them all to the canonical default; when they already AGREE,
  * advance them all to the next mode in the cycle. The whole change is applied in a
  * single atomic batch write.

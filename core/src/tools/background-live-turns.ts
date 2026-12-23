@@ -1,6 +1,6 @@
 /**
- * Background subagent live-turn retention + phase tracking (PARITY with the reference
- * Code's DreamTask live-display state, src/tasks/DreamTask/DreamTask.ts).
+ * Background subagent live-turn retention + phase tracking (PARITY with the reference's
+ * DreamTask live-display state, src/tasks/DreamTask/DreamTask.ts).
  *
  * the reference keeps a bounded ring buffer of a forked agent's most recent assistant
  * turns for live display (`MAX_TURNS = 30`, `turns.slice(-(MAX_TURNS-1)).concat(turn)`)

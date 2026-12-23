@@ -68,8 +68,8 @@ export function isHighEntropySecret(token: string): boolean {
 // value class deliberately excludes quotes/whitespace so a trailing quote is left
 // intact. Unlike the old pattern this accepts short values (no `{16,}` floor) so
 // a short/opaque token under a secret-named key is caught (see redaction tiers).
-// `session[_-]?ingress[_-]?token` and `environment[_-]?secret` mirror the reference
-// Code's debug `SECRET_FIELD_NAMES` (bridge/debugUtils.ts) — compound field names
+// `session[_-]?ingress[_-]?token` and `environment[_-]?secret` mirror the reference's
+// debug `SECRET_FIELD_NAMES` (bridge/debugUtils.ts) — compound field names
 // whose secret word is prefixed, so the bare `token`/`secret` alternatives (which
 // the leading lookbehind anchors to a word boundary) never match them.
 const SECRET_ASSIGN_RE =

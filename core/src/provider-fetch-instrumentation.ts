@@ -161,8 +161,8 @@ export function withRequestIdDebugTrace(
     }
     // Complete the request→response→error trace triad: forward the provider-SDK
     // transport RESPONSE status and any transport ERROR to the same debug sink the
-    // request line uses (routed to stderr when isDebugToStderr()). Mirrors the reference
-    // Code's createStderrLogger INFO/ERROR legs (services/api/client.ts:L73-86),
+    // request line uses (routed to stderr when isDebugToStderr()). Mirrors the reference's
+    // createStderrLogger INFO/ERROR legs (services/api/client.ts:L73-86),
     // adapted to AMI's fetch-wrapper layer so a timeout/5xx/dropped connection is
     // visible in the same trace as its request. A non-ok status is logged at WARN
     // so it surfaces even when the level is raised above `debug`. All logging is

@@ -43,7 +43,7 @@ export function parseEnvMs(name: string, maxMs: number): number | undefined {
 /**
  * Resolve the effective bash timeout. Honors BASH_DEFAULT_TIMEOUT_MS (default
  * when no per-call timeout) and BASH_MAX_TIMEOUT_MS (ceiling), matching the reference
- * Code. A per-call `timeout` still wins but is clamped to the max.
+ * . A per-call `timeout` still wins but is clamped to the max.
  */
 export function resolveBashTimeout(inputTimeout?: unknown): number {
   const def = parseEnvMs('BASH_DEFAULT_TIMEOUT_MS', HARD_MAX_TIMEOUT_MS) ?? DEFAULT_TIMEOUT_MS;

@@ -339,8 +339,8 @@ export const ISSUE_TITLE_MAX_LEN = 80;
 
 /**
  * Deterministic fallback GitHub-issue title derived from the FIRST LINE of a bug
- * description — NO model round-trip. VERBATIM behavioural parity with the reference
- * Code's `createFallbackTitle` (components/Feedback.tsx:L475-499): a short first
+ * description — NO model round-trip. VERBATIM behavioural parity with the reference's
+ * `createFallbackTitle` (components/Feedback.tsx:L475-499): a short first
  * line (6-60 chars) is used directly; a longer one is truncated at 60 on a word
  * boundary (only when the boundary keeps >30 chars) with a trailing `...`; a
  * result under 10 chars collapses to the literal `Bug Report`. This is the fallback

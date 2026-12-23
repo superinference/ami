@@ -187,8 +187,8 @@ export class McpClient extends EventEmitter {
     reconnectGiveUpMs?: number;
     /**
      * When false, disable the automatic {@link reconnect} retry loop (a caller with
-     * its own recovery mechanism opts out). Defaults to true. Parity with the reference
-     * Code's `WebSocketTransportOptions.autoReconnect`.
+     * its own recovery mechanism opts out). Defaults to true. Parity with the reference's
+     * `WebSocketTransportOptions.autoReconnect`.
      */
     autoReconnect?: boolean;
     /**
@@ -568,8 +568,8 @@ export class McpClient extends EventEmitter {
       }
     } catch {
       // No-PII diagnostic: a malformed frame from an untrusted server is surfaced
-      // as a stable marker WITHOUT echoing the raw payload (parity with the reference
-      // Code's mcpWebSocketTransport logForDiagnosticsNoPII).
+      // as a stable marker WITHOUT echoing the raw payload (parity with the reference's
+      // mcpWebSocketTransport logForDiagnosticsNoPII).
       this.emit('parse-error', '[mcp websocket frame parse error]');
     }
   }

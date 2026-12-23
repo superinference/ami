@@ -103,8 +103,8 @@ export function hasUnescapedWildcard(pattern: string): boolean {
 }
 
 /**
- * Parse one `excludedCommands` entry into a structured rule (mirrors the reference
- * Code's `bashPermissionRule`). A `foo:*` legacy suffix and a bare token both
+ * Parse one `excludedCommands` entry into a structured rule (mirrors the reference's
+ * `bashPermissionRule`). A `foo:*` legacy suffix and a bare token both
  * become PREFIX rules (AMI's additive-prefix convenience — a prefix rule also
  * matches the exact command); any other unescaped `*` becomes a WILDCARD rule.
  */

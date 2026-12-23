@@ -200,8 +200,8 @@ export function isAutoMemoryEnabled(
 }
 
 /**
- * The independently-gateable instruction/memory SOURCE tiers. Parity with the reference
- * Code's per-source `isSettingSourceEnabled('userSettings' | 'projectSettings' |
+ * The independently-gateable instruction/memory SOURCE tiers. Parity with the reference's
+ * per-source `isSettingSourceEnabled('userSettings' | 'projectSettings' |
  * 'localSettings')` gate (the reference's markdown-memory module): a host/SDK can disable whole
  * instruction sources (e.g. a sandboxed run that must ignore checked-in project
  * instructions, or a run that loads nothing user-global).
@@ -225,8 +225,8 @@ export const MEMORY_SOURCE_DISABLE_ENV: Record<MemorySource, string> = {
 
 /**
  * Whether a given instruction/memory SOURCE tier should load. Priority chain
- * (first that applies wins), mirroring {@link isAutoMemoryEnabled} and the reference
- * Code's per-source `isSettingSourceEnabled`:
+ * (first that applies wins), mirroring {@link isAutoMemoryEnabled} and the reference's
+ * per-source `isSettingSourceEnabled`:
  *   1. The tier's `AMI_DISABLE_{USER,PROJECT,LOCAL}_MEMORY` env var — a truthy
  *      value ({@link isEnvTruthy}) forces the tier OFF; an explicitly-falsy value
  *      (`0`/`false`/`no`/`off`) forces it ON, overriding a settings opt-out.
@@ -251,8 +251,8 @@ export function isMemorySourceEnabled(
 export const ENABLE_TEAM_MEMORY_ENV = 'AMI_ENABLE_TEAM_MEMORY';
 
 /**
- * Whether the shared TEAM-memory capability is enabled. Parity with the reference
- * Code's `feature('TEAMMEM')` gate (utils/memory/types.ts, teamMemoryOps.ts):
+ * Whether the shared TEAM-memory capability is enabled. Parity with the reference's
+ * `feature('TEAMMEM')` gate (utils/memory/types.ts, teamMemoryOps.ts):
  * team memory is OFF by default (it writes into VCS-shared files, so it is opt-in)
  * and is turned on with a truthy {@link ENABLE_TEAM_MEMORY_ENV} env value. Gates
  * {@link MemoryManager.classifyTeamMemoryToolUse} so team-memory op classification

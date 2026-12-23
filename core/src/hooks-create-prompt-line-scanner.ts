@@ -141,8 +141,8 @@ export function createPromptLineScanner(onRequest: (req: PromptRequest, rawLine:
  * `once:true` self-removal gate (see `runHookByType`); the optional `exitCode` /
  * `stdout` / `stderr` are captured by the command path so an async hook's
  * structured completion record (`hook_response` EngineEvent) reports the exit code
- * and SEPARATELY-captured streams rather than one merged blob. Parity: the reference
- * Code's hook outcome passed to `finalizeHook`/`emitHookResponse`.
+ * and SEPARATELY-captured streams rather than one merged blob. Parity: the reference's
+ *  hook outcome passed to `finalizeHook`/`emitHookResponse`.
  */
 export interface HookOutcome {
   success: boolean;

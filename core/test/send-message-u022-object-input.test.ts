@@ -7,8 +7,8 @@
  * carrying a discriminated `type` field (e.g. `plan_approval_response`) plus typed
  * payload fields like `approve`, with `to` as a sibling. AMI previously typed
  * `message`/`content` as a plain string only and recovered typed intents by
- * JSON.parse-ing the string at runtime — so a model (or a cross-framework Claude
- * Code peer) that passed `message` as an OBJECT crashed (`.trim()` on a non-string)
+ * JSON.parse-ing the string at runtime — so a model (or a cross-framework the reference
+ * peer) that passed `message` as an OBJECT crashed (`.trim()` on a non-string)
  * and the inputSchema never advertised that structured message types exist.
  *
  * ADDITIVE: the canonical {@link coerceMessageContent} now serializes a structured

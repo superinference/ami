@@ -1,6 +1,6 @@
 /**
- * Unit tests for the structured async-hook completion record (parity: the reference
- * Code's finalizeHook/emitHookResponse, utils/hooks/AsyncHookRegistry.ts).
+ * Unit tests for the structured async-hook completion record (parity: the reference's
+ * finalizeHook/emitHookResponse, utils/hooks/AsyncHookRegistry.ts).
  *
  * The async-hook path previously only re-woke the model via `hookRewake` on a
  * DENY/exit-2/error. This verifies the HookManager now emits a `hookResponse`

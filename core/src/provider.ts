@@ -892,8 +892,8 @@ export async function* streamChatCompletionWithRetry(
   // Dev/test knob (AMI_MOCK_RATE_LIMIT): inject synthetic 429 rate-limit responses
   // ahead of the real request so the whole rate-limit path (classification, the
   // approaching/at-limit warning, Retry-After backoff, the retry loop) can be
-  // exercised deterministically without a live provider 429 — parity with the reference
-  // Code's shouldProcessMockLimits()/`/mock-limits`. Byte-identical when unset: the
+  // exercised deterministically without a live provider 429 — parity with the reference's
+  // shouldProcessMockLimits()/`/mock-limits`. Byte-identical when unset: the
   // real stream impl is used directly. The one-shot counter persists across the
   // retry-loop attempts of THIS call, so the injected 429s drain and the real
   // request runs once the quota is spent.
@@ -1049,8 +1049,8 @@ export async function* streamChatCompletionWithRetry(
         // Context-overflow 400 auto-recovery: the server reports input + max_tokens
         // exceed the context limit (its accounting disagreed with our preemptive
         // fitOutputTokens). Recompute a SMALLER max_tokens from the server's numbers
-        // and retry the SAME request instead of failing the turn, mirroring the reference
-        // Code's parseMaxTokensContextOverflowError + maxTokensOverride recovery.
+        // and retry the SAME request instead of failing the turn, mirroring the reference's
+        // parseMaxTokensContextOverflowError + maxTokensOverride recovery.
         if (statusCode === 400 && attempt < maxRetries) {
           const overflow = parseMaxTokensContextOverflowError(chunk.error);
           if (overflow) {

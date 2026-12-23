@@ -252,8 +252,8 @@ export const EXPLORE_AGENT_MIN_QUERIES = 3;
  * The identity/defaults a spawned agent ran under, keyed by taskId. Lets a later
  * `resume` restore the ORIGINAL agent's identity (its `subagent_type`, model,
  * permission mode, and description) when the resume call does not re-supply them,
- * instead of silently re-deriving a generic general-purpose agent. Mirrors the reference
- * Code's resumeAgent metadata restore (resumeAgent.ts:L99-114): a resumed agent
+ * instead of silently re-deriving a generic general-purpose agent. Mirrors the reference's
+ * resumeAgent metadata restore (resumeAgent.ts:L99-114): a resumed agent
  * keeps its agentType/description/model/permissionMode from the persisted record.
  * In-memory (process-lifetime) — cross-process durability is a separate concern.
  */

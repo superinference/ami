@@ -733,8 +733,8 @@ export const fileEditTool: ToolDefinition = {
     // Glob patterns are never valid as a write/edit target — the tool uses the
     // path literally, so a `*`/`?` wildcard can only be a model mistake that would
     // either create a literally-named file or silently miss the intended one.
-    // Reject with an actionable, self-correcting message (parity with the reference
-    // Code's write-path glob guard). Only the unambiguous wildcards `*`/`?` are
+    // Reject with an actionable, self-correcting message (parity with the reference's
+    // write-path glob guard). Only the unambiguous wildcards `*`/`?` are
     // flagged so legitimate bracket/brace filenames (e.g. Next.js `[id].tsx`,
     // `{a,b}.ts`) stay editable — an intentional superset divergence from
     // the reference's broader `[*?[]{}]` set to avoid breaking real filenames.

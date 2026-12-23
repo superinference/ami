@@ -324,8 +324,8 @@ export interface HookEventMetadata {
   /** The context field a `matcher` is applied against, or undefined when the
    *  event has no matchable field (a matcher is a no-op). */
   matcherField?: string;
-  /** Enumerated allowed matcher values for this event's matcher field (the reference
-   *  Code's MatcherMetadata.values). Present whenever `matcherField` is — a static
+  /** Enumerated allowed matcher values for this event's matcher field (the reference's
+   *  MatcherMetadata.values). Present whenever `matcherField` is — a static
    *  enumeration (session sources, compact triggers, config sources, …) or, for
    *  dynamically-scoped events (tool names, agent types, MCP server names), the
    *  caller-supplied set via {@link HookEventMetadataOpts} (defaulting to `[]`).

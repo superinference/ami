@@ -48,8 +48,8 @@ export interface AwsStsOutput {
 /**
  * Typeguard validating that `value` is a well-formed AWS STS output: an object
  * with a `Credentials` object whose `AccessKeyId`, `SecretAccessKey`, and
- * `SessionToken` are all present, string-typed, and non-empty. Mirrors the reference
- * Code's `isValidAwsStsOutput` (utils/aws.ts) — including the explicit
+ * `SessionToken` are all present, string-typed, and non-empty. Mirrors the reference's
+ * `isValidAwsStsOutput` (utils/aws.ts) — including the explicit
  * empty-string rejection (`.length > 0`) — so malformed/partial credential blobs
  * are caught before the secret material is trusted.
  */

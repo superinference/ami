@@ -286,8 +286,8 @@ export class FileCache {
    * Record that the model's most recent read of this file was a specific line
    * RANGE (offset/limit). Preserves any already-cached full content (so a later
    * full re-read still dedups) while stamping the window + mtime, so an identical
-   * repeat range read on an unchanged file can be short-circuited. Mirrors the reference
-   * Code's readFileState range tracking.
+   * repeat range read on an unchanged file can be short-circuited. Mirrors the reference's
+   * readFileState range tracking.
    */
   markRangeRead(path: string, mtime: number, offset: number, limit: number): void {
     const key = this.norm(path);
@@ -427,8 +427,8 @@ export class FileCache {
    * (restoring their LRU order and recomputing the byte total), enforcing THIS
    * instance's current eviction bounds. The dump's size config is informational —
    * this instance keeps the ceilings it was constructed with; use {@link FileCache.fromDump}
-   * to reconstruct an instance that also adopts the dumped config. Mirrors the reference
-   * Code's `FileStateCache.load()`.
+   * to reconstruct an instance that also adopts the dumped config. Mirrors the reference's
+   * `FileStateCache.load()`.
    */
   load(dump: FileCacheDump): void {
     this.cache.clear();
@@ -438,8 +438,8 @@ export class FileCache {
 
   /**
    * Reconstruct a fresh cache from a {@link FileCacheDump}, adopting BOTH its size
-   * configuration (byte + entry ceilings) and its entries/LRU order. Mirrors the reference
-   * Code's `cloneFileStateCache`, which recreates the cache preserving max-entries +
+   * configuration (byte + entry ceilings) and its entries/LRU order. Mirrors the reference's
+   * `cloneFileStateCache`, which recreates the cache preserving max-entries +
    * max-bytes before loading the dumped entries.
    */
   static fromDump(dump: FileCacheDump): FileCache {

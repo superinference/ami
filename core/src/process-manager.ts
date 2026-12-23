@@ -537,8 +537,8 @@ export class ProcessManager extends EventEmitter {
     }
     if (payload.kind === undefined && entry?.kind) payload.kind = entry.kind;
     // Attach the active run duration from the tracked entry so the completion
-    // note's usage clause can report how long the task ran — parity with the reference
-    // Code's completion notification `duration_ms`. Frozen, pause-discounted value
+    // note's usage clause can report how long the task ran — parity with the reference's
+    // completion notification `duration_ms`. Frozen, pause-discounted value
     // via the shared computeElapsedMs formula; omitted for an untracked task or one
     // whose endTime isn't set yet (defensive — emitComplete always runs after the
     // terminal transition froze endTime).

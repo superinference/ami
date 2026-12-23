@@ -8,8 +8,8 @@ import { EXPLORE_AGENT_MIN_QUERIES, collapseAgentTypeForAnalytics } from './task
 
 /**
  * Convert a per-spawn `auto_approve_tools` spec list into `allow` {@link PermissionRule}s
- * appended to the spawned subagent's permission rules — the concrete wiring of the reference
- * Code's auto-approve `allowedTools` allowlist. Each spec is parsed with the one
+ * appended to the spawned subagent's permission rules — the concrete wiring of the reference's
+ * auto-approve `allowedTools` allowlist. Each spec is parsed with the one
  * canonical {@link permissionRuleValueFromString} (so a bare name → a tool-wide allow,
  * and a patterned `Bash(git:*)` → an allow scoped to that arg glob), yielding a rule
  * the engine's permission layer honors under its rule-evaluated modes (ask/acceptEdits):

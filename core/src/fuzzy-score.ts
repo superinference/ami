@@ -2,8 +2,8 @@
  * Shared nucleo/fzf-v2-style fuzzy-scoring primitives.
  *
  * These constants and character classifiers approximate the scoring behavior of
- * nucleo (https://github.com/helix-editor/nucleo), the fuzzy matcher the reference
- * Code's native file-index wraps. They are the single canonical source for the
+ * nucleo (https://github.com/helix-editor/nucleo), the fuzzy matcher the reference's
+ * native file-index wraps. They are the single canonical source for the
  * boundary / camelCase / consecutive bonuses and gap penalties used by BOTH
  * the symbol-name scorer in {@link ./workspace-indexer} and the scalable
  * file-path index in {@link ./file-index}. Keeping them here (rather than a copy

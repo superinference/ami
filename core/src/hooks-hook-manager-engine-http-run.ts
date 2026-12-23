@@ -176,8 +176,8 @@ export async function runEngineHookForManager(
   // hook evaluates, so `--debug` / AMI_DEBUG_TO_STDERR reveals what it saw.
   coreLog('hooks', `${kind} hook processing prompt: ${body}`);
   let result = '';
-  // Structured verdict captured from a verification-tool call (parity: the reference
-  // Code's createStructuredOutputTool one-call verdict), preferred over the
+  // Structured verdict captured from a verification-tool call (parity: the reference's
+  // createStructuredOutputTool one-call verdict), preferred over the
   // free-text {ok,reason} contract when the hook used the tool.
   let toolVerdict: { ok: boolean; reason?: string } | undefined;
   let error: string | undefined;

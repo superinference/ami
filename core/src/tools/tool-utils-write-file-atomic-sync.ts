@@ -83,8 +83,8 @@ export const DIFF_SNIPPET_CONTEXT_LINES = 8;
 export const DIFF_SNIPPET_MAX_BYTES = 8192;
 
 /**
- * Context width that forces the WHOLE file into a single hunk (mirrors the reference
- * Code's `singleHunk` → `context: 100_000`). Any realistic file has fewer than
+ * Context width that forces the WHOLE file into a single hunk (mirrors the reference's
+ * `singleHunk` → `context: 100_000`). Any realistic file has fewer than
  * this many unchanged lines between two edits, so every change folds into one
  * contiguous hunk.
  */

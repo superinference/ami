@@ -124,8 +124,8 @@ export interface ElicitationContext {
    *  before deciding accept/decline/cancel. Sourced from the MCP elicitation
    *  request params (see mcp/client.ts). Optional — observe-only callers omit it. */
   requestedSchema?: Record<string, unknown>;
-  /** The URL an MCP server asked the user to visit for this elicitation (the reference
-   *  Code's elicitation `url`), when the request is URL-mode. Serialized as `url`. */
+  /** The URL an MCP server asked the user to visit for this elicitation (the reference's
+   *  elicitation `url`), when the request is URL-mode. Serialized as `url`. */
   url?: string;
   /** Correlation id of the MCP elicitation request (the reference's `elicitationId`),
    *  so a hook can tie its decision back to the exact request / dedup concurrent
@@ -150,8 +150,8 @@ export type SubagentHookFn = (context: SubagentContext) => Promise<void>;
 export type SubagentStartHookFn = (context: SubagentContext) => Promise<{ additionalContexts?: string[] } | void>;
 
 /** PostCompact hook: receives the generated compaction summary + trigger via
- *  {@link CompactContext} and may surface a user-facing display message (the reference
- *  Code's `executePostCompactHooks` → `userDisplayMessage`). */
+ *  {@link CompactContext} and may surface a user-facing display message (the reference's
+ *  `executePostCompactHooks` → `userDisplayMessage`). */
 export type PostCompactHookFn = (context: CompactContext) => Promise<{ userDisplayMessage?: string } | void>;
 
 /** PreCompact hook: may inject/override compaction instructions and surface a
@@ -167,8 +167,8 @@ export const HOOK_DECISION_CLASSIFICATIONS = ['user_temporary', 'user_permanent'
 
 export type HookDecisionClassification = (typeof HOOK_DECISION_CLASSIFICATIONS)[number];
 
-/** Narrow an arbitrary value to a known decision classification. Matches the reference
- *  Code's lenient `z.enum(...).catch(undefined)`: a malformed value degrades to
+/** Narrow an arbitrary value to a known decision classification. Matches the reference's
+ *  lenient `z.enum(...).catch(undefined)`: a malformed value degrades to
  *  `false` (→ undefined at the call site) rather than rejecting the decision. */
 export function isHookDecisionClassification(v: unknown): v is HookDecisionClassification {
   return typeof v === 'string' && (HOOK_DECISION_CLASSIFICATIONS as readonly string[]).includes(v);

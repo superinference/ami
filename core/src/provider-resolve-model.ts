@@ -253,8 +253,8 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // Strip the synthetic [1m]/[2m] context marker before the id reaches any SDK:
   // the marker is a LOCAL knob (context sizing via getContextWindow(config.model),
   // beta selection via supportsOneMillionContextBeta which is family-based, not
-  // marker-based) and the endpoint rejects a model id carrying it. Mirrors the reference
-  // Code's normalizeModelStringForAPI applied right before the request.
+  // marker-based) and the endpoint rejects a model id carrying it. Mirrors the reference's
+  // normalizeModelStringForAPI applied right before the request.
   // Cross-provider model-ID translation: a model selected/overridden under one
   // provider (e.g. the native `claude-opus-4-6`) is translated to the ACTIVE
   // provider's required wire string (e.g. bedrock `anthropic.claude-opus-4-6-…`)

@@ -268,8 +268,8 @@ export const proxyTransportHooks: {
 /**
  * Env knob (AMI_PROXY_RESOLVES_HOSTS) enabling proxy-side DNS: when truthy the
  * dispatcher hands the raw hostname to the proxy instead of resolving it locally,
- * for sandboxes where DNS is only reachable THROUGH the proxy. Mirrors the reference
- * Code's CLAUDE_CODE_PROXY_RESOLVES_HOSTS (utils/proxy.ts). Also accepts the
+ * for sandboxes where DNS is only reachable THROUGH the proxy. Mirrors the reference's
+ *  CLAUDE_CODE_PROXY_RESOLVES_HOSTS (utils/proxy.ts). Also accepts the
  * the reference name for drop-in parity.
  */
 export function proxyResolvesHosts(env: NodeJS.ProcessEnv = process.env): boolean {

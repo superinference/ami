@@ -384,8 +384,8 @@ export { SHELL_DEBUG_ENV } from './shell-debug-env';
  * the sourceable snapshot file, or `null` if capture failed (missing shell,
  * timeout, permission error — the caller then falls back to a login shell).
  * Runs the user's shell as a login shell (`-l`) so profile/rc files are sourced,
- * then records the resulting aliases/functions/options/PATH. Parity with the reference
- * Code's `createAndSaveSnapshot`, except it is synchronous (so {@link execCommand}
+ * then records the resulting aliases/functions/options/PATH. Parity with the reference's
+ * `createAndSaveSnapshot`, except it is synchronous (so {@link execCommand}
  * can assemble the command string before spawning) and returns `null` instead of
  * throwing on failure.
  */

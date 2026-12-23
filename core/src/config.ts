@@ -484,8 +484,8 @@ export interface ProjectConfig {
   deepLinkTerminal?: string;
   /**
    * Override (ms) for the slow-operation deferral delay used by interactivity-aware
-   * background scheduling (default {@link BACKGROUND_SLOW_OP_DELAY_MS}); parity: the reference
-   * Code's `DELAY_VERY_SLOW_OPERATIONS_THAT_HAPPEN_EVERY_SESSION`. Read via
+   * background scheduling (default {@link BACKGROUND_SLOW_OP_DELAY_MS}); parity: the reference's
+   * `DELAY_VERY_SLOW_OPERATIONS_THAT_HAPPEN_EVERY_SESSION`. Read via
    * {@link resolveBackgroundSlowOpDelayMs}; a cross-layer tunable knob.
    */
   backgroundSlowOpDelayMs?: number;
@@ -840,8 +840,8 @@ export interface ProjectConfig {
    */
   copyOnSelect?: boolean;
   /**
-   * Persisted "always copy the full response" preference for `/copy` (parity: the reference
-   * Code's global-config `copyFullResponse` — commands/copy/copy.tsx L89-L92,L356-L369).
+   * Persisted "always copy the full response" preference for `/copy` (parity: the reference's
+   * global-config `copyFullResponse` — commands/copy/copy.tsx L89-L92,L356-L369).
    * When `true`, `/copy --list` bypasses the code-block picker menu entirely and copies
    * the full reply directly (the picker's `always` opt-in, surfaced in AMI as
    * `/copy --always`, persists this knob). Unset/`false` keeps the interactive
@@ -865,8 +865,8 @@ export interface ProjectConfig {
    */
   fullscreen?: boolean;
   /**
-   * Disable syntax highlighting of fenced code blocks and diff lines (parity: the reference
-   * Code's `syntaxHighlightingDisabled` cosmetic config knob). When `true`, the single
+   * Disable syntax highlighting of fenced code blocks and diff lines (parity: the reference's
+   * `syntaxHighlightingDisabled` cosmetic config knob). When `true`, the single
    * highlight on/off source the cli reads (`syntaxHighlightEnabled` →
    * `AMI_SYNTAX_HIGHLIGHT`) renders plain source while the rest of the UI stays colored.
    * AMI previously honored this only via the `--config` file key (cli
@@ -1854,7 +1854,7 @@ export function loadManagedConfigSafe(): ProjectConfig | null {
  * `AMI_MEMORY_EXCLUDES` env list, so both the persisted config knob and the one-shot
  * env override are honored. Kept in the config layer (not memory.ts) so there is ONE
  * place that reads the config files and applies the merge semantics. Parity: the reference
- * Code resolving `claudeMdExcludes` from the settings waterfall for `isClaudeMdExcluded`.
+ * resolving `claudeMdExcludes` from the settings waterfall for `isClaudeMdExcluded`.
  */
 export function resolveConfiguredMemoryExcludes(cwd: string): string[] {
   // A broken/untrusted managed policy fails closed ({@link ManagedConfigError}); a
@@ -2444,8 +2444,8 @@ export function resetConfigToDefault(filePath: string): ResetConfigResult {
  * cross-process advisory lock ({@link withFileLockSync} on the resolved target), so
  * two AMI processes (a detached run plus an interactive one, several swarm teammates)
  * can never interleave a read and a write and lose each other's keys — the classic
- * lost-update race the step-1 re-read only narrows is closed outright. Parity: the reference
- * Code's `saveConfigWithLock` takes a `lockfile.lockSync` before the read-modify-write,
+ * lost-update race the step-1 re-read only narrows is closed outright. Parity: the reference's
+ * `saveConfigWithLock` takes a `lockfile.lockSync` before the read-modify-write,
  * logs lock contention, and installs an `onCompromised` handler that downgrades a stolen
  * lock to a log (never an unhandled throw). The lock reuses the ONE canonical lock
  * primitive (no parallel lock implementation). `lockOptions` lets a caller tune the
@@ -2503,8 +2503,8 @@ export function updateConfigFile(
  * Read the persisted per-skill usage map ({@link ProjectConfig.skillUsage}) from the
  * GLOBAL config, or an empty map when none exists / the path is unavailable. Used at
  * session start to seed a skill's cross-session frecency ranking. Best-effort: any read
- * failure yields `{}` (a missing history must never block startup). Parity: the reference
- * Code's `getGlobalConfig().skillUsage` read.
+ * failure yields `{}` (a missing history must never block startup). Parity: the reference's
+ * `getGlobalConfig().skillUsage` read.
  */
 export function loadPersistedSkillUsage(): Record<string, SkillUsageStat> {
   // loadGlobalConfig never throws (tier loader catches I/O); absent → {}.

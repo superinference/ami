@@ -2118,8 +2118,8 @@ ${TWO_STEP_SAVE_GUIDANCE}${driftCaveat}${extraGuidelinesBlock}`);
 
   /**
    * Classify a tool call to its session-file type (`'session_memory'` |
-   * `'session_transcript'` | `null`) for THIS workspace. Parity with the reference
-   * Code's `getSessionFileTypeFromInput`.
+   * `'session_transcript'` | `null`) for THIS workspace. Parity with the reference's
+   * `getSessionFileTypeFromInput`.
    */
   classifyToolSessionFile(toolName: string, toolInput: unknown): SessionFileType | null {
     return classifyToolSessionFileType(toolName, toolInput, this._memoryDetectDirs());

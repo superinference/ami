@@ -44,8 +44,8 @@ export function getLanguageFromPath(filePath: string): string | null {
 }
 
 /**
- * Categorise a tool-error result string into a stable bucket, mirroring the reference
- * Code's insights error taxonomy. Returns `'Other'` for unrecognised failures.
+ * Categorise a tool-error result string into a stable bucket, mirroring the reference's
+ * insights error taxonomy. Returns `'Other'` for unrecognised failures.
  */
 export function categorizeToolError(content: string): string {
   const lower = content.toLowerCase();
@@ -132,8 +132,8 @@ export interface ConversationMeta {
   /** Error counts bucketed by {@link categorizeToolError}. */
   toolErrorCategories: Map<string, number>;
   /** Human think-time between an assistant turn and the following human turn,
-   *  in seconds, filtered to the plausible 2s–3600s window (matching the reference
-   *  Code's insights response-time analysis). Order of occurrence. */
+   *  in seconds, filtered to the plausible 2s–3600s window (matching the reference's
+   *  insights response-time analysis). Order of occurrence. */
   userResponseTimes: number[];
   /** Median of {@link userResponseTimes} in seconds, or 0 when none. */
   responseTimeMedianSec: number;

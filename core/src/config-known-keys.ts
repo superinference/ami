@@ -119,8 +119,8 @@ export function suggestKnownConfigKey(key: string): string | undefined {
  * their allowed values; union/custom-shape keys (`statusLine`,
  * `strictPluginOnlyCustomization`) are left permissive (no `type`) so a valid value of
  * either shape validates. Non-strict (`additionalProperties: true`) — unknown keys still
- * load (AMI never fails closed on an unrecognized config key; it warns). Parity: the reference
- * Code's `generateSettingsJSONSchema()`. Surfaced via `ami --introspect`.
+ * load (AMI never fails closed on an unrecognized config key; it warns). Parity: the reference's
+ * `generateSettingsJSONSchema()`. Surfaced via `ami --introspect`.
  */
 export function getConfigJSONSchema(): ConfigJSONSchema {
   const properties: Record<string, ConfigSchemaProperty> = {};

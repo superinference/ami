@@ -94,8 +94,8 @@ export interface SpillOptions {
 }
 
 /**
- * Derive a format description for a structured tool result, mirroring the reference
- * Code's getFormatDescription. Used when spilling MCP results so the banner can
+ * Derive a format description for a structured tool result, mirroring the reference's
+ * getFormatDescription. Used when spilling MCP results so the banner can
  * tell the model whether the persisted file is plain text, JSON, or a JSON
  * array — optionally with a compact schema signature for jq-friendly querying.
  */

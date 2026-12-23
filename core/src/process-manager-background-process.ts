@@ -128,8 +128,8 @@ export function looksLikePrompt(text: string): boolean {
 }
 
 /**
- * One captured message in a background AGENT's live transcript (parity with the reference
- * Code's BackgroundTaskState.messages). A foregrounded agent's buffer is synced
+ * One captured message in a background AGENT's live transcript (parity with the reference's
+ * BackgroundTaskState.messages). A foregrounded agent's buffer is synced
  * into the main view ({@link ProcessManager.syncForegroundedMessages}) so the user
  * sees its conversation live; on a user KILL the buffer is COLLAPSED to just the
  * final message ({@link ProcessManager.kill}) to release the retained transcript
@@ -147,8 +147,8 @@ export interface TaskMessage {
 
 /**
  * Snapshot returned by {@link ProcessManager.syncForegroundedMessages} — the state
- * the main view needs to mirror the single foregrounded agent (parity with the reference
- * Code's useSessionBackgrounding sync effect, useSessionBackgrounding.ts:L91-L127).
+ * the main view needs to mirror the single foregrounded agent (parity with the reference's
+ * useSessionBackgrounding sync effect, useSessionBackgrounding.ts:L91-L127).
  */
 export interface ForegroundSync {
   /** The foregrounded task id this snapshot describes. */

@@ -93,8 +93,8 @@ export function resolveHookShell(
 }
 
 /**
- * Build the user-facing message for an SSRF-blocked HTTP hook, mirroring the reference
- * Code's `ssrfError` wording (names the blocked host, explains loopback is
+ * Build the user-facing message for an SSRF-blocked HTTP hook, mirroring the reference's
+ * `ssrfError` wording (names the blocked host, explains loopback is
  * allowed) and tagging it with the stable {@link ERR_HTTP_HOOK_BLOCKED_ADDRESS}
  * code. `reason` is the detail from the URL-safety validator (which already names
  * the resolved private IP). The host is extracted from the URL so the message

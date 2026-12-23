@@ -12,8 +12,8 @@ import { isGitRepo } from '../utils/git';
 
 /**
  * Allowlist of {@link SkillDefinition} property keys that are REVIEWED-SAFE — a
- * skill carrying only these may auto-run without an extra approval. Mirrors the reference
- * Code's `SAFE_SKILL_PROPERTIES` fail-closed design (SkillTool.ts:875-908): any
+ * skill carrying only these may auto-run without an extra approval. Mirrors the reference's
+ * `SAFE_SKILL_PROPERTIES` fail-closed design (SkillTool.ts:875-908): any
  * property NOT on this list that carries a meaningful value forces the skill
  * through the permission gate, so new/injected skill metadata (e.g. an
  * unreviewed field from an installed URL catalog or plugin bundle that tries to

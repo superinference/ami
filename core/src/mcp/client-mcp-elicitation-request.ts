@@ -4,8 +4,8 @@ import { getMTLSConfig, getSecureTLSConnectOptions } from '../utils/mtls';
 
 /**
  * TLS connect-options handed to a WebSocket factory for a `wss://` MCP server —
- * client cert/key/passphrase/CA plus a secure protocol floor (parity with the reference
- * Code's `getWebSocketTLSOptions` returning `tls.ConnectionOptions`). The runtime
+ * client cert/key/passphrase/CA plus a secure protocol floor (parity with the reference's
+ * `getWebSocketTLSOptions` returning `tls.ConnectionOptions`). The runtime
  * global `WebSocket` ignores the extra argument; a `ws`-package-backed factory
  * (injected by a host that needs mTLS) applies it so mutual-TLS / custom-CA trust
  * reaches WebSocket transports, not just HTTP/SSE.

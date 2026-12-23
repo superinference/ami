@@ -71,8 +71,8 @@ const DEFAULT_BG_TIMEOUT_MS = 30 * 60 * 1000;
  * via {@link parseEnvMs}, which rejects NaN AND non-positive values (so
  * `=-5`/`=0`/`=abc` fall back to the default): the previous inline
  * `parseInt(raw,10)` idiom let a negative value through, yielding a nonsensical
- * negative timeout (and `=abc` → NaN → `Math.min(NaN, …)` → NaN). Parity: the reference
- * Code's envValidation rejects `isNaN(parsed) || parsed <= 0`.
+ * negative timeout (and `=abc` → NaN → `Math.min(NaN, …)` → NaN). Parity: the reference's
+ *  envValidation rejects `isNaN(parsed) || parsed <= 0`.
  */
 export function resolveBackgroundTimeoutMs(inputTimeout: unknown): number {
   const coerced = coerceNumber(inputTimeout, 0);

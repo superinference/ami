@@ -156,8 +156,8 @@ export type McpPolicyEntry =
 
 /**
  * Resolve the set of server names a user has toggled OFF via the persisted
- * `disabledMcpServers` / `enabledMcpServers` config knobs (parity with the reference
- * Code's per-server enable/disable toggles, which disable a configured server
+ * `disabledMcpServers` / `enabledMcpServers` config knobs (parity with the reference's
+ * per-server enable/disable toggles, which disable a configured server
  * WITHOUT removing its config). A server is effectively disabled when it appears
  * in `disabled` and is NOT re-enabled in `enabled` — so `enabledMcpServers` acts
  * as a precise override that wins over `disabledMcpServers` for the same name

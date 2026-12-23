@@ -10,8 +10,8 @@
  *    real consumer so a missing/failed git never throws.
  *  - Shell-override introspection/feedback: resolveShell emits "Using shell
  *    override: <path>" on success and a "falling back to detection" notice when
- *    the AMI_SHELL / CLAUDE_CODE_SHELL override is rejected (parity with the reference
- *    Code's Shell.ts override logging), through the opt-in onShellDebug surface.
+ *    the AMI_SHELL / CLAUDE_CODE_SHELL override is rejected (parity with the reference's
+ *    Shell.ts override logging), through the opt-in onShellDebug surface.
  */
 import { describe, it, mock, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';

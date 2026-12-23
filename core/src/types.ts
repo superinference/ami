@@ -168,8 +168,8 @@ export interface ToolContext {
    * instead of re-deriving the stance from scratch. Re-rendering a fork child's
    * stance can diverge from the parent (e.g. a cold→warm feature flag, a differently
    * ordered skill block) and bust the provider prompt cache at the first differing
-   * byte — so a cache-identical fork pays full input-token cost. Parity with the reference
-   * Code's FORK_AGENT threading `toolUseContext.renderedSystemPrompt` instead of
+   * byte — so a cache-identical fork pays full input-token cost. Parity with the reference's
+   * FORK_AGENT threading `toolUseContext.renderedSystemPrompt` instead of
    * calling `getSystemPrompt()` again (forkSubagent.ts:L44-L71). Only consumed by the
    * fork branch of the task tool; other modes keep their own authoritative prompt. */
   _parentSystemPrompt?: string;
@@ -178,8 +178,8 @@ export interface ToolContext {
    * `fork`-mode child so it inherits the parent's EXACT tool pool (same tools, same
    * order) rather than a freshly-rebuilt general pool. Rebuilding the pool under a
    * child's permission mode can reorder tools or change a tool-def's serialization,
-   * which busts the prompt cache at the first differing tool. Parity with the reference
-   * Code's `useExactTools` / `tools:['*']` fork inheritance (forkSubagent.ts:L44-L71,
+   * which busts the prompt cache at the first differing tool. Parity with the reference's
+   * `useExactTools` / `tools:['*']` fork inheritance (forkSubagent.ts:L44-L71,
    * resumeAgent.ts:L183-L190). The fork branch selects from the live tool registry in
    * this order; the universal subagent denylist/depth gate still applies afterwards. */
   _parentToolNames?: string[];

@@ -41,8 +41,8 @@ export type AgentSource = (typeof AGENT_SOURCES)[number];
 export type AgentSourceSelector = AgentSource | 'all';
 
 /**
- * Human-readable display name for an agent source selector (parity with the reference
- * Code's `getAgentSourceDisplayName`, components/agents/utils.ts). Turns a raw
+ * Human-readable display name for an agent source selector (parity with the reference's
+ * `getAgentSourceDisplayName`, components/agents/utils.ts). Turns a raw
  * provenance token ('built-in', 'plugin', 'user', 'project') — or the aggregate
  * 'all' — into the short prose label an `/agents` listing groups under, so a user
  * reads WHERE each agent came from instead of an opaque token:
@@ -100,8 +100,8 @@ export function parseAgentColor(value: unknown): AgentColorName | undefined {
 }
 
 /**
- * The persistent-memory storage scopes an agent may declare (parity with the reference
- * Code's `AgentMemoryScope`): `user` (home), `project` (committed), or `local`
+ * The persistent-memory storage scopes an agent may declare (parity with the reference's
+ * `AgentMemoryScope`): `user` (home), `project` (committed), or `local`
  * (project-local, non-shared).
  */
 export const AGENT_MEMORY_SCOPES = ['user', 'project', 'local'] as const;

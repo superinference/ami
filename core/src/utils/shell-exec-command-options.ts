@@ -121,8 +121,8 @@ export interface ExecCommandResult {
    * mid-command, i.e. `abortSignal.reason === 'interrupt'`) resolved this call
    * WITHOUT killing the process — it is left running so the caller can background
    * it and keep its in-flight/partial work. A hard abort (any other reason)
-   * still kills the process tree and leaves this unset. Parity with the reference
-   * Code's `#abortHandler` interrupt branch (ShellCommand.ts:L186-193).
+   * still kills the process tree and leaves this unset. Parity with the reference's
+   * `#abortHandler` interrupt branch (ShellCommand.ts:L186-193).
    */
   backgrounded?: boolean;
   /**

@@ -487,8 +487,8 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
               : JSON.stringify(input).slice(0, 120));
         // Live tool-call progress: surface the running count on the task entry so
         // task_list can show how much work this background agent has done and the
-        // model can see incremental deltas (reportProgressDelta). Mirrors the reference
-        // Code's live task.progress.toolCount counter. Also surface a short AI
+        // model can see incremental deltas (reportProgressDelta). Mirrors the reference's
+        // live task.progress.toolCount counter. Also surface a short AI
         // progress summary of the CURRENT action (progress.summary parity — takes
         // precedence over the static description in task_list); this stamps the
         // entry's lastActivity so a quiet agent can be flagged idle.
@@ -1849,8 +1849,8 @@ export const taskTool: ToolDefinition = {
     // A named agent spawned while a team is active joins that team as a member
     // (see registerTeamMember below). Tell it HOW to collaborate: it is one agent
     // in a team, it reaches teammates via send_message, a plain-text reply is
-    // invisible to them, and the user talks mainly to the lead (mirrors the reference
-    // Code's teammatePromptAddendum). Without this the machinery exists but the
+    // invisible to them, and the user talks mainly to the lead (mirrors the reference's
+    // teammatePromptAddendum). Without this the machinery exists but the
     // teammate is never told it can/should message its peers.
     if (agentName && resolvedTeam) {
       // Advertise the team's shared scratchpad (parity: the reference's coordinator

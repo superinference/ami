@@ -15,8 +15,8 @@
  */
 
 /**
- * Options bag selecting how {@link sleep} reacts to an abort. Mirrors the reference
- * Code's `utils/sleep.ts` selectable abort semantics so each caller picks exactly
+ * Options bag selecting how {@link sleep} reacts to an abort. Mirrors the reference's
+ * `utils/sleep.ts` selectable abort semantics so each caller picks exactly
  * the behavior it needs instead of being forced into one.
  */
 export interface SleepOptions {

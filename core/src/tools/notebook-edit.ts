@@ -538,8 +538,8 @@ export const notebookEditTool: ToolDefinition = {
       } else {
         const target = notebook.cells[effectiveIndex];
         // Capture the old source BEFORE overwriting so the confirmation can show a
-        // minimal unified diff of what changed in the cell (parity with the reference
-        // Code's notebook-edit diff preview).
+        // minimal unified diff of what changed in the cell (parity with the reference's
+        // notebook-edit diff preview).
         replaceDiff = buildUnifiedDiff(
           cellSourceToString(target.source),
           newSource,

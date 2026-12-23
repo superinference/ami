@@ -7,8 +7,8 @@ import type { ToolRegistryGuardOptions } from './tool-registry-guard';
 const FEATURE_FLAG_ENV_PREFIXES = ['SUPERINFERENCE', 'CLAUDE_CODE'] as const;
 
 /**
- * Build the generic feature-flag env-var name for a capability. Parity: the reference
- * Code's `feature(<NAME>)` reads a `CLAUDE_CODE_FEATURE_<NAME>` override; AMI
+ * Build the generic feature-flag env-var name for a capability. Parity: the reference's
+ * `feature(<NAME>)` reads a `CLAUDE_CODE_FEATURE_<NAME>` override; AMI
  * accepts its own `SUPERINFERENCE_FEATURE_<NAME>` spelling first. The NAME is
  * upper-cased and every non-alphanumeric run is collapsed to a single `_`
  * (leading/trailing separators trimmed), so `workflow-scripts`,
@@ -141,8 +141,8 @@ export function isBackgroundTasksDisabled(env: NodeJS.ProcessEnv = process.env):
  * Env var that disables the git/commit guidance in the bash tool description
  * (default: ENABLED — the git sentence is shown). When truthy, the bash tool
  * drops the "Git: `git commit` via bash is blocked … never commit unless
- * explicitly asked" sentence from its model-facing description. Parity: the reference
- * Code's `shouldIncludeGitInstructions()` / `getCommitAndPRInstructions()` gate
+ * explicitly asked" sentence from its model-facing description. Parity: the reference's
+ * `shouldIncludeGitInstructions()` / `getCommitAndPRInstructions()` gate
  * (prompt.ts), which omits the git/commit-PR section for deployments that steer
  * the model away from git entirely. This is a disable switch, so it uses truthy
  * detection rather than {@link capabilityEnabled}'s default-ON semantics.
@@ -208,8 +208,8 @@ export function isSandboxEscapeDisabled(env: NodeJS.ProcessEnv = process.env): b
  * trigger patterns (curl/wget/interpreters/eval/…). This closes the structural
  * coverage hole where a compiled/local binary (`./evil`), `nc`, `ssh`, `scp`,
  * `rsync`, `dd`, `socat`, a path-invoked shell script, or a bare `> /etc/…`
- * redirection runs with NO sandbox because it matches no trigger. Parity: the reference
- * Code's `shouldUseSandbox()` (tools/BashTool/shouldUseSandbox.ts), which returns
+ * redirection runs with NO sandbox because it matches no trigger. Parity: the reference's
+ * `shouldUseSandbox()` (tools/BashTool/shouldUseSandbox.ts), which returns
  * `true` for all commands once sandboxing is enabled and `false` only for
  * excluded commands. Disable switch semantics (default OFF → trigger allowlist),
  * so it uses truthy detection rather than {@link capabilityEnabled}.
