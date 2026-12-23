@@ -340,7 +340,8 @@ export function findMatchingParen(s: string, start: number): number {
  * independently fails compound commands closed, so a command too deep to fully
  * analyze still can never be *proven* safe.
  */
-export const MAX_COMMAND_PARSE_DEPTH = 10;
+export { MAX_COMMAND_PARSE_DEPTH } from './command-parse-depth';
+import { MAX_COMMAND_PARSE_DEPTH } from './command-parse-depth';
 
 /**
  * Introspection accessor: the PowerShell edit-adjacent write CMDLETS a given

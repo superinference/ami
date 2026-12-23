@@ -6,7 +6,7 @@
  */
 
 import { splitCommandSubstitutions } from './bash-command-substitution';
-import { MAX_COMMAND_PARSE_DEPTH } from '../permissions-get-paths-for-permission-check';
+import { MAX_COMMAND_PARSE_DEPTH } from '../command-parse-depth';
 
 export interface CommandNode {
   type: 'simple' | 'pipeline' | 'list' | 'subshell' | 'command_substitution';
