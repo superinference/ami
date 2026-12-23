@@ -58,6 +58,14 @@ export function getAgentNameById(taskId: string): string | undefined {
  * production path (a named spawn registers its name BEFORE this label is built), so
  * the banner stays consistent with the send_message / resume address.
  */
+/**
+ * What an agent's task entry says it is doing: the description it was started with, else its label. Its name is the
+ * label (the agent list shows it), so the description never repeats it as "Agent: <name>".
+ */
+export function agentTaskDescription(taskDescription: string | undefined, label: string): string {
+  return taskDescription?.trim() || label;
+}
+
 export function resolveAgentLabel(opts: {
   taskId?: string;
   description?: string;

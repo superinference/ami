@@ -747,7 +747,7 @@ export class ProcessManager extends EventEmitter {
       }
     }
     if (stopped.length > 0) this.syncRegistry();
-    const notification = formatStoppedByUserNotification(stopped.map((s) => s.description));
+    const notification = formatStoppedByUserNotification(stopped.map((s) => this.displayName(s.taskId) ?? s.description));
     return { stopped, notification };
   }
 
@@ -1230,6 +1230,19 @@ export class ProcessManager extends EventEmitter {
   /** The numbers and names across every agent and workflow run: what the live line and `/agents` report. */
   summarizeActivity(): AgentActivity {
     return summarizeAgentActivity(this.listAgents(), this.listWorkflowRuns());
+  }
+
+  /**
+   * A task's name as every surface shows it: an agent's name (its label in the agent list), a workflow run's name, or a
+   * shell command's description. Undefined for a task the manager does not know.
+   */
+  displayName(taskId: string): string | undefined {
+    const agent = this.getAgent(taskId);
+    if (agent) return agent.label;
+    const entry = this.processes.get(taskId);
+    if (!entry) return undefined;
+    if (entry.kind === 'workflow') return toWorkflowRunView(entry).name;
+    return entry.description || entry.command;
   }
 
   /** One agent by task id, or undefined when the manager knows none (never started, or older than the kept history). */

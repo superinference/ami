@@ -6,6 +6,7 @@ import { formatUsageClause } from '../process-manager';
 import { agentResultPath } from './task';
 import { validateBoundedIntEnvVar } from '../config';
 import { errorMessage } from '../credential-guard';
+import { TASK_KIND_WORD } from '../process-manager-build-completion-summary';
 
 
 /**
@@ -296,6 +297,10 @@ export const taskOutputTool: ToolDefinition = {
     // one turn run concurrently and all settle when their tasks finish.
     let waitAborted = false;
     if (wait && result.status === 'running') {
+      // Named the way every other surface names it ("agent store"); the id only when no name is known.
+      const waitName = context.processManager.displayName?.(taskId);
+      const waitKind = context.processManager.taskKind?.(taskId);
+      const waitTarget = waitName ? `${waitKind ? TASK_KIND_WORD[waitKind] : 'task'} ${waitName}` : `task ${taskId}`;
       const deadline = Date.now() + waitTimeoutMs;
       while (result && result.status === 'running' && Date.now() < deadline) {
         if (context.abortSignal?.aborted) { waitAborted = true; break; }
@@ -307,7 +312,7 @@ export const taskOutputTool: ToolDefinition = {
         // Code's renderToolUseProgressMessage — it tells the user the blocking
         // wait is interruptible (AMI honours esc→abort at L227), instead of the
         // wait looking like an opaque hang.
-        context.onProgress?.(`waiting for task ${taskId} (${result.status}, ${secs}s elapsed; esc to give additional instructions)`);
+        context.onProgress?.(`waiting for ${waitTarget} (${result.status}, ${secs}s elapsed; esc to give additional instructions)`);
         await new Promise(r => setTimeout(r, WAIT_POLL_INTERVAL_MS));
         result = context.processManager.getOutput(taskId, tail, filterRe, readBytes);
       }

@@ -325,7 +325,7 @@ export const workflowTool: ToolDefinition = {
         try { fs.mkdirSync(path.dirname(outputPath), { recursive: true }); } catch { /* ok */ }
         pm.registerAgent(taskId, {
           command: `[agent] ${label}`,
-          description: `Workflow agent: ${label}`,
+          description: label,
           outputPath,
           abortFn: forwardAbort,
           // Store the agent's abort signal for composite liveness (isActive).

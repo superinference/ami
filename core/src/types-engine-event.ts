@@ -3,6 +3,7 @@ import type { DiffHunk, ImageContent, ToolCallContent } from './types-transcript
 import type { ToolDefinition, ToolResult } from './types-tool-definition';
 import type { ExitReason, TaskTerminalStatus, TaskUsageSnapshot, TodoItemView, UsageStats, UserQuestionAnnotation, UserQuestionOption } from './types-provider-config';
 import type { EngineConfig } from './types';
+import type { TaskKind } from './process-manager-build-completion-summary';
 
 /**
  * The kind of live activity a relayed `subagent_progress` event describes. The
@@ -201,7 +202,11 @@ export type EngineEvent =
    *  the collapsed summary. Parity: the reference's task terminal notification
    *  `output_file` field (`utils/sdkEventQueue.ts`). Omitted only on a legacy direct
    *  emit that never recorded a spool path. */
-  | { type: 'background_task_complete'; taskId: string; status: string; summary: string; outputFile?: string }
+  | { type: 'background_task_complete'; taskId: string; status: string; summary: string; outputFile?: string;
+      /** What ended: an agent, a workflow run, a shell command or a monitor. Absent on a legacy emit. */
+      kind?: TaskKind;
+      /** Its name as every other surface shows it: the agent's name, the workflow's name, or the shell command. */
+      label?: string }
   /** A backgrounded (async) hook finished. The engine's `hookRewake` channel only
    *  surfaces a DENY/exit-2 or an error as a flattened `[hookRewake:…]` system string
    *  for the MODEL; this event is the USER/introspection-facing completion RECORD for

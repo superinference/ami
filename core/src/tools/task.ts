@@ -74,7 +74,7 @@ import {
   setupIsolatedWorktree,
   wrapExploreReadOnlyBash,
 } from './task-agent-spawn-guards';
-import { agentNameRegistry, agentSessionRegistry, agentCwdRegistry, agentMetaRegistry, recordAgentMeta, getAgentByName, getAgentNameById, resolveAgentLabel, resetAgentRegistry, persistAgentRegistry, rehydrateAgentRegistry, resolveResumeTarget, uniqueAgentName, pruneDeadBackgroundAgent } from './task-agent-registry';
+import { agentNameRegistry, agentSessionRegistry, agentCwdRegistry, agentMetaRegistry, recordAgentMeta, getAgentByName, getAgentNameById, agentTaskDescription, resolveAgentLabel, resetAgentRegistry, persistAgentRegistry, rehydrateAgentRegistry, resolveResumeTarget, uniqueAgentName, pruneDeadBackgroundAgent } from './task-agent-registry';
 export { AGENT_ID_MAX_LENGTH, AUTO_BACKGROUND_MS_ENV, AUTO_BACKGROUND_TASKS_ENV, COORDINATOR_SUBAGENT_SYSTEM_PROMPT, DEFAULT_FORK_MAX_TURNS, DEFAULT_MAX_AGENTS_PER_SESSION, DEFAULT_MAX_CONCURRENT_AGENTS, EXPLORE_AGENT_MIN_QUERIES, FORK_NO_SUBSPAWN_DIRECTIVE, FORK_SUBAGENT_ENV, GIT_HARDENING_ARGS, SUBAGENT_SYSTEM_PROMPT, agentRegistryPath, clampPermissionMode, collapseAgentTypeForAnalytics, generateTaskId, getAutoBackgroundMs, isForkSubagentEnabled, isSafeAgentId, linkChildAbortToParent, parsePositiveIntEnv, parsePositiveIntInput, resolveSpawnMode, resolveSpawnTaskId } from './task-link-child-abort-to-parent';
 export type { AgentMeta, AgentModeSpec, ResumeResolution } from './task-link-child-abort-to-parent';
 export { EXPLORE_MODEL_ENV, INHERIT_MODEL_SENTINEL, REQUIRED_MCP_MAX_WAIT_MS, REQUIRED_MCP_POLL_INTERVAL_MS, availableAgentTypeNames, connectedMcpServerNames, defaultExploreModel, defaultSubagentModelFallback, ensureRequiredMcpServersReady, filterIncompleteToolCalls, filterOrphanedToolResults, isIncompleteAssistantMessage, normalizeMcpServerState, readMcpServerStates, resolveAgentProjectContext, resolveSubagentDefaultModel, resolveSubagentModel, sanitizeTranscriptForReplay, stripIncompleteTrailingMessages } from './task-ensure-required-mcp-servers-ready';
@@ -622,7 +622,7 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
     // the entry by the updateEntry() above) — parity with the reference's LocalAgentTask
     // completion notification. Dedup via `notified` still suppresses it when the
     // model already consumed the result via task_output.
-    context.processManager.emitCompletion({ taskId, exitCode, command: `[agent] ${label}`, description: `Agent: ${label}`, outputPath, status: terminalStatus });
+    context.processManager.emitCompletion({ taskId, exitCode, command: `[agent] ${label}`, description: context.processManager.get(taskId)?.description ?? label, outputPath, status: terminalStatus });
   }
   // Tear down the isolated worktree on the background completion path too
   // (parity: the reference cleans the worktree when an async agent finishes). Done
@@ -1932,7 +1932,7 @@ export const taskTool: ToolDefinition = {
       if (context.processManager) {
         context.processManager.registerAgent(taskId, {
           command: `[agent] ${label}`,
-          description: `Agent: ${label}`,
+          description: agentTaskDescription(taskDescription, label),
           outputPath,
           abortFn: () => { subAbort.abort(); },
           // Without the signal isActive() reads the agent as already aborted and send_message refuses it as shutting down.
@@ -2254,7 +2254,7 @@ export const taskTool: ToolDefinition = {
           context.processManager.promoteForegroundAgent(taskId);
           context.processManager.registerAgent(taskId, {
             command: `[agent] ${label}`,
-            description: `Agent: ${label}`,
+            description: agentTaskDescription(taskDescription, label),
             outputPath,
             abortFn: () => { subAbort.abort(); },
           // Without the signal isActive() reads the agent as already aborted and send_message refuses it as shutting down.

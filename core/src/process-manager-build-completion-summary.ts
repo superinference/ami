@@ -182,6 +182,9 @@ export const TASK_KINDS = ['bash', 'monitor', 'agent', 'workflow'] as const;
 
 export type TaskKind = (typeof TASK_KINDS)[number];
 
+/** The word a person reads for each kind of background task: the one source for every line that names one. */
+export const TASK_KIND_WORD: Record<TaskKind, string> = { agent: 'agent', workflow: 'workflow', bash: 'shell', monitor: 'monitor' };
+
 /**
  * Per-task ATTENTION state (parity with the reference's pillLabel ultraplanPhase /
  * RemoteAgentTask progress stages): an optional sub-state ORTHOGONAL to the
@@ -319,6 +322,12 @@ export function buildCompletionSummary(
     if (status === 'killed') return 'workflow run stopped';
     if (status === 'failed') return hasExit ? `workflow run failed (exit code ${exitCode})` : 'workflow run failed';
     return 'workflow run completed';
+  }
+  // An agent is a model working, not a process: an exit code says nothing about it.
+  if (kind === 'agent') {
+    if (status === 'killed') return 'was stopped';
+    if (status === 'failed') return 'failed';
+    return 'finished';
   }
   if (status === 'killed') return 'was stopped';
   if (status === 'failed') return hasExit ? `failed with exit code ${exitCode}` : 'failed';

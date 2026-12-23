@@ -30,6 +30,25 @@ describe('task_output live wait progress (gap: live "waiting for task" progress)
     assert.match(progress[0], /waiting for task/);
   });
 
+  it('names a named agent by its kind and name, the way every other surface names it', async () => {
+    let calls = 0;
+    const progress: string[] = [];
+    const ctx = {
+      cwd: '/tmp',
+      abortSignal: new AbortController().signal,
+      onProgress: (d: string) => progress.push(d),
+      processManager: {
+        displayName: (id: string) => (id === 'agent-c872f0223ceaeb4f' ? 'reviewer' : undefined),
+        taskKind: () => 'agent',
+        getOutput: () => (++calls < 2
+          ? { status: 'running', exitCode: null, elapsedMs: 4000, output: '' }
+          : { status: 'completed', exitCode: 0, elapsedMs: 5000, output: 'ok\n' }),
+      },
+    } as unknown as ToolContext;
+    await taskOutputTool.execute!({ task_id: 'agent-c872f0223ceaeb4f', wait: true, timeout_ms: 5000 }, ctx);
+    assert.equal(progress[0], 'waiting for agent reviewer (running, 4s elapsed; esc to give additional instructions)');
+  });
+
   it('does not emit progress when the task is already terminal (no blocking)', async () => {
     const progress: string[] = [];
     const ctx = {

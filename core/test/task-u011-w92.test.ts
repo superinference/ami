@@ -137,7 +137,9 @@ describe('named background agent roster label surfaces the @name (U011/w92)', ()
     assert.equal(agents.length, 1, 'exactly one background agent registered');
     const entry = agents[0];
     assert.match(entry.command, /builder/, `command should surface the @name: ${entry.command}`);
-    assert.match(String(entry.description), /builder/, `description should surface the @name: ${entry.description}`);
+    // The name is the agent's label; the description says what it was asked to do, not "Agent: builder".
+    assert.equal(pm.getAgent(entry.taskId)?.label, 'builder');
+    assert.equal(entry.description, 'fix the bug');
     assert.doesNotMatch(entry.command, /fix the bug/, 'the @name wins over the task description in the label');
   });
 
