@@ -97,7 +97,8 @@ describe('workflowTool agentHandler with processManager + engine factory', () =>
     const reg = calls.registered[0];
     assert.match(reg.taskId, /^agent-MyStep-[0-9a-f]{16}$/);
     assert.match(reg.opts.command, /\[agent\] MyStep/);
-    assert.match(reg.opts.description, /Workflow agent: MyStep/);
+    // The kind is the registration's own field; the description is the step's label alone.
+    assert.equal(reg.opts.description, 'MyStep');
     assert.equal(calls.agentsAddedTo[0].taskId, reg.taskId);
 
     // The registered abortFn is a real function wired to the per-agent controller.
