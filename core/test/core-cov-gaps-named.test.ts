@@ -42,7 +42,6 @@ import {
   getInstallPlatform,
   getPackageManager,
   resetPackageManagerCaches,
-  upgradeInstructionFor,
 } from '../src/package-manager';
 import {
   checkGcpCredentialsValid,
@@ -344,8 +343,6 @@ describe('package-manager default hooks gap closure', () => {
     assert.equal(typeof r.code, 'number');
     // getInstallPlatform with default args uses process.platform + process.env.
     assert.ok(['macos', 'linux', 'wsl', 'windows'].includes(getInstallPlatform()));
-    // upgradeInstructionFor exhaustiveness already covered; hit unknown again.
-    assert.match(upgradeInstructionFor('unknown'), /install\.sh/);
   });
 
   it('getPackageManager with live hooks returns a known PackageManager', async () => {

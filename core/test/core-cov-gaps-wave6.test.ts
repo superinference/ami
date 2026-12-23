@@ -33,8 +33,6 @@ import {
   packageManagerHooks,
   getInstallPlatform,
   resetPackageManagerCaches,
-  upgradeInstructionFor,
-  PACKAGE_MANAGERS,
 } from '../src/package-manager';
 import { withFetchHeadLock } from '../src/worktree-manager';
 
@@ -235,19 +233,15 @@ describe('process-hardening wave6 — FFI loader arms', () => {
 });
 
 // ---------------------------------------------------------------------------
-// package-manager — live default hooks + upgradeInstructionFor edges
+// package-manager — live default hooks
 // ---------------------------------------------------------------------------
-describe('package-manager wave6 — default hooks + upgrade copy', () => {
-  it('exercises default platform/execPath hooks and upgrade instructions', () => {
+describe('package-manager wave6 — default hooks', () => {
+  it('exercises default platform/execPath hooks', () => {
     resetPackageManagerCaches();
     assert.ok(typeof packageManagerHooks.execPath() === 'string');
     assert.ok(typeof packageManagerHooks.platform() === 'string');
     const plat = getInstallPlatform();
     assert.ok(['macos', 'linux', 'wsl', 'windows'].includes(plat));
-    for (const pm of PACKAGE_MANAGERS) {
-      const text = upgradeInstructionFor(pm);
-      assert.ok(typeof text === 'string' && text.length > 0);
-    }
   });
 });
 

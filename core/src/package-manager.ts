@@ -27,8 +27,8 @@
  * so an npm-global package installed under a Homebrew-managed `node` is NOT
  * misreported as a cask install — the whole reason the reference special-cases it.
  *
- * Pure/decision only: it NEVER runs an upgrade. {@link upgradeInstructionFor}
- * returns the command as DATA the caller surfaces under its own permission gate.
+ * Pure/decision only: it never installs anything. AMI itself is never updated through
+ * these package managers; it ships only as the binary the install script fetches.
  *
  * The WSL classification reuses the shared {@link detectWslForAnalytics} marker
  * check (single source of truth — no duplicate WSL logic), and the memoization
@@ -260,34 +260,6 @@ export const getPackageManager = memoizeWithTTLAsync(async (): Promise<PackageMa
   if (await detectRpm()) return 'rpm';
   return 'unknown';
 }, PERMANENT_TTL);
-
-/**
- * The upgrade command/instruction that matches a detected {@link PackageManager}.
- * `'unknown'` falls back to the generic install-script line so the advisory is
- * never empty. Pure data — the caller surfaces it; it is never executed here.
- */
-export function upgradeInstructionFor(pm: PackageManager): string {
-  switch (pm) {
-    case 'homebrew':
-      return 'brew upgrade --cask superinference';
-    case 'winget':
-      return 'winget upgrade superinference';
-    case 'pacman':
-      return 'sudo pacman -Syu superinference';
-    case 'deb':
-      return 'sudo apt-get update && sudo apt-get install --only-upgrade superinference';
-    case 'rpm':
-      return 'sudo dnf upgrade superinference';
-    case 'apk':
-      return 'sudo apk upgrade superinference';
-    case 'mise':
-      return 'mise upgrade superinference';
-    case 'asdf':
-      return 'asdf install superinference latest && asdf global superinference latest';
-    case 'unknown':
-      return 'curl -fsSL https://www.superinference.org/install.sh | bash';
-  }
-}
 
 /** Clear all memoized package-manager detection caches (test seam / re-probe). */
 export function resetPackageManagerCaches(): void {

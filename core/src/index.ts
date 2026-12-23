@@ -276,7 +276,7 @@ export { WindowsToWSLConverter, checkWSLDistroMatch, manualWindowsToWSL, WSL_UNC
 export type { IDEPathConverter } from './utils/ide-path-conversion';
 export { detectPythonPackageManager, pythonInstallCommand, pythonBootstrapHint } from './utils/package-manager';
 export type { PythonPackageManager } from './utils/package-manager';
-export { getInstallPlatform, getOsRelease, isDistroFamily, detectMise, detectAsdf, detectHomebrew, detectWinget, detectPacman, detectDeb, detectRpm, detectApk, getPackageManager, upgradeInstructionFor, resetPackageManagerCaches, packageManagerHooks } from './package-manager';
+export { getInstallPlatform, getOsRelease, isDistroFamily, detectMise, detectAsdf, detectHomebrew, detectWinget, detectPacman, detectDeb, detectRpm, detectApk, getPackageManager, resetPackageManagerCaches, packageManagerHooks } from './package-manager';
 export type { PackageManager, InstallPlatform, OsRelease } from './package-manager';
 export { ProcessManager, TASK_STATUS, TASK_KINDS, TASK_ATTENTION_STATES, isTerminalTaskStatus, isActiveTaskStatus, isBackgroundTask, formatBackgroundOutputDeltaNote, OUTPUT_DELTA_MAX_BYTES } from './process-manager';
 export type { BackgroundProcess, TaskKind, TaskStatus, TaskAttentionState, ProgressDelta, OutputDelta, TaskMessage, ForegroundSync } from './process-manager';

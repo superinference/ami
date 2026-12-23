@@ -20,7 +20,6 @@ import {
   detectRpm,
   detectApk,
   getPackageManager,
-  upgradeInstructionFor,
   resetPackageManagerCaches,
   packageManagerHooks,
   type PackageManager,
@@ -212,22 +211,9 @@ describe('package-manager: getPackageManager cascade', () => {
   }
 });
 
-describe('package-manager: upgradeInstructionFor', () => {
-  it('returns a non-empty command for every manager', () => {
-    const all: PackageManager[] = ['homebrew', 'winget', 'pacman', 'deb', 'rpm', 'apk', 'mise', 'asdf', 'unknown'];
-    for (const pm of all) {
-      assert.ok(upgradeInstructionFor(pm).length > 0, `${pm} must map to a command`);
-    }
-  });
-  it('maps each manager to its native upgrade tool', () => {
-    assert.match(upgradeInstructionFor('homebrew'), /brew upgrade/);
-    assert.match(upgradeInstructionFor('winget'), /winget upgrade/);
-    assert.match(upgradeInstructionFor('pacman'), /pacman -Syu/);
-    assert.match(upgradeInstructionFor('deb'), /apt-get/);
-    assert.match(upgradeInstructionFor('rpm'), /dnf upgrade/);
-    assert.match(upgradeInstructionFor('apk'), /apk upgrade/);
-    assert.match(upgradeInstructionFor('mise'), /mise upgrade/);
-    assert.match(upgradeInstructionFor('asdf'), /asdf install/);
-    assert.match(upgradeInstructionFor('unknown'), /install\.sh/);
+describe('package-manager: no AMI upgrade commands', () => {
+  it('core no longer offers a package-manager upgrade command for AMI (AMI ships only as a binary)', async () => {
+    const mod = await import('../src/package-manager');
+    assert.equal('upgradeInstructionFor' in mod, false);
   });
 });
