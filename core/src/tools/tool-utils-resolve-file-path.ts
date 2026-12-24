@@ -153,30 +153,63 @@ export function describeSymlinkTarget(
   return { resolvedPath, isOutsideCwd, message };
 }
 
-export const FILE_ENCODINGS = ['utf-8', 'utf-8-bom', 'utf-16le', 'utf-16be'] as const;
+export const FILE_ENCODINGS = ['utf-8', 'utf-8-bom', 'utf-16le', 'utf-16be', 'utf-16le-nobom', 'utf-16be-nobom'] as const;
 
 export type FileEncoding = (typeof FILE_ENCODINGS)[number];
 
-/** Detect a text file's encoding from its leading BOM bytes (UTF-8 otherwise). */
+/**
+ * UTF-16 text written without a byte-order mark: in the probed bytes, most code
+ * units have a zero high byte (ASCII-range text) on one side only, and the text
+ * decodes with no control characters other than tab, CR and LF. A binary file
+ * with scattered zeros fails one of the two checks.
+ */
+function detectBomlessUtf16(buf: Buffer): FileEncoding | undefined {
+  const n = buf.length - (buf.length % 2);
+  if (n < 8) return undefined;
+  let evenZeros = 0;
+  let oddZeros = 0;
+  for (let i = 0; i < n; i += 2) {
+    if (buf[i] === 0) evenZeros++;
+    if (buf[i + 1] === 0) oddZeros++;
+  }
+  const units = n / 2;
+  let encoding: FileEncoding | undefined;
+  if (oddZeros >= units * 0.4 && evenZeros <= units * 0.05) encoding = 'utf-16le-nobom';
+  else if (evenZeros >= units * 0.4 && oddZeros <= units * 0.05) encoding = 'utf-16be-nobom';
+  if (!encoding) return undefined;
+  const body = Buffer.from(buf.subarray(0, n));
+  if (encoding === 'utf-16be-nobom') body.swap16();
+  // eslint-disable-next-line no-control-regex
+  return /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(body.toString('utf16le')) ? undefined : encoding;
+}
+
+/**
+ * Detect a text file's encoding: from its leading BOM bytes, else UTF-16 without
+ * a BOM when the bytes show it (see {@link detectBomlessUtf16}), else UTF-8.
+ */
 export function detectEncoding(buf: Buffer): FileEncoding {
   if (buf.length >= 3 && buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) return 'utf-8-bom';
   if (buf.length >= 2 && buf[0] === 0xFF && buf[1] === 0xFE) return 'utf-16le';
   if (buf.length >= 2 && buf[0] === 0xFE && buf[1] === 0xFF) return 'utf-16be';
-  return 'utf-8';
+  return detectBomlessUtf16(buf.subarray(0, ENCODING_PROBE_BYTES)) ?? 'utf-8';
+}
+
+/** How many leading bytes {@link detectEncoding} looks at for BOM-less UTF-16. */
+export const ENCODING_PROBE_BYTES = 4096;
+
+/** The length of the BOM an encoding writes and strips. */
+function bomLength(encoding: FileEncoding): number {
+  if (encoding === 'utf-8-bom') return 3;
+  return encoding === 'utf-16le' || encoding === 'utf-16be' ? 2 : 0;
 }
 
 /**
- * Detect an EXISTING file's encoding by reading ONLY its leading BOM bytes via a
- * bounded `readSync`, instead of slurping the whole file just to inspect 4 bytes.
- * For a write-back that re-encodes content (file_edit's {@link writeFileAtomicSync}
- * path), re-reading a multi-megabyte file to recover its BOM is pure waste — this
- * opens the fd, reads at most {@link BOM_PROBE_BYTES} bytes, and closes it.
- * Returns the default `'utf-8'` for an empty/short/absent/unreadable file so the
- * caller behaves exactly as a BOM-less UTF-8 file. Mirrors the reference's
- * `readFileSyncWithMetadata` leading-4096-byte encoding probe (scaled to the 4
- * BOM bytes we actually need). Single source for cheap on-disk encoding probing.
+ * Detect an EXISTING file's encoding from its first {@link ENCODING_PROBE_BYTES}
+ * bytes via a bounded `readSync`, instead of reading the whole file. Used by
+ * write-backs that re-encode content (file_edit's {@link writeFileAtomicSync}
+ * path). Returns `'utf-8'` for an empty, absent or unreadable file.
  */
-export const BOM_PROBE_BYTES = 4;
+export const BOM_PROBE_BYTES = ENCODING_PROBE_BYTES;
 
 export function detectFileEncoding(resolvedPath: string): FileEncoding {
   let fd: number | undefined;
@@ -197,14 +230,14 @@ export function detectFileEncoding(resolvedPath: string): FileEncoding {
 /** Decode a buffer to text, stripping any BOM and honoring UTF-16 byte order. */
 export function decodeBuffer(buf: Buffer): { text: string; encoding: FileEncoding } {
   const encoding = detectEncoding(buf);
-  if (encoding === 'utf-8-bom') return { text: buf.subarray(3).toString('utf-8'), encoding };
-  if (encoding === 'utf-16le') return { text: buf.subarray(2).toString('utf16le'), encoding };
-  if (encoding === 'utf-16be') {
-    const body = Buffer.from(buf.subarray(2));
-    body.swap16();
-    return { text: body.toString('utf16le'), encoding };
+  const body = buf.subarray(bomLength(encoding));
+  if (encoding === 'utf-16le' || encoding === 'utf-16le-nobom') return { text: body.toString('utf16le'), encoding };
+  if (encoding === 'utf-16be' || encoding === 'utf-16be-nobom') {
+    const swapped = Buffer.from(body.subarray(0, body.length - (body.length % 2)));
+    swapped.swap16();
+    return { text: swapped.toString('utf16le'), encoding };
   }
-  return { text: buf.toString('utf-8'), encoding };
+  return { text: body.toString('utf-8'), encoding };
 }
 
 /**
@@ -216,7 +249,7 @@ export function isNonUtfEncoding(buf: Buffer): boolean {
   const enc = detectEncoding(buf);
   // A UTF-16 body with an odd byte count ends in half a code unit; decoding drops that byte and a write-back
   // would silently lose it.
-  if ((enc === 'utf-16le' || enc === 'utf-16be') && (buf.length - 2) % 2 !== 0) return true;
+  if (enc.startsWith('utf-16') && (buf.length - bomLength(enc)) % 2 !== 0) return true;
   if (enc !== 'utf-8') return false;
   // Writing the file back re-encodes it as UTF-8, so even ONE invalid byte (a lone Latin-1 "é") anywhere in
   // the file would be replaced by U+FFFD and silently lose data. Validate the whole buffer, strictly.
@@ -232,10 +265,11 @@ export function isNonUtfEncoding(buf: Buffer): boolean {
 export function encodeText(text: string, encoding: FileEncoding): Buffer {
   if (encoding === 'utf-8-bom') return Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), Buffer.from(text, 'utf-8')]);
   if (encoding === 'utf-16le') return Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(text, 'utf16le')]);
-  if (encoding === 'utf-16be') {
+  if (encoding === 'utf-16le-nobom') return Buffer.from(text, 'utf16le');
+  if (encoding === 'utf-16be' || encoding === 'utf-16be-nobom') {
     const body = Buffer.from(text, 'utf16le');
     body.swap16();
-    return Buffer.concat([Buffer.from([0xFE, 0xFF]), body]);
+    return encoding === 'utf-16be' ? Buffer.concat([Buffer.from([0xFE, 0xFF]), body]) : body;
   }
   return Buffer.from(text, 'utf-8');
 }

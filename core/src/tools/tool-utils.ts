@@ -189,7 +189,7 @@ import { DIFF_CONTEXT_LINES, DIFF_SINGLE_HUNK_CONTEXT, DIFF_SNIPPET_CONTEXT_LINE
 import type { UnifiedDiffOptions } from './tool-utils-write-file-atomic-sync';
 export { ACTION_VERBS, AMI_RUNTIME_DIRS, BLOCKED_PATHS, MAX_DIRS_TO_LIST, ORPHANED_PLUGIN_HOLD_DIRNAME, amiRuntimeExcludeGlobs, _toolUtilsHooks, describeAction, formatDirectoryList, isBlockedPath, isSensitivePath, isUNCPath, isWithinWorkspaceRoots, outsideWorkspaceMessage, rejectEscapingPattern, resolveDeepestExistingAncestor, resolveSearchPath, sanitizePathForDisplay, validateFilePath, validateRequiredString } from './tool-utils-resolve-deepest-existing-ancestor';
 export type { AncestorResolution, ToolDescriptionContext } from './tool-utils-resolve-deepest-existing-ancestor';
-export { BOM_PROBE_BYTES, FILE_ENCODINGS, assertReadableTarget, decodeBuffer, describeSymlinkTarget, detectEncoding, detectFileEncoding, encodeText, extractNonNegativeInt, extractQuery, isNonUtfEncoding, plural, resolveFilePath, validatePatternAndPath } from './tool-utils-resolve-file-path';
+export { BOM_PROBE_BYTES, ENCODING_PROBE_BYTES, FILE_ENCODINGS, assertReadableTarget, decodeBuffer, describeSymlinkTarget, detectEncoding, detectFileEncoding, encodeText, extractNonNegativeInt, extractQuery, isNonUtfEncoding, plural, resolveFilePath, validatePatternAndPath } from './tool-utils-resolve-file-path';
 export type { FileEncoding, SymlinkDisclosure } from './tool-utils-resolve-file-path';
 export { detectLineEnding, isMcpToolName, parseFileMode, partitionAndSortTools, secretWarning, validateFileWritePath } from './tool-utils-parse-file-mode';
 export type { SecretMatch } from './tool-utils-parse-file-mode';

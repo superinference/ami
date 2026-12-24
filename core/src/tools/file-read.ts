@@ -5,7 +5,7 @@ import 'child_process';
 import 'module';
 import { ToolDefinition, ToolContext, ToolResult, ImageContent } from '../types';
 import { getFileCache } from '../file-cache';
-import { resolveFilePath, detectEncoding, decodeBuffer, isBlockedPath, validateFilePath, normalizePathForComparison, isWithinWorkspaceRoots } from './tool-utils';
+import { resolveFilePath, detectEncoding, decodeBuffer, ENCODING_PROBE_BYTES, isBlockedPath, validateFilePath, normalizePathForComparison, isWithinWorkspaceRoots } from './tool-utils';
 import { isCredentialPath } from './bash-security';
 import { spillToolText } from './spill-output';
 import { compactTestLog, looksLikeSuiteLog } from './test-log';
@@ -836,10 +836,11 @@ export const fileReadTool: ToolDefinition = {
     // original encoding is preserved on edit) instead of refused as "[Binary file]".
     let bomEncoding: ReturnType<typeof detectEncoding> = 'utf-8';
     try {
-      const head = Buffer.alloc(4);
+      const head = Buffer.alloc(ENCODING_PROBE_BYTES);
       const fdHead = await fsHooks.openForBom(resolved);
-      try { await fdHead.read(head, 0, 4, 0); } finally { await fdHead.close(); }
-      bomEncoding = detectEncoding(head);
+      let got = 0;
+      try { got = (await fdHead.read(head, 0, ENCODING_PROBE_BYTES, 0)).bytesRead; } finally { await fdHead.close(); }
+      bomEncoding = detectEncoding(head.subarray(0, got));
     } catch { /* fall through to normal handling */ }
     const isBomText = bomEncoding !== 'utf-8';
 
