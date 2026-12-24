@@ -56,6 +56,7 @@ import {
 } from './health-monitor';
 import { DEFAULT_DIAGNOSTICS_TIMEOUT_MS, DEFAULT_MAX_RESTARTS, DEFAULT_REQUEST_TIMEOUT_MS, DEFAULT_SHUTDOWN_TIMEOUT_MS, DIAGNOSTIC_FAILURE_WARN_THRESHOLD, EXIT_GRACE_MS, LSP_CONTENT_MODIFIED, LSP_STDERR_TAIL_BYTES, isLspDisabledByEnv, lspLocale } from './client-handler-registration-result';
 import type { HandlerRegistrationResult, LspInitializationStatus, LspNotInstalledEvent, LspServerStatus, NotificationHandler, RequestHandler, ServerConn } from './client-handler-registration-result';
+import { isPythonServer, pythonVenvEnv } from './python-venv';
 
 /** How long a failing server exit waits for its stderr to finish arriving before it is classified. */
 const LSP_EXIT_STDERR_GRACE_MS = 250;
@@ -379,14 +380,20 @@ export class LSPClient implements DiagnosticSource {
       // started / missing / failed server is distinguishable in the debug log.
       log('lsp', `[LSP ${language}] starting server (command=${resolvedCommand} ${spawnArgs.join(' ')})`.trimEnd(), undefined, 'debug');
 
+      const spawnCwd = config.workspaceFolder ?? cwd;
+      const baseEnv = sanitizeEnvForSubprocess({ ...process.env });
+      // Python servers see the project's `.venv`/`venv` packages: activate it for the
+      // child unless a venv is already active. An explicit `config.env` still wins.
+      const venvEnv = isPythonServer(language, config.extensionToLanguage) ? pythonVenvEnv(spawnCwd, baseEnv) : undefined;
+      if (venvEnv) log('lsp', `[LSP ${language}] starting with venv ${venvEnv.VIRTUAL_ENV}`, undefined, 'debug');
       const proc = this._spawn(resolvedCommand, spawnArgs, {
-        cwd: config.workspaceFolder ?? cwd,
+        cwd: spawnCwd,
         stdio: ['pipe', 'pipe', 'pipe'],
         // No console window for the child on Windows (headless subprocess).
         windowsHide: true,
         // Scrub credential-bearing env from the untrusted language-server child,
         // then layer any per-server env. Reuses the canonical bash scrub helper.
-        env: { ...sanitizeEnvForSubprocess({ ...process.env }), ...config.env },
+        env: { ...baseEnv, ...venvEnv, ...config.env },
       });
 
       // Bounded tail of the server's own stderr, retained so a CRASH exit can be
