@@ -204,8 +204,21 @@ export function isBinaryContentType(contentType: string | undefined): boolean {
   if (mt.endsWith('+xml') || mt === 'application/xml') return false;
   if (mt.startsWith('application/javascript')) return false;
   if (mt === 'application/x-www-form-urlencoded') return false;
+  // Scripts, configuration and data files that servers send under application/.
+  if (mt.endsWith('+yaml') || TEXT_APPLICATION_TYPES.has(mt)) return false;
   return true;
 }
+
+/** application/ media types that carry plain text (scripts, config, data). */
+const TEXT_APPLICATION_TYPES = new Set([
+  'application/x-sh', 'application/x-shellscript', 'application/x-csh',
+  'application/yaml', 'application/x-yaml', 'application/toml', 'application/x-toml',
+  'application/x-python', 'application/x-python-code', 'application/x-ruby', 'application/x-perl',
+  'application/x-php', 'application/sql', 'application/x-sql', 'application/graphql',
+  'application/x-ndjson', 'application/ndjson', 'application/jsonl', 'application/x-jsonlines',
+  'application/csv', 'application/x-tex', 'application/x-latex', 'application/x-diff', 'application/x-patch',
+  'application/ecmascript', 'application/typescript', 'application/x-typescript',
+]);
 
 export function htmlToMarkdown(html: string): string {
   return html
