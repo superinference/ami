@@ -33,11 +33,24 @@ import {
   setTerminalEvictDeadline,
   trimOutputDeltaUtf8,
 } from './process-manager-stall-watchdog';
+import { StringDecoder } from 'string_decoder';
 import { MAX_OUTPUT_BYTES, OUTPUT_DELTA_MAX_BYTES, STDERR_TAIL_CAP, TERMINAL_RETENTION_MS, isActiveTaskStatus, isBackgroundTask } from './process-manager-task-predicates';
 export { MAX_BACKGROUND_PROCESSES, MAX_COMPLETED_BUFFER, OUTPUT_FLUSH_MS, PM_LIFECYCLE_PHASES, PROGRESS_IDLE_MS, SPAWN_FAILURE_EXIT_CODE, STALL_CHECK_INTERVAL_MS, STALL_THRESHOLD_MS, TASK_ATTENTION_STATES, TASK_KINDS, TASK_STATUS, buildCompletionSummary, classifyExitStatus, computeElapsedMs, cwdHooks, formatByteCap, formatStoppedByUserNotification, fsHooks, generateTaskId, isProcessAlive, osHooks, pmLogHooks, pmTraceHooks, procHooks, resolveExitCode, resolveSpawnCwd, signalToExitCode, spawnHooks } from './process-manager-build-completion-summary';
 export type { PmLifecyclePhase, TaskAttentionState, TaskKind, TaskStatus } from './process-manager-build-completion-summary';
 export { STALL_TAIL_BYTES, formatUsageClause, looksLikePrompt } from './process-manager-background-process';
 export type { BackgroundProcess, CompletedTaskEvent, ForegroundSync, TaskMessage } from './process-manager-background-process';
+/**
+ * Keep the last {@link STDERR_TAIL_CAP} UTF-16 units of the stderr tail, without
+ * starting on the low half of a surrogate pair cut by the slice.
+ */
+export function capStderrTail(text: string): string {
+  if (text.length <= STDERR_TAIL_CAP) return text;
+  let start = text.length - STDERR_TAIL_CAP;
+  const c = text.charCodeAt(start);
+  if (c >= 0xdc00 && c <= 0xdfff) start++;
+  return text.slice(start);
+}
+
 export { MAX_OUTPUT_BYTES, OUTPUT_DELTA_MAX_BYTES, STDERR_TAIL_CAP, TERMINAL_RETENTION_MS, isActiveTaskStatus, isBackgroundTask } from './process-manager-task-predicates';
 export { ADOPT_POLL_INTERVAL_MS, TASK_REGISTRY_FILE, formatBackgroundCompletionNote, formatBackgroundOutputDeltaNote } from './process-manager-killed-task-event';
 export type { KilledTaskEvent, OutputDelta, PersistedTaskRecord, ProgressDelta } from './process-manager-killed-task-event';
@@ -360,10 +373,11 @@ export class ProcessManager extends EventEmitter {
       // tail so a consumer can surface stderr DISTINCTLY from stdout (parity with
       // the reference's command-output renderer keeping stderr its own block). See
       // {@link ProcessManager.getStderr} + the task_output stderr section.
+      // A StringDecoder keeps a multi-byte character that is split across two
+      // chunks whole, instead of decoding each half to U+FFFD.
+      const stderrDecoder = new StringDecoder('utf8');
       proc.stderr?.on('data', (data: Buffer) => {
-        const prev = entry._stderrTail ?? '';
-        const next = prev + data.toString('utf-8');
-        entry._stderrTail = next.length > STDERR_TAIL_CAP ? next.slice(next.length - STDERR_TAIL_CAP) : next;
+        entry._stderrTail = capStderrTail((entry._stderrTail ?? '') + stderrDecoder.write(data));
         writeChunk(data);
       });
       // Swallow EBADF errors on pipe streams. When a process is killed, the OS
