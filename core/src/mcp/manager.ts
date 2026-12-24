@@ -5,6 +5,7 @@ import type { McpOAuthProvider, AuthorizeFn, FetchLike } from './oauth';
 import {
   MCP_NEEDS_AUTH_CACHE_TTL_MS,
   isNeedsAuthCached,
+  needsAuthFingerprint,
   setNeedsAuthEntry,
   clearNeedsAuthEntry,
   pruneNeedsAuthCache,
@@ -2115,12 +2116,12 @@ export class McpManager extends EventEmitter {
    * `/mcp` view / diagnostic can explain why a server was short-circuited.
    */
   isNeedsAuthCached(name: string): boolean {
-    return isNeedsAuthCached(this.loadNeedsAuthCache(), name, Date.now(), this._needsAuthCacheTtlMs);
+    return isNeedsAuthCached(this.loadNeedsAuthCache(), name, Date.now(), this._needsAuthCacheTtlMs, needsAuthFingerprint(this.configs.get(name)));
   }
 
   /** Record that `name` needs auth (a remote connect returned 401), persisting it. */
   private recordNeedsAuth(name: string): void {
-    const next = setNeedsAuthEntry(this.loadNeedsAuthCache(), name, Date.now());
+    const next = setNeedsAuthEntry(this.loadNeedsAuthCache(), name, Date.now(), needsAuthFingerprint(this.configs.get(name)));
     this._needsAuthCache = next;
     writeNeedsAuthCache(this.needsAuthCachePath(), next);
   }

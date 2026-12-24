@@ -9,6 +9,7 @@ import { resolveConfigDir } from '../src/reference-journal';
 import {
   MCP_NEEDS_AUTH_CACHE_TTL_MS,
   isNeedsAuthCached,
+  needsAuthFingerprint,
   setNeedsAuthEntry,
   clearNeedsAuthEntry,
   pruneNeedsAuthCache,
@@ -174,6 +175,37 @@ describe('McpManager needs-auth skip cache', () => {
     assert.equal(second.created[0].connectCalls.length, 0, 'cached server is NOT probed');
     assert.equal(results.get('remote'), null, 'skip is not reported as an error');
     assert.equal(second.mgr.getServerState('remote'), 'needs-auth');
+  });
+
+  it('re-probes at once when the server settings changed since the 401', async () => {
+    const first = newManagerWithFake();
+    first.mgr.addServer('remote', { ...REMOTE_CFG, headers: { Authorization: 'Bearer wrong' } } as McpServerConfig);
+    first.created[0].failWith = new Error('401 unauthorized');
+    await first.mgr.connectAll();
+
+    // The user fixes the header and restarts: the stale verdict must not skip it.
+    const second = newManagerWithFake();
+    second.mgr.addServer('remote', { ...REMOTE_CFG, headers: { Authorization: 'Bearer right' } } as McpServerConfig);
+    await second.mgr.connectAll();
+    assert.equal(second.created[0].connectCalls.length, 1, 'changed settings are probed');
+    assert.equal(second.mgr.getServerState('remote'), 'ready');
+
+    // Unchanged settings are still skipped.
+    const third = newManagerWithFake();
+    third.mgr.addServer('remote', { ...REMOTE_CFG, headers: { Authorization: 'Bearer wrong' } } as McpServerConfig);
+    third.created[0].failWith = new Error('401 unauthorized');
+    await third.mgr.connectAll();
+    const fourth = newManagerWithFake();
+    fourth.mgr.addServer('remote', { ...REMOTE_CFG, headers: { Authorization: 'Bearer wrong' } } as McpServerConfig);
+    await fourth.mgr.connectAll();
+    assert.equal(fourth.created[0].connectCalls.length, 0, 'same settings stay cached');
+  });
+
+  it('needsAuthFingerprint ignores key order and changes with a header value', () => {
+    const a = needsAuthFingerprint({ url: 'https://h', headers: { A: '1', B: '2' } });
+    assert.equal(a, needsAuthFingerprint({ headers: { B: '2', A: '1' }, url: 'https://h' }));
+    assert.notEqual(a, needsAuthFingerprint({ url: 'https://h', headers: { A: '1', B: '3' } }));
+    assert.equal(isNeedsAuthCached({ s: { ts: 0 } }, 's', 1, 100, a), true, 'an old entry without a fingerprint still counts');
   });
 
   it('re-probes once the TTL has expired', async () => {

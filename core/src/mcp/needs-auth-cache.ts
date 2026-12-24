@@ -1,12 +1,12 @@
 /**
- * MCP "needs-auth" cache — the reference parity (services/mcp/client.ts:L257-316,
- * `mcp-needs-auth-cache.json`, `MCP_AUTH_CACHE_TTL_MS`).
+ * MCP "needs-auth" cache (`mcp-needs-auth-cache.json`, 15-minute TTL).
  *
  * A remote (http/sse/ws) MCP server that returns a 401 — or that has been
  * OAuth-probed before but holds no usable token — is a *guaranteed-401* on the
  * next connect: re-probing it burns a network round-trip plus a full OAuth
- * discovery leg every startup for no benefit. the reference persists a small cache
- * keyed by server name recording the last time a server reported "needs auth",
+ * discovery leg every startup for no benefit. A small cache keyed by server
+ * name records the last time a server reported "needs auth" (with a fingerprint
+ * of its connection settings, so fixing them is picked up at once),
  * and on each subsequent startup/connect pass SKIPS connecting any server whose
  * entry is still within a time-to-live, short-circuiting straight to a
  * `needs-auth` result.
@@ -22,6 +22,7 @@
  * that needed auth in a prior run is short-circuited on the first connect of the
  * next run — matching the reference's `hasMcpDiscoveryButNoToken` short-circuit.
  */
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -32,6 +33,22 @@ export const MCP_NEEDS_AUTH_CACHE_TTL_MS = 15 * 60 * 1000;
 export interface NeedsAuthCacheEntry {
   /** `Date.now()` at the moment the server returned 401 / had discovery-but-no-token. */
   ts: number;
+  /** Fingerprint of the server's connection settings when it was stamped
+   *  ({@link needsAuthFingerprint}). A server whose settings changed since (say a
+   *  corrected Authorization header) is probed again instead of skipped. */
+  fp?: string;
+}
+
+/**
+ * A short, stable fingerprint of the settings that decide whether a connect is
+ * authorized: transport, URL, headers, headers helper and OAuth settings. Values
+ * are hashed, never stored.
+ */
+export function needsAuthFingerprint(config: unknown): string {
+  const c = (config && typeof config === 'object' ? config : {}) as Record<string, unknown>;
+  const relevant = { type: c.type, transport: c.transport, url: c.url, headers: c.headers, headersHelper: c.headersHelper, oauth: c.oauth, auth: c.auth };
+  const stable = JSON.stringify(relevant, (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b))) : v));
+  return crypto.createHash('sha256').update(stable).digest('hex').slice(0, 16);
 }
 
 /** The on-disk cache: a server-name → entry map. */
@@ -47,9 +64,12 @@ export function isNeedsAuthCached(
   name: string,
   now: number,
   ttlMs: number = MCP_NEEDS_AUTH_CACHE_TTL_MS,
+  fingerprint?: string,
 ): boolean {
   const entry = cache[name];
   if (!entry) return false;
+  // Settings changed since the 401: the cached verdict no longer applies.
+  if (fingerprint && entry.fp && entry.fp !== fingerprint) return false;
   return now - entry.ts < ttlMs;
 }
 
@@ -57,8 +77,8 @@ export function isNeedsAuthCached(
  * Return a NEW cache with `name` stamped at `now` (immutable update so a caller
  * can detect whether anything changed by identity/content).
  */
-export function setNeedsAuthEntry(cache: NeedsAuthCache, name: string, now: number): NeedsAuthCache {
-  return { ...cache, [name]: { ts: now } };
+export function setNeedsAuthEntry(cache: NeedsAuthCache, name: string, now: number, fingerprint?: string): NeedsAuthCache {
+  return { ...cache, [name]: fingerprint ? { ts: now, fp: fingerprint } : { ts: now } };
 }
 
 /**
@@ -113,7 +133,8 @@ export function readNeedsAuthCache(filePath: string): NeedsAuthCache {
   const out: NeedsAuthCache = {};
   for (const [name, value] of Object.entries(parsed as Record<string, unknown>)) {
     const ts = (value as { ts?: unknown } | null)?.ts;
-    if (typeof ts === 'number' && Number.isFinite(ts)) out[name] = { ts };
+    const fp = (value as { fp?: unknown } | null)?.fp;
+    if (typeof ts === 'number' && Number.isFinite(ts)) out[name] = typeof fp === 'string' ? { ts, fp } : { ts };
   }
   return out;
 }
