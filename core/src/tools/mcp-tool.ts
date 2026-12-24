@@ -206,7 +206,15 @@ export function createMcpTool(
         // an error (with the server's own message) rather than a success (H33).
         if (result && typeof result === 'object' && !Array.isArray(result) &&
             (result as Record<string, unknown>).isError === true) {
-          return { output: extractMcpErrorText(result), isError: true };
+          const errorText = extractMcpErrorText(result);
+          // Keep any images the failed result carries (a screenshot of the error,
+          // say) under the same image budget as a success, still marked as an error.
+          const errImages = processMcpContent(result, context.cwd, serverName)?.metadata?.mcpImages as Array<{ mimeType: string; data: string }> | undefined;
+          if (errImages && errImages.length > 0) {
+            const blocks = await budgetMcpImages(errImages, getMaxMcpOutputTokens());
+            if (blocks.length > 0) return { output: buildFileImagesOutput('mcp', errorText, blocks), isError: true };
+          }
+          return { output: errorText, isError: true };
         }
 
         // Try structured content processing before falling back to JSON. Pass the
