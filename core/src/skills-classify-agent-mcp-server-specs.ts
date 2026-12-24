@@ -288,8 +288,8 @@ export function scopedToolAllowRules(
     const entry = raw.trim();
     const open = entry.indexOf('(');
     if (open <= 0 || !entry.endsWith(')')) continue; // no scope (or no tool name) → name filter governs
+    // `entry` is trimmed and `open > 0`, so `base` always starts with a non-space char.
     const base = entry.slice(0, open).trim();
-    if (base.length === 0) continue;
     const scope = entry.slice(open + 1, -1).trim();
     if (scope.length === 0 || scope === '*') continue; // unrestricted scope → no rule
     const tool = normalize(base);

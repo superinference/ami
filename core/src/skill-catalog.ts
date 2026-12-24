@@ -242,8 +242,8 @@ function expandComparator(tokenRaw: string): Comparator[] | null {
   const token = tokenRaw.trim();
   if (token === '' || token === '*' || token === 'x' || token === 'X') return [];
 
-  const m = /^(\^|~|>=|<=|>|<|=|)\s*(.+)$/.exec(token);
-  if (!m) return null;
+  // `token` is trimmed and non-empty, and the operator group may be empty, so this always matches.
+  const m = /^(\^|~|>=|<=|>|<|=|)\s*(.+)$/.exec(token) as RegExpExecArray;
   const op = m[1];
   const t = versionTriple(m[2]);
   // How many leading segments were explicitly pinned (stop at the first wildcard/missing).
