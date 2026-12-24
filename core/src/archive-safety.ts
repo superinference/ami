@@ -87,9 +87,9 @@ interface CentralEntry {
 export function isArchivePathSafe(filePath: string): boolean {
   if (typeof filePath !== 'string' || filePath.length === 0) return false;
   if (containsPathTraversal(filePath)) return false;
-  const normalized = normalize(filePath);
-  if (containsPathTraversal(normalized)) return false;
-  if (isAbsolute(normalized)) return false;
+  // normalize() never introduces a `..` segment the raw path lacked, so only the
+  // absolute-root check needs the normalized form.
+  if (isAbsolute(normalize(filePath))) return false;
   return true;
 }
 

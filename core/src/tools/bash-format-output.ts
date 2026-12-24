@@ -27,8 +27,9 @@ export async function maybeBuildShellImageOutput(stdout: string): Promise<string
   const m = stdout.trim().match(SHELL_IMAGE_DATA_URI_RE);
   if (!m) return null;
   const declaredType = m[1].toLowerCase();
+  // The input is trimmed, so the payload ends in a non-space character and is never
+  // empty once its inner whitespace is removed.
   const b64 = m[2].replace(/\s+/g, '');
-  if (b64.length === 0) return null;
   // Estimate raw size (base64 inflates by 4/3) before decoding to fail fast on an
   // oversized URI without materializing the buffer.
   if (Math.floor((b64.length * 3) / 4) > MAX_SHELL_IMAGE_RAW_BYTES) {

@@ -65,13 +65,6 @@ const BUILT_IN_FORMATTERS: FormatterConfig[] = [
 const formatterCache = new Map<string, boolean>();
 
 /**
- * Custom formatters registered by library consumers via {@link registerFormatter}.
- * These take precedence over {@link BUILT_IN_FORMATTERS}; the most recently
- * registered wins for a given extension (prepended on registration).
- */
-const customFormatters: FormatterConfig[] = [];
-
-/**
  * Mockable exec seam (ESM-safe). Tests replace `execHooks.execSync` /
  * `execHooks.execFileSync` via `mock.method` to simulate formatter
  * availability/success/failure deterministically.
@@ -121,17 +114,14 @@ function extensionOfPath(filePath: string): string {
 
 /**
  * Resolve the formatter config that handles `ext` (with or without a leading
- * dot, any case). Custom registered formatters take precedence over built-ins.
+ * dot, any case) from the built-in table.
  * Returns `undefined` when nothing handles it or input is invalid.
- *
- * ADDITIVE (new helper + custom-formatter precedence).
  * @public
  */
 export function getFormatterForExtension(ext: string): FormatterConfig | undefined {
   const norm = normalizeExtension(ext);
   if (norm === '') return undefined;
-  return customFormatters.find(f => f.extensions.includes(norm))
-    ?? BUILT_IN_FORMATTERS.find(f => f.extensions.includes(norm));
+  return BUILT_IN_FORMATTERS.find(f => f.extensions.includes(norm));
 }
 
 /**
@@ -222,12 +212,7 @@ export function formatFile(filePath: string, cwd: string): { formatted: boolean;
 }
 
 export function getAvailableFormatters(_cwd: string): string[] {
-  return [...customFormatters, ...BUILT_IN_FORMATTERS]
+  return BUILT_IN_FORMATTERS
     .filter(f => isFormatterAvailable(f))
     .map(f => `${f.extensions.join(', ')} → ${f.command} ${f.args.join(' ')}`);
-}
-
-/** Remove all registered custom formatters (lifecycle reset + test seam). @public */
-export function resetCustomFormatters(): void {
-  customFormatters.length = 0;
 }

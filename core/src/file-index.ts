@@ -361,7 +361,7 @@ export function computeTopLevelEntries(
   sorted.sort((a, b) => {
     const lenDiff = a.length - b.length;
     if (lenDiff !== 0) return lenDiff;
-    return a < b ? -1 : a > b ? 1 : 0;
+    return a < b ? -1 : 1; // Set members are distinct, so never equal
   });
 
   return sorted.slice(0, limit).map(path => ({ path, score: 0.0 }));

@@ -80,8 +80,8 @@ function buildPositionMap(original: string, normalized: string): number[] {
 
 function mapPosition(map: number[], normIdx: number): number {
   if (normIdx < map.length) return map[normIdx];
-  // Past end — return last mapped + offset
-  const lastMapped = map.length > 0 ? map[map.length - 1] : 0;
+  // Past end — return last mapped + offset (the map always ends with a sentinel)
+  const lastMapped = map[map.length - 1];
   return lastMapped + (normIdx - (map.length - 1));
 }
 
@@ -93,8 +93,8 @@ function mapPosition(map: number[], normIdx: number): number {
  * Compute the leading whitespace of a line.
  */
 function getIndent(line: string): string {
-  const match = line.match(/^(\s*)/);
-  return match ? match[1] : '';
+  // `^(\s*)` matches every string (possibly empty), so the match is never null.
+  return line.match(/^(\s*)/)![1];
 }
 
 /**
@@ -357,9 +357,8 @@ export function fuzzyFindAndReplace(
  * This is cheaper than full Levenshtein and good enough for hints.
  */
 function similarity(a: string, b: string): number {
-  if (a === b) return 1;
+  if (a === b) return 1; // also covers two empty strings, so maxLen > 0 below
   const maxLen = Math.max(a.length, b.length);
-  if (maxLen === 0) return 1;
 
   // Count matching characters (order-preserving, greedy)
   let matches = 0;

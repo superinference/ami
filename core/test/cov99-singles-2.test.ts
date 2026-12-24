@@ -6,7 +6,6 @@ import * as path from 'node:path';
 import '../src/permissions';
 import { isGitInvocationReadOnly } from '../src/git-invocation';
 import { sortJobsForDisplay } from '../src/tools/cron-list';
-import { resetCustomFormatters } from '../src/formatter';
 import { probePort } from '../src/mcp/oauth-port';
 import { isProcessRunning } from '../src/cron-match-field';
 import { isCommandAvailable } from '../src/tools/bash-sandbox-sandbox-config';

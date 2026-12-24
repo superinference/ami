@@ -8,7 +8,7 @@ import { getManagedConfigPath } from './config-managed-policy-paths';
 import type { ConfigSource } from './config-strip-jsonc-comments';
 import { formatConfigValueIssues } from './config-config-diagnostic';
 import type { ConfigDiagnostic } from './config-config-diagnostic';
-import { FLAG_SETTINGS_ENV, configDiagnosticIdentity, isSpecialFileStats, isUncConfigPath, validateProjectConfigValues } from './config-validate-project-config-values';
+import { FLAG_SETTINGS_ENV, isSpecialFileStats, isUncConfigPath, validateProjectConfigValues } from './config-validate-project-config-values';
 import { findMostRecentConfigBackup } from './config-resolve-tool-output-max-chars';
 import { parseJsonc } from './config-parse-jsonc';
 import { fsHooks } from './config-fs-hooks';
@@ -217,13 +217,12 @@ export function loadConfigFile(configPath: string): ProjectConfig | null {
  * local, global). A missing file is not a diagnostic; a corrupt one is, with a
  * pointer to its backup (fresh or most-recent) so the user can recover it.
  *
- * Multi-source dedup (parity: the reference's loadSettingsFromDisk seenFiles/seenErrors):
+ * Multi-source dedup (as in the reference's loadSettingsFromDisk seenFiles):
  * two tiers can resolve to the SAME physical file — most commonly when AMI is run
  * from the home directory, where the `project` path (`<cwd>/.ami/config.json`) and
  * the `global` path (`<home>/.ami/config.json`) are one and the same. Each resolved
- * path is therefore loaded/diagnosed at most ONCE (first tier wins), and an identical
- * diagnostic arriving from an overlapping source is suppressed by identity — so a
- * single broken file is never reported twice.
+ * path is therefore loaded/diagnosed at most ONCE (first tier wins), so a single
+ * broken file is never reported twice.
  */
 export function collectConfigDiagnostics(cwd: string): ConfigDiagnostic[] {
   const home = process.env.HOME || process.env.USERPROFILE || '';
@@ -236,23 +235,17 @@ export function collectConfigDiagnostics(cwd: string): ConfigDiagnostic[] {
     ...(home ? [{ path: path.join(home, '.ami', 'config.json'), source: 'global' as const }] : []),
   ];
   const diagnostics: ConfigDiagnostic[] = [];
-  // Dedup by RESOLVED absolute path (same file reached via two tiers is parsed once)
-  // and by diagnostic IDENTITY (the exact same problem is never surfaced twice).
+  // Dedup by RESOLVED absolute path (same file reached via two tiers is parsed once).
+  // Every diagnostic carries the path it came from, so this alone guarantees the
+  // same problem is never surfaced twice.
   const seenFiles = new Set<string>();
-  const seenErrors = new Set<string>();
-  const pushUnique = (d: ConfigDiagnostic): void => {
-    const id = configDiagnosticIdentity(d);
-    if (seenErrors.has(id)) return;
-    seenErrors.add(id);
-    diagnostics.push(d);
-  };
   for (const { path: p, source } of paths) {
     const resolved = path.resolve(p);
     if (seenFiles.has(resolved)) continue;
     seenFiles.add(resolved);
     const { diagnostic } = loadConfigFileChecked(p);
     if (diagnostic) {
-      pushUnique({ ...diagnostic, source, sourceName: getConfigSourceName(source), backupPath: diagnostic.backupPath ?? findMostRecentBackup(p) ?? undefined });
+      diagnostics.push({ ...diagnostic, source, sourceName: getConfigSourceName(source), backupPath: diagnostic.backupPath ?? findMostRecentBackup(p) ?? undefined });
     }
   }
   // Managed/enterprise tier (fail-open VISIBILITY): a broken managed policy fails
@@ -267,7 +260,7 @@ export function collectConfigDiagnostics(cwd: string): ConfigDiagnostic[] {
     loadManagedConfig();
   } catch (err) {
     if (err instanceof ManagedConfigError) {
-      pushUnique({ path: getManagedConfigPath(), kind: 'unreadable', message: err.message, source: 'managed', sourceName: getConfigSourceName('managed') });
+      diagnostics.push({ path: getManagedConfigPath(), kind: 'unreadable', message: err.message, source: 'managed', sourceName: getConfigSourceName('managed') });
     }
   }
   return diagnostics;

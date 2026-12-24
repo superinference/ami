@@ -113,21 +113,18 @@ export class FileCache {
    * Enforce both eviction bounds (byte size and entry count) with LRU order:
    * the Map is kept in least-recently-used→most-recently-used order (set() and a
    * successful get() move an entry to the end), so eviction drops from the FRONT.
-   * The just-inserted `justSet` key sits at the end and is never evicted here.
+   * Every caller inserts its entry (delete-then-set) right before calling this,
+   * so that entry is the last key and the `size > 1` guard stops before it.
    */
-  private evict(justSet: string): void {
+  private evict(): void {
     if (this.totalBytes <= this.maxSizeBytes && this.cache.size <= this.maxEntries) return;
     const iter = this.cache.keys();
     while (
       (this.totalBytes > this.maxSizeBytes || this.cache.size > this.maxEntries) &&
       this.cache.size > 1
     ) {
-      const next = iter.next();
-      if (next.done) break;
-      const oldest = next.value;
-      if (oldest === justSet) break; // reached the most-recently-used entry
-      const entry = this.cache.get(oldest);
-      if (entry) this.totalBytes -= Buffer.byteLength(entry.content, 'utf-8');
+      const oldest = iter.next().value as string;
+      this.totalBytes -= Buffer.byteLength(this.cache.get(oldest)!.content, 'utf-8');
       this.cache.delete(oldest);
     }
   }
@@ -163,7 +160,7 @@ export class FileCache {
       tokenEstimate: estimateTokensForFileType(content, path.extname(key)),
     });
     this.totalBytes += byteSize;
-    this.evict(key);
+    this.evict();
   }
 
   /**
@@ -260,7 +257,7 @@ export class FileCache {
     const key = this.norm(path);
     if (!this.cache.has(key)) {
       this.cache.set(key, { path: key, content: '', mtime, contentHash: '', tokenEstimate: 0 });
-      this.evict(key);
+      this.evict();
     }
   }
 
@@ -274,7 +271,7 @@ export class FileCache {
     const key = this.norm(path);
     this.cache.delete(key);
     this.cache.set(key, { path: key, content: '', mtime, contentHash: '', tokenEstimate: 0, isPartialView: true });
-    this.evict(key);
+    this.evict();
   }
 
   /** True when the cached view of this file is only partial (see markPartialView). */
@@ -296,7 +293,7 @@ export class FileCache {
     this.cache.set(key, existing
       ? { ...existing, path: key, mtime, offset, limit }
       : { path: key, content: '', mtime, contentHash: '', tokenEstimate: 0, offset, limit });
-    this.evict(key);
+    this.evict();
   }
 
   /**
@@ -399,7 +396,7 @@ export class FileCache {
     this.cache.delete(key);
     this.cache.set(key, { ...state, path: key });
     this.totalBytes += Buffer.byteLength(state.content, 'utf-8');
-    this.evict(key);
+    this.evict();
   }
 
   /**

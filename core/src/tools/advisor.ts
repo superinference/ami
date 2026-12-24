@@ -91,7 +91,7 @@ function isAnthropicModel(config: ProviderConfig): boolean {
 export function resolveAdvisorModel(config: ProviderConfig, env: NodeJS.ProcessEnv = process.env): string {
   const override = env[ADVISOR_MODEL_ENV]?.trim();
   if (override) return resolveModelAlias(override) ?? override;
-  if (isAnthropicModel(config)) return resolveModelAlias('opus') ?? config.model;
+  if (isAnthropicModel(config)) return resolveModelAlias('opus')!; // a built-in alias always resolves
   return config.model;
 }
 

@@ -12,17 +12,15 @@
 import { describe, it, beforeEach, afterEach, mock } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as path from 'path';
-import { formatFile, getAvailableFormatters, isFormatterAvailable, execHooks, __clearFormatterCache, normalizeExtension, getFormatterForExtension, resetCustomFormatters, type FormatterConfig } from '../src/formatter';
+import { formatFile, getAvailableFormatters, isFormatterAvailable, execHooks, __clearFormatterCache, normalizeExtension, getFormatterForExtension, type FormatterConfig } from '../src/formatter';
 
 describe('formatter hardening/parity', () => {
   beforeEach(() => {
     __clearFormatterCache();
-    resetCustomFormatters();
   });
   afterEach(() => {
     mock.restoreAll();
     __clearFormatterCache();
-    resetCustomFormatters();
   });
 
   // --- Gap 1: formatFile must not throw on invalid filePath --------------

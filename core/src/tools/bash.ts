@@ -53,7 +53,7 @@ export const bashTool: ToolDefinition = {
   isReadOnly: false,
   isConcurrencySafe: false,
   getActivityDescription(input: Record<string, unknown>): string {
-    return describeToolActivity('bash', input) ?? 'Running command';
+    return describeToolActivity('bash', input)!;
   },
   isSearchOrReadCommand(input: Record<string, unknown>) {
     return classifyBashAccess(typeof input?.command === 'string' ? input.command : '');

@@ -190,7 +190,7 @@ export function formatCronSchedule(cron: string, opts?: { utc?: boolean }): stri
     const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     if (dow === '1-5') {
       pieces.push('on Weekdays (Mon to Fri)');
-      return pieces.join(', ') || 'every minute';
+      return pieces.join(', ');
     }
     const dayNames = dow.split(',').map(d => {
       if (d.includes('-')) {

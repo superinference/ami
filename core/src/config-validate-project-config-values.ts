@@ -302,13 +302,6 @@ export function isSpecialFileStats(stats: fs.Stats): boolean {
  */
 export const FLAG_SETTINGS_ENV = 'SUPERINFERENCE_SETTINGS';
 
-/** Identity key for a diagnostic (`path:kind:message`), used to suppress a repeat
- *  of the exact same problem reported from an overlapping source. Mirrors the reference's
- *  seenErrors key `${file}:${path}:${message}` in loadSettingsFromDisk. */
-export function configDiagnosticIdentity(d: ConfigDiagnostic): string {
-  return `${d.path}:${d.kind}:${d.message}`;
-}
-
 /**
  * One FILE-based config tier in the merge waterfall: its source, resolved path, and
  * whether it is ACTIVELY contributing to the effective config (the file exists and
