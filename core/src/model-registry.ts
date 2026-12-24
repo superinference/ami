@@ -66,7 +66,8 @@ function httpGetJSON(
       const chunks: Buffer[] = [];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
       res.on('end', () => {
-        const status = res.statusCode ?? 0;
+        // A client response always carries a status code.
+        const status = res.statusCode as number;
         const bodyText = Buffer.concat(chunks).toString('utf-8');
         if (status < 200 || status >= 300) {
           // Parse the error body and surface the server's own human-readable
@@ -81,10 +82,8 @@ function httpGetJSON(
           // honor the advertised cool-down instead of blind backoff (parity with
           // the reference's withRetry Retry-After handling). Header names are
           // case-insensitive; Node lower-cases them.
-          const retryAfterRaw = res.headers['retry-after'];
-          const retryAfterMs = parseRetryAfterHeader(
-            Array.isArray(retryAfterRaw) ? retryAfterRaw[0] : retryAfterRaw,
-          );
+          // Node joins a repeated Retry-After into one string, so it is never an array.
+          const retryAfterMs = parseRetryAfterHeader(res.headers['retry-after']);
           if (retryAfterMs !== null) httpErr.retryAfterMs = retryAfterMs;
           finish(() => reject(httpErr));
           return;
@@ -133,12 +132,11 @@ async function httpGetJSONRetrying(
   headers: Record<string, string>,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  let lastErr: unknown;
-  for (let attempt = 0; attempt < MODEL_LIST_MAX_ATTEMPTS; attempt++) {
+  // The last attempt always rethrows inside the catch, so the loop never falls through.
+  for (let attempt = 0; ; attempt++) {
     try {
       return await httpGetJSON(url, headers, signal);
     } catch (err) {
-      lastErr = err;
       if (attempt === MODEL_LIST_MAX_ATTEMPTS - 1 || !isTransientModelListError(err)) {
         throw err;
       }
@@ -150,7 +148,6 @@ async function httpGetJSONRetrying(
       await modelListRetryHooks.sleep(waitMs);
     }
   }
-  throw lastErr;
 }
 
 export async function listModels(config: ProviderConfig, _signal?: AbortSignal): Promise<ModelInfo[]> {
@@ -196,7 +193,8 @@ export async function refreshAdvertisedModelCapabilities(
     throw new Error('baseUrl is required for OpenAI-compatible capability refresh');
   }
   const provider = detectProvider(config);
-  const key = `refresh:::${provider}:::${config.baseUrl ?? ''}:::${config.apiKey ?? ''}`;
+  // openAiCompatRefreshAllowed guarantees a non-empty baseUrl here.
+  const key = `refresh:::${provider}:::${config.baseUrl}:::${config.apiKey ?? ''}`;
   if (!signal) {
     const existing = inFlightCapabilityRefresh.get(key);
     if (existing) return existing;
@@ -264,10 +262,9 @@ export async function listModelsDiagnostic(
     ? null
     : 'No catalog models are published for this provider.';
   const refreshNote = await maybeRefreshAdvertisedCapabilities(config, signal);
-  if (refreshNote) {
-    if (!diagnostic || refreshNote.includes('nonessential')) diagnostic = refreshNote;
-    else if (models.length === 0) diagnostic = refreshNote;
-  }
+  // `diagnostic` is only non-null when the catalog is empty, and then the live note
+  // is the more specific explanation, so a refresh note always wins.
+  if (refreshNote) diagnostic = refreshNote;
   return { models, diagnostic };
 }
 

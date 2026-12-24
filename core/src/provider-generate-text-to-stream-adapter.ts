@@ -135,10 +135,10 @@ export function parseMaxTokensContextOverflowError(
   if (!errorText || !errorText.includes('input length and `max_tokens` exceed context limit')) return null;
   const match = errorText.match(/input length and `max_tokens` exceed context limit:\s*(\d+)\s*\+\s*(\d+)\s*>\s*(\d+)/);
   if (!match) return null;
+  // Each group is `\d+`, so parseInt always yields a finite integer here.
   const inputTokens = parseInt(match[1], 10);
   const maxTokens = parseInt(match[2], 10);
   const contextLimit = parseInt(match[3], 10);
-  if (Number.isNaN(inputTokens) || Number.isNaN(maxTokens) || Number.isNaN(contextLimit)) return null;
   return { inputTokens, maxTokens, contextLimit };
 }
 

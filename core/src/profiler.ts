@@ -330,8 +330,8 @@ export class Profiler {
     const out: Record<string, number> = {};
     for (const [k, v] of this._counters) out[k] = v;
     for (const [k, v] of this._gauges) out[k] = v;
+    // observe() creates a histogram and adds its first value together, so none is empty.
     for (const [name, agg] of this._histograms) {
-      if (agg.count === 0) continue;
       const s = agg.statistics();
       out[`${name}_count`] = s.count;
       out[`${name}_min`] = s.minMs;
@@ -442,9 +442,9 @@ export class Profiler {
 
   /** Bound retained turns for long-running (cron) sessions: evict the oldest. */
   private _evictOldTurns(): void {
+    // _maxTurns is at least 1, so the map is never empty inside this loop.
     while (this.turns.size > this._maxTurns) {
-      const oldest = this.turns.keys().next().value;
-      if (oldest === undefined) break;
+      const oldest = this.turns.keys().next().value as number;
       this.turns.delete(oldest);
     }
   }
