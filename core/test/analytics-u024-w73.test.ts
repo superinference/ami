@@ -1,10 +1,10 @@
+import { WORKLOAD_CRON } from '../src/workload-context';
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as crypto from 'crypto';
 
 import {
   AnalyticsTracker,
-  ANALYTICS_SOURCE_CRON,
   buildFileOperationEvent,
   classifyGitOperation,
   IncrementalContextTracker,
@@ -246,6 +246,6 @@ describe('U024 w73 — per-agent incremental context delta', () => {
 
 describe('U024 w73 — cron invocation-source constant', () => {
   it('exposes the cron source tag value', () => {
-    assert.equal(ANALYTICS_SOURCE_CRON, 'cron');
+    assert.equal(WORKLOAD_CRON, 'cron');
   });
 });

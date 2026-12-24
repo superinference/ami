@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { execSync } from 'child_process';
 import { createRequire } from 'module';
-import { getWorkload, hasWorkloadBoundary, runWithWorkload, WORKLOAD_CRON } from './workload-context';
+import { getWorkload, hasWorkloadBoundary, runWithWorkload } from './workload-context';
 import './tools/bash-sandbox';
 import { AMI_CLIENT_NAME, AMI_VERSION } from './version';
 import './credential-guard';
@@ -384,12 +384,6 @@ export function deriveCodeEditLanguage(data: Record<string, unknown>): Record<st
 // from an interactive/detached one (the reference's WORKLOAD_CRON).
 // ---------------------------------------------------------------------------
 
-/**
- * Invocation-source tag for a turn fired by the cron scheduler. Aliases the
- * canonical {@link WORKLOAD_CRON} from `workload-context` so there is ONE source
- * of truth for the `cron` origin tag across analytics and the ALS primitive.
- */
-export const ANALYTICS_SOURCE_CRON = WORKLOAD_CRON;
 
 /**
  * Build the privacy-preserving metadata for a `file_operation` analytics event:
