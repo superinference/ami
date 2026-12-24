@@ -5,7 +5,7 @@ import * as path from 'path';
 import { log as coreLog } from './logger';
 import { parseEnvBool } from './utils/env';
 import { isFsInaccessible } from './utils/errno';
-import { LOCK_STALE_MS, MAX_AGE_DAYS, MAX_JOBS, MIN_INTERVAL_MS, isProcessRunning, parseCronLock, validateCronExpression, validateCronName, validateJitterConfig } from './cron-match-field';
+import { LOCK_STALE_MS, MAX_AGE_DAYS, MAX_JOBS, isProcessRunning, parseCronLock, validateCronExpression, validateCronName, validateJitterConfig } from './cron-match-field';
 import type { CronJitterConfig, CronJob } from './cron-match-field';
 import {
   DEFAULT_CRON_JITTER,
@@ -261,16 +261,6 @@ export class CronScheduler {
     }
     const recurring = opts.recurring ?? true;
     const utc = opts.utc ?? false;
-    // Runaway-schedule guard: a recurring job may not fire more often than the floor.
-    if (recurring) {
-      const nextTwo = this.computeNextRun(opts.cron, undefined, utc);
-      if (nextTwo !== null) {
-        const following = this.computeNextRun(opts.cron, nextTwo, utc);
-        if (following !== null && following - nextTwo < MIN_INTERVAL_MS) {
-          throw new Error(`Recurring cron fires more often than the ${MIN_INTERVAL_MS / 1000}s minimum interval.`);
-        }
-      }
-    }
     const nextRun = this.computeNextRun(opts.cron, undefined, utc);
     // FUNCTIONAL: reject a structurally-valid-but-unsatisfiable schedule at the
     // engine boundary (e.g. "0 0 30 2 *", "0 0 31 4 *"). Previously such a job was

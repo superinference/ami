@@ -55,9 +55,6 @@ export const MAX_JOBS = 50;
 
 export const LOCK_STALE_MS = 120_000;
 
-/** Recurring jobs may not fire more often than once per minute (abuse floor). */
-export const MIN_INTERVAL_MS = 60_000;
-
 /** Tunable jitter parameters (recurring forward jitter vs one-shot backward jitter). */
 export interface CronJitterConfig {
   /** Fraction of the inter-fire gap used as the max forward jitter for recurring jobs. */

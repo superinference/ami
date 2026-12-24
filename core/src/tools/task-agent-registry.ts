@@ -181,12 +181,12 @@ export function pruneDeadBackgroundAgent(p: PruneDeadAgentParams): void {
   try { unlinkParentAbort?.(); } catch { /* best-effort — never mask the spawn error */ }
   try { context.processManager?.updateEntry(taskId, { status: 'failed', exitCode: 1 }); } catch { /* best-effort */ }
   markTeammateIdle(context, taskId, 'failed');
-  try { releaseFileCache(effectiveCwd, taskId); } catch { /* best-effort */ }
+  releaseFileCache(effectiveCwd, taskId); // a Map delete; cannot throw
   if (agentName) agentNameRegistry.delete(agentName);
   agentSessionRegistry.delete(taskId);
   agentCwdRegistry.delete(taskId);
   agentMetaRegistry.delete(taskId);
-  try { persistAgentRegistry(context.cwd); } catch { /* best-effort */ }
+  persistAgentRegistry(context.cwd); // swallows its own write errors
 }
 
 

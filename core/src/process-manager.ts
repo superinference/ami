@@ -1985,14 +1985,15 @@ export class ProcessManager extends EventEmitter {
     // trailing appended region (instead of the whole burst) and reports the skipped
     // prefix via bytesOmitted, so a verbose background task no longer loads MBs into
     // the heap each turn to produce a ~4 KB delta.
-    const tail = this.getOutputTail(taskId, from, maxBytes);
-    if (!tail) return undefined;
+    // The entry exists and maxBytes is always set, so the tail read returns a value
+    // that carries bytesOmitted.
+    const tail = readIncrementalTaskOutputTail(entry.outputPath, from, maxBytes);
     // Advance the cursor even when there is nothing new, so the next report keeps
     // comparing against the latest observed size (and a rotated file re-baselines).
     entry._lastReportedOutputOffset = tail.offset;
     if (tail.output === '') return undefined;
     let output = tail.output;
-    let bytesOmitted = tail.bytesOmitted ?? 0;
+    let bytesOmitted = tail.bytesOmitted as number;
     const trimmed = trimOutputDeltaUtf8(output, maxBytes);
     output = trimmed.output;
     bytesOmitted += trimmed.extraOmitted;

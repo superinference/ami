@@ -74,9 +74,8 @@ export function createUnifiedPatch(
   let oldLine = 1;
   let newLine = 1;
   let current: Hunk | null = null;
-  let trailingContext = 0;
 
-  const flush = (): void => { if (current) { hunks.push(current); current = null; trailingContext = 0; } };
+  const flush = (): void => { if (current) { hunks.push(current); current = null; } };
 
   for (let idx = 0; idx < ops.length; idx++) {
     const op = ops[idx];
@@ -100,7 +99,6 @@ export function createUnifiedPatch(
         }
         current.rows.push(` ${op.line}`);
         current.oldLines++; current.newLines++;
-        trailingContext++;
       }
       oldLine++; newLine++;
     } else {
@@ -117,18 +115,13 @@ export function createUnifiedPatch(
           rows: lead,
         };
       }
-      trailingContext = 0;
       if (op.t === '-') { current.rows.push(`-${op.line}`); current.oldLines++; oldLine++; }
       else { current.rows.push(`+${op.line}`); current.newLines++; newLine++; }
     }
   }
   if (current) {
-    // Drop excess trailing context beyond DIFF_CONTEXT accumulated at the tail.
-    const extra = Math.max(0, trailingContext - DIFF_CONTEXT);
-    if (extra > 0) {
-      current.rows.splice(current.rows.length - extra, extra);
-      current.oldLines -= extra; current.newLines -= extra;
-    }
+    // An open hunk here always ends on a change: trailing context after the
+    // last change is emitted (and the hunk flushed) by the gap branch above.
     flush();
   }
 

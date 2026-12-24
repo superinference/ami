@@ -38,7 +38,7 @@ import { HOOK_EVENTS, SAMPLING_ORIGINS, SESSION_END_REASONS, SESSION_START_SOURC
 import type { CompactContext, HookContext, HookDecision, HookFn, PostToolUseContext, PostToolUseHookFn, PostToolUseHookResult, PreSamplingContext, PreSamplingHookFn, PreToolUseContext, PreToolUseHookFn, SessionContext, SubagentContext } from './hooks-session-context';
 import { formatHookStoppedContinuation, isHookDecisionClassification } from './hooks-stop-hook-summary';
 import type { ConfigChangeContext, ConfigChangeHookFn, CwdChangedContext, CwdChangedHookFn, ElicitationContext, ElicitationHookFn, ElicitationHookResult, FileChangeContext, FileChangeHookFn, InstructionsContext, InstructionsHookFn, NotificationContext, NotificationHookFn, PermissionContext, PermissionHookFn, PermissionHookResult, PostCompactHookFn, PreCompactHookFn, SessionHookFn, StopFailureContext, StopFailureHookFn, StopHookDisplay, StopHookFn, StopHookInfo, StopHookResult, StopHookSummary, SubagentHookFn, SubagentStartHookFn, TaskCompletedHookFn, TaskEventContext, TaskEventHookFn, TeammateContext, TeammateIdleHookFn, UserPromptContext, UserPromptHookFn, UserPromptSubmitHookResult, WorktreeContext, WorktreeCreateHookFn, WorktreeHookFn } from './hooks-stop-hook-summary';
-import { DEFAULT_ASYNC_HOOK_TIMEOUT_MS, DEFAULT_CALLBACK_HOOK_TIMEOUT_MS, DEFAULT_HOOK_SHELL, DEFAULT_HOOK_TIMEOUT_MS, ERR_HTTP_HOOK_BLOCKED_ADDRESS, EventConcurrencyLimiter, HOOK_AGENT_DISALLOWED_TOOLS, MAX_AGENT_TURNS, boundedHookAppend, combineHookAbort, formatStopHookSummaryMessage, getSessionEndHookTimeoutMs, isHttpHookUrlAllowed, raceAbort, resolveHookCwd, resolveHookTimeoutMs, runWithTimeout, truncateHookOutput, validateHookTimeout } from './hooks-event-concurrency-limiter';
+import { DEFAULT_ASYNC_HOOK_TIMEOUT_MS, DEFAULT_CALLBACK_HOOK_TIMEOUT_MS, DEFAULT_HOOK_SHELL, DEFAULT_HOOK_TIMEOUT_MS, ERR_HTTP_HOOK_BLOCKED_ADDRESS, EventConcurrencyLimiter, HOOK_AGENT_DISALLOWED_TOOLS, MAX_AGENT_TURNS, boundedHookAppend, formatStopHookSummaryMessage, getSessionEndHookTimeoutMs, isHttpHookUrlAllowed, raceAbort, resolveHookCwd, resolveHookTimeoutMs, runWithTimeout, truncateHookOutput, validateHookTimeout } from './hooks-event-concurrency-limiter';
 import type { HookConfigError, ResolveHookShellOpts } from './hooks-event-concurrency-limiter';
 import { buildToolUseSummary, extractHookBlockingError, formatHookDenyReason, hookEventNameMismatch, interpolateHookHeaderEnv, replHookContextFields, resolvePluginDataDir, resolvePluginId, serializeHookEvent, substitutePluginData, substitutePluginRoot, unknownHookDecisionError, validateHookDecisionOutput } from './hooks-validate-hook-decision-output';
 import { HOOK_MATCHER_FIELD, asyncRewakeDeliveryMessage, buildAgentHookSystemPrompt, buildStructuredOutputEnforcementNudge, extractAdditionalContexts, extractSessionAdditionalContexts, extractSystemMessages, formatHookMatcherLabel, isHookKillSwitchEnv, mergeHookInstructions, parseElicitationResult, parseHookVerification, parseWatchPaths, sortMatchersByPriority, substituteHookArguments, tryParseHookJson } from './hooks-async-rewake-delivery-message';
@@ -65,7 +65,6 @@ import {
   runHttpHookForManager,
   type HookManagerEngineHttpRunHost,
 } from './hooks-hook-manager-engine-http-run';
-import { runHttpHookViaProxyForManager } from './hooks-hook-manager-http-proxy-run';
 import {
   clearConfigHooksForManager,
   clearPluginHooksForManager,
@@ -3146,35 +3145,8 @@ export class HookManager extends EventEmitter {
     return r.output;
   }
 
-  private async runEngineHook(
-    kind: 'prompt' | 'agent',
-    promptText: string,
-    dataLabel: string,
-    model: string | undefined,
-    timeoutSeconds: number | undefined,
-    defaultMs: number,
-    eventData: string,
-    signal?: AbortSignal,
-    live?: { stdout: string; stderr: string },
-    opts?: { enforceStructuredOutput?: boolean },
-  ): Promise<{ output: string; error?: string }> {
-    return runEngineHookForManager(this as unknown as HookManagerEngineHttpRunHost, kind, promptText, dataLabel, model, timeoutSeconds, defaultMs, eventData, signal, live, opts);
-  }
-
   private async runHttpHook(config: HttpHookConfig, eventData: string, signal?: AbortSignal, outcome?: HookOutcome): Promise<string> {
     return runHttpHookForManager(this as unknown as HookManagerEngineHttpRunHost, config, eventData, signal, outcome);
-  }
-
-  private async runHttpHookViaProxy(
-    config: HttpHookConfig,
-    eventData: string,
-    headers: Record<string, string>,
-    abort: ReturnType<typeof combineHookAbort>,
-    timeoutMs: number,
-    onFail: () => string,
-    onFailWith: (detail: string) => string,
-  ): Promise<string> {
-    return runHttpHookViaProxyForManager(this as unknown as HookManagerEngineHttpRunHost, config, eventData, headers, abort, timeoutMs, onFail, onFailWith);
   }
 
   private async runAgentHook(config: AgentHookConfig, eventData: string, signal?: AbortSignal, outcome?: HookOutcome, live?: { stdout: string; stderr: string }): Promise<string> {

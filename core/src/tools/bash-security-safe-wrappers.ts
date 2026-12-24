@@ -213,15 +213,21 @@ function analyzeWrapperSegment(seg: string): { blocked: boolean; reason?: string
         if (/^(-n|--adjustment)=/.test(t)) { i++; continue; }
         if (WRAPPER_VALUE_FLAGS.nice.test(t)) { i += 2; continue; } // spaced -n 5 / --adjustment 5
         if (/^-\d+$/.test(t)) { i++; continue; } // -5 adjustment short form
+        if (/^-n-?\d+$/.test(t)) { i++; continue; } // glued -n5 / -n-5
         const o = offense(`unrecognised nice flag '${t}'`);
         if (o) return o;
         i++;
       }
       if (i < toks.length && /^\d+$/.test(toks[i])) i++; // bare numeric priority
     } else {
-      // time / nohup / srun: looser flag models already handled by the existing
-      // best-effort stripper; do not fail-closed here (avoid false positives).
-      break;
+      // time / nohup / srun: their own flags are not checked (avoid false
+      // positives), but they are skipped so a wrapper nested after them is still
+      // analyzed — otherwise `nohup env -S ... cmd` would hide an unsafe env flag.
+      while (i < toks.length && toks[i].startsWith('-')) {
+        const flag = toks[i];
+        i++;
+        if (w === 'srun' && SRUN_VALUE_FLAGS.test(flag) && i < toks.length && /^\d/.test(toks[i])) i++;
+      }
     }
   }
   // Fail closed on an absurd wrapper nest (anti-obfuscation / anti-DoS) — only
