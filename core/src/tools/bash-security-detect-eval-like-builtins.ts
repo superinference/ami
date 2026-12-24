@@ -310,6 +310,9 @@ export function sanitizeToolOutput(output: string): string {
   result = redactCredentials(result);
   // 5. Neutralize forged harness side-channel marker tags (prompt-injection guard)
   result = escapeHarnessMarkerTags(result);
+  // 6. Spell NUL bytes (`find -print0`, binary output) as `\0`: a raw NUL in the
+  //    transcript makes some gateways reject this and every later request.
+  result = result.replace(/\x00/g, '\\0');
   return result;
 }
 
