@@ -373,17 +373,17 @@ export function firstHookJsonLine(stdout: string): Record<string, unknown> | und
   for (const rawLine of stdout.split('\n')) {
     const line = rawLine.trim();
     if (line.length === 0 || line[0] !== '{') continue;
-    let parsed: unknown;
+    // A line that starts with '{' and parses is always a plain object.
+    let parsed: Record<string, unknown>;
     try {
-      parsed = JSON.parse(line);
+      parsed = JSON.parse(line) as Record<string, unknown>;
     } catch {
       continue; // not a complete JSON object on this line — keep scanning
     }
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue;
     // Skip the background-mode marker ({ async: true, asyncTimeout }); it is the
     // detach opt-in, NOT the synchronous decision the reference's line-scan looks for.
-    if ('async' in (parsed as Record<string, unknown>)) continue;
-    return parsed as Record<string, unknown>;
+    if ('async' in parsed) continue;
+    return parsed;
   }
   return undefined;
 }

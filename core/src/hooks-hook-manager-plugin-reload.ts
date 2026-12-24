@@ -175,8 +175,8 @@ export function removeConfigHooksWhereForManager(
 ): number {
   let removed = 0;
   for (const event of HOOK_EVENTS) {
-    const arr = configHookArrayForManager(host, event);
-    if (!arr) continue;
+    // Every HOOK_EVENTS entry has an array in the map, so this is always set.
+    const arr = configHookArrayForManager(host, event)!;
     for (const fn of [...arr]) {
       const prov = host._hookProvenance.get(fn);
       if (prov && pred(prov)) {
@@ -210,8 +210,8 @@ export function reloadFromDiskForManager(
   host.loadFromFile(cwd);
   let registered = 0;
   for (const event of HOOK_EVENTS) {
-    const arr = configHookArrayForManager(host, event);
-    if (!arr) continue;
+    // Every HOOK_EVENTS entry has an array in the map, so this is always set.
+    const arr = configHookArrayForManager(host, event)!;
     for (const fn of arr) if (host._hookProvenance.has(fn)) registered++;
   }
   coreLog('hooks', `reloadFromDisk: cleared ${cleared}, registered ${registered} config hook(s)`);
@@ -225,8 +225,8 @@ export function pruneRemovedPluginHooksForManager(
   const enabled = new Set(enabledRoots.map(r => path.resolve(r)));
   let removed = 0;
   for (const event of HOOK_EVENTS) {
-    const arr = configHookArrayForManager(host, event);
-    if (!arr) continue;
+    // Every HOOK_EVENTS entry has an array in the map, so this is always set.
+    const arr = configHookArrayForManager(host, event)!;
     for (const fn of [...arr]) {
       const prov = host._hookProvenance.get(fn);
       if (!prov?.pluginRoot) continue;
@@ -284,7 +284,7 @@ export function getPluginAffectingSettingsSnapshotForManager(
     .map((s) => {
       let mtimeMs = 0;
       try { mtimeMs = hookFsHooks.statSync(s.path).mtimeMs; } catch { /* unreadable → 0 */ }
-      return `${s.source}:${s.pluginName ?? ''}:${s.path}:${mtimeMs}`;
+      return `${s.source}:${s.pluginName}:${s.path}:${mtimeMs}`;
     })
     .sort();
   const snap: Record<string, unknown> = {

@@ -437,7 +437,7 @@ export async function runHttpHookForManager(
       res.on('data', (d: Buffer) => body += d);
       res.on('end', () => {
         // (4) Non-2xx is a failure — do NOT parse an error body as a decision.
-        const status = res.statusCode ?? 0;
+        const status = res.statusCode as number; // always set on a client response
         // Introspection: response status + body length (the reference's
         // execHttpHook `logForDebugging("… response status <code>, body length <n>")`).
         coreLog('hooks', `HTTP hook response status ${status}, body length ${body.length}`);

@@ -450,7 +450,7 @@ export class CronScheduler {
     if (job.maxRuns !== undefined) {
       job.runCount = (job.runCount ?? 0) + 1;
     }
-    const budgetExhausted = job.maxRuns !== undefined && (job.runCount ?? 0) >= job.maxRuns;
+    const budgetExhausted = job.maxRuns !== undefined && (job.runCount as number) >= job.maxRuns;
     if (job.recurring && !budgetExhausted) {
       // Never throw inside the fire loop: a cron that no longer has a future
       // match leaves nextRun undefined (the job simply stops firing).

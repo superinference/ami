@@ -92,3 +92,20 @@ test('postOtlpPayload: thrown fetch is retryable', async () => {
   const r = await postOtlpPayload('http://127.0.0.1:1/x', {}, { fetchImpl: (async () => { throw new Error('down'); }) as never });
   assert.deepEqual(r, { ok: false, retryable: true });
 });
+
+test('postOtlpPayload: missing fetch, header-less failure, and timeout abort', async () => {
+  const saved = globalThis.fetch;
+  (globalThis as { fetch?: unknown }).fetch = undefined;
+  try {
+    assert.deepEqual(await postOtlpPayload('http://x.invalid', {}), { ok: false, retryable: false });
+  } finally {
+    globalThis.fetch = saved;
+  }
+  const r = await postOtlpPayload('http://x.invalid', {}, { fetchImpl: (async () => ({ ok: false, status: 503 })) as never });
+  assert.equal(r.retryable, true);
+  const t = await postOtlpPayload('http://x.invalid', {}, {
+    timeoutMs: 1,
+    fetchImpl: ((_u: string, init: { signal: AbortSignal }) => new Promise((_res, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))))) as never,
+  });
+  assert.deepEqual(t, { ok: false, retryable: true });
+});

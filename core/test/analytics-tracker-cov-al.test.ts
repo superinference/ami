@@ -87,3 +87,30 @@ test('sanitizeAnalyticsData: a non-serializable prompt value does not throw', ()
   assert.equal(out.prompt, '<REDACTED>');
   assert.equal(out.prompt_length, 0);
 });
+
+import { mock } from 'node:test';
+import { getGitEmail } from '../src/analytics.ts';
+import { execFileSync } from 'node:child_process';
+
+test('console exporter default sink writes one JSON line to stdout', () => {
+  const lines: string[] = [];
+  const m = mock.method(process.stdout, 'write', (chunk: unknown) => { lines.push(String(chunk)); return true; });
+  try {
+    const t = new AnalyticsTracker(undefined, { env: { OTEL_LOGS_EXPORTER: 'console' } } as never);
+    t.log('al_probe', { n: 1 });
+  } finally {
+    m.mock.restore();
+  }
+  assert.ok(lines.some((l) => l.includes('al_probe') && l.endsWith('\n')));
+});
+
+test('getGitEmail default reader runs git in the given directory', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gge-al-'));
+  try {
+    execFileSync('git', ['init', '-q', dir]);
+    execFileSync('git', ['-C', dir, 'config', 'user.email', 'al@example.test']);
+    assert.equal(getGitEmail(dir), 'al@example.test');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

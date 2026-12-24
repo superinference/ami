@@ -314,7 +314,7 @@ export function calculateSpecDepth(args: string[], spec: CommandSpec): number {
  * the prefix). Mirrors the reference's `shouldStopAtArg` (specPrefix.ts L211-241).
  */
 function shouldStopAtSpecArg(arg: string, priorArgs: string[], spec: CommandSpec): boolean {
-  if (arg.startsWith('-')) return true;
+  // Flags never reach here: buildSpecPrefix handles every '-' argument itself.
   const dot = arg.lastIndexOf('.');
   const hasExt = dot > 0 && dot < arg.length - 1 && !arg.substring(dot + 1).includes(':');
   const hasFile = arg.includes('/') || hasExt;
