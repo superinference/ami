@@ -85,6 +85,36 @@ export function isTestRunnerCommand(command: string): boolean {
 }
 
 /**
+ * Split `command` on top-level pipes (`|`, not `||`), ignoring quoted text.
+ * Returns the stages in order; a command with no pipe gives one stage.
+ */
+function pipeStages(command: string): string[] {
+  const stages: string[] = [];
+  let cur = '';
+  let quote: string | null = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i]!;
+    if (quote) { cur += ch; if (ch === quote) quote = null; else if (ch === '\\' && quote === '"') cur += command[++i] ?? ''; continue; }
+    if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+    if (ch === '\\') { cur += ch + (command[++i] ?? ''); continue; }
+    if (ch === '|' && command[i + 1] !== '|' && command[i - 1] !== '|' && command[i + 1] !== '&') { stages.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  stages.push(cur);
+  return stages;
+}
+
+/**
+ * True when a test runner's output is piped into another command
+ * (`npm test | tee log`, `pytest | tail`). Without pipefail such a pipeline
+ * reports the last stage's exit code, so a failing run would read as a pass.
+ */
+export function pipesTestRunnerOutput(command: string): boolean {
+  const stages = pipeStages(command);
+  return stages.length > 1 && stages.slice(0, -1).some((stage) => TEST_RUNNER_RE.test(stage));
+}
+
+/**
  * A full-suite log. This matches `go test -json` output even when the
  * command was only `cat reports/go-test-results.json`.
  */

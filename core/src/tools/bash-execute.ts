@@ -62,6 +62,7 @@ import { formatOutput, formatTimeoutBackgroundOutput, maybeBuildShellImageOutput
 import { diagnoseError, formatDuration, interpretExitCode } from './bash-interpret-exit-code';
 import type { ExitCodeInfo } from './bash-interpret-exit-code';
 import { _bashHooks } from './bash-hooks';
+import { pipesTestRunnerOutput } from './test-log';
 import {
   detectGitCommitKind,
   detectDetachedGitDiscard,
@@ -292,7 +293,11 @@ const sessionEnvScript = await getSessionEnvironmentScript(context.sessionId);
 // Harden a simple PowerShell invocation to the `-NoProfile -NonInteractive
 // -NoLogo -EncodedCommand` form at EXECUTION time only (display `command` stays
 // the readable original). [FUNCTIONAL CHANGE] Parity: the reference pwsh parser.
-const hardenedCommand = rewritePwshInvocation(command);
+// A test run piped into another command (`npm test | tee log`) must fail when
+// the tests fail, so such a pipeline runs with pipefail. Other pipes keep the
+// last stage's status, so `cmd | head` is not turned into a failure.
+const pipefail = process.platform !== 'win32' && pipesTestRunnerOutput(command);
+const hardenedCommand = pipefail ? `set -o pipefail\n${rewritePwshInvocation(command)}` : rewritePwshInvocation(command);
 // Opt-in (AMI_SEARCH_SHADOW): prepend a preamble that shadows bare grep/find
 // with GrepTool-matching defaults. Folded into the EXECUTED command only, like
 // the session env script, so transcripts/output stay clean. [FUNCTIONAL CHANGE]
