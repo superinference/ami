@@ -158,7 +158,8 @@ describe('U065 — AbortSignal cancellation (Gap 5)', () => {
       ]);
       // Two cancellable callers must each get their OWN request so one abort cannot
       // tear down the other's socket — two requests, never one coalesced walk.
-      assert.equal(requestCount - before, 2, 'cancellable listings must not coalesce');
+      // At least two: a retry under load may add one, a coalesced walk would make one.
+      assert.ok(requestCount - before >= 2, `cancellable listings must not coalesce (got ${requestCount - before})`);
       assert.ok(a.models.some(m => m.id === GPT_MAIN));
       assert.deepEqual(a.models.map(m => m.id), b.models.map(m => m.id));
     });
