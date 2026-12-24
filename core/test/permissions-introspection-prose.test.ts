@@ -69,7 +69,7 @@ describe('createPermissionRequestMessage — hook behavior prose', () => {
 // ---------------------------------------------------------------------------
 describe('getAutoAllowedCommands', () => {
   it('acceptEdits returns the sorted edit-adjacent fs command set', () => {
-    assert.deepEqual([...getAutoAllowedCommands('acceptEdits')], ['cp', 'mkdir', 'mv', 'sed', 'touch']);
+    assert.deepEqual([...getAutoAllowedCommands('acceptEdits')], ['cp', 'mkdir', 'sed', 'touch']);
   });
 
   it('every mode other than acceptEdits auto-allows no fixed command set', () => {

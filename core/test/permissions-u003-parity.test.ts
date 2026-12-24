@@ -72,11 +72,11 @@ describe('U003: fixed-point env+wrapper stripping for deny/ask matching', () => 
   });
 });
 
-describe('U003: acceptEdits filesystem-mutation auto-allow (Claude ACCEPT_EDITS_ALLOWED_COMMANDS)', () => {
+describe('U003: acceptEdits filesystem-mutation auto-allow', () => {
   it('recognizes benign filesystem-mutation commands', () => {
     assert.equal(isAcceptEditsFilesystemMutation('mkdir foo'), true);
     assert.equal(isAcceptEditsFilesystemMutation('touch a.txt'), true);
-    assert.equal(isAcceptEditsFilesystemMutation('mv a b'), true);
+    assert.equal(isAcceptEditsFilesystemMutation('mv a b'), false);
     assert.equal(isAcceptEditsFilesystemMutation('cp a b'), true);
     assert.equal(isAcceptEditsFilesystemMutation('sed -i s/a/b/ f.txt'), true);
     assert.equal(isAcceptEditsFilesystemMutation('mkdir a && touch b'), true);
@@ -93,7 +93,7 @@ describe('U003: acceptEdits filesystem-mutation auto-allow (Claude ACCEPT_EDITS_
     assert.equal(await pm.check('bash', { command: 'mkdir foo' }), 'allow');
     assert.equal(await pm.check('bash', { command: 'touch a.txt' }), 'allow');
     assert.equal(await pm.check('bash', { command: 'cp a.txt b.txt' }), 'allow');
-    assert.equal(await pm.check('bash', { command: 'mv a.txt b.txt' }), 'allow');
+    assert.equal(await pm.check('bash', { command: 'mv a.txt b.txt' }), 'ask');
     assert.equal(await pm.check('bash', { command: 'sed -i s/a/b/ f.txt' }), 'allow');
     assert.equal(await pm.check('bash', { command: 'mkdir foo && touch bar' }), 'allow');
   });

@@ -1284,7 +1284,7 @@ export class PermissionManager {
         const classification = classifyBashCommandFn(input.command);
         if (classification === 'safe') return 'allow';
         // acceptEdits also auto-allows benign edit-adjacent filesystem mutations
-        // (mkdir/touch/mv/cp/sed) — the reference's ACCEPT_EDITS_ALLOWED_COMMANDS — and
+        // (mkdir/touch/cp/sed; mv and deletions keep their prompt) — and
         // their PowerShell counterpart (Set-Content/Add-Content/Clear-Content and
         // aliases — the reference's ACCEPT_EDITS_ALLOWED_CMDLETS, minus remove-item which
         // AMI keeps gated) — but only when the command is not destructive

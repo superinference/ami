@@ -447,13 +447,12 @@ export function invalidateSessionStableBaseRealpath(base: string): void {
 
 /**
  * Benign edit-adjacent filesystem-mutation commands that `acceptEdits` mode may
- * auto-allow, mirroring the reference's ACCEPT_EDITS_ALLOWED_COMMANDS
- * ([mkdir, touch, rm, rmdir, mv, cp, sed]). AMI DELIBERATELY excludes `rm`/`rmdir`:
- * its destructive-command safety invariant keeps every deletion gated behind an
- * explicit prompt even in acceptEdits (an intentional superset divergence —
- * never regress a delete guard). `sed` is included because `sed -i` is an edit.
+ * auto-allow. Deletions (`rm`/`rmdir`) and `mv` stay behind a prompt: a move can
+ * overwrite its destination or take a file out of the workspace, which is as
+ * final as a delete. A `bash(mv *)` allow rule still unlocks it. `sed` is
+ * included because `sed -i` is an edit.
  */
-const ACCEPT_EDITS_FS_COMMANDS = new Set(['mkdir', 'touch', 'mv', 'cp', 'sed']);
+const ACCEPT_EDITS_FS_COMMANDS = new Set(['mkdir', 'touch', 'cp', 'sed']);
 
 /**
  * The file-mutating tools that `acceptEdits` mode auto-allows. SINGLE source of
@@ -467,7 +466,7 @@ export const ACCEPT_EDITS_EDIT_TOOLS: ReadonlySet<string> = new Set(['file_edit'
 /**
  * True when EVERY sub-command of `command` is a benign filesystem-mutation base
  * command ({@link ACCEPT_EDITS_FS_COMMANDS}). Used by `acceptEdits` mode to
- * auto-allow file-edit-adjacent shell work (`mkdir`, `touch`, `mv`, `cp`,
+ * auto-allow file-edit-adjacent shell work (`mkdir`, `touch`, `cp`,
  * `sed -i`) the way the reference does — without broadening to arbitrary commands.
  * A command substitution (`$(...)`, backticks, `$VAR`) is rejected outright so it
  * cannot smuggle a non-fs command into an otherwise-benign invocation.

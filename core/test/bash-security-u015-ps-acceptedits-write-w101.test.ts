@@ -123,12 +123,12 @@ describe('PermissionManager acceptEdits — end-to-end PowerShell write wiring (
     // Non-acceptEdits modes expose nothing.
     assert.deepEqual(getAutoAllowedPowerShellCmdlets('ask'), []);
     // The bash accessor keeps its own contract (unchanged — no PS pollution).
-    assert.deepEqual([...getAutoAllowedCommands('acceptEdits')], ['cp', 'mkdir', 'mv', 'sed', 'touch']);
+    assert.deepEqual([...getAutoAllowedCommands('acceptEdits')], ['cp', 'mkdir', 'sed', 'touch']);
   });
 
   it('exposes both auto-allowed sets through getDefaultPermissionPatterns', () => {
     const defaults = getDefaultPermissionPatterns();
     assert.deepEqual(defaults.acceptEditsAutoAllowedPowerShellCmdlets, ['add-content', 'new-item', 'out-file', 'set-content', 'tee-object']);
-    assert.deepEqual(defaults.acceptEditsAutoAllowedCommands, ['cp', 'mkdir', 'mv', 'sed', 'touch']);
+    assert.deepEqual(defaults.acceptEditsAutoAllowedCommands, ['cp', 'mkdir', 'sed', 'touch']);
   });
 });
