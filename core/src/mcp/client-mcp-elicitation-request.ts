@@ -1,6 +1,7 @@
 // Split from client.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { amiUserAgent } from '../version';
 import { getMTLSConfig, getSecureTLSConnectOptions } from '../utils/mtls';
+import { parseEnvNumber } from '../utils/env-number';
 
 /**
  * TLS connect-options handed to a WebSocket factory for a `wss://` MCP server —
@@ -79,8 +80,7 @@ export const MCP_CHARS_PER_TOKEN = 4;
  * is already allow-listed in env-protection (a tuning knob, no trust boundary).
  */
 export function getMaxMcpOutputTokens(): number {
-  const n = parseInt(process.env.MAX_MCP_OUTPUT_TOKENS ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MAX_MCP_OUTPUT_TOKENS;
+  return parseEnvNumber(process.env.MAX_MCP_OUTPUT_TOKENS, { allowK: true }) ?? DEFAULT_MAX_MCP_OUTPUT_TOKENS;
 }
 
 /**
@@ -131,8 +131,7 @@ export const DEFAULT_MCP_CONNECT_TIMEOUT_MS = 10000;
  * SAFE_ENV_VARS (tuning knob, no trust boundary crossed).
  */
 export function getMcpConnectTimeout(): number {
-  const n = parseInt(process.env.MCP_TIMEOUT ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MCP_CONNECT_TIMEOUT_MS;
+  return parseEnvNumber(process.env.MCP_TIMEOUT) ?? DEFAULT_MCP_CONNECT_TIMEOUT_MS;
 }
 
 /**
@@ -170,8 +169,7 @@ export const DEFAULT_MCP_TOOL_HEARTBEAT_INTERVAL_MS = 30000;
  * (a tuning knob, no trust boundary crossed).
  */
 export function getMcpToolHeartbeatIntervalMs(): number {
-  const n = parseInt(process.env.MCP_TOOL_HEARTBEAT_INTERVAL_MS ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MCP_TOOL_HEARTBEAT_INTERVAL_MS;
+  return parseEnvNumber(process.env.MCP_TOOL_HEARTBEAT_INTERVAL_MS) ?? DEFAULT_MCP_TOOL_HEARTBEAT_INTERVAL_MS;
 }
 
 /**
@@ -191,8 +189,7 @@ export const DEFAULT_MCP_WS_KEEPALIVE_INTERVAL_MS = 300000;
  * trust boundary crossed.
  */
 export function getMcpWsKeepaliveIntervalMs(): number {
-  const n = parseInt(process.env.MCP_WS_KEEPALIVE_INTERVAL_MS ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MCP_WS_KEEPALIVE_INTERVAL_MS;
+  return parseEnvNumber(process.env.MCP_WS_KEEPALIVE_INTERVAL_MS) ?? DEFAULT_MCP_WS_KEEPALIVE_INTERVAL_MS;
 }
 
 /**
@@ -217,8 +214,7 @@ export const DEFAULT_MCP_HTTP_KEEPALIVE_INTERVAL_MS = 300000;
  * trust boundary crossed (allow-listed in env-protection).
  */
 export function getMcpHttpKeepaliveIntervalMs(): number {
-  const n = parseInt(process.env.MCP_HTTP_KEEPALIVE_INTERVAL_MS ?? '', 10);
-  return Number.isFinite(n) && n > 0 ? n : DEFAULT_MCP_HTTP_KEEPALIVE_INTERVAL_MS;
+  return parseEnvNumber(process.env.MCP_HTTP_KEEPALIVE_INTERVAL_MS) ?? DEFAULT_MCP_HTTP_KEEPALIVE_INTERVAL_MS;
 }
 
 /**

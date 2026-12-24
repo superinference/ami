@@ -1,6 +1,7 @@
 import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { parseEnvNumber } from './env-number';
 
 // Cross-platform executable resolution — a Node-portable analogue of the
 // `which`/`where.exe` probe (and Bun.which fast-path) the reference uses. AMI's
@@ -17,8 +18,7 @@ const DEFAULT_WHICH_TIMEOUT_MS = 10_000;
 /** Wall-clock bound for the subprocess fallback so a wedged shell/`where.exe`
  *  cannot block the thread forever. Overridable via AMI_WHICH_TIMEOUT_MS. */
 function whichTimeoutMs(): number {
-  const n = parseInt(process.env.AMI_WHICH_TIMEOUT_MS ?? '', 10);
-  return n > 0 ? n : DEFAULT_WHICH_TIMEOUT_MS;
+  return parseEnvNumber(process.env.AMI_WHICH_TIMEOUT_MS) ?? DEFAULT_WHICH_TIMEOUT_MS;
 }
 
 function isWindows(): boolean {

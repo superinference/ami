@@ -216,6 +216,22 @@ export class MemoryManager {
    * each outcome (inline content / a block marker / a graph node) and owns any
    * stat/text-gate/cycle checks and hook side effects, which differ per surface.
    */
+  /**
+   * Split trailing `.` / `)` off a captured `@path` when the path without them
+   * names an existing file and the path with them does not, so "Read @b.md."
+   * imports b.md. A file whose real name ends in a period still wins.
+   */
+  private splitAtImportTrail(captured: string, basePath: string): { path: string; trail: string } {
+    const m = /^(.*?)([.)]+)$/.exec(captured);
+    if (!m || m[1] === '') return { path: captured, trail: '' };
+    const exists = (p: string): boolean => {
+      const r = this.resolveAtImportPath(p, basePath);
+      if (r.kind !== 'ok') return false;
+      try { return this._statSync(r.real).isFile(); } catch { return false; }
+    };
+    return !exists(captured) && exists(m[1]) ? { path: m[1], trail: m[2] } : { path: captured, trail: '' };
+  }
+
   private resolveAtImportPath(rawPath: string, basePath: string):
     | { kind: 'skip' }
     | { kind: 'blocked'; resolved: string }
@@ -277,7 +293,9 @@ export class MemoryManager {
       // suffix so `@my\ file.md` and `@notes.md#section` are captured whole; the
       // escape is unescaped and the fragment stripped before resolution (parity
       // with the reference's safeResolvePath).
-      line = line.replace(new RegExp(AT_IMPORT_PATTERN, 'g'), (full, pre, p) => {
+      // The token logic lives in resolveToken; the wrapper keeps a sentence's
+      // closing period or parenthesis out of the path ("See @docs/a.md.").
+      const resolveToken = (full: string, pre: string, p: string): string => {
         // Shared security-cleared resolution (unescape, fragment-strip, confinement
         // + approved-external escape hatch) — see {@link resolveAtImportPath}.
         const r = this.resolveAtImportPath(p, basePath);
@@ -318,6 +336,10 @@ export class MemoryManager {
         } catch {
           return full;
         }
+      };
+      line = line.replace(new RegExp(AT_IMPORT_PATTERN, 'g'), (whole: string, pre: string, captured: string) => {
+        const { path: p, trail } = this.splitAtImportTrail(captured, basePath);
+        return resolveToken(trail ? `${pre}@${p}` : whole, pre, p) + trail;
       });
       // Restore the masked inline-code spans untouched.
       lines[i] = line.replace(/\u0000C(\d+)\u0000/g, (_m, n) => spans[Number(n)]);
@@ -363,7 +385,7 @@ export class MemoryManager {
         const re = new RegExp(AT_IMPORT_PATTERN, 'g');
         let m: RegExpExecArray | null;
         while ((m = re.exec(prose)) !== null) {
-          const r = this.resolveAtImportPath(m[2], real);
+          const r = this.resolveAtImportPath(this.splitAtImportTrail(m[2], real).path, real);
           if (r.kind === 'ok') walk(r.real, real, depth + 1);
         }
       }

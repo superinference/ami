@@ -2,6 +2,7 @@ import { execFileSync, spawn } from 'child_process';
 
 import { whichSync } from '../utils/which';
 import { makeAbortError } from '../error-classifier';
+import { parseEnvNumber } from '../utils/env-number';
 
 export interface ContainerConfig {
   image: string;
@@ -18,8 +19,7 @@ export interface ContainerConfig {
 const DEFAULT_PROBE_TIMEOUT_MS = 10_000;
 
 function probeTimeoutMs(): number {
-  const n = parseInt(process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS ?? '', 10);
-  return n > 0 ? n : DEFAULT_PROBE_TIMEOUT_MS;
+  return parseEnvNumber(process.env.AMI_CONTAINER_PROBE_TIMEOUT_MS) ?? DEFAULT_PROBE_TIMEOUT_MS;
 }
 
 export function detectRuntime(): string | null {
@@ -79,8 +79,7 @@ export function isImageAvailable(runtime: string, image: string): boolean {
 const DEFAULT_PULL_TIMEOUT_MS = 600_000;
 
 function pullTimeoutMs(): number {
-  const n = parseInt(process.env.AMI_CONTAINER_PULL_TIMEOUT_MS ?? '', 10);
-  return n > 0 ? n : DEFAULT_PULL_TIMEOUT_MS;
+  return parseEnvNumber(process.env.AMI_CONTAINER_PULL_TIMEOUT_MS) ?? DEFAULT_PULL_TIMEOUT_MS;
 }
 
 export interface PullImageOptions {
