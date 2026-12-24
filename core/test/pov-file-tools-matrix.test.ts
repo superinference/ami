@@ -49,8 +49,8 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('FILE_ENCODINGS + encode/decode round-trips', () => {
-  it('lists exactly the four supported encodings in order', () => {
-    assert.deepEqual([...FILE_ENCODINGS], ['utf-8', 'utf-8-bom', 'utf-16le', 'utf-16be']);
+  it('lists exactly the supported encodings in order', () => {
+    assert.deepEqual([...FILE_ENCODINGS], ['utf-8', 'utf-8-bom', 'utf-16le', 'utf-16be', 'utf-16le-nobom', 'utf-16be-nobom']);
   });
 
   it('round-trips every encoding losslessly through encodeText -> decodeBuffer', () => {
