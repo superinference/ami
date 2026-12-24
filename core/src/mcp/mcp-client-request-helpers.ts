@@ -60,7 +60,7 @@ export function postMcpHttpServerResponse(
     const headers = { 'Content-Type': 'application/json', ...streamHeaders };
     const req = http.request(new URL(url), { method: 'POST', headers, timeout: requestTimeout }, (res: { resume: () => void }) => res.resume());
     req.on('error', () => { /* best-effort */ });
-    req.on('timeout', () => { try { req.destroy(); } catch { /* ignore */ } });
+    req.on('timeout', () => req.destroy());
     req.write(JSON.stringify({ jsonrpc: '2.0', id, ...payload }));
     req.end();
   }).catch(() => { /* best-effort */ });

@@ -53,11 +53,13 @@ export function discoverFromModelList(records: Record<string, unknown>[]): {
     if (!id) continue;
     if (!isCatalogListedModel(id)) continue;
     const window = readAdvertisedContextWindow(record);
-    if (window !== undefined && lookupInstalledModelFact(id)?.contextWindow === undefined) {
+    const published = lookupInstalledModelFact(id)?.contextWindow;
+    if (window !== undefined && published === undefined) {
       CONTEXT_WINDOWS[id] = window;
       contextWindows[id] = window;
     } else if (window !== undefined) {
-      contextWindows[id] = lookupInstalledModelFact(id)?.contextWindow ?? window;
+      // The published window wins over the advertised one.
+      contextWindows[id] = published!;
     }
     const outputCap = readAdvertisedMaxOutputTokens(record);
     if (outputCap !== undefined) {

@@ -292,22 +292,20 @@ export function truncateEntrypointContent(content: string): string {
 /**
  * realpathSync on the deepest existing ancestor of `p`, re-joining any
  * not-yet-existing tail. A file that does not exist yet still canonicalizes its
- * real (symlink-resolved) parent. Returns null when nothing in the chain
- * resolves. Shared by every workspace-confinement check below so symlink-escape
+ * real (symlink-resolved) parent. Shared by every workspace-confinement check below so symlink-escape
  * handling is identical across @-imports, @includes, and team-memory loading.
  */
-export function realpathDeepest(p: string): string | null {
+export function realpathDeepest(p: string): string {
   let dir = path.resolve(p);
   const tail: string[] = [];
+  // The filesystem root always resolves, so the walk ends there at the latest.
   for (;;) {
     try {
       const real = fs.realpathSync(dir);
       return tail.length ? path.join(real, ...tail.slice().reverse()) : real;
     } catch {
-      const parent = path.dirname(dir);
-      if (parent === dir) return null;
       tail.push(path.basename(dir));
-      dir = parent;
+      dir = path.dirname(dir);
     }
   }
 }
@@ -322,7 +320,6 @@ export function realpathDeepest(p: string): string | null {
 export function realpathWithin(target: string, root: string): string | null {
   const realRoot = realpathDeepest(root);
   const realTarget = realpathDeepest(target);
-  if (realRoot === null || realTarget === null) return null;
   if (realTarget === realRoot || realTarget.startsWith(realRoot + path.sep)) return realTarget;
   return null;
 }

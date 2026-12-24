@@ -186,10 +186,8 @@ export function isInstructionExcluded(filePath: string, excludes: string[]): boo
   if (excludes.length === 0) return false;
   const candidates = new Set<string>([filePath, filePath.replace(/\\/g, '/')]);
   const real = realpathDeepest(filePath);
-  if (real) {
-    candidates.add(real);
-    candidates.add(real.replace(/\\/g, '/'));
-  }
+  candidates.add(real);
+  candidates.add(real.replace(/\\/g, '/'));
   for (const c of candidates) {
     if (matchesPaths(excludes, c)) return true;
   }

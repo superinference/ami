@@ -102,7 +102,7 @@ export class McpHttpGetStream {
     const req = this.req;
     this.req = null;
     if (req) {
-      try { req.destroy(); } catch { /* already gone */ }
+      req.destroy();
     }
   }
 
@@ -246,7 +246,7 @@ export class McpHttpGetStream {
       this.host.emit('http-stream-liveness-timeout');
       const req = this.req;
       this.req = null;
-      if (req) { try { req.destroy(); } catch { /* already gone */ } }
+      req?.destroy();
       this.scheduleHttpStreamReconnect();
     }, this.host.getLivenessTimeoutMs());
     timer.unref?.();

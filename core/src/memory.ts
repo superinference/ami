@@ -187,7 +187,6 @@ export class MemoryManager {
     const consent = this.externalImportConsent();
     if (!consent.approved) return null;
     const real = realpathDeepest(resolved);
-    if (real === null) return null;
     if (consent.roots.length > 0) {
       const within = consent.roots.some(root => isPathWithin(real, root, this.cwd));
       if (!within) return null;
@@ -368,7 +367,6 @@ export class MemoryManager {
     // legitimate root. Its @-imports, however, stay cwd-confined via resolveAtImportPath,
     // exactly matching what resolveAtImports would actually inline.
     const rootReal = realpathDeepest(path.resolve(this.cwd, filePath));
-    if (rootReal === null) return out;
     const walk = (real: string, parent: string | null, depth: number): void => {
       if (depth > 5 || seen.has(real)) return;
       // Gate exactly like the inline resolver: a node appears only for an EXISTING,

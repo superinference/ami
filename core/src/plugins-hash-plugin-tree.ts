@@ -149,7 +149,8 @@ export function hashPluginTree(rootDir: string, opts: PluginTreeHashOptions = {}
     } catch {
       return;
     }
-    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    // Names within one directory are unique, so the order is total.
+    entries.sort((a, b) => (a.name < b.name ? -1 : 1));
     for (const e of entries) {
       if (ignore.has(e.name)) continue;
       const relPath = rel ? `${rel}/${e.name}` : e.name;

@@ -32,13 +32,14 @@ export function readMcpServerMap(
   try {
     raw = fs.readFileSync(configPath, 'utf-8');
   } catch (err) {
-    const code = (err as { code?: string })?.code;
+    // fs read failures are always errno errors carrying a code.
+    const { code, message: detail } = err as NodeJS.ErrnoException;
     const hint = code === 'EACCES'
       ? 'Check the file permissions (it is not readable by the current user).'
       : code === 'EISDIR'
         ? 'A directory exists at this path where an MCP config file was expected — remove it or point MCP at the file.'
         : 'Ensure the path is a readable MCP config file.';
-    const message = `Cannot read MCP config "${configPath}"${code ? ` (${code})` : ''}: ${err instanceof Error ? err.message : String(err)}. ${hint}`;
+    const message = `Cannot read MCP config "${configPath}" (${code}): ${detail}. ${hint}`;
     const diag: McpConfigError = { path: configPath, message, severity: 'fatal' };
     hooks.recordFatalError(diag);
     hooks.log(message);
@@ -52,7 +53,8 @@ export function readMcpServerMap(
     if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) return null;
     return servers as Record<string, unknown>;
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    // JSON.parse only throws SyntaxError.
+    const reason = (err as Error).message;
     const message = `Failed to parse MCP config "${configPath}" as JSON: ${reason}. `
       + 'Check for a trailing comma, an unquoted key, a missing comma between entries, or an unclosed brace/bracket.';
     const diag: McpConfigError = { path: configPath, message, severity: 'fatal' };
