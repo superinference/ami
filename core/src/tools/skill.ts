@@ -223,7 +223,8 @@ export const skillTool: ToolDefinition = {
         description:
           'Optional arguments passed to the skill. Inside the skill template they are available as ' +
           '$ARGUMENTS (the full string), $ARGUMENTS[N] / $N (the Nth whitespace-separated token, ' +
-          '0-based for $ARGUMENTS[N] and 1-based for $N), and $0 (the full argument string).',
+          '0-based for $ARGUMENTS[N] and 1-based for $N, where $N is one digit; use $ARGUMENTS[N] past the ninth), ' +
+          'and $0 (the full argument string). A price such as $20 or an id such as ID$1 stays as written.',
       },
       clear: {
         type: 'boolean',

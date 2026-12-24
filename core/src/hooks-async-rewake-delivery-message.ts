@@ -235,7 +235,8 @@ export function substituteHookArguments(prompt: string, jsonInput: string): stri
   const original = prompt;
   let out = prompt
     .replace(/\$ARGUMENTS\[(\d+)\]/g, (_m, i: string) => tokens[parseInt(i, 10)] ?? '')
-    .replace(/\$(\d+)(?!\w)/g, (_m, i: string) => tokens[parseInt(i, 10)] ?? '');
+    // One digit only, and not after one or two capitals: `$20` and `ID$1` stay as written.
+    .replace(/(?<!(?:^|[^A-Za-z])[A-Z]{1,2})\$(\d)(?![\d\w])/g, (_m, i: string) => tokens[parseInt(i, 10)] ?? '');
   out = out.split('$ARGUMENTS').join(jsonInput);
   if (out === original && jsonInput) out = `${out}\n\nARGUMENTS: ${jsonInput}`;
   return out;
