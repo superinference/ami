@@ -166,7 +166,7 @@ export const askUserQuestionTool: ToolDefinition = {
 /** Hard cap on the serialized AskUserQuestion result (parity with the reference's
  *  `maxResultSizeChars: 100_000`). The engine reads {@link askUserQuestionTool}'s
  *  `maxResultSizeChars` so this constant is the single source of the default. */
-export const ASK_USER_MAX_RESULT_CHARS = askUserQuestionTool.maxResultSizeChars ?? 100_000;
+export const ASK_USER_MAX_RESULT_CHARS: number = askUserQuestionTool.maxResultSizeChars as number;
 
 /**
  * Bound an AskUserQuestion tool result to `cap` characters before it flows back

@@ -18,7 +18,7 @@ import { CONFIG_WATCH_DEBOUNCE_MS, FLAG_SETTINGS_ENV, INTERNAL_WRITE_WINDOW_MS, 
 import type { ActiveConfigSource, ConfigChangeListener } from './config-validate-project-config-values';
 import { CONFIG_DELETION_GRACE_MS, CONFIG_FALLBACK_POLL_MS, CONFIG_FILE_STABILITY_THRESHOLD_MS, CONFIG_MANAGED_POLL_MS, CONFIG_WATCH_RETRY_MS, configClockHooks, isWatcherPermissionError } from './config-config-service-options';
 import type { ConfigServiceOptions } from './config-config-service-options';
-import { applyConfigEnv, configEnvHooks, mergeConfigs, normalizeTrustPath } from './config-merge-configs';
+import { configEnvHooks, mergeConfigs, normalizeTrustPath } from './config-merge-configs';
 import type { ApplyConfigEnvResult } from './config-merge-configs';
 import { applyConfigAnthropicBetas, applyConfigAutoCompact, applyConfigBackgroundTasks, applyConfigCopyOnSelect, applyConfigFeatureFlags, applyConfigFullscreen, applyConfigGitignore, applyConfigIdleNotifThreshold, applyConfigPlansDirectory, applyConfigSpinnerVerbs, applyConfigSyntaxHighlighting, applyConfigTerminalProgress, applyConfigTurnDuration, applyConfigVerbose, applyConfigWorkflowSize } from './config-apply-config-feature-flags';
 import { DEPRECATED_CONFIG_KEY_MIGRATIONS, migrateConfigKey } from './config-validate-bounded-int-env-var';
@@ -2071,9 +2071,6 @@ export function resolveWorkspaceTrustAccepted(cwd: string): boolean {
   return isPathTrusted(cwd);
 }
 
-// Wire the ConfigService reload seam to the real implementation (declared earlier
-// as a placeholder so the class body can reference it without a TDZ).
-configEnvHooks.applyConfigEnv = applyConfigEnv;
 
 /**
  * Bridge the persisted {@link ProjectConfig.extraCaCerts} knob into

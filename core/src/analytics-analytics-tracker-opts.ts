@@ -328,7 +328,8 @@ export function resolveOtlpTlsConfig(
     return undefined; // unreadable PEM → skip mTLS rather than crash the export
   }
   if (passphrase) cfg.passphrase = passphrase;
-  return Object.keys(cfg).length > 0 ? cfg : undefined;
+  // At least one source was set above and each one fills its field, so cfg is non-empty.
+  return cfg;
 }
 
 /** Rich result of one OTLP POST attempt — drives retry/backoff decisions. */

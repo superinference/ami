@@ -7,8 +7,7 @@ import type { ProjectConfig } from './config';
 
 /**
  * Injectable env-application seam used by {@link ConfigService.reload}.
- * Production delegates to {@link applyConfigEnv}; the default is wired once
- * that function is defined (same-module forward ref). Tests inject a thrower
+ * Production delegates to {@link applyConfigEnv}; the default is the hoisted function itself. Tests inject a thrower
  * to force the "runtime env re-application failed" catch.
  */
 export const configEnvHooks: {
@@ -17,14 +16,9 @@ export const configEnvHooks: {
     target?: NodeJS.ProcessEnv,
   ) => ApplyConfigEnvResult;
 } = {
-  // Placeholder until {@link applyConfigEnv} is assigned below — never called
-  // during module init (ConfigService.reload runs after the full module loads).
-  applyConfigEnv: ((_layers, _target) => {
-    throw new Error('configEnvHooks.applyConfigEnv not yet wired');
-  }) as (
-    layers: ConfigEnvLayers,
-    target?: NodeJS.ProcessEnv,
-  ) => ApplyConfigEnvResult,
+  // Function declarations are hoisted, so the real implementation is the
+  // default with no placeholder.
+  applyConfigEnv,
 };
 
 /**
@@ -303,7 +297,8 @@ export function mergeConfigs(
   // layer, but a project/local layer may add MORE blocked servers. Parity with
   // the reference's deniedMcpServers precedence (a server denied at any tier stays denied).
   if (managedConfig?.deniedMcpServers) {
-    merged.deniedMcpServers = mergeConfigArray(managedConfig.deniedMcpServers, merged.deniedMcpServers ?? []);
+    // The loop above already folded the managed layer in, so the merged list is set.
+    merged.deniedMcpServers = mergeConfigArray(managedConfig.deniedMcpServers, merged.deniedMcpServers as string[]);
   }
   if (managedConfig?.managedMcpServers) {
     merged.managedMcpServers = managedConfig.managedMcpServers;

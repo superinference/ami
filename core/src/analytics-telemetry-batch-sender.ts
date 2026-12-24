@@ -266,7 +266,7 @@ export function shouldIncludeTelemetryAttr(key: string, env: NodeJS.ProcessEnv =
   const envKey = CARDINALITY_ENV_KEYS[key];
   if (!envKey) return true;
   const raw = env[envKey];
-  return raw === undefined ? (OTEL_CARDINALITY_DEFAULTS[key] ?? true) : isEnvTruthy(raw);
+  return raw === undefined ? OTEL_CARDINALITY_DEFAULTS[key] !== false : isEnvTruthy(raw);
 }
 
 /** Build the OTLP resource attributes honoring the cardinality knobs + any extras. */

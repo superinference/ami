@@ -278,9 +278,6 @@ export function getSSLErrorHint(message: string): string {
   if (lower.includes('cert_signature_failure')) {
     return "SSL/TLS certificate signature is invalid — the certificate failed signature verification against its issuer. Verify the server's certificate chain or your CA bundle (NODE_EXTRA_CA_CERTS).";
   }
-  if (lower.includes('cert_revoked')) {
-    return 'SSL/TLS certificate has been revoked — do not bypass this; contact your provider.';
-  }
   if (lower.includes('cert_rejected') || lower.includes('cert_untrusted') ||
       (lower.includes('certificate') && (lower.includes('rejected') || lower.includes('untrusted')))) {
     return 'SSL/TLS certificate was rejected / is untrusted — add the issuing CA to your trust store (NODE_EXTRA_CA_CERTS) or check your provider base URL.';

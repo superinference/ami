@@ -168,7 +168,7 @@ export function sanitizeAnalyticsData(data: Record<string, unknown>, opts: Sanit
   data = deriveCodeEditLanguage(data);
   const out: Record<string, unknown> = {};
   const redactToLength = (key: string, value: unknown): void => {
-    const len = typeof value === 'string' ? value.length : JSON.stringify(value ?? '').length;
+    const len = typeof value === 'string' ? value.length : value == null ? 0 : (JSON.stringify(value) ?? '').length;
     out[key] = '<REDACTED>';
     out[`${key}_length`] = len;
   };
