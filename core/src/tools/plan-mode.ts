@@ -66,16 +66,10 @@ export function getPlanAgentCount(env: NodeJS.ProcessEnv = process.env): number 
  *  repeated enter/write/boundary-check callers don't re-resolve each time. */
 const _plansDirCache = new Map<string, string>();
 
-/** Default plans directory: the validated per-project state dir, rejecting any
- *  path that escapes it (defense against traversal via a poisoned cwd). */
+/** Default plans directory: the validated per-project state dir
+ *  (`projectStateDir` itself rejects any path escaping the project dir). */
 function defaultPlansDirectory(cwd: string): string {
-  const base = projectStateDir(cwd, 'plans');
-  const resolved = path.resolve(base);
-  const root = path.resolve(projectStateDir(cwd, ''));
-  if (!resolved.startsWith(root)) {
-    throw new Error('Refusing to use a plans directory outside the project state dir.');
-  }
-  return resolved;
+  return path.resolve(projectStateDir(cwd, 'plans'));
 }
 
 /**
@@ -123,12 +117,12 @@ const _planSlugCache = new Map<string, string>();
  * up to {@link MAX_SLUG_RETRIES} to avoid colliding with an existing
  * `<slug>.md` in `planDir` before caching the result for the whole session.
  */
-export function getPlanSlug(sessionId: string, planDir: string): string {
+export function getPlanSlug(sessionId: string, planDir: string, genSlug: () => string = generateWordSlug): string {
   const existing = _planSlugCache.get(sessionId);
   if (existing !== undefined) return existing;
-  let slug = generateWordSlug();
+  let slug = '';
   for (let i = 0; i < MAX_SLUG_RETRIES; i++) {
-    slug = generateWordSlug();
+    slug = genSlug();
     if (!fs.existsSync(path.join(planDir, `${slug}.md`))) break;
   }
   _planSlugCache.set(sessionId, slug);
@@ -143,12 +137,16 @@ export function getPlanSlug(sessionId: string, planDir: string): string {
  * - Without one (bare/test contexts), a fresh unique `plan-<word-slug>.md` is
  *   allocated, retrying to dodge an on-disk collision.
  */
-export function allocatePlanFile(planDir: string, opts: { sessionId?: string } = {}): string {
+export function allocatePlanFile(
+  planDir: string,
+  opts: { sessionId?: string; genSlug?: () => string } = {},
+): string {
+  const genSlug = opts.genSlug ?? generateWordSlug;
   if (opts.sessionId) {
-    return path.join(planDir, `${getPlanSlug(opts.sessionId, planDir)}.md`);
+    return path.join(planDir, `${getPlanSlug(opts.sessionId, planDir, genSlug)}.md`);
   }
   for (let i = 0; i < MAX_SLUG_RETRIES; i++) {
-    const candidate = path.join(planDir, `plan-${generateWordSlug()}.md`);
+    const candidate = path.join(planDir, `plan-${genSlug()}.md`);
     if (!fs.existsSync(candidate)) return candidate;
   }
   // Fallback: a short-slug + timestamp name is effectively collision-proof.

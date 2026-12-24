@@ -197,18 +197,6 @@ export interface OutboundDm {
  */
 export const MAX_OUTBOUND_DM_HISTORY = 50;
 
-// --- Predicate-filtered + blocking consumption (Mailbox parity) -------------
-// Mirrors the reference's utils/mailbox.ts Mailbox: in addition to the drain-all
-// pollMailbox and the non-destructive peek/ack, a caller can SELECT a single
-// message by an arbitrary predicate (pollMessage) and AWAIT a matching one that
-// has not arrived yet (receiveMessage). A pending receiveMessage registers a
-// Waiter; the canonical delivery site (enqueue) scans waiters first and, on a
-// match, resolves that promise DIRECTLY — the message is handed off and never
-// enqueued (bypassing the queue, so it is not also drained later). This lets a
-// requester correlate a specific response (by requestId) without draining
-// unrelated traffic.
-export type MailboxWaiter = { fn: (msg: AgentMessage) => boolean; resolve: (msg: AgentMessage) => void };
-
 /**
  * Hard upper bound on how many undelivered messages a single agent's mailbox may
  * retain. Without a cap a never-draining (crashed/evicted) recipient that keeps

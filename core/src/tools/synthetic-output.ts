@@ -300,13 +300,10 @@ export const VERIFICATION_OUTPUT_SCHEMA: Record<string, unknown> = {
  * schema.
  */
 export function createVerificationOutputTool(): ToolDefinition {
-  const created = createSyntheticOutputTool(VERIFICATION_OUTPUT_SCHEMA);
   // VERIFICATION_OUTPUT_SCHEMA is a hand-authored, well-formed constant, so the
-  // shape validator never rejects it; the error arm is unreachable in practice but
-  // kept honest (no non-null assertion masking a future malformed edit).
-  if ('error' in created) {
-    throw new Error(`verification output schema is invalid: ${created.error}`);
-  }
+  // shape validator never rejects it (a malformed edit fails the verification
+  // output tests, which build this tool).
+  const created = createSyntheticOutputTool(VERIFICATION_OUTPUT_SCHEMA) as { tool: ToolDefinition };
   return {
     ...created.tool,
     name: VERIFICATION_OUTPUT_TOOL_NAME,

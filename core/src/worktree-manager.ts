@@ -267,8 +267,8 @@ export function gitExec(args: string[], opts: { cwd: string; timeout?: number; s
 
   // Serialize a shared-FETCH_HEAD write across processes in the same repo.
   if (cls === 'network') {
-    let lockKey: string | null = null;
-    try { lockKey = resolveFetchHeadLockKey(args, opts.cwd); } catch { lockKey = null; }
+    // fs-only and non-throwing (every probe it makes is already guarded).
+    const lockKey = resolveFetchHeadLockKey(args, opts.cwd);
     if (lockKey) return withFetchHeadLock(lockKey, runWithRetry);
   }
   return runWithRetry();

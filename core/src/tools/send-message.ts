@@ -6,7 +6,7 @@ import { TEAM_LEAD_NAME, generateRequestId, traceMailbox } from './send-message-
 import { getShutdownMessageSummary, isStructuredProtocolMessage, parseStructuredMessage, relayIncomingMessage, summarizeStructuredMessage } from './send-message-structured-protocol';
 import type { AgentMessage, IdleNotification, IncomingRelay, MessageSource, MessageStatus, StructuredMessage, TeamPermissionUpdate, TeammateTerminated } from './send-message-agent-message';
 import { MAX_MAILBOX, MAX_MESSAGE_CHARS, MAX_OUTBOUND_DM_HISTORY, coerceMessageContent, deriveSummary, fsMailboxEnabled, parseAddress, requestCorrelation, requestOriginTag, responseCorrelation, sendToUdsSocket, validationError } from './send-message-send-to-uds-socket';
-import type { DeliveryWarning, DirectMessageResult, MailboxWaiter, OutboundDm } from './send-message-send-to-uds-socket';
+import type { DeliveryWarning, DirectMessageResult, OutboundDm } from './send-message-send-to-uds-socket';
 export { MAX_INPUT_PREVIEW_CHARS, MESSAGE_SOURCES, MESSAGE_STATUS, TEAM_LEAD_NAME, compactInput, generateRequestId } from './send-message-agent-message';
 export type { AgentMessage, IdleNotification, IncomingRelay, MessageSource, MessageStatus, ModeSetRequest, PermissionRequest, PermissionResponse, PlanApprovalRequest, PlanApprovalResponse, SandboxPermissionRequest, SandboxPermissionResponse, ShutdownRequest, ShutdownResponse, StructuredMessage, TaskAssignment, TeamPermissionUpdate, TeammateTerminated } from './send-message-agent-message';
 export { DELIVERY_WARNINGS, MAX_MAILBOX, MAX_MESSAGE_CHARS, MAX_OUTBOUND_DM_HISTORY, MAX_SUMMARY_PREVIEW_CHARS, SEND_MESSAGE_VALIDATION_ERROR_CODE, coerceMessageContent, deriveSummary, parseAddress, parseRequestId, sendToUdsSocket, shouldSuppressSendMessageTranscript } from './send-message-send-to-uds-socket';
@@ -99,7 +99,7 @@ export function getLastPeerDmSummary(agentName: string): string | undefined {
  * ({@link getLastPeerDmSummary}) — the same source the manual idle path uses — so the
  * lead sees what the teammate was last coordinating on without it restating. Routed
  * through the canonical {@link enqueue} so it bumps the lead's revision and resolves
- * any pending receiveMessage() waiter, exactly like a model-sent idle_notification.
+ * the lead's notifier, exactly like a model-sent idle_notification.
  *
  * No-op (returns false) when the finishing agent IS the lead (the lead has no lead to
  * notify) or has no resolvable identity. Returns true when a notification was queued.
@@ -133,7 +133,7 @@ export function notifyLeadTeammateIdle(agentName: string): boolean {
  * inbox (components/teams/TeamsDialog.tsx) and its always-run cleanup. The notice is
  * surfaced silently by the receive-side relay ({@link relayIncomingMessage} drops it),
  * never dumped as chatter. Routed through the canonical {@link enqueue} so it bumps the
- * lead's revision and resolves any pending receiveMessage() waiter.
+ * lead's revision and fires its notifier.
  *
  * No-op (returns false) when the exiting agent IS the lead (no lead to notify) or has
  * no resolvable identity. Returns true when a notice was queued.
@@ -166,11 +166,10 @@ export function notifyLeadTeammateTerminated(agentName: string, message?: string
   });
   return true;
 }
-const mailboxWaiters = new Map<string, MailboxWaiter[]>();
 
 /**
  * Monotonic per-agent delivery counter. Incremented on EVERY delivery to an
- * agent — whether the message is enqueued or handed straight to a waiter — so a
+ * agent so a
  * reactive consumer can cheaply detect "something changed" / staleness without
  * diffing the queue. Mirrors the reference's Mailbox.revision.
  */
@@ -241,32 +240,12 @@ export function unregisterMailboxNotifier(agentName: string): void {
 }
 
 /**
- * Multi-subscriber mailbox change signal (parity with the reference's
- * utils/mailbox.ts `Mailbox.subscribe`, backed by utils/signal.ts createSignal).
- * Distinct from the single eager-delivery notifier above: that one is a replace-
- * semantics wake-hook whose PRESENCE means "this agent's engine loop is actively
- * listening" (consumed by deliveryAffordance/isReachable); this is a fan-out
- * observer registry where ANY number of independent reactive consumers can learn
- * that "something changed" on an agent's mailbox (e.g. a revision-counter view via
- * useSyncExternalStore) without any of them clobbering another. Both fire on every
- * delivery (see notifyMailbox) so the eager wake-hook and reactive observers
- * coexist. Returns an unsubscribe function (AMI differentiator: the eager hook is
- * kept alongside the reference's multi-subscriber signal, not replaced by it).
- */
-const mailboxSubscribers = new Map<string, Set<() => void>>();
-
-/**
- * Fire BOTH the single eager-delivery notifier AND every reactive subscriber for
- * an agent, if any. Never throws — one listener failing must never break delivery
- * or starve the others (each is isolated in its own try/catch).
+ * Fire the eager-delivery notifier for an agent, if any. Never throws — a failing
+ * notifier must never break delivery.
  */
 export function notifyMailbox(agentName: string): void {
   const fn = mailboxNotifiers.get(agentName);
   if (fn) { try { fn(); } catch { /* a notifier must never break delivery */ } }
-  const subs = mailboxSubscribers.get(agentName);
-  if (subs) {
-    for (const s of subs) { try { s(); } catch { /* one observer must not starve the rest */ } }
-  }
 }
 
 // --- Idempotent graceful-shutdown handshake ---------------------------------
@@ -336,7 +315,7 @@ export function isAwaitingPlanApproval(agentName: string): boolean {
  *
  * Deliberately leaves the live mailbox QUEUES untouched — an in-process teammate that is
  * still running keeps its inbox; only the pending-DECISION bookkeeping is reset. For a
- * full per-agent teardown (queues, waiters, notifiers, …) use {@link purgeMailbox}; for a
+ * full per-agent teardown (queues, notifiers, …) use {@link purgeMailbox}; for a
  * whole-process reset (tests) use {@link resetAllMailboxes}. Returns the total number of
  * pending entries cleared, so a caller can surface an introspectable confirmation.
  */
@@ -393,18 +372,15 @@ export function clearMailbox(agentName: string): void {
 /**
  * Full exit-boundary teardown of one agent's mailbox state. Beyond the queue that
  * clearMailbox flushes, this reclaims every per-agent resource an exiting agent
- * leaves behind: pending receive() waiters (whose promises would otherwise dangle
- * forever), the eager-delivery notifier, the revision counter, and the recorded
+ * leaves behind: the eager-delivery notifier, the revision counter, and the recorded
  * outbound-DM history. Called at an agent's exit / a team's disband so a future
- * agent that reuses the name never inherits a dead agent's queue, a leaked waiter,
+ * agent that reuses the name never inherits a dead agent's queue
  * or a stale notifier. Mirrors the reference purging an exiting teammate's inbox at
  * its lifecycle boundary — clearMailbox is the lighter "flush the queue only" form.
  */
 export function purgeMailbox(agentName: string): void {
   clearMailbox(agentName);
-  mailboxWaiters.delete(agentName);
   mailboxNotifiers.delete(agentName);
-  mailboxSubscribers.delete(agentName);
   mailboxRevisions.delete(agentName);
   outboundDms.delete(agentName);
   outstandingShutdowns.delete(agentName);
@@ -415,8 +391,6 @@ export function purgeMailbox(agentName: string): void {
 export function resetAllMailboxes(): void {
   mailboxes.clear();
   mailboxNotifiers.clear();
-  mailboxSubscribers.clear();
-  mailboxWaiters.clear();
   mailboxRevisions.clear();
   outboundDms.clear();
   outstandingShutdowns.clear();
@@ -426,8 +400,7 @@ export function resetAllMailboxes(): void {
 }
 
 /**
- * Number of messages currently queued for an agent (not counting any handed
- * straight to a waiter). Mirrors the reference's Mailbox.length getter.
+ * Number of messages currently queued for an agent. Mirrors the reference's Mailbox.length getter.
  */
 export function mailboxLength(agentName: string): number {
   return (mailboxes.get(agentName) || []).length;
@@ -435,7 +408,7 @@ export function mailboxLength(agentName: string): number {
 
 /**
  * Monotonic count of deliveries made to an agent for its entire lifetime,
- * including waiter hand-offs. Starts at 0 for an unknown agent. Mirrors the reference's
+ * Starts at 0 for an unknown agent. Mirrors the reference's
  * Mailbox.revision getter — a cheap change/staleness signal.
  */
 export function mailboxRevision(agentName: string): number {
@@ -588,44 +561,27 @@ function resolveSenderColor(from: string): string | undefined {
 
 function enqueue(to: string, msg: AgentMessage): void {
   // Stamp the origin category once, at the canonical delivery site, so every
-  // queued OR waiter-handed-off message carries a typed `source` a consumer can
+  // queued message carries a typed `source` a consumer can
   // route on. Idempotent: a broadcast reuses one object across mailboxes and the
   // classification depends only on content+from, so re-entry is a no-op.
   if (!msg.source) { msg.source = classifyMessageSource(msg.content, msg.from); }
   // Stamp the sender's trusted display color once, at the same canonical site, so
-  // every delivered message (direct, structured, broadcast, waiter hand-off)
+  // every delivered message (direct, structured, broadcast)
   // carries it for distinct per-teammate rendering. Resolved from the roster, not
   // the model; absent when the sender is not a colored member. Idempotent.
   if (msg.color === undefined) {
     const c = resolveSenderColor(msg.from);
     if (c) { msg.color = c; }
   }
-  // Every delivery bumps the recipient's monotonic revision — whether it is
-  // handed to a waiter or queued — so a reactive consumer sees the change.
+  // Every delivery bumps the recipient's monotonic revision so a reactive
+  // consumer sees the change.
   mailboxRevisions.set(to, (mailboxRevisions.get(to) || 0) + 1);
-  // Direct waiter hand-off: if a receiveMessage() predicate matches, resolve it
-  // and DO NOT enqueue (bypass the queue so the message is not later re-drained).
-  // Ensure the handed-off message still carries a stable id, matching the one
-  // appendCapped would have assigned on the queued path.
-  const waiters = mailboxWaiters.get(to);
-  if (waiters && waiters.length > 0) {
-    const idx = waiters.findIndex(w => w.fn(msg));
-    if (idx !== -1) {
-      const [waiter] = waiters.splice(idx, 1);
-      if (!msg.id) { msg.id = nextMessageId(); }
-      waiter.resolve(msg);
-      traceMailbox('deliver', { to, from: msg.from, source: msg.source, via: 'waiter' });
-      notifyMailbox(to);
-      return;
-    }
-  }
   const box = mailboxes.get(to) ?? [];
   appendCapped(box, msg);
   mailboxes.set(to, box);
   // Durable cross-process copy: a recipient running in a SEPARATE process drains
   // this from its file inbox (this process's in-memory copy above is its orphan).
-  // Only on the QUEUE path — a same-process waiter hand-off above already delivered
-  // it locally. Best-effort: a transport failure never blocks the in-memory send.
+  // Best-effort: a transport failure never blocks the in-memory send.
   const active = activeFsMailbox();
   if (active) {
     try { active.mod.appendToInbox(active.loc, to, msg); } catch { /* durable copy best-effort */ }
@@ -716,7 +672,7 @@ export function readDeliveryHold(toRaw: string, to: string, context: ToolContext
 
 /**
  * Deliver a message straight into `recipient`'s in-session inbox through the SAME canonical
- * {@link enqueue} primitive `send_message` uses (revision bump, waiter hand-off, durable
+ * {@link enqueue} primitive `send_message` uses (revision bump, durable
  * cross-process copy). For senders that are not a tool call — the team orchestration's own
  * notices to a teammate — so there is one delivery path, never a second transport.
  */
@@ -784,8 +740,8 @@ function knownRecipientNames(exclude?: string): string[] {
  * bypassing the model. The sender is the lead/user ({@link TEAM_LEAD_NAME}) — the
  * human drives the lead session — so the message classifies as a `user` source and
  * the teammate receives it exactly like a lead-authored send. Routes through the
- * canonical {@link enqueue} (so it bumps the recipient's revision and resolves any
- * pending waiter) and records it as an outbound DM for idle-summary derivation —
+ * canonical {@link enqueue} (so it bumps the recipient's revision and fires its
+ * notifier) and records it as an outbound DM for idle-summary derivation —
  * identical delivery semantics to the model tool's plain-text path, never a parallel
  * transport. Returns a typed {@link DirectMessageResult}: a HARD unknown/no-team
  * result when the name is not a reachable teammate, so the CLI can fall through to a
@@ -1386,8 +1342,8 @@ export const sendMessageTool: ToolDefinition = {
       for (const name of roster) {
         if (name.toLowerCase() === fromLc) continue;
         // Route each fan-out delivery through the canonical enqueue primitive so
-        // a broadcast also bumps the per-recipient revision and resolves any
-        // pending receiveMessage() waiter — identical delivery semantics to a DM.
+        // a broadcast also bumps the per-recipient revision and fires its
+        // notifier — identical delivery semantics to a DM.
         enqueue(name, msg);
         recipients.push(name);
       }

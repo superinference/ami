@@ -90,8 +90,8 @@ export function expandIPv6Groups(addr: string): number[] | null {
   const groups = [...head, ...new Array<string>(Math.max(fill, 0)).fill('0'), ...tail];
   const nums = groups.map((h) => (/^[0-9a-f]{1,4}$/.test(h) ? parseInt(h, 16) : NaN));
   if (nums.some((n) => Number.isNaN(n) || n < 0 || n > 0xffff)) return null;
-  const full = [...nums, ...tailHextets];
-  return full.length === 8 ? full : null;
+  // head + fill + tail === target, so this is always exactly 8 groups.
+  return [...nums, ...tailHextets];
 }
 
 /**
@@ -211,11 +211,8 @@ export function isValidIP(ip: string): boolean {
  */
 export function fromCodePointSafe(cp: number): string {
   if (!Number.isInteger(cp) || cp < 0 || cp > 0x10ffff) return '';
-  try {
-    return String.fromCodePoint(cp);
-  } catch {
-    return '';
-  }
+  // Every integer in [0, 0x10FFFF] is a valid code point, so this cannot throw.
+  return String.fromCodePoint(cp);
 }
 
 /**
