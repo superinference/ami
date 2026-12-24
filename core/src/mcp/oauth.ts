@@ -138,12 +138,27 @@ export function normalizeOAuthUrl(url: string): string {
  * self-describing as a different issuer — reject it so its authorization/token
  * endpoints are never trusted.
  */
+/**
+ * A multi-tenant authorization server (Microsoft Entra ID's `common` and
+ * `organizations` endpoints) advertises its issuer with a `{tenantid}`
+ * placeholder. It matches a requested issuer whose path has a single tenant
+ * segment in that place; everything else must be identical.
+ */
+function matchesTenantTemplate(advertisedIssuer: string, normalizedRequested: string): boolean {
+  if (!/\{tenant(?:id)?\}/i.test(advertisedIssuer)) return false;
+  let template: string;
+  try { template = normalizeOAuthUrl(advertisedIssuer.replace(/\{tenant(?:id)?\}/gi, 'TENANTPLACEHOLDER')); } catch { return false; }
+  const pattern = template.split('TENANTPLACEHOLDER').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/?#]+');
+  return new RegExp(`^${pattern}$`, 'i').test(normalizedRequested);
+}
+
 export function assertIssuerMatch(advertisedIssuer: string, requestedIssuer: string): void {
   let adv: string;
   try { adv = normalizeOAuthUrl(advertisedIssuer); } catch {
     throw new Error(`authorization-server issuer is not a valid URL: ${advertisedIssuer}`);
   }
-  if (adv !== normalizeOAuthUrl(requestedIssuer)) {
+  const req = normalizeOAuthUrl(requestedIssuer);
+  if (adv !== req && !matchesTenantTemplate(advertisedIssuer, req)) {
     throw new Error(`authorization-server issuer mismatch (RFC 8414 §3.3): metadata advertises ${advertisedIssuer} but was fetched from ${requestedIssuer}`);
   }
 }
@@ -813,7 +828,7 @@ export class McpOAuthSession implements McpOAuthProvider {
     const generation = this.store.getGeneration();
     this.log({ step: 'refresh', message: 'refreshing access token via refresh_token grant' });
     try {
-      const refreshed = await retryWithBackoff(
+      const refreshWith = (scope: string | undefined) => retryWithBackoff(
         () => refreshToken(this.fetch, {
           tokenEndpoint: authMeta.tokenEndpoint,
           refreshToken: this.store.get()!.refreshToken!,
@@ -822,10 +837,20 @@ export class McpOAuthSession implements McpOAuthProvider {
           resource: this.resource,
           // RFC 6749 §6: carry the configured scope across the refresh so servers
           // that would otherwise drop previously-granted scopes preserve them.
-          scope: this.opts.scope,
+          scope,
         }, this.now()),
         { ...this.opts.retry, isRetryable: this.opts.retry?.isRetryable ?? isTransientOAuthError },
       );
+      let refreshed;
+      try {
+        refreshed = await refreshWith(this.opts.scope);
+      } catch (error) {
+        // Some servers refuse any scope on a refresh: retry once without it, which
+        // keeps the originally granted scope (RFC 6749 §6), instead of a full re-login.
+        if (!(this.opts.scope && error instanceof OAuthError && error.code === 'invalid_scope')) throw error;
+        this.log({ step: 'refresh', message: 'refresh rejected the scope; retrying without it' });
+        refreshed = await refreshWith(undefined);
+      }
       // Stamp the client id the token was minted under so a later clientId change is
       // detectable across restarts (clientId-change invalidation).
       refreshed.clientId = clientId;
@@ -1124,12 +1149,12 @@ export class McpOAuthSession implements McpOAuthProvider {
 
       const pkce = generatePkce();
       const state = generateState();
-      // Scope precedence: an explicitly configured scope wins; else resolve from
-      // the authorization-server metadata (scope / default_scope / scopes_supported);
-      // else fall back to the protected-resource metadata's advertised scopes. Any
-      // 403 step-up `requiredScope` is unioned in so re-consent covers it.
+      // Any 403 step-up `requiredScope` is unioned in so re-consent covers it.
+      // Precedence: configured scope, then the scope the 401 challenge names, then
+      // the resource's own scopes_supported, then the auth-server metadata.
+      const challengeScope = requiredScope ? undefined : parseWwwAuthenticate(wwwAuthenticate).scope;
       const scope = unionScopes(
-        this.opts.scope ?? resolveScopeFromMetadata(authMeta) ?? prmScopes?.join(' '),
+        this.opts.scope ?? challengeScope ?? prmScopes?.join(' ') ?? resolveScopeFromMetadata(authMeta),
         requiredScope,
       );
       const authorizationUrl = buildAuthorizationUrl({

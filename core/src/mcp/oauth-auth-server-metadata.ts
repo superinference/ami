@@ -86,7 +86,8 @@ export class OAuthError extends Error {
 export function extractOAuthErrorBody(doc: Record<string, unknown>): {
   code?: string; description?: string; uri?: string; suffix: string;
 } {
-  const code = typeof doc.error === 'string' ? doc.error : undefined;
+  // Some servers put the error code in `code` instead of the standard `error`.
+  const code = typeof doc.error === 'string' ? doc.error : typeof doc.code === 'string' ? doc.code : undefined;
   const description = typeof doc.error_description === 'string' ? doc.error_description : undefined;
   const uri = typeof doc.error_uri === 'string' ? doc.error_uri : undefined;
   let suffix = '';
