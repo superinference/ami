@@ -1,4 +1,5 @@
 import { spawn, ChildProcess } from 'child_process';
+import { extractCreatedTask, followMcpTask } from './client-task-follow';
 import { EventEmitter } from 'events';
 import { AMI_CLIENT_INFO } from '../version';
 import type { McpOAuthProvider } from './oauth';
@@ -771,7 +772,16 @@ export class McpClient extends EventEmitter {
       // the reference's callMCPToolWithUrlElicitationRetry).
       for (let attempt = 0; ; attempt++) {
         try {
-          const result = await this.sendRequestAuto('tools/call', { name, arguments: args, _meta: { progressToken } }, options?.signal, options?.timeoutMs);
+          let result = await this.sendRequestAuto('tools/call', { name, arguments: args, _meta: { progressToken } }, options?.signal, options?.timeoutMs);
+          // Task-augmented answer: follow the task to completion and return its result.
+          const task = extractCreatedTask(result);
+          if (task) {
+            result = await followMcpTask(task, {
+              request: (method, params, signal) => this.sendRequestAuto(method, params, signal, options?.timeoutMs),
+              signal: options?.signal,
+              onStatus: (t) => this.emit('tool-progress', { name, percent: undefined, message: t.statusMessage ?? `task ${t.status}` }),
+            });
+          }
           // Sanitize untrusted tool result content before it reaches the model (H26).
           return recursivelySanitizeUnicode(result);
         } catch (err) {
