@@ -11,7 +11,8 @@
  */
 
 /** Task status values defined by the MCP tasks utility. */
-export type McpTaskStatus = 'working' | 'input_required' | 'completed' | 'failed' | 'cancelled';
+export const MCP_TASK_STATUS = ['working', 'input_required', 'completed', 'failed', 'cancelled'] as const;
+export type McpTaskStatus = typeof MCP_TASK_STATUS[number];
 
 export interface McpTaskInfo {
   taskId: string;
@@ -21,7 +22,7 @@ export interface McpTaskInfo {
   ttl?: number | null;
 }
 
-const STATUSES: ReadonlySet<string> = new Set(['working', 'input_required', 'completed', 'failed', 'cancelled']);
+const STATUSES: ReadonlySet<string> = new Set(MCP_TASK_STATUS);
 
 /** Poll interval used when the server gives none (ms). */
 export const DEFAULT_MCP_TASK_POLL_MS = 1000;

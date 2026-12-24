@@ -61,6 +61,8 @@ export { PermissionManager, containsShellSubstitution, isBuildConfigFile, unwrap
 export { FILE_ENCODINGS } from './tools/tool-utils';
 export { boundMcpResponse, DEFAULT_MCP_MAX_RESPONSE_BYTES, MCP_TRANSPORTS, MCP_CLIENT_STATES, MCP_TERMINAL_ERROR_CODES, MCP_ELICITATION_ACTIONS, MCP_ELICITATION_MODES, MCP_LOG_LEVELS, McpRpcError, McpAuthError, MCP_URL_ELICITATION_REQUIRED_CODE, MAX_MCP_URL_ELICITATION_RETRIES, extractUrlElicitations } from './mcp/client';
 export type { McpTransport, McpUrlElicitation, McpIdeSelection, McpIdeAtMention, McpSelectionPoint, McpSelectionChangedParams } from './mcp/client';
+export { MCP_TASK_STATUS } from './mcp/client-task-follow';
+export type { McpTaskStatus } from './mcp/client-task-follow';
 export type { InProcessTransport } from './mcp/in-process-transport';
 export { MCP_SERVER_STATES, matchMcpAutoAllow, isValidCallbackPort, resolveMcpOAuthRedirect } from './mcp/manager';
 export type { McpServerState } from './mcp/manager';
