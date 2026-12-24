@@ -834,6 +834,10 @@ export class HookManager extends EventEmitter {
     const base: Record<string, string> = {
       ...sanitizeHookEnv(process.env as Record<string, string | undefined>),
       SUPERINFERENCE_PROJECT_DIR: this._cwd,
+      // The project root under AMI's canonical name, plus the CLAUDE_PROJECT_DIR
+      // spelling that hooks copied from .claude/settings.json use.
+      AMI_PROJECT_DIR: this._cwd,
+      CLAUDE_PROJECT_DIR: this._cwd,
       SUPERINFERENCE_SESSION_ID: this._sessionId,
       SUPERINFERENCE_TOOL_NAME: toolName || '',
       SUPERINFERENCE_HOOK_EVENT: event,
