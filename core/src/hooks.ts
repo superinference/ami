@@ -649,6 +649,13 @@ export class HookManager extends EventEmitter {
           const message = asyncRewakeDeliveryMessage(output);
           if (message) this.emit('hookRewake', { event: config.type, message, ...this.rewakeAttribution(config) });
         }
+        // A plain background hook (no asyncRewake) that blocks with exit 2 still
+        // tells the model why: its stderr arrives as a re-wake message. With
+        // asyncRewake the blocking run already re-woke at its source.
+        if (!config.asyncRewake && typeof output === 'string' && output.startsWith('DENY:')) {
+          const message = output.slice('DENY:'.length).trim();
+          if (message) this.emit('hookRewake', { event: config.type, message, ...this.rewakeAttribution(config) });
+        }
       })
       .catch(() => { /* async hooks never surface errors to the turn */ })
       .finally(() => {
