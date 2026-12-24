@@ -202,6 +202,9 @@ export function sanitizeTitle(s: string): string {
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '') // C0/C1 ctrl + DEL (keep \t\n\r)
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '') // zero-width / bidi / BOM (line-sep U+2028/9 fall to \s+ below)
+    // Chat-template control tokens a local or OpenAI-compatible model can leak:
+    // <|im_start|>, <|eot_id|>, <start_of_turn>, </s>, [INST] ...
+    .replace(/<\|[^|<>]{1,40}\|>|<\/?(?:s|start_of_turn|end_of_turn)>|\[\/?INST\]/gi, ' ')
     .replace(/```+[a-z0-9]*/gi, ' ')             // fenced code markers (+ optional lang)
     .replace(/`/g, '')                            // inline code backticks
     .replace(/^\s*#{1,6}\s+/gm, '')               // ATX headings (# .. ######)
@@ -278,6 +281,8 @@ export function deriveTitle(raw: string): string | undefined {
  * user-message-derived title instead of surfacing the noise as the title.
  */
 export function isUsableTitle(s: string): boolean {
+  // A bare chat role left behind by stripped template tokens is not a title.
+  if (/^(?:assistant|user|system|model)$/i.test(s.trim())) return false;
   return /[\p{L}\p{N}]/u.test(s);
 }
 
