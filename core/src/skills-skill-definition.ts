@@ -214,6 +214,9 @@ export interface SkillManagerLike {
   getAgent(name: string): AgentDefinition | null;
   listAgents(): AgentDefinition[];
   findMatchingSkills?(filePaths: string[]): SkillDefinition[];
+  /** Rescan the skill directories now (used when a lookup misses, so a SKILL.md
+   *  written moments ago is found without waiting for the file watcher). */
+  reload?(): void;
 }
 
 /**

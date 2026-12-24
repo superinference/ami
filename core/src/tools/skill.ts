@@ -271,7 +271,13 @@ export const skillTool: ToolDefinition = {
     // FUNCTIONAL (parity/name-resolution): resolve plugin-qualified (`plugin:skill`)
     // and directory-scoped (`dir:name`) names with most-specific-wins semantics
     // instead of a single verbatim getSkill() lookup. See resolveSkillTarget.
-    const resolution = resolveSkillTarget(skillName, context._skillManager);
+    let resolution = resolveSkillTarget(skillName, context._skillManager);
+    // A skill the model has just written (file_write .ami/skills/x/SKILL.md) is not
+    // indexed until the file watcher settles: rescan once before reporting a miss.
+    if (!resolution.skill && !resolution.ambiguous && context._skillManager.reload) {
+      context._skillManager.reload();
+      resolution = resolveSkillTarget(skillName, context._skillManager);
+    }
     if (resolution.ambiguous) {
       return {
         output: `Error: skill "${skillName}" is ambiguous — it matches multiple scoped skills: ${resolution.ambiguous.join(', ')}. Qualify it, e.g. {"skill":"${resolution.ambiguous[0]}"}.`,
