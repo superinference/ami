@@ -4,7 +4,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { teamCreateTool, teamDeleteTool, resetTeam, getCurrentTeam, registerTeamMember, setTeamMemberActive, setMultipleMemberModes, setSelfIdentity, getSelfAgentId, getSelfAgentName, getSelfTeamName, getSelfColor, isTeammate, resetDynamicTeamContext, registerTeamForSessionCleanup, unregisterTeamForSessionCleanup, cleanupSessionTeams, formatAgentId } from '../src/tools/team';
-import { getTeammateContext, isInProcessTeammate } from '../src/tools/teammate-context';
 import { resetTaskState } from '../src/tools/task-tracker';
 import { TEAM_LEAD_NAME } from '../src/tools/send-message';
 import { __resetLoggerForTest } from '../src/logger';

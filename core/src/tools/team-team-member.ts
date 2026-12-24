@@ -19,7 +19,7 @@ export function teamDebug(msg: string): void {
 
 /** Env-var fallback for a teammate identity field (parity: the reference's
  *  env-var teammate identity, e.g. CLAUDE_CODE_AGENT_ID). Returns undefined for an
- *  unset/empty value so it never shadows a bound dynamic/ALS identity. */
+ *  unset/empty value so it never shadows a bound dynamic identity. */
 export function envIdentity(name: string): string | undefined {
   const v = process.env[name];
   return v && v.length > 0 ? v : undefined;
@@ -38,8 +38,7 @@ export const ENV_COLOR = 'AMI_TEAMMATE_COLOR';
  * Claude-Code-compatible env knobs for seeding a SEPARATE-PROCESS teammate's
  * identity (parity: the reference's `CLAUDE_CODE_AGENT_ID` /
  * `CLAUDE_CODE_PARENT_SESSION_ID`, read in `utils/agentContext.ts`). A swarm
- * teammate launched out-of-process (tmux/iTerm2) has no in-process
- * {@link TeammateContext} (AsyncLocalStorage) or runtime {@link DynamicTeamContext}
+ * teammate launched out-of-process (tmux/iTerm2) has no runtime {@link DynamicTeamContext}
  * to carry its id, so the reference injects the identity through the environment. AMI
  * already reads other `CLAUDE_CODE_*` knobs (`CLAUDE_CODE_MAX_*` in
  * subagent-limiter, `CLAUDE_CODE_PLAN_MODE_REQUIRED` here); these two complete the
@@ -53,14 +52,14 @@ export const ENV_CC_PARENT_SESSION_ID = 'CLAUDE_CODE_PARENT_SESSION_ID';
 
 /** Env-var fallback for the per-teammate plan-mode-required gate (parity: the reference's
  *  `CLAUDE_CODE_PLAN_MODE_REQUIRED`). A spawned teammate process inherits
- *  the "must plan before writing code" enforcement through this when no in-process
- *  ALS / dynamic context carries it. */
+ *  the "must plan before writing code" enforcement through this when no dynamic
+ *  context carries it. */
 export const ENV_PLAN_MODE_REQUIRED = 'AMI_TEAMMATE_PLAN_MODE_REQUIRED';
 
 /**
  * Parse a boolean-ish env var the same way the rest of core does
  * (`1`/`true`/`yes`/`on` are truthy; everything else falsey). Returns undefined for
- * an unset/empty value so the env layer never shadows a bound dynamic/ALS flag —
+ * an unset/empty value so the env layer never shadows a bound dynamic flag —
  * only fills in when nothing higher in the precedence chain supplied a value.
  */
 export function envBool(name: string): boolean | undefined {
@@ -292,8 +291,8 @@ export interface TeamFile {
  * the `teamName` it joined, its display `color`, whether `planModeRequired` is in
  * force, and the lead's `parentSessionId` for transcript correlation. Installed
  * when this session joins/creates a team at runtime and taking precedence over the
- * env-var fallback below. The in-process {@link TeammateContext} (AsyncLocalStorage)
- * takes precedence over THIS, so concurrent in-process teammates stay isolated.
+ * env-var fallback below. A teammate running in this process does not read it: each
+ * agent's identity is its own tool context (`context.agentId`) and the agent list.
  */
 export interface DynamicTeamContext {
   agentId: string;
@@ -321,10 +320,10 @@ export type TeamRole = typeof TEAM_ROLES[number];
  * `getDynamicTeamContext` "for inspection/debugging" aggregate, combined with
  * `getAgentId`/`getAgentName`/`getTeamName`/`getTeammateColor`/`isTeammate`).
  * Unlike {@link getDynamicTeamContext} — which exposes ONLY the runtime dynamic
- * layer — this folds in the full precedence chain (in-process ALS > dynamic > env)
+ * layer — this folds in the full precedence chain (dynamic > env)
  * for every field and the derived role flags, so a single call answers the whole
  * "who am I in this swarm?" question: am I a teammate, which agent/team/color am I,
- * am I the lead, and am I running in-process. Always returns a record; identity
+ * and am I the lead. Always returns a record; identity
  * fields are undefined for a standalone, non-team session.
  */
 export interface SelfIdentity {
@@ -340,7 +339,6 @@ export interface SelfIdentity {
    *  distinction), consolidating {@link isLeader}/{@link isTeammate}: `'lead'`,
    *  `'teammate'`, or `'none'` for a standalone session. */
   role: TeamRole | 'none';
-  isInProcess: boolean;
   /** Whether this session may self-approve a permission request (true for a lead or
    *  solo session) or must escalate it to the team leader (false for a non-lead
    *  worker) — parity: the reference's WorkerPendingPermission gate. Resolved via

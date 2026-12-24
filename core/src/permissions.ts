@@ -144,6 +144,17 @@ const VERDICT_RANK: Record<'allow' | 'deny' | 'ask', number> = { allow: 0, ask: 
 /** Modes whose fast paths judge a bash command as a whole, so their substitutions are judged separately. */
 const AUTONOMOUS_SUBSTITUTION_MODES: ReadonlySet<string> = new Set(['auto-allow', 'bypassPermissions', 'auto']);
 
+/**
+ * Tools plan mode lets run without leaving it: they read, track work, or message another
+ * agent, and none of them changes a file. `send_message` is here because a plan-required
+ * teammate must be able to send its plan to the lead and answer a shutdown request.
+ * The permission manager and the engine's plan-mode gate both use this one list.
+ */
+export const PLAN_MODE_ALLOWED_TOOLS: ReadonlySet<string> = new Set([
+  'file_read', 'grep', 'glob', 'list_dir', 'web_fetch', 'web_search', 'search_symbols',
+  'tool_search', 'task_tracker', 'task_list', 'task_output', 'send_message',
+]);
+
 export class PermissionManager {
   private mode: PermissionMode = 'ask';
   /** Single observer notified by {@link applyMode} on every real mode transition,
@@ -1229,8 +1240,7 @@ export class PermissionManager {
         if (this.autonomousSafetyRequiresPrompt(toolName, input)) return 'ask';
         return this.applyAutoModeSafetyClassifier(toolName, input);
       }
-      const readOnlyTools = new Set(['file_read', 'grep', 'glob', 'list_dir', 'web_fetch', 'web_search', 'search_symbols', 'tool_search', 'task_tracker', 'task_list', 'task_output']);
-      if (readOnlyTools.has(toolName)) return 'allow';
+      if (PLAN_MODE_ALLOWED_TOOLS.has(toolName)) return 'allow';
       // The plan file is the one file plan mode lets the model write (setPlanFile).
       // An explicit user deny rule still wins.
       if (toolName === 'file_edit' && typeof input.file_path === 'string' && this.isPlanFile(input.file_path, process.cwd())) {

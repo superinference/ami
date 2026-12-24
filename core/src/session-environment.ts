@@ -30,6 +30,7 @@ import { log } from './logger';
 import { resolveConfigDir } from './reference-journal';
 import { assertPathWithin } from './path-safety';
 import { isENOENT } from './utils/errno';
+import { parseEnvAssignment } from './session-env-vars';
 
 /**
  * DI seam for the host platform so the Windows-unsupported branch is testable on
@@ -244,6 +245,37 @@ export async function getSessionEnvironmentScript(
   sessionEnvScript = scripts.join('\n');
   log('session-env', `Session environment script ready (${sessionEnvScript.length} chars total)`);
   return sessionEnvScript;
+}
+
+/** Strip one matched pair of surrounding single or double quotes. */
+function unquote(value: string): string {
+  const v = value.trim();
+  if (v.length >= 2 && ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))) {
+    return v.slice(1, -1);
+  }
+  return v;
+}
+
+/**
+ * The variables the assembled session script sets: `export NAME=val` and `NAME=val`
+ * lines, with one pair of surrounding quotes removed. Other lines (comments, `source`,
+ * control flow) are skipped. A later fragment wins on a repeated name, as it does when
+ * the script runs. `{}` when nothing is configured or on Windows. Read by `/session-env`.
+ */
+export async function getSessionEnvironmentVars(
+  sessionId: string | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<Record<string, string>> {
+  const script = await getSessionEnvironmentScript(sessionId, env);
+  if (!script) return {};
+  const vars: Record<string, string> = {};
+  for (const rawLine of script.split('\n')) {
+    let line = rawLine.trim();
+    if (line.startsWith('export ')) line = line.slice('export '.length).trim();
+    const a = parseEnvAssignment(line);
+    if (a) vars[a.name] = unquote(a.value);
+  }
+  return vars;
 }
 
 /**

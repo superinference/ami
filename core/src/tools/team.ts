@@ -10,7 +10,6 @@ import { log as coreLog } from '../logger';
 import { gitExec } from '../worktree-manager';
 import { isTeammatesEnabled } from './tool-gates';
 import { AGENT_COLORS, AgentColorName, parseAgentColor } from '../skills';
-import { getTeammateContext, isInProcessTeammate } from './teammate-context';
 import { ENV_AGENT_ID, ENV_AGENT_NAME, ENV_CC_AGENT_ID, ENV_CC_PARENT_SESSION_ID, ENV_COLOR, ENV_PLAN_MODE_REQUIRED, ENV_TEAM_NAME, MAX_TEAM_DESCRIPTION_LEN, MAX_TEAM_NAME_LEN, envBool, envIdentity, findMember, formatAgentId, getTeamDir, getTeamsRoot, isPaneBackend, leadAgentIdFor, sanitizeTeamName, teamDebug, teamFilePath } from './team-team-member';
 import type { DynamicTeamContext, SelfIdentity, TeamFile, TeamMember, TeamRole, TeamSummary, TeammateStatus } from './team-team-member';
 import { TEAM_SCRATCHPAD_SUBDIR, findTeamMemberByName, getNextPermissionMode, loadTeamFromDisk, parseDeclaredMembers, parseTeamAllowedPaths, readTeamFile } from './team-read-team-file';
@@ -90,61 +89,59 @@ export function setSelfIdentity(agentId: string, agentName: string): void {
 
 /**
  * This process's resolved agent id, following the identity precedence chain
- * (parity: getAgentId) — in-process {@link TeammateContext} (AsyncLocalStorage) >
- * runtime {@link DynamicTeamContext} > `AMI_TEAMMATE_AGENT_ID` env var >
+ * (parity: getAgentId) — runtime {@link DynamicTeamContext} > `AMI_TEAMMATE_AGENT_ID` env var >
  * `CLAUDE_CODE_AGENT_ID` env var (Claude-Code compat fallback for an
  * out-of-process teammate). Undefined when none is bound (a standalone, non-team
  * session).
  */
 export function getSelfAgentId(): string | undefined {
-  return getTeammateContext()?.agentId ?? dynamicTeamContext?.agentId
+  return dynamicTeamContext?.agentId
     ?? envIdentity(ENV_AGENT_ID) ?? envIdentity(ENV_CC_AGENT_ID);
 }
 
 /** This process's resolved agent name (same precedence as {@link getSelfAgentId}). */
 export function getSelfAgentName(): string | undefined {
-  return getTeammateContext()?.agentName ?? dynamicTeamContext?.agentName ?? envIdentity(ENV_AGENT_NAME);
+  return dynamicTeamContext?.agentName ?? envIdentity(ENV_AGENT_NAME);
 }
 
 /**
- * This process's resolved team name (parity: getTeamName), following ALS >
+ * This process's resolved team name (parity: getTeamName), following
  * dynamic > env, and finally falling back to the active team's name so a leader
  * (which has no dynamic context by the teammate rule) still resolves a team name.
  */
 export function getSelfTeamName(): string | undefined {
-  return getTeammateContext()?.teamName ?? dynamicTeamContext?.teamName
+  return dynamicTeamContext?.teamName
     ?? envIdentity(ENV_TEAM_NAME) ?? currentTeam?.name;
 }
 
 /**
- * This process's resolved display color (parity: getTeammateColor), following ALS
+ * This process's resolved display color (parity: getTeammateColor), following
  * > dynamic > env. Undefined when no color was assigned to this session.
  */
 export function getSelfColor(): AgentColorName | undefined {
-  const fromCtx = getTeammateContext()?.color ?? dynamicTeamContext?.color;
+  const fromCtx = dynamicTeamContext?.color;
   if (fromCtx) return fromCtx;
   return parseAgentColor(envIdentity(ENV_COLOR)) ?? undefined;
 }
 
 /**
  * This process's resolved plan-mode-required flag (parity: the reference's
- * `isPlanModeRequired`), following the identity precedence chain in-process
- * {@link TeammateContext} (AsyncLocalStorage) > runtime {@link DynamicTeamContext} >
+ * `isPlanModeRequired`), following the identity precedence chain:
+ * runtime {@link DynamicTeamContext} >
  * the `AMI_TEAMMATE_PLAN_MODE_REQUIRED` env var (parity: the reference's
  * `CLAUDE_CODE_PLAN_MODE_REQUIRED` fallback, so a spawned teammate process inherits
  * the gate). Defaults to false when nothing is bound — a standalone session is
  * never forced into plan mode.
  */
 export function getSelfPlanModeRequired(): boolean {
-  return getTeammateContext()?.planModeRequired
-    ?? dynamicTeamContext?.planModeRequired
+  return dynamicTeamContext?.planModeRequired
     ?? envBool(ENV_PLAN_MODE_REQUIRED)
     ?? false;
 }
 
 /**
  * This process's resolved parent (lead) session id (parity: the reference's
- * `getParentSessionId`), following ALS > dynamic > `CLAUDE_CODE_PARENT_SESSION_ID`
+ * `getParentSessionId`), following dynamic > `CLAUDE_CODE_PARENT_SESSION_ID`
  * env var (Claude-Code compat for an out-of-process teammate) > the active team's
  * `leadSessionId`. The explicitly injected env value wins over the local team
  * fallback so a separately-spawned process correlates to the real lead that
@@ -152,18 +149,16 @@ export function getSelfPlanModeRequired(): boolean {
  * session. Undefined for a standalone session with no team lineage.
  */
 export function getSelfParentSessionId(): string | undefined {
-  return getTeammateContext()?.parentSessionId ?? dynamicTeamContext?.parentSessionId
+  return dynamicTeamContext?.parentSessionId
     ?? envIdentity(ENV_CC_PARENT_SESSION_ID) ?? currentTeam?.leadSessionId;
 }
 
 /**
  * Whether THIS session is running as a (non-lead) teammate in a swarm (parity:
- * isTeammate). True when executing inside an in-process teammate scope, OR when a
- * bound id+team resolves to an agent that is NOT the team lead. The lead — which
+ * isTeammate). True when a bound id+team resolves to an agent that is NOT the team lead. The lead — which
  * also binds a self identity on create — is deliberately NOT a teammate.
  */
 export function isTeammate(): boolean {
-  if (isInProcessTeammate()) return true;
   const myId = dynamicTeamContext?.agentId ?? envIdentity(ENV_AGENT_ID) ?? envIdentity(ENV_CC_AGENT_ID);
   const teamName = dynamicTeamContext?.teamName ?? envIdentity(ENV_TEAM_NAME) ?? currentTeam?.name;
   if (!myId || !teamName) return false;
@@ -255,7 +250,6 @@ export function getSelfIdentity(): SelfIdentity {
     isTeammate: isTeammate(),
     isLeader: isLeader(),
     role: getSelfRole(),
-    isInProcess: isInProcessTeammate(),
     canSelfApprovePermission: canSelfApprovePermission(),
   };
 }

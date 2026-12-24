@@ -72,7 +72,6 @@ describe('U038-w69 team.ts resolved self-identity introspection surface', () => 
         isTeammate: false,
         isLeader: false,
         role: 'none',
-        isInProcess: false,
         // A standalone session is its own approver — it may self-approve permissions
         // (parity: WorkerPendingPermission applies only to a non-lead worker).
         canSelfApprovePermission: true,
@@ -89,7 +88,6 @@ describe('U038-w69 team.ts resolved self-identity introspection surface', () => 
       assert.equal(id.agentId, team.leadAgentId);
       assert.equal(id.teamName, team.name);
       assert.equal(id.parentSessionId, 'lead-sess');
-      assert.equal(id.isInProcess, false);
     });
 
           });
