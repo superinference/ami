@@ -1060,7 +1060,12 @@ export class MemoryManager {
     ].join('\n');
   }
 
-  getMemoryContext(opts?: { autoMemoryEnabled?: boolean }): string {
+  /**
+   * The instruction files only (user-global + project), without the auto-memory
+   * section. The system prompt frames these as authoritative, while auto-memory
+   * notes are framed separately as recalled background context.
+   */
+  getInstructionContext(): string {
     const sections: string[] = [];
 
     const userGlobal = this.loadUserGlobalInstructions();
@@ -1072,6 +1077,13 @@ export class MemoryManager {
     if (instructions) {
       sections.push(`## Project Instructions\n\n${instructions}`);
     }
+    return sections.join('\n\n');
+  }
+
+  getMemoryContext(opts?: { autoMemoryEnabled?: boolean }): string {
+    const sections: string[] = [];
+    const instructions = this.getInstructionContext();
+    if (instructions) sections.push(instructions);
 
     // Auto-memory gate: when disabled (AMI_DISABLE_AUTO_MEMORY env or the resolved
     // autoMemoryEnabled setting), the persistent memory system is suppressed from
