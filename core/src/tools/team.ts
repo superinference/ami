@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ToolDefinition, ToolResult, ToolContext } from '../types';
-import { withFileLock } from '../utils/file-lock';
+import { withFileLock, withFileLockSync } from '../utils/file-lock';
 import { TEAM_LEAD_NAME, purgeMailbox } from './send-message';
 import { PERMISSION_MODES, normalizePermissionMode, PermissionMode, PermissionRule } from '../permissions';
 import { unassignTeammateTasks, setTaskPersistPath, deleteTaskList } from './task-tracker';
@@ -888,22 +888,28 @@ export function registerTeamMemberInto(
   }
   const loaded = loadTeamFromDisk(cwd, teamName);
   if (!loaded) return false;
-  const { team, dir } = loaded;
-  const existing = team.members.find(m => m.name === member.name || m.agentId === member.agentId);
-  if (existing) {
-    const color = existing.color ?? member.color ?? assignTeammateColor(member.agentId || existing.agentId);
-    Object.assign(existing, member, { isActive: member.isActive ?? true, color });
-  } else {
-    const color = member.color ?? assignTeammateColor(member.agentId);
-    team.members.push({ ...member, color, joinedAt: member.joinedAt || new Date().toISOString(), isActive: member.isActive ?? true });
-  }
-  const file = teamFilePath(dir);
-  withFileLock(file, () => {
+  const file = teamFilePath(loaded.dir);
+  // Read, change and write under one lock: two registrations made at once (teammates
+  // spawned together) each read the file the other just wrote, so neither is lost.
+  const apply = () => {
+    const team = loadTeamFromDisk(cwd, teamName)?.team ?? loaded.team;
+    const existing = team.members.find(m => m.name === member.name || m.agentId === member.agentId);
+    if (existing) {
+      const color = existing.color ?? member.color ?? assignTeammateColor(member.agentId || existing.agentId);
+      Object.assign(existing, member, { isActive: member.isActive ?? true, color });
+    } else {
+      const color = member.color ?? assignTeammateColor(member.agentId);
+      team.members.push({ ...member, color, joinedAt: member.joinedAt || new Date().toISOString(), isActive: member.isActive ?? true });
+    }
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(team, null, 2));
-  }).catch(() => {
-    try { fs.writeFileSync(file, JSON.stringify(team, null, 2)); } catch { /* best-effort */ }
-  });
+  };
+  try {
+    withFileLockSync(file, apply);
+  } catch {
+    // The lock could not be taken: still record the member, as before (best-effort).
+    try { apply(); } catch { /* best-effort */ }
+  }
   teamDebug(`Added member ${member.name} (${member.agentId}) to on-disk team ${teamName}`);
   return true;
 }
