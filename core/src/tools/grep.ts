@@ -365,12 +365,8 @@ export function searchFilesForPattern(
   opts: { include?: string; caseInsensitive?: boolean; headLimit?: number; offset?: number; readIgnore?: readonly string[] },
 ): string {
   const readIgnore = opts.readIgnore ?? [];
-  let re: RegExp;
-  try {
-    re = new RegExp(pattern, opts.caseInsensitive ? 'i' : '');
-  } catch (err) {
-    throw new Error(err instanceof Error ? err.message : String(err));
-  }
+  // An invalid pattern throws a SyntaxError; the caller classifies it by message.
+  const re = new RegExp(pattern, opts.caseInsensitive ? 'i' : '');
   const includeMatch = makeIncludeMatcher(opts.include);
   const matches: string[] = [];
   const page = opts.headLimit && opts.headLimit > 0 ? opts.headLimit : MAX_LINES;
@@ -410,7 +406,7 @@ export function searchFilesForPattern(
       const filePath = path.join(dir, entry.name);
       // Drop files the permission layer forbids reading BEFORE they are stat'd/read, so a
       // denied file never surfaces (path or contents) on the in-process fallback path.
-      if (readIgnore.length > 0 && matchesReadIgnore(path.relative(root, filePath) || entry.name, readIgnore)) {
+      if (readIgnore.length > 0 && matchesReadIgnore(path.relative(root, filePath), readIgnore)) {
         continue;
       }
       try {
@@ -439,7 +435,8 @@ export function searchFilesForPattern(
     } catch {
       return;
     }
-    const rel = path.relative(root, filePath) || path.basename(filePath);
+    // Candidates are files strictly under the root directory, so this is never empty.
+    const rel = path.relative(root, filePath);
     const fileLines = text.split('\n');
     for (let i = 0; i < fileLines.length; i++) {
       if (matches.length >= cap || expired()) return;

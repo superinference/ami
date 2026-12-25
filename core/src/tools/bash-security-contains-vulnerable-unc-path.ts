@@ -213,8 +213,8 @@ export function stripSafeHeredocSubstitutions(command: string): string | null {
 
   while ((match = heredocPattern.exec(command)) !== null) {
     if (match.index > 0 && command[match.index - 1] === '\\') continue;
-    const delimiter = match[2] || match[3];
-    if (!delimiter) continue;
+    // The pattern's two alternatives each capture the delimiter, so exactly one is set.
+    const delimiter = (match[2] || match[3]) as string;
     const isDash = match[1] === '-';
     const operatorEnd = match.index + match[0].length;
 
@@ -293,8 +293,9 @@ export function validateCommandSubstitution(
     // validateZshDangerousCommands pass. A recursive call would be semantic duplication.)
     const trimmedRemaining = stripped.trim();
     if (trimmedRemaining.length > 0) {
-      const firstMatch = HEREDOC_IN_SUBSTITUTION.exec(command);
-      const prefix = firstMatch ? command.slice(0, firstMatch.index) : '';
+      // stripSafeHeredocSubstitutions returned non-null, so the pattern matches.
+      const firstMatch = HEREDOC_IN_SUBSTITUTION.exec(command)!;
+      const prefix = command.slice(0, firstMatch.index);
       if (prefix.trim().length === 0) {
         return fail(CHECK_IDS.COMMAND_SUBSTITUTION, 'Blocked: $(…heredoc…) substitution in command-name position with trailing arguments (heredoc body would become the command)');
       }

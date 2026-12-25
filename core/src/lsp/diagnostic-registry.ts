@@ -147,9 +147,8 @@ export class LSPDiagnosticRegistry {
     set.add(key);
     this.delivered.set(normPath, set);
     while (this.delivered.size > this.maxFiles) {
-      const lru = this.delivered.keys().next().value;
-      if (lru === undefined) break;
-      this.delivered.delete(lru);
+      // size > maxFiles >= 1 (clamped in the constructor), so the map is non-empty.
+      this.delivered.delete(this.delivered.keys().next().value!);
     }
   }
 

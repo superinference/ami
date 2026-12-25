@@ -441,7 +441,7 @@ export function evaluateBashSecurity(command: string, options?: { detachedMode?:
   // `timeout inf eval …`). Parity with the reference's checkSemantics.
   const wrapperEvasion = detectUnsafeWrapperFlags(command);
   if (wrapperEvasion.blocked) {
-    return fail(CHECK_IDS.WRAPPER_FLAG_EVASION, wrapperEvasion.reason ?? 'Command uses a safe-wrapper flag that hides the wrapped command');
+    return fail(CHECK_IDS.WRAPPER_FLAG_EVASION, wrapperEvasion.reason!);
   }
 
   const unwrapped = stripSafeWrappers(command);

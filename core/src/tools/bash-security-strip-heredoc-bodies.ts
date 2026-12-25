@@ -132,10 +132,9 @@ export function stripHeredocBodies(command: string, options?: { quotedOnly?: boo
     const quoteChar = m[2];
     const delim = (m[3] ?? m[4]) as string;
     const opEnd = m.index + fullMatch.length;
-    // Delimiter-capture sanity: a quoted delimiter must have its closing quote (\w+ stops at a
-    // space/hyphen), and the operator must be followed by a bash word terminator — otherwise our
-    // delimiter differs from bash's and we must not strip.
-    if (quoteChar && command[opEnd - 1] !== quoteChar) continue;
+    // Delimiter-capture sanity: the operator must be followed by a bash word terminator — otherwise
+    // our delimiter differs from bash's and we must not strip. (A quoted delimiter always has its
+    // closing quote: the `\2` backreference in `open` requires it.)
     if (opEnd < command.length && !/^[ \t\n|&;()<>]$/.test(command[opEnd])) continue;
 
     // In `quotedOnly` mode, strip ONLY heredocs whose delimiter is quoted

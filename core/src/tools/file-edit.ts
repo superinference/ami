@@ -485,7 +485,7 @@ async function applySequentialEdits(
     }
 
     const normalizedOld = normalizeToLf(old_string);
-    const normalizedNew = normalizeToLf(stripWs ? stripTrailingWhitespace(new_string ?? '') : (new_string ?? ''));
+    const normalizedNew = normalizeToLf(stripWs ? stripTrailingWhitespace(new_string) : new_string);
 
     const result = fuzzyFindAndReplace(content, normalizedOld, normalizedNew);
 

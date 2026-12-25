@@ -36,7 +36,8 @@ export const pdfHooks: {
       const code = err
         ? (typeof (err as { code?: number }).code === 'number' ? (err as { code: number }).code : 1)
         : 0;
-      resolve({ code, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+      // execFile always passes (possibly empty) strings for stdout/stderr.
+      resolve({ code, stdout: String(stdout), stderr: String(stderr) });
     });
   }),
   // Indirection seam for the pdf-parse module. Tests swap this to exercise the
@@ -147,10 +148,9 @@ export function getAlternateScreenshotPath(filePath: string): string | undefined
   if (!match) return undefined;
   const currentSpace = match[2];
   const alternateSpace = currentSpace === ' ' ? THIN_SPACE : ' ';
-  return filePath.replace(
-    `${currentSpace}${match[3]}${match[4]}`,
-    `${alternateSpace}${match[3]}${match[4]}`,
-  );
+  // Swap the space in the FILENAME only: a plain `filePath.replace` would rewrite
+  // the first match anywhere, which can be a directory named like a screenshot.
+  return path.join(path.dirname(filePath), `${match[1]}${alternateSpace}${match[3]}${match[4]}`);
 }
 
 /**
@@ -241,13 +241,8 @@ export function detectImageFormatFromBase64(data: string): string | null {
   // Only the leading bytes are needed; decode a short prefix to avoid materializing
   // a large buffer just to read a signature.
   const prefix = data.slice(0, 24);
-  let head: Buffer;
-  try {
-    head = Buffer.from(prefix, 'base64');
-  } catch {
-    return null;
-  }
-  return detectImageFormatFromBuffer(head);
+  // Base64 decoding of a string never throws (invalid characters are skipped).
+  return detectImageFormatFromBuffer(Buffer.from(prefix, 'base64'));
 }
 
 /**

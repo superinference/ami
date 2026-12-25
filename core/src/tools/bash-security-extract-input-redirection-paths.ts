@@ -17,13 +17,7 @@ import { redirectTargetIsDangerousExpansion } from './bash-security-contains-vul
  * to / read from an unvalidated expanded path.
  */
 export function validateDangerousRedirectTargets(command: string): SecurityCheckResult {
-  let outputs: { target: string }[];
-  try {
-    outputs = getOutputRedirections(command);
-  } catch {
-    outputs = [];
-  }
-  for (const { target } of outputs) {
+  for (const { target } of getOutputRedirections(command)) {
     if (redirectTargetIsDangerousExpansion(target)) {
       return fail(
         CHECK_IDS.DANGEROUS_REDIRECT_TARGET,
@@ -345,7 +339,7 @@ export function detectPs4TraceRce(command: string): { blocked: boolean; reason?:
     }
     const body = trimmed.replace(PREFIX_RE, '');
     const m = VALUE_RE.exec(body);
-    if (m && EXPANSION_RE.test(m[1] ?? '')) {
+    if (m && EXPANSION_RE.test(m[1]!)) {
       return { blocked: true, reason: 'PS4 assignment carrying a command substitution/expansion executes at trace time (`set -x`) — code-execution vector' };
     }
   }

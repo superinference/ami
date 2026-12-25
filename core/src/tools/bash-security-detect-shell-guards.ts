@@ -194,7 +194,7 @@ export function detectBase64ShellPipe(command: string): { blocked: boolean; reas
     const current = pipeSegments[i].trim();
     // Find the right-side segment that is a shell interpreter
     const next = pipeSegments[i + 1].trim();
-    const nextCmd = next.split(/\s+/)[0] || '';
+    const nextCmd = next.split(/\s+/)[0];
 
     if (!SHELL_INTERPRETERS_RE.test(nextCmd)) continue;
 

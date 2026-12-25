@@ -329,9 +329,8 @@ export function detectSourceExecution(command: string, options?: { detachedMode?
   }
 
   for (const target of sourceTargets) {
-    // Skip process substitution targets (already handled above)
-    if (target.startsWith('<(')) continue;
-
+    // (A `<(` process-substitution target never reaches here: the `source <(` /
+    // `. <(` checks above already blocked it.)
     // Always block remote URLs
     if (/^https?:\/\//.test(target)) {
       return {

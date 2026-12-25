@@ -187,7 +187,8 @@ export async function compressImageBuffer(
     });
     const done = (buf: Buffer, mt: string, dw: number, dh: number): CompressedImage => ({
       base64: buf.toString('base64'),
-      mediaType: mt.startsWith('image/') ? mt : `image/${mt === 'jpg' ? 'jpeg' : mt}`,
+      // `mt` is always a bare format name (sharp's metadata.format, or png/jpeg).
+      mediaType: `image/${mt === 'jpg' ? 'jpeg' : mt}`,
       originalSize: buf.length,
       dimensions: dims(dw, dh),
     });
@@ -246,6 +247,7 @@ export async function compressImageBuffer(
     log('file-read', `JPEG-compressed image buffer size: ${ultra.length} bytes`);
     return done(ultra, 'jpeg', smallerWidth, smallerHeight);
   } catch (err) {
+    // A pluggable processor (imageHooks.loaders) may itself refuse with ImageResizeError.
     if (err instanceof ImageResizeError) throw err;
     // Visible degradation signal: the native/sharp image processor could not load
     // or process the buffer, so image handling fell back to passing the raw bytes
@@ -313,15 +315,10 @@ export async function encodeImageFile(
       log('file-read', `BMP transcode unavailable (sharp failed: ${err instanceof Error ? err.message : String(err)}); leaving raw BMP bytes`, undefined, 'warn');
     }
   }
-  try {
-    const compressed = await compressImageBuffer(buffer, IMAGE_TARGET_RAW_SIZE, mediaType);
-    return { media_type: compressed.mediaType, data: compressed.base64, dimensions: compressed.dimensions };
-  } catch (err) {
-    if (err instanceof ImageResizeError) throw err;
-    // compressImageBuffer already returns raw bytes for the within-limits fallback;
-    // any other failure re-surfaces the raw bytes so a missing sharp never blocks a read.
-    return { media_type: mediaType, data: buffer.toString('base64') };
-  }
+  // compressImageBuffer turns every processor failure into either the raw bytes
+  // (within limits) or an ImageResizeError, so a missing sharp never blocks a read.
+  const compressed = await compressImageBuffer(buffer, IMAGE_TARGET_RAW_SIZE, mediaType);
+  return { media_type: compressed.mediaType, data: compressed.base64, dimensions: compressed.dimensions };
 }
 
 export const fileReadTool: ToolDefinition = {
@@ -400,9 +397,8 @@ export const fileReadTool: ToolDefinition = {
       return { output: `Error: Reading device/special files is not allowed: ${resolved}`, isError: true };
     }
 
-    if (/^\/proc\/\d+\/fd\/[012]$/.test(resolved)) {
-      return { output: 'Error: Reading process file descriptors is not allowed.', isError: true };
-    }
+    // `/proc/<pid>/fd/N` (and all of /proc) is refused by resolveFilePath's
+    // sensitive-prefix guard above, on the same resolved string.
 
     // Check file exists
     try {
