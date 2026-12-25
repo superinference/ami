@@ -340,9 +340,8 @@ export class ToolConfirmationService {
   /** Evict oldest (insertion-order) records until the Map is within its cap. */
   private evictIfNeeded(): void {
     while (this.approvals.size > this.maxApprovals) {
-      const oldest = this.approvals.keys().next().value;
-      if (oldest === undefined) break;
-      this.approvals.delete(oldest);
+      // size > cap >= 0, so the map is non-empty and has an oldest key.
+      this.approvals.delete(this.approvals.keys().next().value!);
     }
   }
 
@@ -419,9 +418,7 @@ export class ToolConfirmationService {
 
   private evictClassifierIfNeeded(): void {
     while (this.classifierApprovals.size > this.maxApprovals) {
-      const oldest = this.classifierApprovals.keys().next().value;
-      if (oldest === undefined) break;
-      this.classifierApprovals.delete(oldest);
+      this.classifierApprovals.delete(this.classifierApprovals.keys().next().value!);
     }
   }
 

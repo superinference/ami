@@ -1,5 +1,6 @@
 // Split from tool-utils.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as fs from 'fs';
+import { fsHooks } from '../utils/fs-atomic';
 
 export function writeFileAtomicSync(target: string, data: string | Buffer, opts?: { mode?: number }): void {
   // An explicit mode (create-with-exact-bits) overrides preservation; otherwise
@@ -13,14 +14,14 @@ export function writeFileAtomicSync(target: string, data: string | Buffer, opts?
   try {
     fs.writeFileSync(tmp, data, { flush: true });
     if (mode !== undefined) {
-      try { fs.chmodSync(tmp, mode); } catch { /* best-effort permission preservation */ }
+      try { fsHooks.chmodSync(tmp, mode); } catch { /* best-effort permission preservation */ }
     }
     fs.renameSync(tmp, target);
   } catch {
     try { fs.unlinkSync(tmp); } catch { /* temp may not exist */ }
     fs.writeFileSync(target, data);
     if (mode !== undefined) {
-      try { fs.chmodSync(target, mode); } catch { /* best-effort permission application */ }
+      try { fsHooks.chmodSync(target, mode); } catch { /* best-effort permission application */ }
     }
   }
 }
@@ -47,9 +48,7 @@ export function convertToLineEnding(text: string, ending: '\r\n' | '\n'): string
 export function stripTrailingWhitespace(text: string): string {
   const parts = text.split(/(\r\n|\n|\r)/);
   let result = '';
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i];
-    if (part === undefined) continue;
+  for (const [i, part] of parts.entries()) {
     result += i % 2 === 0 ? part.replace(/[ \t]+$/, '') : part;
   }
   return result;

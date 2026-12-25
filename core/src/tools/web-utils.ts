@@ -383,9 +383,8 @@ function httpGetInternal(
           res.headers[EGRESS_PROXY_ERROR_HEADER] === EGRESS_PROXY_BLOCKED_VALUE
         ) {
           res.resume();
-          let domain = url;
-          try { domain = new URL(url).hostname; } catch { /* keep raw url */ }
-          reject(new EgressBlockedError(domain));
+          // `url` already parsed to issue this request, so it parses again here.
+          reject(new EgressBlockedError(new URL(url).hostname));
           return;
         }
 
@@ -477,24 +476,22 @@ export async function httpGetWithRetry(
 ): ReturnType<typeof httpGet> {
   const delays = options?.retryDelaysMs ?? DEFAULT_HTTP_RETRY_DELAYS_MS;
   const sleep = options?._delay ?? delay;
-  let lastError: unknown;
-  for (let attempt = 0; attempt <= delays.length; attempt++) {
+  for (let attempt = 0; attempt < delays.length; attempt++) {
     if (signal.aborted) throw new Error('Aborted');
     try {
       const res = await httpGet(url, signal, options);
       // A 5xx is a transient server error: retry it (httpGet resolves on 5xx).
-      if (res.statusCode >= 500 && attempt < delays.length) {
+      if (res.statusCode >= 500) {
         await sleep(delays[attempt], signal);
         continue;
       }
       return res;
     } catch (err) {
-      lastError = err;
-      if (!isTransientHttpError(err) || attempt >= delays.length) throw err;
+      if (!isTransientHttpError(err)) throw err;
       await sleep(delays[attempt], signal);
     }
   }
-  // Unreachable in practice (the loop either returns or throws), but satisfies
-  // the type checker and surfaces the final transient error if it ever is.
-  throw lastError;
+  // Final attempt: no retry left, so a 5xx is returned and any error propagates.
+  if (signal.aborted) throw new Error('Aborted');
+  return httpGet(url, signal, options);
 }

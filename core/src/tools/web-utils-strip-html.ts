@@ -144,7 +144,6 @@ export function isPrivateIP(ip: string): boolean {
   // Link-local
   if (/^169\.254\./.test(ip)) return true;
   // AWS/GCP/Azure metadata
-  if (ip === '169.254.169.254') return true;
   // IPv6 private ranges (only meaningful for colon-form addresses; a v4 literal
   // can never start with the hex letters below). Mirrors the reference's
   // ssrfGuard isBlockedV6 ranges so the WHOLE link-local / unique-local space is
@@ -291,7 +290,7 @@ export function stripHtml(html: string): string {
   // empty href yields a bare [text]() which the model reads as un-linked text.
   text = text.replace(
     /<a\b[^>]*?\bhref\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))[^>]*>([\s\S]*?)<\/a>/gi,
-    (_m, _raw, dq, sq, uq, inner) => `[${inner}](${dq ?? sq ?? uq ?? ''})`,
+    (_m, _raw, dq, sq, uq, inner) => `[${inner}](${dq ?? sq ?? uq})`,
   );
 
   // Strip remaining tags

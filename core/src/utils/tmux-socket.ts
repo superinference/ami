@@ -75,12 +75,9 @@ export const tmuxSocketHooks = {
    * true only when `tmux -V` exits 0. Never throws.
    */
   probeTmuxAvailable: ((): boolean => {
-    try {
-      const r = child_process.spawnSync('tmux', ['-V'], { stdio: 'ignore' });
-      return !r.error && r.status === 0;
-    } catch {
-      return false;
-    }
+    // spawnSync reports a missing binary via `r.error` rather than throwing.
+    const r = child_process.spawnSync('tmux', ['-V'], { stdio: 'ignore' });
+    return !r.error && r.status === 0;
   }) as () => boolean,
   /** Async dir creation for the isolated socket directory. */
   mkdirAsync: fs.promises.mkdir as typeof fs.promises.mkdir,
@@ -101,7 +98,7 @@ export const tmuxSocketHooks = {
     try {
       child_process.spawnSync('tmux', ['-S', socketPath, 'kill-server'], { stdio: 'ignore' });
     } catch {
-      /* best effort — server may already be dead */
+      /* best effort — e.g. an unusable socket path (spawnSync rejects NUL bytes) */
     }
   }) as (socketPath: string) => void,
   /**

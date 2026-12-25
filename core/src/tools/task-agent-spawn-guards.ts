@@ -167,17 +167,15 @@ export function markTeammateIdle(
   // pushes a teammate_terminated notice so the lead can release the dead agent's
   // orphaned work (the reference's killTeammate injecting teammate_terminated into the
   // lead's inbox) — reporting a crashed agent as "available" would be wrong.
-  // Best-effort — a messaging failure must never break teardown. Lazy require
-  // avoids a static import cycle (send-message lazy-requires task). A no-op when
-  // the finishing agent IS the lead.
-  try {
-    const sm = require('./send-message');
-    if (terminalStatus === 'killed' || terminalStatus === 'failed') {
-      sm.notifyLeadTeammateTerminated(member.name, `agent ${terminalStatus}`);
-    } else {
-      sm.notifyLeadTeammateIdle(member.name);
-    }
-  } catch { /* best-effort — never fail teardown on a status push */ }
+  // Both notifiers only queue in memory (the durable file copy is guarded inside
+  // enqueue), so they never throw. Lazy require avoids a static import cycle
+  // (send-message lazy-requires task). A no-op when the finishing agent IS the lead.
+  const sm = require('./send-message');
+  if (terminalStatus === 'killed' || terminalStatus === 'failed') {
+    sm.notifyLeadTeammateTerminated(member.name, `agent ${terminalStatus}`);
+  } else {
+    sm.notifyLeadTeammateIdle(member.name);
+  }
   if (!context._hookManager) return;
   context._hookManager.executeTeammateIdle({ teammateName: member.name, teamName: team.name }).catch(() => {});
 }

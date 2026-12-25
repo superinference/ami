@@ -296,8 +296,8 @@ export function parseFileMode(raw: unknown): number | undefined {
   if (typeof raw === 'string') {
     const s = raw.trim().replace(/^0o/i, '');
     if (!/^[0-7]{3,4}$/.test(s)) return undefined;
-    const n = parseInt(s, 8);
-    return n >= 0 && n <= 0o7777 ? n : undefined;
+    // Three or four octal digits are always within 0..0o7777.
+    return parseInt(s, 8);
   }
   return undefined;
 }

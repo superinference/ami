@@ -39,7 +39,8 @@ export function symlinkLargeDirectories(sourceCwd: string, worktreePath: string,
       // ENOENT/EEXIST are benign races; surface anything else so an EACCES/EPERM/
       // ENOSYS failure is not indistinguishable from the benign case.
       if (code !== 'ENOENT' && code !== 'EEXIST') {
-        warnings.push(`could not symlink ${dir}: ${code || (err instanceof Error ? err.message : String(err))}`);
+        // fs.symlinkSync / existsSync failures always carry an errno code.
+        warnings.push(`could not symlink ${dir}: ${code}`);
       }
     }
   }

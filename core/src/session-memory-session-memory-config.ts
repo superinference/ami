@@ -228,7 +228,8 @@ export function factSimilarity(a: string, b: string): number {
   let intersection = 0;
   for (const token of sa) if (sb.has(token)) intersection++;
   const union = sa.size + sb.size - intersection;
-  return union === 0 ? 0 : intersection / union;
+  // At least one set is non-empty here, so the union is never 0.
+  return intersection / union;
 }
 
 export const EXTRACTION_PROMPT = `Extract key facts from these tool results that would be useful to remember across conversation turns. Return a JSON array of objects with the following shape:

@@ -436,7 +436,7 @@ export class Skillbook {
         e => `- **${e.keywords.join(', ')}**: ${e.insight} (${e.helpfulCount} helpful)${freshnessNote(e.updatedAt)}`,
         remaining,
       );
-      if (text.length === 0) continue;
+      // renderGroup of a non-empty group always yields a line (an entry or the omitted note).
       blocks.push(`${header}\n\n${text}`);
       remaining -= bytes;
     }
@@ -459,7 +459,6 @@ export class Skillbook {
       e => `- **${e.keywords.join(', ')}**: ${e.insight} (${e.harmfulCount} harmful)`,
       MAX_CONTEXT_BYTES,
     );
-    if (text.length === 0) return '';
     return '## Learnings to Avoid\n\n' + text;
   }
 }

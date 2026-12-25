@@ -351,7 +351,7 @@ function recentSessionResults(
   excludeIds: Set<string>,
   maxSessions: number = MAX_SESSIONS_TO_SEARCH,
 ): SearchResult[] {
-  if (count <= 0) return [];
+  // The only caller asks for at least one filler (candidates under-fill the limit).
   const sessionsDir = projectStateDir(cwd, 'sessions');
   if (!fs.existsSync(sessionsDir)) return [];
   const out: SearchResult[] = [];
@@ -440,7 +440,8 @@ export async function searchSessionsRanked(
   // happened at the reorder stage (or why it was skipped).
   const emit = (rerank: SearchTrace['rerank'], results: number): void => {
     if (!trace) return;
-    const b = base ?? { query, scanned: 0, matched: 0, hits: candidates.length, limit, ordering, results };
+    // searchSessions reports a trace on every return path, so `base` is always set.
+    const b = base as SearchTrace;
     trace({ ...b, results, rerank });
   };
   if (!rankFn) {

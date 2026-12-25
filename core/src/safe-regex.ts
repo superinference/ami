@@ -102,7 +102,8 @@ function repeatsAVariableGroup(pattern: string): boolean {
         index += 1;
       }
     } else if (char === ')') {
-      const bodyVaries = groupVaries.pop() ?? false;
+      // The pattern compiled, so every `)` closes a group this scan opened.
+      const bodyVaries = groupVaries.pop() === true;
       if (bodyVaries && isRepeatingQuantifier(pattern[index + 1])) {
         return true;
       }

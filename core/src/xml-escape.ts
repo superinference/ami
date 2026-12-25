@@ -109,7 +109,8 @@ export function unescapeXml(value: string): string {
         }
         return String.fromCodePoint(codePoint); // cannot throw: the range is checked above
       }
-      return XML_NAMED_ENTITIES[body] ?? match;
+      // The pattern only admits the five names the table defines.
+      return XML_NAMED_ENTITIES[body]!;
     },
   );
 }

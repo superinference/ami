@@ -28,16 +28,12 @@ function activeFsMailbox():
   | { mod: typeof import('./mailbox-fs'); loc: import('./mailbox-fs').FsMailboxLocation }
   | null {
   if (!fsMailboxEnabled()) return null;
-  try {
-    const { getCurrentTeamDir } = require('./team') as typeof import('./team');
-    const dir = getCurrentTeamDir();
-    if (!dir) return null;
-    const p = require('path') as typeof import('path');
-    const mod = require('./mailbox-fs') as typeof import('./mailbox-fs');
-    return { mod, loc: { teamsRoot: p.dirname(dir), teamName: p.basename(dir) } };
-  } catch {
-    return null;
-  }
+  const { getCurrentTeamDir } = require('./team') as typeof import('./team');
+  const dir = getCurrentTeamDir();
+  if (!dir) return null;
+  const p = require('path') as typeof import('path');
+  const mod = require('./mailbox-fs') as typeof import('./mailbox-fs');
+  return { mod, loc: { teamsRoot: p.dirname(dir), teamName: p.basename(dir) } };
 }
 
 /**
@@ -50,7 +46,8 @@ function activeFsMailbox():
 export function listCrossSessionPeers(): string[] {
   const active = activeFsMailbox();
   if (!active) return [];
-  try { return active.mod.listInboxPeers(active.loc); } catch { return []; }
+  // listInboxPeers never throws (an unreadable inbox dir lists as empty).
+  return active.mod.listInboxPeers(active.loc);
 }
 const outboundDms = new Map<string, OutboundDm[]>();
 
@@ -150,7 +147,8 @@ export function notifyLeadTeammateTerminated(agentName: string, message?: string
   const base = (message && message.trim()) ? message.trim() : undefined;
   let note = base;
   if (orphaned.length > 0) {
-    const list = orphaned.map(t => `#${t.taskId}${t.subject ? ` (${t.subject})` : ''}`).join(', ');
+    // A task_assignment always carries a non-empty subject (the parser rejects one without).
+    const list = orphaned.map(t => `#${t.taskId} (${t.subject})`).join(', ');
     const summary = `${orphaned.length} task(s) now unassigned: ${list}`;
     note = base ? `${base} — ${summary}` : summary;
   }
@@ -272,6 +270,17 @@ const outstandingShutdowns = new Map<string, string>();
  * has resolved it yet. Introspection surface for the idempotent handshake — lets a
  * caller (and tests) see the pending-cancellation state without re-sending.
  */
+/**
+ * The bare teammate name a handshake registry is keyed by. A recipient may be
+ * addressed by its raw agentId; the responder always stamps its trusted NAME as
+ * `from`, so an id-addressed request must be recorded under the name or the
+ * response can never close it (the handshake would stay open forever).
+ */
+function teammateKey(toRaw: string): string {
+  const { getAgentNameById } = require('./task') as typeof import('./task');
+  return getAgentNameById(toRaw) ?? toRaw;
+}
+
 export function hasOutstandingShutdownRequest(agentName: string): boolean {
   return outstandingShutdowns.has(agentName);
 }
@@ -548,15 +557,13 @@ export function classifyMessageSource(content: string, from: string): MessageSou
  * in its sender's color. Never model-supplied.
  */
 function resolveSenderColor(from: string): string | undefined {
-  try {
-    const { getCurrentTeam } = require('./team');
-    const team = getCurrentTeam();
-    if (!team || !Array.isArray(team.members)) return undefined;
-    const member = team.members.find(
-      (m: { name: string; agentId?: string; color?: string }) => m.name === from || m.agentId === from,
-    );
-    return member?.color;
-  } catch { return undefined; }
+  const { getCurrentTeam } = require('./team');
+  const team = getCurrentTeam();
+  if (!team || !Array.isArray(team.members)) return undefined;
+  const member = team.members.find(
+    (m: { name: string; agentId?: string; color?: string }) => m.name === from || m.agentId === from,
+  );
+  return member?.color;
 }
 
 function enqueue(to: string, msg: AgentMessage): void {
@@ -653,8 +660,8 @@ export function readDeliveryHold(toRaw: string, to: string, context: ToolContext
   }
   // The recipient's own blocked state (its status says it is blocked), keyed by the
   // bare addressed name the handshake/boundary registries use.
-  if (hasOutstandingShutdownRequest(toRaw)) return { kind: 'blocked', reason: 'shutdown requested' };
-  if (isAwaitingPlanApproval(toRaw)) return { kind: 'blocked', reason: 'awaiting plan approval' };
+  if (hasOutstandingShutdownRequest(teammateKey(toRaw))) return { kind: 'blocked', reason: 'shutdown requested' };
+  if (isAwaitingPlanApproval(teammateKey(toRaw))) return { kind: 'blocked', reason: 'awaiting plan approval' };
   // Settled + listening: the eager-delivery notifier is live, so enqueue fires it
   // and the recipient picks the message up now — no hold.
   if (mailboxNotifiers.has(to)) return null;
@@ -688,14 +695,12 @@ export function enqueueDirectDelivery(recipient: string, msg: AgentMessage): voi
  * teamContext.teammates lookup in utils/directMemberMessage.ts.
  */
 function rosterMemberNames(): string[] {
-  try {
-    const { getCurrentTeam } = require('./team');
-    const team = getCurrentTeam();
-    if (!team || !Array.isArray(team.members)) return [];
-    return team.members
-      .map((m: { name?: string }) => m.name)
-      .filter((n: unknown): n is string => typeof n === 'string' && n.length > 0);
-  } catch { return []; }
+  const { getCurrentTeam } = require('./team');
+  const team = getCurrentTeam();
+  if (!team || !Array.isArray(team.members)) return [];
+  return team.members
+    .map((m: { name?: string }) => m.name)
+    .filter((n: unknown): n is string => typeof n === 'string' && n.length > 0);
 }
 
 /**
@@ -707,10 +712,8 @@ function rosterMemberNames(): string[] {
 function isReachable(name: string): boolean {
   if (mailboxNotifiers.has(name)) return true;
   if (mailboxes.has(name)) return true;
-  try {
-    const { getAgentByName } = require('./task');
-    if (getAgentByName(name)) return true;
-  } catch { /* task module unavailable */ }
+  const { getAgentByName } = require('./task');
+  if (getAgentByName(name)) return true;
   const lc = name.toLowerCase();
   if (rosterMemberNames().some(n => n.toLowerCase() === lc)) return true;
   // A separate-process teammate advertises itself by its cross-process inbox file.
@@ -758,11 +761,8 @@ export function deliverDirectMemberMessage(recipientName: string, message: strin
   }
   // Resolve a display name to its stable agentId when the task layer knows it, so
   // the message lands under the same key the teammate's engine drains.
-  let resolved = to;
-  try {
-    const { getAgentByName } = require('./task');
-    resolved = getAgentByName(to) || to;
-  } catch { /* task module optional */ }
+  const { getAgentByName } = require('./task');
+  const resolved: string = getAgentByName(to) || to;
   // The user cannot direct-message itself / the lead through this path.
   if (to.toLowerCase() === TEAM_LEAD_NAME.toLowerCase()) {
     return { success: false, error: failKind, recipientName: to };
@@ -771,9 +771,10 @@ export function deliverDirectMemberMessage(recipientName: string, message: strin
     return { success: false, error: failKind, recipientName: to };
   }
   const from = TEAM_LEAD_NAME;
+  // `body` is non-empty here, so deriveSummary always yields a summary.
   const summary = deriveSummary(body);
-  enqueue(resolved, { from, to: resolved, content: body, summary: summary || undefined, timestamp: Date.now() });
-  recordOutboundDm(from, to, summary || body.slice(0, 80));
+  enqueue(resolved, { from, to: resolved, content: body, summary, timestamp: Date.now() });
+  recordOutboundDm(from, to, summary);
   traceMailbox('direct-member', { to, from });
   return { success: true, recipientName: to, from };
 }
@@ -936,17 +937,13 @@ export const sendMessageTool: ToolDefinition = {
     // model put in `from`. Only the lead/main session (no agentId) may set from.
     let trustedSelf: string | undefined;
     if (context.agentId) {
-      try {
-        const { getAgentNameById } = require('./task');
-        trustedSelf = getAgentNameById(context.agentId) || context.agentId;
-      } catch { trustedSelf = context.agentId; }
+      const { getAgentNameById } = require('./task');
+      trustedSelf = getAgentNameById(context.agentId) || context.agentId;
     }
     const from = trustedSelf ?? ((input.from as string) || TEAM_LEAD_NAME);
     const isSenderLead = !context.agentId || from === TEAM_LEAD_NAME;
 
-    const { getAgentByName } = (() => {
-      try { return require('./task'); } catch { return { getAgentByName: () => undefined }; }
-    })();
+    const { getAgentByName } = require('./task');
     const to = getAgentByName(toRaw) || toRaw;
 
     // --- Cross-session peers (uds:/bridge:) ------------------------------
@@ -1071,7 +1068,8 @@ export const sendMessageTool: ToolDefinition = {
           // return on an already-set `shutdownRequested` flag. The flag is cleared
           // when the teammate emits its shutdown_response (see that case), on
           // purge/reset.
-          const existing = outstandingShutdowns.get(toRaw);
+          const shutdownKey = teammateKey(toRaw);
+          const existing = outstandingShutdowns.get(shutdownKey);
           if (existing) {
             traceMailbox('shutdown skipped (already requested)', { to: toRaw, id: existing });
             return { output: `Shutdown already requested for ${toRaw} (id: ${existing}) — not re-sent (idempotent).` };
@@ -1087,7 +1085,7 @@ export const sendMessageTool: ToolDefinition = {
           enqueue(to, { from, to, content: wire, timestamp: Date.now() });
           // Open the handshake: record the outstanding request keyed by the bare
           // teammate name so a re-send is guarded until the teammate responds.
-          outstandingShutdowns.set(toRaw, reqId);
+          outstandingShutdowns.set(shutdownKey, reqId);
           traceMailbox('shutdown requested', { to: toRaw, id: reqId, from });
           return { output: `Shutdown request sent to ${toRaw} (id: ${reqId}) [from: ${from}]`, metadata: { ...requestCorrelation(reqId, toRaw) } };
         }
@@ -1151,8 +1149,8 @@ export const sendMessageTool: ToolDefinition = {
           // answered is unblocked whether the plan was approved (proceed) or
           // rejected (revise). Clear by the addressed bare name AND the resolved
           // recipient key so it lines up with however the submit stamped it.
-          awaitingPlanApproval.delete(toRaw);
-          if (to !== toRaw) awaitingPlanApproval.delete(to);
+          awaitingPlanApproval.delete(teammateKey(toRaw));
+          awaitingPlanApproval.delete(to);
           if (structured.approve) {
             // The granted permission mode (if any) is surfaced so the lead sees
             // what posture the teammate will inherit on exiting plan-mode.
@@ -1170,9 +1168,9 @@ export const sendMessageTool: ToolDefinition = {
           const assignedBy = from;
           const wire = JSON.stringify({ ...structured, assignedBy, description: structured.description ?? '' });
           enqueue(to, { from, to, content: wire, timestamp: Date.now() });
-          // Track the open assignment (keyed by the addressed teammate) so a later
+          // Track the open assignment (keyed by the teammate's name, however it was addressed) so a later
           // termination can report it as orphaned/unassigned.
-          recordTaskAssignment(toRaw, structured.taskId, structured.subject);
+          recordTaskAssignment(teammateKey(toRaw), structured.taskId, structured.subject);
           return { output: `Task #${structured.taskId} "${structured.subject}" assigned to ${toRaw} [from: ${from}]` };
         }
         case 'idle_notification': {
@@ -1317,12 +1315,13 @@ export const sendMessageTool: ToolDefinition = {
     // contract). The model's summary wins; when it omits one we DEFAULT a derived
     // preview onto the stored message so the UI / idle-summary path always has one
     // (AMI superset: default, not a hard reject that would break plain-text relay).
+    // `content` is non-blank (validated above), so the derived preview is never empty.
     const effectiveSummary = (summary && summary.trim()) ? summary.trim() : deriveSummary(content);
     const msg: AgentMessage = {
       from,
       to,
       content,
-      summary: effectiveSummary || undefined,
+      summary: effectiveSummary,
       timestamp: Date.now(),
       ...(status ? { status } : {}),
     };
@@ -1393,7 +1392,7 @@ export const sendMessageTool: ToolDefinition = {
     // target name (toRaw) the sender addressed, and the effective preview (model
     // summary when given, else the derived one) — mirrors the reference's
     // `summary ?? message.slice(0, 80)`.
-    recordOutboundDm(from, toRaw, effectiveSummary || content.slice(0, 80));
+    recordOutboundDm(from, toRaw, effectiveSummary);
 
     const summaryTag = summary ? ` — "${summary}"` : '';
     const affordance = deliveryAffordance(toRaw, to, context);

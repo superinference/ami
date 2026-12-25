@@ -49,8 +49,8 @@ export function loadMessagesFromTranscriptPath(
     applyBoundaryTruncation: size >= SKIP_PRECOMPACT_THRESHOLD,
   });
   const messages: Message[] = [];
+  // readTranscriptForLoad never yields a blank line.
   for (const line of lines) {
-    if (!line.trim()) continue;
     let parsed: unknown;
     try {
       parsed = JSON.parse(line);

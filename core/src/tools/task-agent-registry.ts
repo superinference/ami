@@ -168,12 +168,14 @@ export function uniqueAgentName(
   const existing = agentNameRegistry.get(name);
   if (existing === undefined) return name;              // free — take the base name
   if (isTerminal?.(existing)) return name;             // dead holder — reclaim the base name
-  for (let i = 2; ; i++) {
-    const candidate = `${name}-${i}`;
+  // A suffix is usable when free, or held by a dead agent (reclaim it).
+  const usable = (candidate: string): boolean => {
     const holder = agentNameRegistry.get(candidate);
-    if (holder === undefined) return candidate;         // free suffix
-    if (isTerminal?.(holder)) return candidate;         // dead suffixed holder — reclaim it
-  }
+    return holder === undefined || !!isTerminal?.(holder);
+  };
+  let i = 2;
+  while (!usable(`${name}-${i}`)) i++;
+  return `${name}-${i}`;
 }
 
 export function pruneDeadBackgroundAgent(p: PruneDeadAgentParams): void {

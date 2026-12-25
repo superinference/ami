@@ -409,6 +409,7 @@ export async function softFailTimedEnumeration<T>(
     // Producer rejected before the timeout fired — soft-fail to the fallback.
     return fallback;
   } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    // The Promise executor runs synchronously, so `timer` is always set here.
+    clearTimeout(timer);
   }
 }

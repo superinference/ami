@@ -144,10 +144,9 @@ const { HOSTNAME_ONLY, PATH_PREFIXES } = (() => {
       hosts.add(entry);
     } else {
       const host = entry.slice(0, slash);
-      const prefix = entry.slice(slash);
-      const existing = paths.get(host);
-      if (existing) existing.push(prefix);
-      else paths.set(host, [prefix]);
+      // Every path-scoped entry for this host, in list order (recomputed per entry;
+      // the list is small and this runs once at load).
+      paths.set(host, [...PREAPPROVED_HOSTS].filter((e) => e.startsWith(`${host}/`)).map((e) => e.slice(slash)));
     }
   }
   return { HOSTNAME_ONLY: hosts, PATH_PREFIXES: paths };

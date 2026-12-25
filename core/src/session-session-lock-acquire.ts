@@ -58,8 +58,9 @@ function lockHolderActive(
   // writers never land on one transcript. This is the deliberate opposite of the
   // legacy steal-on-(pid-dead OR mtime-stale) heuristic below.
   const hasIdentity = payload.processStartTimeMs !== undefined || payload.spawnToken !== undefined;
+  // Callers (acquire / check) resolve a self-held lock before probing, so `pid`
+  // here is never this process.
   if (hasIdentity) {
-    if (pid === process.pid) return true;
     const identity: ProcessIdentity = {
       pid,
       processStartTimeMs: payload.processStartTimeMs ?? null,
@@ -86,7 +87,6 @@ function lockHolderActive(
     if (deps.isWsl()) return deps.now() - payload.startedAt <= staleMs;
     return false;                                // dead / sentinel → stale
   }
-  if (pid === process.pid) return true;          // it's us → held
   const command = deps.getProcessCommand(pid);
   if (command === null) {
     // Can't verify identity — trust the PID check unless the lock is very old
@@ -147,7 +147,8 @@ function installExitHook(): void {
  *  process-exit cleanup and callable directly (introspection / shutdown). */
 export function releaseAllSessionLocks(): void {
   for (const release of [...activeLockReleases]) {
-    try { release(); } catch { /* best effort */ }
+    // release() never throws: its unlink and onCompromised callback are guarded.
+    release();
   }
 }
 
@@ -264,13 +265,14 @@ export function acquireSessionLock(
   // Outer contended-retry loop: when a LIVE holder blocks us and the caller asked
   // for retries, wait (bounded linear backoff) and re-probe — the holder may have
   // released in the meantime (parity: proper-lockfile LockOptions.retries).
-  for (let round = 0; ; round++) {
+  for (let round = 0; round < retries; round++) {
     const { result, blockedByLiveHolder } = tryAcquireOnce();
-    if (result.acquired || !blockedByLiveHolder || round >= retries) {
+    if (result.acquired || !blockedByLiveHolder) {
       return withLockConflictMessage(result, sessionDir);
     }
     sleepSync(Math.min(baseDelay * (round + 1), LOCK_RETRY_MAX_DELAY_MS));
   }
+  return withLockConflictMessage(tryAcquireOnce().result, sessionDir);
 }
 
 /**

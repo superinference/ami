@@ -111,16 +111,17 @@ export function retryOnGitLockContention<T>(
   delaysMs: readonly number[] = GIT_LOCK_CONTENTION_RETRY_DELAYS_MS,
   shouldAbort?: () => boolean,
 ): T {
-  for (let retry = 0; ; retry += 1) {
+  for (const delay of delaysMs) {
     try {
       return attempt();
     } catch (err) {
-      const delay = delaysMs[retry];
-      if (delay === undefined || !isGitLockContentionFailure(err)) throw err;
+      if (!isGitLockContentionFailure(err)) throw err;
       if (shouldAbort?.()) throw new Error('git operation aborted');
       sleepSync(delay);
     }
   }
+  // Retries exhausted: the last attempt's result (or error) is final.
+  return attempt();
 }
 
 export const FETCH_HEAD_LOCK_POLL_MS = 100;

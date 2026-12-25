@@ -162,8 +162,9 @@ export interface TagToggleResult {
 export function matchWorktreeForProjectDir(
   dirName: string,
   worktreeCwds: string[],
+  platform: NodeJS.Platform = process.platform,
 ): string | null {
-  const caseInsensitive = process.platform === 'win32';
+  const caseInsensitive = platform === 'win32';
   const norm = (s: string): string => (caseInsensitive ? s.toLowerCase() : s);
   const target = norm(dirName);
   const indexed = worktreeCwds

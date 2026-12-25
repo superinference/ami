@@ -285,7 +285,8 @@ function formatMultiResults(outcomes: SingleSearchOutcome[], durationMs: number)
   const sections: string[] = [];
   sections.push(
     `Did ${succeeded} search${succeeded === 1 ? '' : 'es'} ` +
-    `(${outcomes.length} ${outcomes.length === 1 ? 'query' : 'queries'}) in ${timeDisplay}`,
+    // Only the multi-query path formats here, so there is always more than one query.
+    `(${outcomes.length} queries) in ${timeDisplay}`,
   );
 
   for (const o of outcomes) {

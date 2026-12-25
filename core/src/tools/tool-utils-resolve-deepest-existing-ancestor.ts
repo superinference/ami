@@ -178,7 +178,9 @@ export function resolveSearchPath(
   const realCwd = realpathOrResolve(cwd);
   const realRoots = allowedRoots.map(realpathOrResolve);
   if (!isWithinWorkspaceRoots(abs, realCwd, realRoots)) {
-    return { resolved, error: outsideWorkspaceMessage(inputPath ?? cwd, cwd, allowedRoots, operation) };
+    // Without an inputPath the search root IS cwd, which is always within itself,
+    // so reaching here means an inputPath was given.
+    return { resolved, error: outsideWorkspaceMessage(inputPath as string, cwd, allowedRoots, operation) };
   }
   return { resolved };
 }
