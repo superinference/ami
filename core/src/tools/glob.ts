@@ -89,9 +89,13 @@ const GLOB_ALLOWED_KEYS = new Set(['pattern', 'path', 'offset', 'limit']);
  * the reference's `extractGlobBaseDirectory` (utils/glob.ts), including the filesystem-
  * root (`/*.txt` → base `/`) and Windows-drive-root (`C:/*.txt` → base `C:\`) special
  * cases. Returns an empty `baseDir` when the first glob char precedes any path
- * separator (the pattern is relative to cwd and needs no re-rooting).
+ * separator (the pattern is relative to cwd and needs no re-rooting). `platform`
+ * defaults to the host's; it is a parameter so the drive-root case is testable anywhere.
  */
-export function extractGlobBaseDirectory(pattern: string): { baseDir: string; relativePattern: string } {
+export function extractGlobBaseDirectory(
+  pattern: string,
+  platform: NodeJS.Platform = process.platform,
+): { baseDir: string; relativePattern: string } {
   const match = pattern.match(/[*?[{]/);
   if (!match || match.index === undefined) {
     // No glob metachar — a literal path: split dir / filename.
@@ -108,7 +112,7 @@ export function extractGlobBaseDirectory(pattern: string): { baseDir: string; re
   // Root pattern (e.g. "/*.txt"): lastSep===0 leaves baseDir empty — use the root.
   if (baseDir === '' && lastSep === 0) baseDir = '/';
   // Windows drive root ("C:/*.txt"): "C:" is the drive-relative dir, not the root.
-  if (process.platform === 'win32' && /^[A-Za-z]:$/.test(baseDir)) baseDir += path.sep;
+  if (platform === 'win32' && /^[A-Za-z]:$/.test(baseDir)) baseDir += path.win32.sep;
   return { baseDir, relativePattern };
 }
 

@@ -1,6 +1,6 @@
 // Split from bash-security.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { parseBashAST, PARSE_ABORTED, hasActualOperatorNodes } from './bash-parser';
-import { CHECK_IDS, PASS, extractQuotedContent, fail } from './bash-security-strip-invisible-unicode';
+import { CHECK_IDS, PASS, fail } from './bash-security-strip-invisible-unicode';
 import type { SecurityCheckResult } from './bash-security-strip-invisible-unicode';
 
 export function validateBackslashEscapedOperators(command: string): SecurityCheckResult {
@@ -206,16 +206,46 @@ export function stripHeredocBodies(command: string, options?: { quotedOnly?: boo
 export function validateNewlines(command: string): SecurityCheckResult {
   // Heredoc bodies are data, not command separation — strip them before the structural check so
   // legitimate multi-line heredocs are not mistaken for smuggled extra commands (ui#26).
-  const extracted = extractQuotedContent(stripHeredocBodies(command));
-  if (!/[\n\r]/.test(extracted.fullyUnquoted)) return PASS;
-  // A backslash-newline is a line continuation ONLY at a word boundary (preceded
-  // by whitespace). A MID-word continuation like `tr\<newline>aceroute` joins in
-  // bash to `traceroute`, but token/allowlist classification sees the command as
-  // `tr` — the shell-quote/bash command-name differential. So only a whitespace-
-  // then-backslash before the newline is exempted; a non-whitespace `\<newline>`
-  // is still flagged.
-  if (/(?<![\s]\\)[\n\r]\s*\S/.test(extracted.fullyUnquoted)) {
-    return fail(CHECK_IDS.NEWLINES, 'Command contains newlines that could separate multiple commands');
+  const text = stripHeredocBodies(command);
+  if (!/[\n\r]/.test(text)) return PASS;
+  // Walk the command the way bash reads it: quotes, backslash escapes and `#`
+  // comments. A newline outside quotes separates commands unless it is a line
+  // continuation. A backslash-newline is a continuation ONLY at a word boundary
+  // (preceded by whitespace): a MID-word continuation like `tr\<newline>aceroute`
+  // joins in bash to `traceroute`, but token/allowlist classification sees the
+  // command as `tr`, so it is still flagged. Inside a comment, quotes and
+  // backslashes are plain text: `echo ok # it's \<newline>other` runs `other` as
+  // its own command, so the newline that ends a comment is a separator.
+  const lastContent = text.search(/\S\s*$/);
+  const isNewline = (ch: string | undefined) => ch === '\n' || ch === '\r';
+  const separates = () =>
+    fail(CHECK_IDS.NEWLINES, 'Command contains newlines that could separate multiple commands');
+  let inSingle = false;
+  let inDouble = false;
+  let inComment = false;
+  for (let i = 0; i < lastContent; i++) {
+    const c = text[i];
+    if (inComment) {
+      if (!isNewline(c)) continue;
+      inComment = false;
+    }
+    if (inSingle) {
+      if (c === "'") inSingle = false;
+      continue;
+    }
+    if (c === '\\') {
+      if (!inDouble && isNewline(text[i + 1]) && !/\s/.test(text[i - 1] ?? '')) return separates();
+      i++; // the escaped character (a continuation newline included) is consumed
+      continue;
+    }
+    if (inDouble) {
+      if (c === '"') inDouble = false;
+      continue;
+    }
+    if (c === "'") inSingle = true;
+    else if (c === '"') inDouble = true;
+    else if (c === '#' && (i === 0 || /[\s;&|()<>]/.test(text[i - 1]))) inComment = true;
+    else if (isNewline(c)) return separates();
   }
   return PASS;
 }

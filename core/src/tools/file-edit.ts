@@ -608,6 +608,15 @@ async function applySequentialEdits(
   };
 }
 
+/** The single-edit no-op refusal: the edit leaves the file's bytes unchanged. */
+function noopEditResult(resolved: string): ToolResult {
+  return {
+    output: `Error: the edit to ${resolved} produces no change — old_string and new_string are equivalent after normalization. No edit applied.`,
+    isError: true,
+    behavior: 'ask',
+  };
+}
+
 export const fileEditTool: ToolDefinition = {
   name: 'file_edit',
   // Models reach for `file_write` by habit. It is not a second tool: file_edit already creates a file from
@@ -944,11 +953,7 @@ export const fileEditTool: ToolDefinition = {
 
     if (result.error) {
       if (result.error === NOOP_EDIT_ERROR) {
-        return {
-          output: `Error: the edit to ${resolved} produces no change — old_string and new_string are equivalent after normalization. No edit applied.`,
-          isError: true,
-          behavior: 'ask',
-        };
+        return noopEditResult(resolved);
       }
       if (result.matchCount === 0) {
         fileCache.delete(resolved);
@@ -991,6 +996,9 @@ export const fileEditTool: ToolDefinition = {
         const jsonErr = validateJsonEdit(resolved, rawContent, replaced);
         if (jsonErr) return jsonErr;
         const finalContent = convertToLineEnding(replaced, originalEnding);
+        // The file's line-ending convention can absorb the change (a lone CR added
+        // before an LF in an LF file): nothing would be written, so refuse it.
+        if (finalContent === rawContent) return noopEditResult(resolved);
         await fileHistoryHooks.track(resolved, rawContent, context.cwd);
         const staleErr = recheckStaleBeforeWrite(resolved, 'editing', context);
         if (staleErr) return staleErr;
@@ -1029,6 +1037,9 @@ export const fileEditTool: ToolDefinition = {
 
     const newContent = convertToLineEnding(result.newContent!, originalEnding);
     const strategy = result.strategy!;
+    // The file's line-ending convention can absorb the change (a lone CR added
+    // before an LF in an LF file): nothing would be written, so refuse it.
+    if (newContent === rawContent) return noopEditResult(resolved);
 
     const jsonErr = validateJsonEdit(resolved, rawContent, newContent);
     if (jsonErr) return jsonErr;

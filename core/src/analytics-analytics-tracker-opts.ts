@@ -376,6 +376,7 @@ export async function postOtlpPayload(
   if (!fetchImpl) return { ok: false, retryable: false };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? 5000);
+  let result: OtlpSendResult;
   try {
     // A proxy/mTLS dispatcher (undici) is attached to the request init so a
     // collector reachable only through a proxy or requiring client certs / a
@@ -388,14 +389,19 @@ export async function postOtlpPayload(
     };
     if (deps.dispatcher) (init as { dispatcher?: unknown }).dispatcher = deps.dispatcher;
     const res = await fetchImpl(url, init);
-    if (res.ok) return { ok: true, status: res.status, retryable: false };
-    const retryAfterMs = parseRetryAfterMs(res.headers?.get?.('retry-after'));
-    return { ok: false, status: res.status, retryable: isRetryableStatus(res.status), retryAfterMs };
+    if (res.ok) {
+      result = { ok: true, status: res.status, retryable: false };
+    } else {
+      const retryAfterMs = parseRetryAfterMs(res.headers?.get?.('retry-after'));
+      result = { ok: false, status: res.status, retryable: isRetryableStatus(res.status), retryAfterMs };
+    }
   } catch {
-    return { ok: false, retryable: true }; // network error / timeout → retryable
+    result = { ok: false, retryable: true }; // network error / timeout → retryable
   } finally {
     clearTimeout(timer);
   }
+  // Single exit after the try statement: every path assigns `result`.
+  return result;
 }
 
 /** Max chars of the first output line kept verbatim in a tool summary line. */

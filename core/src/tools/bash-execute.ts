@@ -518,7 +518,9 @@ if (result.exitCode === null) {
   if (context.processManager && isAutobackgroundingAllowed(command)) {
     const taskId = context.processManager.spawn(effectiveCommand, {
       cwd: context.cwd,
-      description: `[auto-bg] ${extractBashCommentLabel(command)?.slice(0, 60) ?? command.slice(0, 60)}`,
+      // A leading `# label` line cannot reach here: the newline after it fails the
+      // security check, so the command text itself is the description.
+      description: `[auto-bg] ${command.slice(0, 60)}`,
       env: buildSubprocessEnv(context),
       agentId: context.agentId,
       // Honor file mode for auto-backgrounded foreground commands too, so the
