@@ -1,4 +1,5 @@
-import { describe, it, beforeEach, afterEach, mock } from 'node:test';
+import { describe, it, beforeEach, afterEach, mock, after } from 'node:test';
+import { peekLSPClient } from '../src/lsp/client';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -1712,7 +1713,7 @@ describe('grepTool.execute – integration via seam', () => {
   it('uses ripgrep output when the rg process succeeds', async () => {
     mockSpawn((cmd, child) => {
       setImmediate(() => {
-        if (cmd === 'rg') {
+        if (path.basename(cmd) === 'rg') {
           child.stdout.emit('data', Buffer.from('file.ts:1:needle\n'));
           child.emit('close', 0, null);
         } else {
@@ -1728,7 +1729,7 @@ describe('grepTool.execute – integration via seam', () => {
     let rgCalls = 0;
     mockSpawn((cmd, child) => {
       setImmediate(() => {
-        if (cmd === 'rg') {
+        if (path.basename(cmd) === 'rg') {
           rgCalls++;
           if (rgCalls === 1) child.emit('error', { code: 'EAGAIN' });
           else { child.stdout.emit('data', Buffer.from('f:1:needle\n')); child.emit('close', 0, null); }
@@ -1745,7 +1746,7 @@ describe('grepTool.execute – integration via seam', () => {
   it('appends a warning when rg exits with an error but still produced output', async () => {
     mockSpawn((cmd, child) => {
       setImmediate(() => {
-        if (cmd === 'rg') {
+        if (path.basename(cmd) === 'rg') {
           child.stdout.emit('data', Buffer.from('f:1:needle\n'));
           child.stderr.emit('data', Buffer.from('rg partial failure'));
           child.emit('close', 2, null);
@@ -1777,7 +1778,7 @@ describe('grepTool.execute – integration via seam', () => {
   it('records the rg search error then succeeds via grep fallback', async () => {
     mockSpawn((cmd, child) => {
       setImmediate(() => {
-        if (cmd === 'rg') {
+        if (path.basename(cmd) === 'rg') {
           // Exit >1 with no stdout -> searchError recorded, output null.
           child.stderr.emit('data', Buffer.from('rg total failure'));
           child.emit('close', 2, null);
@@ -1794,7 +1795,7 @@ describe('grepTool.execute – integration via seam', () => {
   it('falls back to grep and appends a warning when grep exits with an error', async () => {
     mockSpawn((cmd, child) => {
       setImmediate(() => {
-        if (cmd === 'rg') {
+        if (path.basename(cmd) === 'rg') {
           child.emit('error', { code: 'ENOENT' });
         } else {
           child.stdout.emit('data', Buffer.from('f:1:needle\n'));
@@ -1813,7 +1814,7 @@ describe('grepTool.execute – integration via seam', () => {
     grepHooks.timeoutMs = 5;
     try {
       mockSpawn((cmd, child) => {
-        if (cmd === 'rg') {
+        if (path.basename(cmd) === 'rg') {
           setImmediate(() => child.emit('error', { code: 'ENOENT' }));
         } else {
           child.kill = () => { child.emit('close', null, 'SIGKILL'); return true; };
@@ -1827,3 +1828,7 @@ describe('grepTool.execute – integration via seam', () => {
     }
   });
 });
+
+// file_edit/file_read start real language servers through the LSP client
+// singleton; stop them so this test process can exit on its own.
+after(() => { peekLSPClient()?.shutdown(); });

@@ -45,3 +45,17 @@ test('formatOutput: stderr label, extra text and empty output', () => {
   assert.equal(formatOutput('', 'err', null), 'err');
   assert.equal(formatOutput('', '', null), '(no output)');
 });
+
+test('maybeBuildShellImageOutput: unsniffable small bytes pass through under the declared type', async () => {
+  // Not an image signature: the sniff misses and the declared type is used; a payload
+  // under the size target passes through without decoded dimensions (no metadata).
+  const out = await maybeBuildShellImageOutput(`data:image/png;base64,${Buffer.from('hello world, not an image').toString('base64')}`);
+  const block = JSON.parse(String(out));
+  assert.equal(block.source.media_type, 'image/png');
+  assert.equal(block.metadata, undefined);
+});
+
+test('timeout notice appends the output produced so far', () => {
+  const s = formatTimeoutBackgroundOutput('partial out', '', 5000, 'abc', {} as never);
+  assert.match(s, /\[output so far\]\npartial out/);
+});

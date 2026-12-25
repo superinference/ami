@@ -2,6 +2,7 @@
 // read" to point at. In a recorded demo an agent wrote numbers.py, read it, got that stub, and fell back to `cat`.
 // A second read, now that a read result exists, is answered with the stub as before.
 import { describe, it, after } from 'node:test';
+import { peekLSPClient } from '../src/lsp/client';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -34,3 +35,7 @@ describe('file_read after the model\'s own write', () => {
     assert.match(r.output, /x = 2/);
   });
 });
+
+// file_edit/file_read start real language servers through the LSP client
+// singleton; stop them so this test process can exit on its own.
+after(() => { peekLSPClient()?.shutdown(); });

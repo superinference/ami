@@ -11,7 +11,8 @@
 //     closest fuzzy match with true 1-based line numbers + omission markers
 //     (parity: the reference's scanForContext/sliceContext), instead of always dumping
 //     the first 30 lines from the top.
-import { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach, after } from 'node:test';
+import { peekLSPClient } from '../src/lsp/client';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -141,3 +142,7 @@ describe('file_edit – windowed not-found context preview', () => {
     assert.match(res.output, /first 30 lines/);
   });
 });
+
+// file_edit/file_read start real language servers through the LSP client
+// singleton; stop them so this test process can exit on its own.
+after(() => { peekLSPClient()?.shutdown(); });

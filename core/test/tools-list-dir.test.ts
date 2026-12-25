@@ -289,3 +289,43 @@ describe('listDirTool – workspace boundary', () => {
     }
   });
 });
+
+describe('listDirTool: remaining branches', () => {
+  it('suggests a similar existing directory when the target is missing', async () => {
+    const res = await listDirTool.execute({ path: 'subdi' }, ctx());
+    assert.equal(res.isError, true);
+    assert.match(res.output, /Did you mean .*subdir\?/);
+  });
+
+  it('reports a non-Error readdir failure as text', async (t) => {
+    t.mock.method(fs.promises, 'readdir', async () => { throw 'boom-string'; });
+    const res = await listDirTool.execute({ path: '.' }, ctx());
+    assert.equal(res.isError, true);
+    assert.match(res.output, /boom-string/);
+  });
+
+  it('applies read-ignore by entry name for a granted root outside cwd', async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'si-list-dir-out-'));
+    try {
+      fs.writeFileSync(path.join(outside, 'secret.env'), '');
+      fs.writeFileSync(path.join(outside, 'open.txt'), '');
+      const res = await listDirTool.execute(
+        { path: outside },
+        ctx({ allowedReadRoots: [outside], readIgnorePatterns: ['secret.env'] }),
+      );
+      assert.ok(!res.isError, res.output);
+      assert.match(res.output, /open\.txt/);
+      assert.doesNotMatch(res.output, /secret\.env/);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('listDirTool: entry cap', () => {
+  it('shows only the first 1000 entries of a larger directory', async () => {
+    for (let i = 0; i < 1001; i++) fs.writeFileSync(path.join(tmpDir, `f${i}.txt`), '');
+    const res = await listDirTool.execute({ path: '.' }, ctx());
+    assert.match(res.output, /Showing first 1000 of \d+ entries/);
+  });
+});

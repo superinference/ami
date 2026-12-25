@@ -255,3 +255,37 @@ describe('advisorTool — registration', () => {
     assert.ok(!names.includes('advisor'));
   });
 });
+
+describe('advisorTool — remaining branches', () => {
+  it('treats an anthropic-vertex provider as an Anthropic model', () => {
+    const m = resolveAdvisorModel({ provider: 'anthropic-vertex', model: 'house-model' } as ProviderConfig, {});
+    assert.notEqual(m, 'house-model');
+  });
+  it('keeps a missing model for a non-Anthropic provider', () => {
+    assert.equal(resolveAdvisorModel({ provider: 'openai' } as ProviderConfig, {}), undefined);
+  });
+  it('digests tool calls without arguments and error tool results without content', () => {
+    const d = buildTranscriptDigest([
+      { role: 'assistant', content: '', tool_calls: [{ id: 't1', type: 'function', function: { name: 'bash', arguments: '' } }] },
+      { role: 'tool', isError: true, tool_call_id: 't1' } as unknown as Message,
+    ] as Message[]);
+    assert.match(d, /called tool `bash`\(\{\}\)/);
+    assert.match(d, /## Tool result \(error\)/);
+  });
+  it('errors when no provider configuration is available', async () => {
+    const res = await advisorTool.execute({}, ctx({ _providerConfig: undefined }));
+    assert.equal(res.isError, true);
+    assert.match(res.output, /provider configuration not available/);
+  });
+  it('reports a stream failure that carries no error text', async () => {
+    const res = await advisorTool.execute({}, ctx({ _advisorStreamImpl: fakeStream([{ type: 'error' }]) }));
+    assert.equal(res.isError, true);
+    assert.match(res.output, /^Error: advisor review failed \([^:)]*\)\.$/);
+  });
+
+  it('refuses to review when no parent messages are attached', async () => {
+    const res = await advisorTool.execute({}, ctx({ _parentMessages: undefined }));
+    assert.equal(res.isError, true);
+    assert.match(res.output, /no conversation history available/);
+  });
+});

@@ -9,7 +9,8 @@
 //  - glob-pattern rejection in write operations (actionable message)
 //  - ~ expansion before path resolution (tool path == permission-checked path)
 //  - FILE_NOT_FOUND_CWD_NOTE + suggestPathUnderCwd in the file-not-found error
-import { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach, after } from 'node:test';
+import { peekLSPClient } from '../src/lsp/client';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -267,3 +268,7 @@ describe('fileEditTool – file-not-found affordances', () => {
     assert.ok(result.output.includes(path.join(repo, 'data.ts')), result.output);
   });
 });
+
+// file_edit/file_read start real language servers through the LSP client
+// singleton; stop them so this test process can exit on its own.
+after(() => { peekLSPClient()?.shutdown(); });

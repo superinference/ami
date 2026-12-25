@@ -1,4 +1,5 @@
-import { describe, it, beforeEach, afterEach } from 'node:test';
+import { describe, it, beforeEach, afterEach, after } from 'node:test';
+import { peekLSPClient } from '../src/lsp/client';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -138,3 +139,7 @@ describe('U039/w80 — hard read-before-edit on the multi-edit (edits[]) path', 
     assert.equal(fs.readFileSync(file, 'utf-8'), 'A\nb\n');
   });
 });
+
+// file_edit/file_read start real language servers through the LSP client
+// singleton; stop them so this test process can exit on its own.
+after(() => { peekLSPClient()?.shutdown(); });
