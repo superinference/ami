@@ -70,6 +70,11 @@ export function resolveProxyForUrl(env: NodeJS.ProcessEnv, url: string): string 
   return proxy;
 }
 
+/** undici through the test seam when one is set. */
+function importUndici(): Promise<{ ProxyAgent?: unknown; Agent?: unknown }> {
+  return proxyTransportHooks.importUndici ? proxyTransportHooks.importUndici() : import('undici');
+}
+
 const proxyAgentCache = new Map<string, unknown>();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let proxyAgentCtorPromise: Promise<(new (opts: any) => unknown) | null> | undefined;
@@ -78,7 +83,7 @@ let proxyAgentCtorPromise: Promise<(new (opts: any) => unknown) | null> | undefi
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function loadProxyAgentCtor(): Promise<(new (opts: any) => unknown) | null> {
   if (proxyAgentCtorPromise === undefined) {
-    proxyAgentCtorPromise = import('undici')
+    proxyAgentCtorPromise = importUndici()
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       .then(m => (typeof m.ProxyAgent === 'function' ? (m.ProxyAgent as unknown as new (opts: any) => unknown) : null))
       .catch(() => null);
@@ -91,7 +96,7 @@ let undiciAgentCtorPromise: Promise<(new (opts: unknown) => unknown) | null> | u
 /** Load undici's base Agent lazily (for direct mTLS connections); null when absent. */
 function loadUndiciAgentCtor(): Promise<(new (opts: unknown) => unknown) | null> {
   if (undiciAgentCtorPromise === undefined) {
-    undiciAgentCtorPromise = import('undici')
+    undiciAgentCtorPromise = importUndici()
       .then(m => (typeof m.Agent === 'function' ? (m.Agent as unknown as new (opts: unknown) => unknown) : null))
       .catch(() => null);
   }

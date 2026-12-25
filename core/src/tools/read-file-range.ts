@@ -205,7 +205,7 @@ function readFileInRangeStreaming(
     const stripCr = (s: string): string => (s.endsWith('\r') ? s.slice(0, -1) : s);
 
     stream.on('data', (raw: string | Buffer) => {
-      let chunk = typeof raw === 'string' ? raw : raw.toString('utf8');
+      let chunk = raw as string; // the stream is opened with encoding 'utf8'
       if (isFirstChunk) {
         isFirstChunk = false;
         if (chunk.charCodeAt(0) === 0xfeff) chunk = chunk.slice(1);

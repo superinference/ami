@@ -80,8 +80,8 @@ export function probePort(port: number, host: string): Promise<number> {
     const srv = net.createServer();
     srv.once('error', (err) => { srv.close(); reject(err); });
     srv.listen(port, host, () => {
-      const addr = srv.address();
-      const bound = typeof addr === 'object' && addr ? addr.port : port;
+      // A TCP listener always reports an AddressInfo.
+      const bound = (srv.address() as net.AddressInfo).port;
       srv.close(() => resolve(bound));
     });
   });

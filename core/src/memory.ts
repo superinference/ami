@@ -444,7 +444,8 @@ export class MemoryManager {
           if (raw) {
             loaded.add(found);
             const content = this.resolveAtImports(sanitizeContent(raw, found), found);
-            const relativePath = path.relative(this.cwd, found) || path.basename(found);
+            // A file inside cwd or one of its parents is never cwd itself, so this is never ''.
+            const relativePath = path.relative(this.cwd, found);
             // Per-source provenance/trust label (parity: the reference's getClaudeMds
             // descriptive suffixes) — tells the model whether editing this file is
             // version-controlled/shared vs. local, surfacing WHERE the instruction
@@ -480,7 +481,7 @@ export class MemoryManager {
             if (raw) {
               loaded.add(localPath);
               const content = this.resolveAtImports(sanitizeContent(raw, localPath), localPath);
-              const relativePath = path.relative(this.cwd, localPath) || path.basename(localPath);
+              const relativePath = path.relative(this.cwd, localPath);
               // Local variants (CLAUDE.local.md / SUPERINFERENCE.local.md) are the
               // private, git-ignored project instructions — label them as such so the
               // model knows edits here are NOT shared with the team.
@@ -538,7 +539,7 @@ export class MemoryManager {
           if (!raw) continue;
           loaded.add(found);
           const content = this.resolveAtImports(sanitizeContent(raw, found), found);
-          const relativePath = path.relative(this.cwd, found) || found;
+          const relativePath = path.relative(this.cwd, found);
           const label = `(added dir) ${relativePath} (${PROVENANCE_PROJECT})`;
           sections.push(`## ${label}\n\n${content}`);
           // Distinct load reason so a hook can tell an --add-dir instruction file

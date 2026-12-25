@@ -97,7 +97,9 @@ function pipeStages(command: string): string[] {
     if (quote) { cur += ch; if (ch === quote) quote = null; else if (ch === '\\' && quote === '"') cur += command[++i] ?? ''; continue; }
     if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
     if (ch === '\\') { cur += ch + (command[++i] ?? ''); continue; }
-    if (ch === '|' && command[i + 1] !== '|' && command[i - 1] !== '|' && command[i + 1] !== '&') { stages.push(cur); cur = ''; continue; }
+    if (ch === '|' && command[i + 1] === '|') { cur += '||'; i++; continue; }
+    // `|&` is a pipe of stdout+stderr: it masks the runner's exit code just like `|`.
+    if (ch === '|') { stages.push(cur); cur = ''; if (command[i + 1] === '&') i++; continue; }
     cur += ch;
   }
   stages.push(cur);

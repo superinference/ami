@@ -32,9 +32,9 @@ export function parseWorkflowMeta(script: string): WorkflowMeta | null {
     // Parse the metadata as DATA — never execute it (see parseDataLiteral). A
     // literal that is not a plain object, or that contains any non-data
     // construct, is rejected.
-    const parsed = parseDataLiteral(metaLiteral);
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-    const obj = parsed as Record<string, unknown>;
+    // The literal starts at the header's `{`, so a successful parse is always a
+    // plain object; anything else throws and is rejected below.
+    const obj = parseDataLiteral(metaLiteral) as Record<string, unknown>;
     return {
       name: String(obj.name ?? ''),
       description: String(obj.description ?? ''),

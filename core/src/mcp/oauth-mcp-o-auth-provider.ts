@@ -94,7 +94,8 @@ export function parseWwwAuthenticate(header: string | null | undefined): {
   let m: RegExpExecArray | null;
   while ((m = re.exec(header)) !== null) {
     const key = m[1].toLowerCase();
-    const value = m[2] ?? m[3] ?? '';
+    // The pattern requires one of the two value groups to match.
+    const value = (m[2] ?? m[3]) as string;
     if (key === 'resource_metadata') out.resourceMetadata = value;
     else if (key === 'realm') out.realm = value;
     else if (key === 'error') out.error = value;

@@ -172,8 +172,8 @@ export function validatePathExpansionSafety(filePath: string): string | null {
  * [FUNCTIONAL CHANGE] New exported helper.
  */
 export function stripTrailingSep(p: string): string {
-  if (p.length <= 1) return p;
-  // Do not strip the separator that belongs to a root like "/" or "C:\".
+  // Do not strip the separator that belongs to a root like "/" or "C:\" (an
+  // empty path is its own root too).
   const parsed = path.parse(p);
   if (p === parsed.root) return p;
   if ((p.endsWith('/') || p.endsWith('\\')) && p.slice(0, -1) !== parsed.root.replace(/[/\\]$/, '')) {

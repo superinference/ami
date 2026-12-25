@@ -53,11 +53,12 @@ export function isGhReadOnlyCommandSafe(command: string): boolean {
 
   export function bashToctouEscalation(command: string): string | null {
     const archive = detectArchiveExtractionWithGit(command);
-    if (archive.escalate) return archive.reason ?? 'archive-extraction TOCTOU';
+    // Each detector sets a reason whenever it escalates.
+    if (archive.escalate) return archive.reason as string;
     const symlink = detectSymlinkCreateCompound(command);
-    if (symlink.escalate) return symlink.reason ?? 'symlink-creation TOCTOU';
+    if (symlink.escalate) return symlink.reason as string;
     const cdDesync = detectCdSensitiveDesync(command);
-    if (cdDesync.escalate) return cdDesync.reason ?? 'cwd-desync TOCTOU';
+    if (cdDesync.escalate) return cdDesync.reason as string;
     return null;
   }
 

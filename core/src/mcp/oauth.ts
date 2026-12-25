@@ -146,8 +146,9 @@ export function normalizeOAuthUrl(url: string): string {
  */
 function matchesTenantTemplate(advertisedIssuer: string, normalizedRequested: string): boolean {
   if (!/\{tenant(?:id)?\}/i.test(advertisedIssuer)) return false;
-  let template: string;
-  try { template = normalizeOAuthUrl(advertisedIssuer.replace(/\{tenant(?:id)?\}/gi, 'TENANTPLACEHOLDER')); } catch { return false; }
+  // The caller already parsed advertisedIssuer, and swapping the placeholder for
+  // letters keeps it parseable.
+  const template = normalizeOAuthUrl(advertisedIssuer.replace(/\{tenant(?:id)?\}/gi, 'TENANTPLACEHOLDER'));
   const pattern = template.split('TENANTPLACEHOLDER').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/?#]+');
   return new RegExp(`^${pattern}$`, 'i').test(normalizedRequested);
 }
@@ -1109,11 +1110,10 @@ export class McpOAuthSession implements McpOAuthProvider {
     // is known (success only after tokens are stored; error on a failed exchange/CSRF
     // re-check). A no-op for authorizers that resolved their page immediately.
     let authResult: AuthorizeResult | undefined;
-    let outcomeReported = false;
+    // Best-effort: a throwing outcome callback (e.g. the callback page already
+    // closed) must not turn a stored grant into a failed flow.
     const reportOutcome = (ok: boolean, error?: string): void => {
-      if (outcomeReported) return;
-      outcomeReported = true;
-      authResult?.reportOutcome?.({ ok, error });
+      try { authResult?.reportOutcome?.({ ok, error }); } catch { /* UI callback only */ }
     };
     try {
       const { prmScopes } = await this.discoverAuthorizationServer(wwwAuthenticate);

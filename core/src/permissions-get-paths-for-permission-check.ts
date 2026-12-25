@@ -440,7 +440,8 @@ export function ghArgsTargetForeignHost(args: string[]): boolean {
     if (!value.includes('/') && !value.includes('://') && !value.includes('@')) continue;
     if (value.includes('://')) return true; // explicit URL scheme
     if (value.includes('@')) return true;   // ssh-style git@host:owner/repo
-    const slashCount = (value.match(/\//g) || []).length;
+    // Reached only when value contains '/', so the match is never null.
+    const slashCount = (value.match(/\//g) as RegExpMatchArray).length;
     if (slashCount >= 2) return true;        // host/owner/repo (3+ segments)
   }
   return false;

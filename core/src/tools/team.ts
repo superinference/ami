@@ -60,14 +60,6 @@ export function clearTeammateColors(): void {
 let currentTeam: TeamFile | null = null;
 let currentTeamDir: string | null = null;
 
-/**
- * In-flight {@link persistTeam} writes. The file-locked save is fire-and-forget, so
- * this set lets {@link flushTeamPersists} deterministically await the debounced
- * writes to land on disk instead of a caller racing a wall-clock sleep. Entries
- * self-remove once each write settles.
- */
-const inFlightTeamPersists = new Set<Promise<void>>();
-
 let dynamicTeamContext: DynamicTeamContext | null = null;
 
 /**
@@ -295,20 +287,19 @@ function removeMemberWorktree(worktreePath: string, repoCwd: string): boolean {
 
 /** Persist the current team file under a cross-process lock. */
 function persistTeam(): void {
-  if (!currentTeam || !currentTeamDir) return;
+  // Every caller has already checked currentTeam; a team restored without a dir
+  // has nowhere to persist.
+  if (!currentTeamDir) return;
   const file = teamFilePath(currentTeamDir);
   const snapshot = currentTeam;
   // Low-frequency mutation; lock to stay consistent with concurrent sessions.
-  const write = withFileLock(file, () => {
+  void withFileLock(file, () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify(snapshot, null, 2));
   }).catch(() => {
     // Best-effort: fall back to a direct write so a lock failure never drops state.
     try { fs.writeFileSync(file, JSON.stringify(snapshot, null, 2)); } catch { /* ignore */ }
   });
-  // Track the fire-and-forget write so {@link flushTeamPersists} can await it.
-  inFlightTeamPersists.add(write);
-  void write.finally(() => inFlightTeamPersists.delete(write));
 }
 
 /**
@@ -706,11 +697,8 @@ export const teamCreateTool: ToolDefinition = {
     // Surface this session's resolved swarm identity via the cohesive introspection
     // aggregate (consolidates the former ad-hoc isLeader()/getSelfAgentName() reads).
     const self = getSelfIdentity();
-    // Role-aware status wording driven by the single resolved role (parity: the reference's
-    // leader-vs-teammate wording) — reads self.role so the three states (lead,
-    // teammate, solo) are surfaced from one canonical vocabulary.
-    const roleLabel = self.role === 'lead' ? 'team lead' : self.role === 'teammate' ? 'agent on this team' : 'solo agent';
-    const roleNote = ` You are the ${roleLabel} (self: ${self.agentName}).`;
+    // The creator was just bound as the lead above, so the role is always 'lead'.
+    const roleNote = ` You are the team lead (self: ${self.agentName}).`;
     // Advertise the shared scratchpad dir so the lead knows where durable cross-agent knowledge lives. The lead gets
     // prompt-free read/write there now, as each agent it spawns does (teamScratchpadRules); team_delete takes it back.
     const scratchpadDir = path.join(teamDir, TEAM_SCRATCHPAD_SUBDIR);

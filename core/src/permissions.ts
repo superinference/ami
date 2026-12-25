@@ -883,12 +883,9 @@ export class PermissionManager {
    * path (read or write), because the host filesystem stays reachable under that
    * sandbox. The autonomous modes use {@link autonomousSafetyRequiresPrompt}.
    */
-  private sensitivePathRequiresPrompt(
-    toolName: string,
-    input: Record<string, unknown>,
-  ): boolean {
-    return this.credentialOrSystemPathRequiresPrompt(toolName, input)
-      || this.sensitiveConfigPathTouched(toolName, input);
+  private sensitivePathRequiresPrompt(command: string): boolean {
+    return this.credentialOrSystemPathRequiresPrompt('bash', { command })
+      || bashCommandTouchesSensitivePath(command);
   }
 
   /** HARD tier: credential read/exfil, system-dir write, catastrophic removal. Never overridable by a rule. */
@@ -918,27 +915,6 @@ export class PermissionManager {
       const root = this.resolveForCheck(dir, process.cwd());
       return abs === root || abs.startsWith(root + path.sep);
     });
-  }
-
-  /**
-   * CONFIG tier: the call has a PATH argument naming a sensitive config location
-   * ({@link SENSITIVE_SAFETY_PATHS}). Matched on whole path components and real path
-   * arguments only — prose, search patterns and commit messages that merely mention
-   * a name (`git commit -m "the .git/ layout"`, `grep ".ami/" src`) do not count.
-   * Case-folded on case-insensitive filesystems (gap U003).
-   */
-  private sensitiveConfigPathTouched(
-    toolName: string,
-    input: Record<string, unknown>,
-  ): boolean {
-    if (toolName === 'bash' && typeof input.command === 'string') {
-      return bashCommandTouchesSensitivePath(input.command);
-    }
-    if (toolName === 'file_edit' || toolName === 'file_write') {
-      const pathArg = input.file_path || '';
-      return typeof pathArg === 'string' && pathArg !== '' && pathTouchesSensitiveSafetyPath(pathArg) && !this.inTeamScratchpad(pathArg);
-    }
-    return false;
   }
 
   /**
@@ -1158,7 +1134,7 @@ export class PermissionManager {
         // IS reachable under the unshare sandbox (unlike container mode where it is not
         // mounted), so a credential read / system-dir write must not silently bypass the
         // prompt. Container mode keeps the full no-prompt behavior (FS not mounted).
-        (this.sandboxPolicy?.mode === 'container' || !this.sensitivePathRequiresPrompt(toolName, input))) {
+        (this.sandboxPolicy?.mode === 'container' || !this.sensitivePathRequiresPrompt(input.command as string))) {
       return 'allow';
     }
 
@@ -1589,7 +1565,7 @@ export class PermissionManager {
     const command = typeof input.command === 'string' ? input.command : undefined;
     if (toolName === 'bash' && command) {
       const hardline = detectHardlineCommand(command);
-      if (hardline.blocked) return { type: 'hardline', description: hardline.description ?? 'blocked command' };
+      if (hardline.blocked) return { type: 'hardline', description: hardline.description as string };
     }
     // Sandbox opt-out: a bash call that set `dangerouslyDisableSandbox` is gated
     // because it wants to run UNSANDBOXED, not because of the mode — attribute the

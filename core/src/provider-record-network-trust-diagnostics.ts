@@ -263,6 +263,8 @@ export const proxyTransportHooks: {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   ProxyAgent?: new (opts: any) => unknown;
   Agent?: new (opts: unknown) => unknown;
+  /** Loads undici; replaced in tests to model an install without it. */
+  importUndici?: () => Promise<{ ProxyAgent?: unknown; Agent?: unknown }>;
 } = {};
 
 /**

@@ -144,17 +144,15 @@ export interface ProcessProbeDeps {
 }
 
 /**
- * Core adjudication shared by the sync/async probes. `startTime` is the already
+ * Verdict ladder for a PID already known to be present. `startTime` is the already
  * read observed start time (`null` when unread/unavailable) and `echoedToken`
- * the already read echoed token — so both entry points reuse ONE verdict ladder.
+ * the already read echoed token.
  */
 function adjudicate(
   identity: ProcessIdentity,
-  present: boolean,
   startTime: number | null,
   echoedToken: string | null | undefined,
 ): ProcessIdentityProbe {
-  if (!present) return { outcome: 'exited' };
   const matchedOn: ProcessIdentityField[] = [];
   if (echoedToken !== null && echoedToken !== undefined && identity.spawnToken !== null) {
     if (echoedToken !== identity.spawnToken) {
@@ -196,7 +194,7 @@ export function probeProcessIdentitySync(
     const read = deps.readProcessStartTimeMs ?? readProcessStartTimeMsSync;
     startTime = read(identity.pid, deps.platform ?? process.platform);
   }
-  return adjudicate(identity, present, startTime, echoedToken);
+  return adjudicate(identity, startTime, echoedToken);
 }
 
 export interface ProcessProbeAsyncDeps {

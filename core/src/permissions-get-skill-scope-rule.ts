@@ -369,7 +369,7 @@ export function partitionAllowedPromptRules<T extends { prompt?: unknown }>(
   for (const entry of entries) {
     const result = validateAllowedPromptRule(entry.prompt);
     if (result.safe) valid.push(entry);
-    else rejected.push({ entry, reason: result.reason ?? 'invalid prompt' });
+    else rejected.push({ entry, reason: result.reason as string }); // every unsafe verdict carries a reason
   }
   return { valid, rejected };
 }

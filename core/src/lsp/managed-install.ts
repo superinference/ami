@@ -431,12 +431,9 @@ export interface ManagedInstallOptions {
   platform?: { platform: NodeJS.Platform; key: ManagedPlatformKey | undefined };
 }
 
-/** Whether `url` is https on one of `hosts`. */
-function allowedUrl(url: string, hosts: readonly string[]): URL | undefined {
-  try {
-    const u = new URL(url);
-    return u.protocol === 'https:' && hosts.includes(u.hostname) ? u : undefined;
-  } catch { return undefined; }
+/** `u` when it is https on one of `hosts`. */
+function allowedUrl(u: URL, hosts: readonly string[]): URL | undefined {
+  return u.protocol === 'https:' && hosts.includes(u.hostname) ? u : undefined;
 }
 
 /** Download with a size cap, following redirects only to https URLs on `hosts`. */
@@ -446,7 +443,7 @@ export async function fetchPinned(url: string, hosts: readonly string[], doFetch
     const res = await doFetch(current, { redirect: 'manual' });
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get('location');
-      const next = location ? allowedUrl(new URL(location, current).toString(), hosts) : undefined;
+      const next = location ? allowedUrl(new URL(location, current), hosts) : undefined;
       if (!next) throw new Error(`download redirected to a host that is not allowed: ${location ?? '(none)'}`);
       current = next.toString();
       continue;
@@ -520,7 +517,8 @@ export async function installManagedLsp(
   let staging: string | undefined;
   try {
     const redirectHosts = binary ? MANAGED_BINARY_REDIRECT_HOSTS : MANAGED_LSP_HOSTS;
-    const bytes = await (opts.fetchBytes ?? ((u: string) => fetchPinned(u, redirectHosts)))(asset.url);
+    const fetchBytes = opts.fetchBytes ?? ((u: string) => fetchPinned(u, redirectHosts));
+    const bytes = await fetchBytes(asset.url);
     if (!verifyIntegrity(bytes, asset.integrity)) {
       return { ok: false, error: `integrity check failed for ${spec.id}@${spec.version} — refusing to install` };
     }
@@ -531,7 +529,8 @@ export async function installManagedLsp(
       fs.writeFileSync(path.join(staging, binaryFileName(spec, machine.platform)), exe, { mode: 0o755 });
     } else {
       extractTarball(bytes, staging);
-      await installDeps(spec.deps ?? [], staging, opts.fetchBytes ?? ((u: string) => fetchPinned(u, MANAGED_LSP_HOSTS)));
+      // redirectHosts is MANAGED_LSP_HOSTS for a package install, the dependencies' hosts.
+      await installDeps(spec.deps ?? [], staging, fetchBytes);
       if (!fs.existsSync(path.join(staging, spec.entry))) {
         throw new Error(`entry ${spec.entry} not found in ${spec.id}@${spec.version}`);
       }

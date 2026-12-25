@@ -269,17 +269,20 @@ export class WorkflowRuntime extends EventEmitter {
         })
       `;
       const factory = new Function(wrappedScript)(); // eslint-disable-line no-new-func
-      const result = await factory(
-        childCtx.agent, childCtx.parallel, childCtx.pipeline, childCtx.wave, childCtx.phase,
-        childCtx.log, childCtx.args, childCtx.budget, childCtx.saveCheckpoint,
-        childCtx.loadCheckpoint, childCtx.workflow,
-      );
-
-      this._agentCount += childRuntime.agentCount;
-      this._tokensSpent += childRuntime['_tokensSpent'];
-      for (const log of childRuntime.logs) this._logs.push(log);
-
-      return result ?? null;
+      try {
+        const result = await factory(
+          childCtx.agent, childCtx.parallel, childCtx.pipeline, childCtx.wave, childCtx.phase,
+          childCtx.log, childCtx.args, childCtx.budget, childCtx.saveCheckpoint,
+          childCtx.loadCheckpoint, childCtx.workflow,
+        );
+        return result ?? null;
+      } finally {
+        // Charge the child's agents/tokens/logs even when it throws, so a failing
+        // nested workflow cannot slip past the parent's agent cap or budget.
+        this._agentCount += childRuntime.agentCount;
+        this._tokensSpent += childRuntime['_tokensSpent'];
+        for (const log of childRuntime.logs) this._logs.push(log);
+      }
     };
   }
 
@@ -531,7 +534,8 @@ export class WorkflowRuntime extends EventEmitter {
         }
       }
 
-      return units.map((u) => (resultById.has(u.id) ? (resultById.get(u.id) as T) : null));
+      // Every unit was replayed or ran successfully (any failure threw above).
+      return units.map((u) => resultById.get(u.id) as T);
     };
   }
 
