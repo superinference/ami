@@ -128,6 +128,9 @@ export function extractJqPaths(args: string[]): string[] {
     const a = args[i];
     if (a === '--') { for (let j = i + 1; j < args.length; j++) paths.push(args[j]); break; }
     if (a.startsWith('-') && a.length > 1) {
+      // A fused `--from-file=prog.jq` supplies the program just like the spaced
+      // form, so the first positional after it is a FILE, not the filter.
+      if (a.startsWith('--from-file=')) { programConsumed = true; continue; }
       if (a.includes('=')) continue;
       if (a === '-f' || a === '--from-file') { programConsumed = true; i++; continue; }
       if (NAME_FILE.has(a)) { if (i + 2 < args.length) paths.push(args[i + 2]); i += 2; continue; }
@@ -265,7 +268,7 @@ export function getGlobBaseDirectory(filePath: string): string {
   const beforeGlob = filePath.slice(0, m.index);
   const lastSep = Math.max(beforeGlob.lastIndexOf('/'), beforeGlob.lastIndexOf('\\'));
   if (lastSep === -1) return '.';
-  return beforeGlob.slice(0, lastSep + 1) || '/';
+  return beforeGlob.slice(0, lastSep + 1); // lastSep >= 0, so never empty
 }
 
 export function protectedPathComparands(p: string): string[] {
@@ -380,7 +383,6 @@ export function extractRmTargets(command: string): string[] {
       continue;
     }
     if (tok.startsWith('-') && !tok.startsWith('/')) continue;
-    if (tok === '--') continue;
     targets.push(tok);
   }
   return targets;

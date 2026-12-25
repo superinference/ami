@@ -78,6 +78,21 @@ export function isHookKillSwitchEnv(env: Record<string, string | undefined> = pr
 export function tryParseHookJson(result: string): Record<string, unknown> | undefined {
   if (typeof result !== 'string') return undefined;
   const trimmed = result.trim();
+  // A command hook's decision-less `{"additionalContext": …}` output is flattened
+  // by runHookByType into the `MODIFY:{"additionalContext":…}` sentinel. Recover
+  // exactly that shape so every consumer (UserPromptSubmit, PostToolUse,
+  // SubagentStart, SessionStart) still sees the hook's context; any other MODIFY
+  // payload is an updated tool input, not hook JSON.
+  if (trimmed.startsWith('MODIFY:')) {
+    try {
+      const payload = JSON.parse(trimmed.slice('MODIFY:'.length));
+      if (payload && typeof payload === 'object' && !Array.isArray(payload)
+        && Object.keys(payload).length === 1 && typeof payload.additionalContext === 'string') {
+        return { additionalContext: payload.additionalContext };
+      }
+    } catch { /* not a context sentinel */ }
+    return undefined;
+  }
   if (!trimmed || (trimmed[0] !== '{' && trimmed[0] !== '[')) return undefined;
   try {
     const parsed = JSON.parse(trimmed);

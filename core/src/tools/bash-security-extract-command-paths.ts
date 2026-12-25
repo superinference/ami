@@ -15,13 +15,15 @@ import { isSystemDirPath } from './bash-security-extract-input-redirection-paths
 const GREP_VALUE_FLAGS = new Set([
   '-e', '--regexp', '-f', '--file',
   '-m', '--max-count', '-A', '--after-context', '-B', '--before-context',
-  '-C', '--context', '-d', '--directories', '--color', '--colour',
+  '-C', '--context', '-d', '--directories',
   '--include', '--exclude', '--exclude-dir', '--include-dir', '--exclude-from',
   '-D', '--devices', '--label', '--group-separator', '--binary-files',
   // ripgrep extras (harmless supersets for grep):
   '-g', '--glob', '--iglob', '-t', '--type', '-T', '--type-not',
   '-M', '--max-columns', '--sort', '--sortr', '-j', '--threads',
   '--max-depth', '--max-filesize', '--context-separator',
+  // NB: `--color`/`--colour` take an OPTIONAL value that must be fused
+  // (`--color=always`); a bare `--color` takes no value, so it is not listed.
   // NB: `-r` is deliberately EXCLUDED — in grep it is valueless (`--recursive`),
   // and mis-treating it as value-taking would swallow the search pattern. ripgrep's
   // value-taking `-r/--replace` is the rarer form and is left unparsed (no regression
@@ -37,16 +39,29 @@ const GREP_PATTERN_FLAGS = new Set(['-e', '--regexp', '-f', '--file']);
  * as read paths by {@link extractOptionValuePaths}.
  */
 function extractPatternCommandPaths(args: string[]): string[] {
+  // Callers pass only the arguments before `--`; extractCommandPaths adds every
+  // operand after it as a path itself.
   const paths: string[] = [];
   let patternConsumed = false;
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
-    if (a === '--') { for (let j = i + 1; j < args.length; j++) paths.push(args[j]); break; }
+    if (a.startsWith('--') && a.length > 2) {
+      const eq = a.indexOf('=');
+      const flag = eq === -1 ? a : a.slice(0, eq);
+      if (GREP_PATTERN_FLAGS.has(flag)) patternConsumed = true;
+      if (eq === -1 && GREP_VALUE_FLAGS.has(flag)) i++; // skip the value token
+      continue;
+    }
     if (a.startsWith('-') && a.length > 1) {
-      if (a.includes('=')) continue;            // fused --flag=value carries its own value
-      if (GREP_VALUE_FLAGS.has(a)) {
-        if (GREP_PATTERN_FLAGS.has(a)) patternConsumed = true;
-        i++;                                     // skip the value token
+      // A short-option cluster (`-in`, `-ie pat`, `-esecret`, `-m5`): the first
+      // value-taking letter takes the rest of the cluster as its value, or the
+      // next token when it ends the cluster. `-e`/`-f` supply the pattern.
+      for (let k = 1; k < a.length; k++) {
+        const flag = `-${a[k]}`;
+        if (!GREP_VALUE_FLAGS.has(flag)) continue;
+        if (GREP_PATTERN_FLAGS.has(flag)) patternConsumed = true;
+        if (k === a.length - 1) i++;             // value is the next token
+        break;
       }
       continue;
     }

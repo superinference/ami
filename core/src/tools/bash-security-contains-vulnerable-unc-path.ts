@@ -126,7 +126,8 @@ export function containsVulnerableUncPath(
 
   // 1. Backslash UNC: \\server, \\server\share, \\server@port\share. The host
   //    class excludes `@` so the host run and the optional `@port`/`@ssl` marker
-  //    are disjoint — matching is linear with no ambiguous overlap.
+  //    are disjoint — matching is linear with no ambiguous overlap. IPv4 and
+  //    bracketed IPv6 hosts (`\\10.0.0.1\x`, `\\[::1]\x`) match here too.
   // eslint-disable-next-line security/detect-unsafe-regex -- host class [^\s\\/@]+ is disjoint from the following `@…` and `[\\/]|$|\s` arms; linear, run via .test() on bounded command strings
   if (/\\\\[^\s\\/@]+(?:@(?:\d+|ssl))?(?:[\\/]|$|\s)/i.test(pathOrCommand)) return true;
   // 2. Forward-slash UNC: //server/share — exclude URL schemes (https://) via the
@@ -141,12 +142,9 @@ export function containsVulnerableUncPath(
   if (/@SSL@\d+/i.test(pathOrCommand) || /@\d+@SSL/i.test(pathOrCommand)) return true;
   // 6. WebDAV redirector marker.
   if (/DavWWWRoot/i.test(pathOrCommand)) return true;
-  // 7. IPv4 UNC host.
-  if (/^\\\\(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})[\\/]/.test(pathOrCommand) ||
-      /^\/\/(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})[\\/]/.test(pathOrCommand)) return true;
-  // 8. Bracketed IPv6 UNC host.
-  if (/^\\\\(\[[\da-fA-F:]+\])[\\/]/.test(pathOrCommand) ||
-      /^\/\/(\[[\da-fA-F:]+\])[\\/]/.test(pathOrCommand)) return true;
+  // IPv4 (`\\10.0.0.1\x`) and bracketed IPv6 (`\\[::1]\x`) hosts need no
+  // check of their own: digits, dots, colons and brackets are all in the host
+  // class of checks 1 and 2, which already match them.
 
   return false;
 }

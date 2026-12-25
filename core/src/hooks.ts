@@ -1726,18 +1726,20 @@ export class HookManager extends EventEmitter {
             const blockingError = extractHookBlockingError(result);
             if (blockingError) return { blockingError };
             const parsed = tryParseHookJson(result);
+            const out: UserPromptSubmitHookResult = {};
             if (parsed) {
-              const out: UserPromptSubmitHookResult = {};
               if (typeof parsed.additionalContext === 'string') out.additionalContext = parsed.additionalContext;
               if (parsed.continue === false) { out.preventContinuation = true; if (typeof parsed.stopReason === 'string') out.stopReason = parsed.stopReason; }
-              // A UserPromptSubmit hook can ALSO warn the human via `systemMessage`
-              // (the reference's user-facing warning channel) — carried separately so
-              // the engine surfaces it to the user WITHOUT injecting it into model
-              // context the way `additionalContext` is.
-              const sysMsgs = extractSystemMessages(result);
-              if (sysMsgs.length > 0) out.systemMessage = sysMsgs.join('\n\n');
-              if (out.additionalContext || out.preventContinuation || out.systemMessage) return out;
             }
+            // A UserPromptSubmit hook can ALSO warn the human via `systemMessage`
+            // (the reference's user-facing warning channel) — carried separately so
+            // the engine surfaces it to the user WITHOUT injecting it into model
+            // context the way `additionalContext` is. A command hook's
+            // `systemMessage` arrives flattened as the `SYSTEM:` sentinel, which is
+            // not JSON, so this is read whether or not the output parsed.
+            const sysMsgs = extractSystemMessages(result);
+            if (sysMsgs.length > 0) out.systemMessage = sysMsgs.join('\n\n');
+            if (out.additionalContext || out.preventContinuation || out.systemMessage) return out;
             return undefined;
           };
           this.onUserPromptSubmit(fn);

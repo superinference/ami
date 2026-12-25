@@ -522,17 +522,16 @@ describe('HookManager — loadFromFile + firing (command hooks)', () => {
     assert.equal(res?.initialUserMessage, 'ctx-line');
   });
 
-  it('userPromptSubmit command hook runs and returns void (additionalContext is routed through MODIFY and not surfaced for this event)', async () => {
-    // Observable behavior: runHookByType converts a command hook's additionalContext
-    // JSON into a `MODIFY:` string, which userPromptSubmit's handler cannot re-parse,
-    // so the handler yields void. We assert the real result rather than a guess.
+  it('userPromptSubmit command hook additionalContext reaches the result', async () => {
+    // runHookByType flattens a command hook's additionalContext into the
+    // `MODIFY:{"additionalContext":…}` sentinel; the handler must still surface it.
     const cwd = newCwd();
     const mgr = makeManager(cwd, [{
       event: 'userPromptSubmit',
       hook: { type: 'command', command: `printf '%s' '{"additionalContext":"appended"}'` },
     }]);
     const res = await mgr.executeUserPromptSubmit({ prompt: 'hi', turnCount: 1 });
-    assert.equal(res, undefined);
+    assert.equal(res?.additionalContext, 'appended');
   });
 
   it('permissionRequest DENY: prefix -> deny', async () => {

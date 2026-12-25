@@ -294,7 +294,9 @@ export function resolveCwdReentry(normalized: string, cwd: string): string {
  * resolveEscapingPathToCwdRelative (PowerShellTool/gitSafety.ts L91-122).
  */
 export function resolveEscapingPathToCwdRelative(n: string, cwd: string): string | null {
-  const c = cwd.replace(/\//g, '\\');
+  // Resolve the cwd too, so a trailing separator (`C:\work\`) compares equal to
+  // the resolved path of `.` instead of reading as outside the cwd.
+  const c = win32Path.resolve(cwd.replace(/\//g, '\\'));
   const abs = win32Path.resolve(c, n.replace(/\//g, '\\'));
   const cwdWithSep = c.endsWith('\\') ? c : c + '\\';
   const absLower = abs.toLowerCase();
