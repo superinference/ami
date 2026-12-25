@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { DEFAULT_COMPUTER_USE_CONFIG, readComputerUseConfig, resetComputerUseCoordinateMode, COMPUTER_USE_ENV, isComputerUseEnabled, MOVE_SETTLE_MS, API_RESIZE_PARAMS, targetImageSize, computeTargetDims, parseKeySequence, isBareEscape, planAnimatedMove, runBounded, requireComputerUseInput, resetComputerUseInput, createPbClipboard, typeViaClipboard, withModifiers, releasePressed, createComputerUseExecutor, getComputerUseExecutor, resetComputerUseExecutor, dispatchComputerUseAction, computerUseTool, COMPUTER_USE_ACTIONS, type ComputerUseInputProvider, type ClipboardProvider, type ComputerUseExecutor } from '../src/tools/computer-use';
+import { DEFAULT_COMPUTER_USE_CONFIG, readComputerUseConfig, COMPUTER_USE_ENV, isComputerUseEnabled, MOVE_SETTLE_MS, API_RESIZE_PARAMS, targetImageSize, computeTargetDims, parseKeySequence, isBareEscape, planAnimatedMove, runBounded, requireComputerUseInput, createPbClipboard, typeViaClipboard, withModifiers, releasePressed, createComputerUseExecutor, getComputerUseExecutor, resetComputerUseExecutor, dispatchComputerUseAction, computerUseTool, COMPUTER_USE_ACTIONS, type ComputerUseInputProvider, type ClipboardProvider, type ComputerUseExecutor } from '../src/tools/computer-use';
 import type { ToolContext } from '../src/types';
 
 // ── Fakes ────────────────────────────────────────────────────────────────────
@@ -179,7 +179,6 @@ test('runBounded times out a wedged call', async () => {
 // ── Native input loader ──────────────────────────────────────────────────────
 
 test('requireComputerUseInput throws a clear platform-unavailability message when none installed', () => {
-  resetComputerUseInput();
   assert.throws(
     () => requireComputerUseInput(),
     new RegExp(`unavailable on ${process.platform}`),
@@ -434,10 +433,8 @@ test('executor.computeCaptureDims scales a display geometry', () => {
 });
 
 test('executor lazily surfaces the platform-unavailability message when no backend', async () => {
-  resetComputerUseInput();
   const executor = createComputerUseExecutor({ getMouseAnimationEnabled: () => false });
   await assert.rejects(() => executor.getCursorPosition(), new RegExp(`unavailable on ${process.platform}`));
-  resetComputerUseInput();
 });
 
 // ── dispatchComputerUseAction ────────────────────────────────────────────────
@@ -554,11 +551,9 @@ test('computerUseTool.execute rejects an unknown action with the valid list', as
 });
 
 test('computerUseTool.execute surfaces the platform-unavailability message with no backend', async () => {
-  resetComputerUseInput();
   resetComputerUseExecutor();
   const res = await computerUseTool.execute({ action: 'cursor_position' }, ctx());
   assert.equal(res.isError, true);
   assert.match(res.output, new RegExp(`unavailable on ${process.platform}`));
-  resetComputerUseInput();
 });
 

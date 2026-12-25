@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ToolDefinition, ToolResult } from '../types';
-import { gitExec, stashToCleanState } from '../worktree-manager';
+import { countWorktreeChanges, getWorktreeFileStatus, gitExec, killTmuxSession, stashToCleanState } from '../worktree-manager';
 import { isPathWithin } from '../utils/path';
 import { errorMessage } from '../credential-guard';
 
@@ -39,6 +39,11 @@ export const _exitWorktreeHooks = {
   // (parity: the reference's stashToCleanState). Routed through the hook object so a test
   // can simulate a stash failure deterministically without a real dirty tree.
   stash: stashToCleanState,
+  // Change counting / file listing / tmux teardown, routed here so a test can force
+  // the fail-closed (null) arms and a throwing teardown deterministically.
+  countChanges: countWorktreeChanges,
+  fileStatus: getWorktreeFileStatus,
+  killTmux: killTmuxSession,
 };
 
 const ALLOWED_KEYS = new Set(['action', 'discard_changes']);
@@ -195,7 +200,7 @@ export const exitWorktreeTool: ToolDefinition = {
     try { processCwdAtStart = process.cwd(); } catch { processCwdAtStart = null; }
     const globalCwdInWorktree = processCwdAtStart !== null && isPathWithin(processCwdAtStart, worktreePath);
 
-    const { setWorktreeSession, getCurrentWorktreeSession, countWorktreeChanges, getWorktreeFileStatus } = require('../worktree-manager');
+    const { setWorktreeSession, getCurrentWorktreeSession } = require('../worktree-manager');
 
     // Session-identity scope guard: if a session exists and points at a DIFFERENT
     // worktree, refuse to touch this (foreign) one.
@@ -289,7 +294,7 @@ export const exitWorktreeTool: ToolDefinition = {
     // commit so unpushed commits are counted as the precise session delta
     // (originalHeadCommit..HEAD) rather than the remote-based count, which would
     // over-count pre-existing local-only base commits and wrongly refuse remove.
-    const changes = countWorktreeChanges(worktreePath, worktreePath, { baseCommit: existing?.originalHeadCommit });
+    const changes = _exitWorktreeHooks.countChanges(worktreePath, worktreePath, { baseCommit: existing?.originalHeadCommit });
 
     // Non-destructive "stash" path (parity: the reference's stashToCleanState / the
     // "Stash changes and continue" affordance): instead of discarding the
@@ -356,7 +361,7 @@ export const exitWorktreeTool: ToolDefinition = {
           // (parity: the reference merges getFileStatus().tracked/.untracked before a
           // destructive confirm) so the user sees exactly what — and which kind —
           // would be lost, not just a count.
-          const fileStatus = getWorktreeFileStatus(worktreePath) as { tracked: string[]; untracked: string[] } | null;
+          const fileStatus = _exitWorktreeHooks.fileStatus(worktreePath) as { tracked: string[]; untracked: string[] } | null;
           const files = fileStatus
             ? [
                 ...fileStatus.tracked.map((f: string) => `  modified: ${f}`),
@@ -426,7 +431,7 @@ export const exitWorktreeTool: ToolDefinition = {
       // working tree clean, or an in-place merge would be unsafe. Refuse rather
       // than touch the user's main checkout unexpectedly.
       let repoBranch = '';
-      try { repoBranch = gitExec(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot }); } catch { /* detached main */ }
+      try { repoBranch = _exitWorktreeHooks.exec(['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: repoRoot }); } catch { /* detached main */ }
       if (repoBranch !== targetBranch) {
         return {
           output: `Error: cannot merge — the main checkout at ${repoRoot} is on "${repoBranch || 'a detached HEAD'}", not the original branch "${targetBranch}". Switch it there first (git checkout ${targetBranch}), or use action:"remove" to discard the worktree.`,
@@ -435,7 +440,7 @@ export const exitWorktreeTool: ToolDefinition = {
       }
       // Only tracked modifications block a safe merge; untracked files (notably
       // the .ami/worktrees/ container itself) are expected and benign.
-      const repoChanges = countWorktreeChanges(repoRoot, repoRoot, { ignoreUntracked: true });
+      const repoChanges = _exitWorktreeHooks.countChanges(repoRoot, repoRoot, { ignoreUntracked: true });
       if (repoChanges === null || repoChanges.uncommitted > 0) {
         return {
           output: `Error: cannot merge — the main checkout at ${repoRoot} has uncommitted changes. Commit or stash them first, or use action:"remove" to discard the worktree.`,
@@ -462,8 +467,7 @@ export const exitWorktreeTool: ToolDefinition = {
     // background tmux session rooted at the now-deleted path. Best-effort: a
     // missing session / absent tmux is a no-op.
     if (existing?.tmuxSessionName) {
-      const { killTmuxSession } = require('../worktree-manager');
-      try { killTmuxSession(existing.tmuxSessionName); } catch { /* best-effort teardown */ }
+      try { _exitWorktreeHooks.killTmux(existing.tmuxSessionName); } catch { /* best-effort teardown */ }
     }
 
     // Run the destructive removal from the REPO ROOT, never from inside the

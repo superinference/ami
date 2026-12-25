@@ -80,11 +80,10 @@ describe('permission persistence and prefixes', () => {
 });
 
 describe('config watcher guards', () => {
-  it('has no global or managed snapshot work when those tiers are off', () => {
-    const service = new ConfigService(root) as unknown as { readGlobalSnapshot(): string; startManagedPoll(): void; processManagedChange(): void; stop(): void };
-    assert.equal(service.readGlobalSnapshot(), 'null');
+  it('starts no managed poll when that tier is off', () => {
+    const service = new ConfigService(root) as unknown as { startManagedPoll(): void; managedPollTimer: unknown; stop(): void };
     assert.doesNotThrow(() => service.startManagedPoll());
-    assert.doesNotThrow(() => service.processManagedChange());
+    assert.equal(service.managedPollTimer, null);
     service.stop();
   });
 });

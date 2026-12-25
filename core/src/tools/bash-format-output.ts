@@ -48,10 +48,9 @@ export async function maybeBuildShellImageOutput(stdout: string): Promise<string
     if (meta) block.metadata = meta;
     return JSON.stringify(block);
   } catch (err) {
-    if (err instanceof ImageResizeError) {
-      return `[Image output could not be prepared: ${err.message}]`;
-    }
-    return null;
+    // compressImageBuffer catches every processor failure itself and either passes
+    // the raw bytes through or throws ImageResizeError, so that is all that lands here.
+    return `[Image output could not be prepared: ${(err as ImageResizeError).message}]`;
   }
 }
 

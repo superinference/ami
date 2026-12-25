@@ -33,7 +33,10 @@ export class CronScheduler {
   private persistPath: string;
   private lockPath: string;
   private sessionId: string;
-  private timers: Map<string, NodeJS.Timeout> = new Map();
+  /** File-system operations used by the scheduler. Overridable by a subclass so
+   *  I/O failures (unreadable lock, failed write, failed cleanup) can be exercised
+   *  deterministically; production uses node:fs directly. */
+  protected fsOps: Pick<typeof fs, 'existsSync' | 'readFileSync' | 'writeFileSync' | 'unlinkSync' | 'mkdirSync' | 'renameSync' | 'watch'> = fs;
   private tickInterval: NodeJS.Timeout | null = null;
   private jitterConfig: CronJitterConfig;
   /** Immutable baseline jitter (constructor value). `jitterConfig` is re-derived
@@ -356,11 +359,6 @@ export class CronScheduler {
     if (!this.isAuthorized(job, agentId)) {
       throw new Error(`Not authorized to delete cron job ${id} (owned by another agent).`);
     }
-    const timer = this.timers.get(id);
-    if (timer) {
-      clearTimeout(timer);
-      this.timers.delete(id);
-    }
     this.jobs.delete(id);
     if (job.durable) this.saveDurable();
     return true;
@@ -483,9 +481,9 @@ export class CronScheduler {
     if (this.watcher) return;
     try {
       const dir = path.dirname(this.persistPath);
-      fs.mkdirSync(dir, { recursive: true });
+      this.fsOps.mkdirSync(dir, { recursive: true });
       const target = path.basename(this.persistPath);
-      this.watcher = fs.watch(dir, (_event, filename) => {
+      this.watcher = this.fsOps.watch(dir, (_event, filename) => {
         if (filename && filename.toString() === target) this.reloadDurable();
       });
       // Never keep the event loop alive just for the watcher.
@@ -507,7 +505,7 @@ export class CronScheduler {
   private reloadDurable(): void {
     let raw: string;
     try {
-      raw = fs.readFileSync(this.persistPath, 'utf-8');
+      raw = this.fsOps.readFileSync(this.persistPath, 'utf-8');
     } catch {
       // File removed externally → forget every durable job.
       for (const [id, job] of this.jobs) if (job.durable) this.jobs.delete(id);
@@ -562,7 +560,7 @@ export class CronScheduler {
       // cron removal (src/hooks/useScheduledTasks.ts).
       if (job.agentId && this.agentAliveCheck && !this.agentAliveCheck(job.agentId)) {
         coreLog('cron', `teammate ${job.agentId} gone, removing orphaned cron ${job.id}`);
-        this.delete(job.id); // delete() clears any timer and persists if durable
+        this.delete(job.id); // delete() persists if durable
         continue;
       }
       if (job.durable && !this.acquireLock()) continue;
@@ -591,7 +589,7 @@ export class CronScheduler {
     if (!this.holdsLock) return;
     let raw: string | null = null;
     try {
-      raw = fs.readFileSync(this.lockPath, 'utf-8');
+      raw = this.fsOps.readFileSync(this.lockPath, 'utf-8');
     } catch {
       raw = null; // missing or unreadable
     }
@@ -601,7 +599,7 @@ export class CronScheduler {
       return;
     }
     try {
-      fs.writeFileSync(this.lockPath, JSON.stringify({
+      this.fsOps.writeFileSync(this.lockPath, JSON.stringify({
         sessionId: this.sessionId,
         pid: process.pid,
         timestamp: Date.now(),
@@ -624,10 +622,10 @@ export class CronScheduler {
 
   private acquireLock(): boolean {
     try {
-      if (fs.existsSync(this.lockPath)) {
+      if (this.fsOps.existsSync(this.lockPath)) {
         let raw: string | null = null;
         try {
-          raw = fs.readFileSync(this.lockPath, 'utf-8');
+          raw = this.fsOps.readFileSync(this.lockPath, 'utf-8');
         } catch {
           raw = null; // unreadable → treat as stale and reclaim
         }
@@ -641,7 +639,7 @@ export class CronScheduler {
           if (lock.sessionId === this.sessionId) {
             if (lock.pid !== process.pid) {
               try {
-                fs.writeFileSync(this.lockPath, JSON.stringify({
+                this.fsOps.writeFileSync(this.lockPath, JSON.stringify({
                   sessionId: this.sessionId,
                   pid: process.pid,
                   timestamp: Date.now(),
@@ -673,11 +671,11 @@ export class CronScheduler {
         } else {
           coreLog('cron', 'Reclaiming corrupt/unparseable cron lock');
         }
-        try { fs.unlinkSync(this.lockPath); } catch { /* race with another cleaner */ }
+        try { this.fsOps.unlinkSync(this.lockPath); } catch { /* race with another cleaner */ }
       }
       const dir = path.dirname(this.lockPath);
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(this.lockPath, JSON.stringify({
+      this.fsOps.mkdirSync(dir, { recursive: true });
+      this.fsOps.writeFileSync(this.lockPath, JSON.stringify({
         sessionId: this.sessionId,
         pid: process.pid,
         timestamp: Date.now(),
@@ -710,10 +708,10 @@ export class CronScheduler {
     this.holdsLock = false;
     this.lastBlockedBy = null;
     try {
-      if (fs.existsSync(this.lockPath)) {
-        const lock = parseCronLock(fs.readFileSync(this.lockPath, 'utf-8'));
+      if (this.fsOps.existsSync(this.lockPath)) {
+        const lock = parseCronLock(this.fsOps.readFileSync(this.lockPath, 'utf-8'));
         if (lock && lock.sessionId === this.sessionId) {
-          fs.unlinkSync(this.lockPath);
+          this.fsOps.unlinkSync(this.lockPath);
           // Lock-lifecycle introspection: pair the acquire/reclaim logs with a
           // release line so the full lease lifecycle is observable in the log.
           coreLog('cron', `Released cron lock (session ${this.sessionId}, pid ${process.pid})`);
@@ -810,7 +808,7 @@ export class CronScheduler {
   private loadDurable(): void {
     let raw: string;
     try {
-      raw = fs.readFileSync(this.persistPath, 'utf-8');
+      raw = this.fsOps.readFileSync(this.persistPath, 'utf-8');
     } catch (err) {
       // A missing or inaccessible file is the normal empty state and is silent;
       // an UNEXPECTED read fault (I/O error, EISDIR, a directory where the file
@@ -829,11 +827,11 @@ export class CronScheduler {
     } catch {
       // Corrupt persisted state — delete it so one bad file never blocks startup.
       coreLog('cron', 'Deleting corrupt scheduled_tasks.json');
-      try { fs.unlinkSync(this.persistPath); } catch { /* best effort */ }
+      try { this.fsOps.unlinkSync(this.persistPath); } catch { /* best effort */ }
       return;
     }
     if (!Array.isArray(data)) {
-      try { fs.unlinkSync(this.persistPath); } catch { /* best effort */ }
+      try { this.fsOps.unlinkSync(this.persistPath); } catch { /* best effort */ }
       return;
     }
     for (const entry of data) {
@@ -872,7 +870,7 @@ export class CronScheduler {
   /** Low-level file write seam. Overridable in tests to simulate a crash mid-write
    *  so the atomic-save guarantee can be verified. Production impl is a plain write. */
   protected rawWriteFile(filePath: string, data: string): void {
-    fs.writeFileSync(filePath, data, 'utf-8');
+    this.fsOps.writeFileSync(filePath, data, 'utf-8');
   }
 
   private saveDurable(): void {
@@ -880,7 +878,7 @@ export class CronScheduler {
     const durable = Array.from(this.jobs.values()).filter(j => j.durable);
     const data = JSON.stringify(durable, null, 2);
     try {
-      fs.mkdirSync(dir, { recursive: true });
+      this.fsOps.mkdirSync(dir, { recursive: true });
       // FUNCTIONAL: atomic persistence. Write to a sibling temp file, then rename
       // it over the target (rename is atomic on the same filesystem). A crash or
       // disk error mid-write can no longer leave a half-written
@@ -890,9 +888,9 @@ export class CronScheduler {
       const tmp = instanceScopedTempName(this.persistPath);
       try {
         this.rawWriteFile(tmp, data);
-        fs.renameSync(tmp, this.persistPath);
+        this.fsOps.renameSync(tmp, this.persistPath);
       } catch {
-        try { fs.unlinkSync(tmp); } catch { /* temp already gone */ }
+        try { this.fsOps.unlinkSync(tmp); } catch { /* temp already gone */ }
       }
     } catch { /* best effort */ }
   }
@@ -912,9 +910,8 @@ function installCronExitHook(): void {
 /** Release every cron lock this process still holds. Registered as the
  *  process-exit cleanup and callable directly (introspection / shutdown). */
 export function releaseAllCronLocks(): void {
-  for (const release of [...activeCronLockReleases]) {
-    try { release(); } catch { /* best effort */ }
-  }
+  // Each release is releaseLock(), which already swallows its own I/O faults.
+  for (const release of [...activeCronLockReleases]) release();
 }
 
 let _scheduler: CronScheduler | null = null;

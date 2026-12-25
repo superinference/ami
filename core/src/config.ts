@@ -1469,7 +1469,8 @@ export class ConfigService {
 
   /** Serialize the current global config (or `null` when absent) for change detection. */
   private readGlobalSnapshot(): string {
-    const cfg = this.globalConfigPath ? loadConfigFile(this.globalConfigPath) : null;
+    // Only reached once globalConfigPath is known to be set (constructor guard, watch event guard).
+    const cfg = loadConfigFile(this.globalConfigPath!);
     return JSON.stringify(cfg ?? null);
   }
 
@@ -1565,13 +1566,13 @@ export class ConfigService {
 
   /** Fire onConfigChange('managed', …) when the merged managed policy actually changed. */
   private processManagedChange(): void {
-    if (!this.managedConfigPath) return;
+    // Only scheduled by the managed watch/poll, both of which require managedConfigPath.
     const next = this.readManagedSnapshot();
     if (next === this.managedSnapshot) return;
     this.managedSnapshot = next;
     coreLog('config', `managed config ${this.managedConfigPath} changed; notifying listeners`);
     for (const cb of this.onConfigChangeCallbacks) {
-      try { cb('managed', this.managedConfigPath); } catch (err) { coreLog('config', 'onConfigChange callback error', { error: String(err) }); }
+      try { cb('managed', this.managedConfigPath!); } catch (err) { coreLog('config', 'onConfigChange callback error', { error: String(err) }); }
     }
   }
 

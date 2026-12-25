@@ -806,17 +806,6 @@ describe('cron: ticker, locks and expiry', () => {
     assert.doesNotThrow(() => (sched as unknown as { releaseLock: () => void }).releaseLock());
   });
 
-  it('delete clears a tracked timer when one is present', () => {
-    const sched = new CronScheduler(dir, 's');
-    const j = sched.create({ cron: '0 0 * * *', prompt: 'p' });
-    const timers = (sched as unknown as { timers: Map<string, NodeJS.Timeout> }).timers;
-    const t = setTimeout(() => {}, 60_000);
-    t.unref();
-    timers.set(j.id, t);
-    assert.equal(sched.delete(j.id), true);
-    assert.equal(timers.has(j.id), false);
-  });
-
   it('expireOld deletes aged recurring jobs and keeps young ones', () => {
     const sched = new CronScheduler(dir, 's');
     const old = sched.create({ cron: '*/5 * * * *', prompt: 'old' });

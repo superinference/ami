@@ -417,7 +417,7 @@ export const globTool: ToolDefinition = {
           }
         }));
         entries.sort((a, b) => {
-          const diff = (mtimes.get(b) ?? 0) - (mtimes.get(a) ?? 0);
+          const diff = mtimes.get(b)! - mtimes.get(a)!; // every entry was stat'd (failure → 0) above
           return diff !== 0 ? diff : a.localeCompare(b);
         });
       }

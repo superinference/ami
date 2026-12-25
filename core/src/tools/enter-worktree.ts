@@ -615,16 +615,14 @@ export const enterWorktreeTool: ToolDefinition = {
           // Affordance (parity with "invalid input shows valid options"):
           // enumerate the repo's registered worktrees so the user can correct
           // the path. Uses the shared, sorted (current-first), NFC-normalized
-          // listWorktrees enumeration. Best-effort — never blocks the error.
+          // listWorktrees enumeration (never throws: a git failure yields []).
           let avail = '';
-          try {
-            const { listWorktrees } = require('../worktree-manager');
-            const all = listWorktrees(context.cwd) as Array<{ path: string; branch?: string }>;
-            if (all.length > 0) {
-              avail = '\nAvailable worktrees:\n' +
-                all.map(w => `  - ${w.path}${w.branch ? ` (${w.branch})` : ''}`).join('\n');
-            }
-          } catch { /* affordance is best-effort */ }
+          const { listWorktrees } = require('../worktree-manager');
+          const all = listWorktrees(context.cwd) as Array<{ path: string; branch?: string }>;
+          if (all.length > 0) {
+            avail = '\nAvailable worktrees:\n' +
+              all.map(w => `  - ${w.path}${w.branch ? ` (${w.branch})` : ''}`).join('\n');
+          }
           return { output: `Error: "${existingPath}" is not a registered worktree.${avail}`, isError: true };
         }
       } catch (e) {

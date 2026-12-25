@@ -64,11 +64,8 @@ export async function validateModelOnWrite(
   if (acceptsUnlistedModels(provider)) return { valid: true };
   const offered = catalogModelsForDetectedProvider(provider);
   const parts = [`"${modelId}" is not a valid model for the configured provider.`];
-  if (result.suggestion) {
-    parts.push(`Did you mean "${result.suggestion}"?`);
-  } else {
-    parts.push(`Available: ${offered.slice(0, 20).join(', ')}.`);
-  }
+  // validateModel is catalog-backed and offers no suggestion, so list what is available.
+  parts.push(`Available: ${offered.slice(0, 20).join(', ')}.`);
   if (result.reason) parts.push(result.reason);
   return { valid: false, error: parts.join(' ') };
 }
@@ -182,6 +179,8 @@ const MODELS_PER_PROVIDER = 4;
  */
 export function generateModelSection(
   listFn: () => Array<{ id: string; models: string[] }> = listProviders,
+  optionsFn: () => Array<{ value: string; label: string; descriptionForModel?: string }> = getAgentModelOptions,
+  resolveAliasFn: (alias: string) => string | null | undefined = resolveModelAlias,
 ): string {
   try {
     const providers = listFn();
@@ -198,8 +197,8 @@ export function generateModelSection(
     // Derive the alias listing from the shared agent-model catalog so the tool
     // description offers exactly the aliases (with friendly labels) the model
     // picker does — one source, no hand-maintained copy.
-    const aliasLines = getAgentModelOptions().map((o) => {
-      const target = resolveModelAlias(o.value);
+    const aliasLines = optionsFn().map((o) => {
+      const target = resolveAliasFn(o.value);
       const head = target ? `${o.value} -> ${target} (${o.label})` : `${o.value} (${o.label})`;
       // Append the model-facing capability/cost guidance so the agent, when it sets
       // the `model` key for a sub-task, can reason over the trade-off instead of

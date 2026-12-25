@@ -35,61 +35,27 @@ import { sleep } from '../utils/sleep';
 import '../utils/shell';
 import { errorMessage } from '../credential-guard';
 import { COMPUTER_USE_ENV, KEY_REPEAT_CADENCE_MS, MOVE_SETTLE_MS, computeTargetDims, createPbClipboard, isBareEscape, isComputerUseEnabled, parseKeySequence, planAnimatedMove, readComputerUseConfig, releasePressed, runBounded, typeViaClipboard, withModifiers } from './computer-use-plan-animated-move';
-import type { ComputerUseConfig, ComputerUseInputProvider, CoordinateMode } from './computer-use-plan-animated-move';
+import type { ComputerUseConfig, ComputerUseInputProvider } from './computer-use-plan-animated-move';
 import { COMPUTER_USE_ACTIONS, COMPUTER_USE_TOOL_NAME } from './computer-use-computer-use-executor';
 import type { ComputerUseExecutor, ComputerUseExecutorOptions, DisplayGeometry } from './computer-use-computer-use-executor';
-
-/**
- * Frozen-at-first-read coordinate mode. Parity: gates.ts `getChicagoCoordinateMode`
- * — setup builds tool descriptions and the executor scales coordinates off the SAME
- * value, so it must not change mid-session (a live flip would tell the model
- * "pixels" while transforming clicks as normalized).
- */
-let frozenCoordinateMode: CoordinateMode | undefined;
-
 
 export { ANIMATION_FRAME_RATE, ANIMATION_MAX_DURATION_SEC, ANIMATION_MIN_DURATION_SEC, ANIMATION_PX_PER_SEC, API_RESIZE_PARAMS, CLIPBOARD_PASTE_SETTLE_MS, COMPUTER_USE_ENV, COORDINATE_MODES, DEFAULT_COMPUTER_USE_CONFIG, KEY_REPEAT_CADENCE_MS, MOVE_SETTLE_MS, RUN_LOOP_TIMEOUT_MS, computeTargetDims, createPbClipboard, isBareEscape, isComputerUseEnabled, parseKeySequence, planAnimatedMove, readComputerUseConfig, releasePressed, runBounded, targetImageSize, typeViaClipboard, withModifiers } from './computer-use-plan-animated-move';
 export type { AnimationFrame, ClipboardProvider, ComputerUseConfig, ComputerUseInputProvider, ComputerUseSubGates, CoordinateMode, OsPermissionState, ResizeParams } from './computer-use-plan-animated-move';
 export { COMPUTER_USE_ACTIONS, COMPUTER_USE_TOOL_NAME } from './computer-use-computer-use-executor';
 export type { ComputerUseExecutor, ComputerUseExecutorOptions, DisplayGeometry, OsPermissionProbe, ScreenshotResult } from './computer-use-computer-use-executor';
 
-/** Test seam: clear the frozen coordinate mode. */
-export function resetComputerUseCoordinateMode(): void {
-  frozenCoordinateMode = undefined;
-}
-
-let cachedInput: ComputerUseInputProvider | undefined;
-let injectedInputFactory: (() => ComputerUseInputProvider) | undefined;
-
-/** Test seam: clear the registered backend and its cache. */
-export function resetComputerUseInput(): void {
-  injectedInputFactory = undefined;
-  cachedInput = undefined;
-}
-
 /**
- * Lazy-cached, platform-narrowed native-input loader. Parity: inputLoader.ts
- * `requireComputerUseInput` — caches the resolved backend in a singleton and
- * narrows the discriminated union on `isSupported` so callers get a bare provider.
- * AMI ships NO native backend, so absent an injected one this fails fast with a
- * clear, actionable message that names the current platform — the parity-faithful
- * analog of the reference's non-darwin/`!isSupported` throws.
+ * Default native-input loader for an executor built without `opts.input`. AMI ships
+ * NO native backend, so this fails fast with a clear, actionable message that names
+ * the current platform.
  */
 export function requireComputerUseInput(): ComputerUseInputProvider {
-  if (cachedInput) return cachedInput;
-  if (!injectedInputFactory) {
-    throw new Error(
-      `Computer-use input capability is unavailable on ${process.platform}. ` +
-        'Computer control requires a native input backend (macOS only); none is installed.',
-    );
-  }
-  const provider = injectedInputFactory();
-  if (!provider.isSupported) {
-    throw new Error(
-      `Computer-use input backend is not supported on ${process.platform}.`,
-    );
-  }
-  return (cachedInput = provider);
+  // A backend is supplied per executor (ComputerUseExecutorOptions.input); there is
+  // no process-wide registration, so reaching this loader means none is installed.
+  throw new Error(
+    `Computer-use input capability is unavailable on ${process.platform}. ` +
+      'Computer control requires a native input backend (macOS only); none is installed.',
+  );
 }
 
 /**

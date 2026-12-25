@@ -555,11 +555,8 @@ export const fileReadTool: ToolDefinition = {
 
     // Handle image files — return base64 with optional compression
     if (IMAGE_EXTENSIONS.has(ext)) {
-      // Guard the decode path: never load a non-regular file (pipe/device named
-      // like an image) or an over-large image entirely into memory.
-      if (!stat.isFile()) {
-        return { output: `Error: not a regular file (pipe/device?): ${resolved}`, isError: true };
-      }
+      // Guard the decode path: never load an over-large image entirely into memory
+      // (a non-regular file was already refused above).
       const MAX_IMAGE_BYTES = 128 * 1024 * 1024; // 128 MiB
       if (stat.size > MAX_IMAGE_BYTES) {
         return { output: `Error: image exceeds the 128 MiB limit (${formatFileSize(stat.size)}).`, isError: true };
