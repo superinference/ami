@@ -448,17 +448,13 @@ export const notebookEditTool: ToolDefinition = {
     let affectedCellType: string | undefined;
 
     // For insert mode with cell_id match, insert AFTER the matched cell (the reference behavior)
+    // Replace/delete always carry a cell number here (the selector guard above
+    // rejects them otherwise), so only insert can reach the append-at-end default.
     let effectiveIndex: number;
-    if (cellNumber !== undefined && cellNumber !== null) {
-      if (editMode === 'insert' && cellId) {
-        effectiveIndex = cellNumber + 1;
-      } else {
-        effectiveIndex = cellNumber;
-      }
-    } else if (editMode === 'insert') {
-      effectiveIndex = totalCells;
+    if (cellNumber !== undefined) {
+      effectiveIndex = editMode === 'insert' && cellId ? cellNumber + 1 : cellNumber;
     } else {
-      effectiveIndex = 0;
+      effectiveIndex = totalCells;
     }
 
     // --- Perform the edit ---

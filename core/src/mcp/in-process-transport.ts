@@ -1,5 +1,6 @@
 /**
- * in-process-transport.ts — a bidirectional, in-process MCP transport pair.
+ * in-process-transport.ts — the contract for a bidirectional, in-process MCP
+ * transport. AMI ships only the interface; the embedding host supplies the pair.
  *
  * Parity with the reference's `services/mcp/InProcessTransport.ts` (the linked
  * client/server transport pair) and `SdkControlTransport.ts` (in-process / SDK
@@ -8,7 +9,7 @@
  * in the SAME process with zero subprocess/socket overhead. This enables lightweight
  * in-process MCP hosting and subprocess-free deterministic testing of the MCP wire.
  *
- * Three algorithmic guarantees mirror the reference exactly:
+ * A pair implementing this contract is expected to provide three guarantees:
  *   1. `send()` delivers via `queueMicrotask` (NOT synchronously), deliberately
  *      breaking the call stack so a synchronous request→response round-trip between
  *      the two linked ends never overflows stack depth (InProcessTransport.ts:L32-34).

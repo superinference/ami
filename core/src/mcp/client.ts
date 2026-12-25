@@ -440,8 +440,8 @@ export class McpClient extends EventEmitter {
    * In-process transport (`inprocess`) — parity with the reference's
    * InProcessTransport / SdkControlTransport pair. Drives the standard initialize
    * handshake over a caller-provided {@link InProcessTransport} (typically the
-   * client end of a {@link createLinkedTransportPair} whose server end is wired to
-   * an in-process MCP server object), so a host embedding AMI can register a tool
+   * client end of a linked pair whose other end is wired to an in-process MCP
+   * server object), so a host embedding AMI can register a tool
    * server that runs in the SAME process — no subprocess, no socket. Inbound
    * messages route through the SAME dispatcher the stdio/http/ws transports use, so
    * server→client requests and notifications are handled identically.
