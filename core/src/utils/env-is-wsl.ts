@@ -29,7 +29,7 @@ export function isWSL(
 ): boolean {
   if (env.WSL_DISTRO_NAME || env.WSL_INTEROP) return true;
   try { if (fileExists(WSL_INTEROP_MARKER)) return true; } catch { /* probe failed → fall through */ }
-  try { return /microsoft|wsl/i.test(os.release()); } catch { return false; }
+  return /microsoft|wsl/i.test(os.release());
 }
 
 /**

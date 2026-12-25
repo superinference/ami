@@ -400,7 +400,7 @@ if (context.sandbox?.mode === 'container' && platformSandboxEnabled) {
         output:
           'Error: SANDBOX REQUIRED — bash is configured to refuse unsandboxed commands '
           + '(sandbox.failIfUnavailable / allowUnsandboxedFallback=false) but the host sandbox '
-          + 'cannot start: ' + (validation.error ?? 'unavailable') + '. '
+          + 'cannot start: ' + validation.error + '. '
           + 'Refusing to run unsandboxed.',
         isError: true,
       };

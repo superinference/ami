@@ -304,9 +304,6 @@ export const globTool: ToolDefinition = {
     // The search root must be a directory. A `path` that points at an existing
     // file would otherwise silently yield "No files found"; fail loud instead.
     // (Nonexistent/unreadable roots are already handled by assertReadableTarget.)
-    // The search root must be a directory. A `path` that points at an existing
-    // file would otherwise silently yield "No files found"; fail loud instead.
-    // (Nonexistent/unreadable roots are already handled by assertReadableTarget.)
     try {
       if (!fs.statSync(resolved).isDirectory()) {
         return {

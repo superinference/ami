@@ -76,7 +76,8 @@ export function verifyWriteTarget(resolved: string, cwd: string): string | undef
     // not be swallowed as "nonexistent". Only a genuinely-absent path (lstat ENOENT)
     // means there is no symlink to escape through.
     if (!isENOENT(err)) {
-      return `Error: cannot verify write target "${resolved}": ${err instanceof Error ? err.message : String(err)}`;
+      // Only fs calls run in the try, and they throw Error instances.
+      return `Error: cannot verify write target "${resolved}": ${(err as Error).message}`;
     }
   }
 

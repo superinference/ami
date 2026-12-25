@@ -84,8 +84,8 @@ function getRelativeTimeFormat(
  * ${value}${shortUnit}` form; `short`/`long` defer to the memoized localized
  * `Intl.RelativeTimeFormat` for full-word, locale-aware output. A matched
  * interval ≥ 1 day always renders with the long localized form regardless of
- * `style` (matching the reference), and a sub-second gap degrades to `0s ago` /
- * `in 0s` (narrow) or the localized zero-second string.
+ * `style` (matching the reference), and a sub-second gap degrades to `0s ago`
+ * (narrow) or the localized zero-second string.
  *
  * Canonical home: this is a pure, leaf-safe display formatter (only `Intl`), so
  * it lives here in `utils/format` next to {@link formatFileSize} and
@@ -115,10 +115,9 @@ export function formatRelativeTime(
     }
   }
 
-  // Less than one second in either direction.
-  if (style === 'narrow') {
-    return diffInSeconds <= 0 ? '0s ago' : 'in 0s';
-  }
+  // Less than one second in either direction: the gap truncated to zero, which
+  // reads as the present ("0s ago") whichever side of `now` it fell on.
+  if (style === 'narrow') return '0s ago';
   return getRelativeTimeFormat(style, numeric).format(0, 'second');
 }
 

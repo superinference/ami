@@ -164,8 +164,8 @@ export function commitWrite(
     const enc: FileEncoding = detectFileEncoding(resolved);
     writeFileAtomicSync(resolved, encodeText(rawToWrite, enc), mode !== undefined ? { mode } : undefined);
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    return `Error writing file: ${message}`;
+    // Only fs calls and fs-backed helpers run in the try; they throw Error instances.
+    return `Error writing file: ${(err as Error).message}`;
   }
   fileCache.setWritten(resolved, cacheContent);
   context.filesRead?.add(resolved);

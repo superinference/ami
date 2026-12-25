@@ -223,8 +223,8 @@ export function isSilentBashCommand(command: string): boolean {
     }
     // The base command is the first whitespace-delimited token; a redirect
     // target can never be a base command because it is never segment-leading.
+    // `part` is trimmed and non-empty, so that token is never empty.
     const baseCommand = part.split(/\s+/)[0];
-    if (!baseCommand) continue;
     // A neutral command used as a `||` fallback does not make the command noisy.
     if (lastOperator === '||' && BASH_SEMANTIC_NEUTRAL_COMMANDS.has(baseCommand)) continue;
     hasNonFallbackCommand = true;

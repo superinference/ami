@@ -119,7 +119,8 @@ export function get256Color(index: number): AnsiColor {
       { r: 0, g: 255, b: 255 },
       { r: 255, g: 255, b: 255 },
     ];
-    return cube16[index] ?? DEFAULT_FG;
+    // index is an integer in 0..15 here, and the table has 16 entries.
+    return cube16[index]!;
   }
   if (index < 232) {
     const i = index - 16;

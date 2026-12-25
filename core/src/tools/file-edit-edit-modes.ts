@@ -167,10 +167,8 @@ export function isAmiSettingsConfigPath(resolved: string): boolean {
   const base = path.basename(resolved);
   if (base !== 'config.json' && base !== 'config.local.json') return false;
   if (path.basename(path.dirname(resolved)) === '.ami') return true;
-  try {
-    if (path.resolve(resolved) === path.resolve(getManagedConfigPath())) return true;
-  } catch { /* managed path not resolvable — fall through */ }
-  return false;
+  // getManagedConfigPath is a pure env/platform lookup and never throws.
+  return path.resolve(resolved) === path.resolve(getManagedConfigPath());
 }
 
 /**

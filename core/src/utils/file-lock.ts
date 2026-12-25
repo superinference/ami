@@ -384,13 +384,8 @@ export function withFileLockSync<T>(
     // Stale-write detection: if the lock no longer records our PID (stolen by a
     // waiter after we overran staleMs, or vanished), the section was not mutually
     // exclusive. Report it and do NOT delete the dir — it now belongs to the thief.
-    let compromised = false;
-    try {
-      const pid = readLockPid(lockDir);
-      if (pid === null || pid !== process.pid) compromised = true;
-    } catch {
-      compromised = true;
-    }
+    // readLockPid never throws (an unreadable entry reads as null).
+    const compromised = readLockPid(lockDir) !== process.pid;
     if (compromised) {
       try { options.onCompromised?.(new Error(`Lock ${lockDir} was lost or taken over during the critical section`)); } catch { /* ignore handler errors */ }
     } else {

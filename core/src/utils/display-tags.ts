@@ -116,24 +116,19 @@ export function extractTag(html: string, tagName: string): string | null {
   const escaped = escapeTagName(tagName);
   // eslint-disable-next-line security/detect-non-literal-regexp -- `escaped` is regex-escaped above, so the only dynamic input is a literal tag name; no injection.
   const pattern = new RegExp(`<${escaped}(?:\\s+[^>]*)?>([\\s\\S]*?)<\\/${escaped}>`, 'gi');
-  // eslint-disable-next-line security/detect-non-literal-regexp -- same escaped literal; counts nesting depth before a match.
-  const openingTag = new RegExp(`<${escaped}(?:\\s+[^>]*?)?>`, 'gi');
-  // eslint-disable-next-line security/detect-non-literal-regexp -- same escaped literal; counts nesting depth before a match.
-  const closingTag = new RegExp(`<\\/${escaped}>`, 'gi');
+  // eslint-disable-next-line security/detect-non-literal-regexp -- same escaped literal; detects an unbalanced close before a match.
+  const closingTag = new RegExp(`<\\/${escaped}>`, 'i');
 
+  // Nesting: the text between two consecutive matches can never hold an opening
+  // tag of the same name (the lazy pattern would have started its match there),
+  // so the depth before a match is zero exactly when that text holds no stray
+  // closing tag.
   let match: RegExpExecArray | null;
   let lastIndex = 0;
   while ((match = pattern.exec(html)) !== null) {
     const content = match[1];
     const beforeMatch = html.slice(lastIndex, match.index);
-
-    let depth = 0;
-    openingTag.lastIndex = 0;
-    while (openingTag.exec(beforeMatch) !== null) depth++;
-    closingTag.lastIndex = 0;
-    while (closingTag.exec(beforeMatch) !== null) depth--;
-
-    if (depth === 0 && content) return content;
+    if (!closingTag.test(beforeMatch) && content) return content;
     lastIndex = match.index + match[0].length;
   }
   return null;

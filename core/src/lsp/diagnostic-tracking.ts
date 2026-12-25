@@ -203,8 +203,8 @@ export class DiagnosticTracker {
     // Stamp when this file was last processed, in lock-step with the baseline.
     this.lastProcessed.set(key, this.now());
     while (this.baseline.size > this.maxFiles) {
-      const lru = this.baseline.keys().next().value;
-      if (lru === undefined) break;
+      // The map is non-empty here (its size exceeds maxFiles), so a first key exists.
+      const lru = this.baseline.keys().next().value!;
       this.baseline.delete(lru);
       // Drop the evicted file's timestamp too so the cache never outgrows the
       // baseline it mirrors.
@@ -281,8 +281,9 @@ export class DiagnosticTracker {
       const fresh = dedupeDiagnostics(
         current.filter((d) => !base.some((b) => areDiagnosticsEqual(d, b))),
       );
-      if (fresh.length > 0) {
-        out.push({ uri: file ? file.uri : `file://${key}`, diagnostics: fresh });
+      // A missing file has no current diagnostics, so nothing fresh to report.
+      if (file && fresh.length > 0) {
+        out.push({ uri: file.uri, diagnostics: fresh });
       }
       // Roll the baseline forward (also refreshes LRU recency + bounds memory).
       this.storeBaseline(key, current);
