@@ -24,7 +24,7 @@ import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as http from 'http';
 
-import { listModelsDiagnostic, validateModel, probeProviderConnectivity, getBuiltinModelStrings, MODEL_SHORT_KEYS } from '../src/model-registry';
+import { listModelsDiagnostic, validateModel, probeProviderConnectivity, getBuiltinModelStrings, modelShortKeys } from '../src/model-registry';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import type { ProviderConfig } from '../src/types';
 
@@ -187,9 +187,9 @@ describe('U065 — getBuiltinModelStrings (Gap 1)', () => {
     withCleanEnvAsyncSync(() => {
       const rows = getBuiltinModelStrings(cfg({ provider: 'anthropic' }));
       const keys = rows.map(r => r.key);
-      assert.deepEqual(keys, Object.keys(MODEL_SHORT_KEYS));
+      assert.deepEqual(keys, Object.keys(modelShortKeys()));
       for (const row of rows) {
-        assert.equal(row.firstParty, MODEL_SHORT_KEYS[row.key]);
+        assert.equal(row.firstParty, modelShortKeys()[row.key]);
         // First-party endpoints send the canonical id unchanged (AMI single-remap).
         assert.equal(row.wireId, row.firstParty);
       }

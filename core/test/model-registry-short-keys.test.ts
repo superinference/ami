@@ -2,8 +2,8 @@ import { aliasTarget } from '../src/model-registry-model-env-toggles';
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import {
-  MODEL_SHORT_KEYS,
-  MODEL_ALIASES,
+  modelShortKeys,
+  modelAliases,
   isModelShortKey,
   isModelAlias,
   resolveModelAlias,
@@ -11,12 +11,12 @@ import {
 
 describe('model short keys — version-specific selectors', () => {
   it('maps the version-key set to concrete catalog ids', () => {
-    assert.equal(MODEL_SHORT_KEYS['opus45'], 'claude-opus-4-5');
-    assert.equal(MODEL_SHORT_KEYS['opus46'], 'claude-opus-4-6');
-    assert.equal(MODEL_SHORT_KEYS['opus48'], 'claude-opus-4-8');
-    assert.equal(MODEL_SHORT_KEYS['sonnet45'], 'claude-sonnet-4-5');
-    assert.equal(MODEL_SHORT_KEYS['sonnet46'], 'claude-sonnet-4-6');
-    assert.equal(MODEL_SHORT_KEYS['haiku45'], 'claude-haiku-4-5');
+    assert.equal(modelShortKeys()['opus45'], 'claude-opus-4-5');
+    assert.equal(modelShortKeys()['opus46'], 'claude-opus-4-6');
+    assert.equal(modelShortKeys()['opus48'], 'claude-opus-4-8');
+    assert.equal(modelShortKeys()['sonnet45'], 'claude-sonnet-4-5');
+    assert.equal(modelShortKeys()['sonnet46'], 'claude-sonnet-4-6');
+    assert.equal(modelShortKeys()['haiku45'], 'claude-haiku-4-5');
   });
 
   it('isModelShortKey recognizes keys, trimmed + case-insensitively', () => {
@@ -31,9 +31,9 @@ describe('model short keys — version-specific selectors', () => {
   });
 
   it('short keys are disjoint from the bare family aliases', () => {
-    for (const k of Object.keys(MODEL_SHORT_KEYS)) {
+    for (const k of Object.keys(modelShortKeys())) {
       assert.equal(isModelAlias(k), false, `${k} should not also be a family alias`);
-      assert.equal((MODEL_ALIASES as readonly string[]).includes(k), false);
+      assert.equal(modelAliases().includes(k), false);
     }
   });
 

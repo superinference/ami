@@ -24,7 +24,7 @@ import type { ProviderModelString } from './model-registry-model-env-toggles';
 import type { ModelOverridesAffordance } from './model-registry-get-agent-model-options';
 export { LEGACY_MODEL_REMAP_OPT_OUT_ENV, detectProvider, diagnoseModelDiscovery, extractErrorDetail, listProviders, sanitizeHeaderValue } from './model-registry-detect-provider';
 export type { ProviderConnectivityResult, ValidateModelResult } from './model-registry-detect-provider';
-export { MODEL_ALIASES, MODEL_ENV_TOGGLES, MODEL_FAMILY_ALIASES, MODEL_SHORT_KEYS, getDefaultSubagentModel, getRuntimeMainLoopModel, isModelAlias, isModelFamilyAlias, isModelShortKey, modelStringsInitHooks, resolveModelAlias } from './model-registry-model-env-toggles';
+export { modelAliases, MODEL_ENV_TOGGLES, modelFamilyAliases, modelShortKeys, replaceModelAliases, getDefaultSubagentModel, getRuntimeMainLoopModel, isModelAlias, isModelFamilyAlias, isModelShortKey, modelStringsInitHooks, resolveModelAlias } from './model-registry-model-env-toggles';
 export type { ModelAlias, ProviderModelString, RuntimeMainLoopModelRequest } from './model-registry-model-env-toggles';
 export { getAgentModelDisplay, getAgentModelOptions, getModelDescription, getModelDescriptionForModel, getModelDisplayName, getModelMetadata, getNewerVersionHint, resolveOverriddenModel } from './model-registry-get-agent-model-options';
 export type { AgentModelOption, ModelOverridesAffordance } from './model-registry-get-agent-model-options';

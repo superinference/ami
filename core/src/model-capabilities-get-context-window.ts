@@ -1,5 +1,6 @@
 // Split from model-capabilities.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { lookupInstalledModelFact, modelFactCandidateKeys } from './model-facts';
+import { installedModelFactRows, lookupInstalledModelFact, modelFactCandidateKeys } from './model-facts';
+import { modelAliasFamily } from './model-registry-model-env-toggles';
 
 export const THINKING_LEVELS = ['off', 'low', 'medium', 'high', 'max'] as const;
 
@@ -131,12 +132,13 @@ export function supportsOneMillionContextBeta(modelId: string): boolean {
  */
 export function normalizeModelStringForAPI(modelId: string): string {
   if (typeof modelId !== 'string') return modelId;
-  // The [1m]/[2m]/_-1m suffix is AMI's LOCAL context-window marker, meaningful only
-  // for first-party Claude models. A third-party id may legitimately contain "[1m]"
-  // as part of its real name (e.g. DeepSeek's `deepseek-v4-pro[1m]`), so those pass
-  // through verbatim instead of being mangled into a model the endpoint rejects.
-  if (!/^claude[-_.]/i.test(modelId)) return modelId;
-  return modelId.replace(/\[(?:1|2)m\]/gi, '').replace(/[-_]1m\b/gi, '');
+  // The [1m]/[2m]/_-1m suffix is AMI's LOCAL context-window marker, which applies to
+  // the catalog's alias families (their `[1m]` aliases are catalog data). Any other id,
+  // or one that carries "[1m]" as part of its real name (a catalog row of its own),
+  // passes through verbatim instead of being mangled into a model the endpoint rejects.
+  if (installedModelFactRows().has(modelId) || installedModelFactRows().has(modelId.toLowerCase())) return modelId;
+  const bare = modelId.replace(/\[(?:1|2)m\]/gi, '').replace(/[-_]1m\b/gi, '');
+  return modelAliasFamily(bare) ? bare : modelId;
 }
 
 /**

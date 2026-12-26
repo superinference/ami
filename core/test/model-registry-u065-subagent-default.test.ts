@@ -6,7 +6,8 @@
  * (firstParty/bedrock/vertex/foundry). AMI's task tool, when NO model is resolvable
  * from any source, previously could dispatch an empty model id. These tests pin the
  * new provider-aware default:
- *  - getDefaultSubagentModel(config) → fast canonical default on first-party,
+ *  - getDefaultSubagentModel(config) → the model the catalog starts that provider on
+ *    (never another provider's model: an Azure run does not get a first-party id),
  *  - routed through the SINGLE canonical Bedrock resolver (resolveBedrockModelId) on
  *    Amazon Bedrock so a declared inference profile / cross-region prefix wins,
  *  - defaultSubagentModelFallback keeps a non-empty model (AMI's inherit perk) and
@@ -18,6 +19,8 @@ import { describe, it, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import { getDefaultSubagentModel } from '../src/model-registry';
+import { startingModel } from '../src/model-facts';
+import { resolveBedrockModelId } from '../src/bedrock';
 import { defaultSubagentModelFallback } from '../src/tools/task';
 import { BEDROCK_INFERENCE_PROFILES_ENV, BEDROCK_REGION_PREFIX_ENV } from '../src/bedrock';
 import type { ProviderConfig } from '../src/types';
@@ -29,41 +32,28 @@ afterEach(() => {
   delete process.env[BEDROCK_REGION_PREFIX_ENV];
 });
 
-describe('getDefaultSubagentModel — provider-aware fast default (U065)', () => {
-  it('returns the canonical fast default on a first-party provider', () => {
-    assert.equal(
-      getDefaultSubagentModel({ ...base, provider: 'anthropic' }),
-      'claude-haiku-4-5',
-    );
+describe('getDefaultSubagentModel — provider-aware catalog default (U065)', () => {
+  it('is the catalog starting model of the detected provider', () => {
+    for (const provider of ['anthropic', 'anthropic-vertex', 'azure-openai', 'openai']) {
+      assert.equal(getDefaultSubagentModel({ ...base, provider }), startingModel(provider), provider);
+    }
   });
 
-  it('returns the canonical fast default on vertex / foundry (central send-path remap, no per-provider table)', () => {
-    assert.equal(
-      getDefaultSubagentModel({ ...base, provider: 'anthropic-vertex' }),
-      'claude-haiku-4-5',
-    );
-    assert.equal(
-      getDefaultSubagentModel({ ...base, provider: 'azure-openai' }),
-      'claude-haiku-4-5',
-    );
+  it('an Azure run gets a model Azure serves, not the first-party default', () => {
+    assert.notEqual(startingModel('azure-openai'), startingModel('anthropic'), 'the fixture has distinct defaults');
+    assert.equal(getDefaultSubagentModel({ ...base, provider: 'azure-openai' }), startingModel('azure-openai'));
   });
 
   it('resolves the default to a declared Bedrock inference profile when provisioned', () => {
-    process.env[BEDROCK_INFERENCE_PROFILES_ENV] =
-      'eu.anthropic.claude-haiku-4-5-20251001-v1:0, us.anthropic.claude-opus-4-6-v1:0';
-    assert.equal(
-      getDefaultSubagentModel({ ...base, provider: 'amazon-bedrock' }),
-      'eu.anthropic.claude-haiku-4-5-20251001-v1:0',
-    );
+    const canonical = startingModel('amazon-bedrock');
+    const profile = `eu.${canonical.replace(/^[a-z]{2}\./, '')}`;
+    process.env[BEDROCK_INFERENCE_PROFILES_ENV] = `${profile}, us.unrelated.model-v1:0`;
+    assert.equal(getDefaultSubagentModel({ ...base, provider: 'amazon-bedrock' }), resolveBedrockModelId(canonical, [profile, 'us.unrelated.model-v1:0']));
   });
 
-  it('falls back to the canonical id on Bedrock when no profile matches', () => {
-    // No profiles, no region prefix → the bare canonical id (which the provider
-    // send-path will still attempt to resolve) rather than a mangled id.
-    assert.equal(
-      getDefaultSubagentModel({ ...base, provider: 'amazon-bedrock' }),
-      'claude-haiku-4-5',
-    );
+  it('with no profile declared, Bedrock gets its catalog starting model through the one remap', () => {
+    const canonical = startingModel('amazon-bedrock');
+    assert.equal(getDefaultSubagentModel({ ...base, provider: 'amazon-bedrock' }), resolveBedrockModelId(canonical, []));
   });
 });
 
@@ -75,29 +65,9 @@ describe('defaultSubagentModelFallback — additive, keeps inherit perk (U065)',
     );
   });
 
-  it('substitutes the provider-aware default when the model is empty', () => {
-    assert.equal(
-      defaultSubagentModelFallback('', { ...base, provider: 'anthropic' }),
-      'claude-haiku-4-5',
-    );
-  });
-
-  it('substitutes the default when the model is undefined or whitespace', () => {
-    assert.equal(
-      defaultSubagentModelFallback(undefined, { ...base, provider: 'anthropic' }),
-      'claude-haiku-4-5',
-    );
-    assert.equal(
-      defaultSubagentModelFallback('   ', { ...base, provider: 'anthropic' }),
-      'claude-haiku-4-5',
-    );
-  });
-
-  it('substitutes a Bedrock-provisioned profile when empty on a Bedrock run', () => {
-    process.env[BEDROCK_INFERENCE_PROFILES_ENV] = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
-    assert.equal(
-      defaultSubagentModelFallback('', { ...base, provider: 'amazon-bedrock' }),
-      'us.anthropic.claude-haiku-4-5-20251001-v1:0',
-    );
+  it('substitutes the provider-aware default when the model is empty, undefined or whitespace', () => {
+    for (const m of ['', undefined, '   ']) {
+      assert.equal(defaultSubagentModelFallback(m, { ...base, provider: 'anthropic' }), startingModel('anthropic'));
+    }
   });
 });

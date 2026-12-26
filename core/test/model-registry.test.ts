@@ -260,7 +260,7 @@ describe('validateModel — alias resolution', () => {
 // Concurrent callers for the same endpoint must share ONE /models request; a
 // later call (after the first settled) must re-fetch.
 // ---------------------------------------------------------------------------
-import { listModelsDiagnostic, getAgentModelOptions, MODEL_ALIASES, getModelDescriptionForModel } from '../src/model-registry';
+import { listModelsDiagnostic, getAgentModelOptions, modelAliases, getModelDescriptionForModel } from '../src/model-registry';
 
 describe('refreshAdvertisedModelCapabilities — in-flight coalescing', () => {
   let server: http.Server;
@@ -314,7 +314,7 @@ describe('refreshAdvertisedModelCapabilities — in-flight coalescing', () => {
 describe('getAgentModelOptions', () => {
   it('returns one row per accepted alias with a friendly label', () => {
     const opts = getAgentModelOptions();
-    assert.deepEqual(opts.map(o => o.value), [...MODEL_ALIASES]);
+    assert.deepEqual(opts.map(o => o.value), modelAliases());
     // Family aliases carry a one-line description resolved from the canonical id.
     const opus = opts.find(o => o.value === 'opus');
     assert.ok(opus);
@@ -327,17 +327,17 @@ describe('getAgentModelOptions', () => {
     assert.equal(opts[0].value, 'my-org/custom-llm-v9');
     assert.equal(opts[0].description, 'Current model (custom ID)');
     // The base alias set still follows the injected custom row.
-    assert.deepEqual(opts.slice(1).map(o => o.value), [...MODEL_ALIASES]);
+    assert.deepEqual(opts.slice(1).map(o => o.value), modelAliases());
   });
 
   it('does not inject when the current model is already an alias value', () => {
     const opts = getAgentModelOptions('opus');
-    assert.deepEqual(opts.map(o => o.value), [...MODEL_ALIASES]);
+    assert.deepEqual(opts.map(o => o.value), modelAliases());
   });
 
   it('ignores an empty / whitespace current model', () => {
-    assert.deepEqual(getAgentModelOptions('   ').map(o => o.value), [...MODEL_ALIASES]);
-    assert.deepEqual(getAgentModelOptions().map(o => o.value), [...MODEL_ALIASES]);
+    assert.deepEqual(getAgentModelOptions('   ').map(o => o.value), modelAliases());
+    assert.deepEqual(getAgentModelOptions().map(o => o.value), modelAliases());
   });
 
   it('carries a model-facing descriptionForModel on every family-alias row', () => {

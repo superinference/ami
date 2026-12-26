@@ -33,7 +33,7 @@ import {
   getBuiltinModelStrings,
   listModels,
   modelStringsInitHooks,
-  MODEL_SHORT_KEYS,
+  modelShortKeys,
 } from '../src/model-registry';
 import type { ProviderConfig } from '../src/types';
 
@@ -74,7 +74,7 @@ describe('U065 (w102) — ensureModelStringsInitialized barrier', () => {
     const rows = await ensureModelStringsInitialized(cfg({ provider: 'anthropic' }));
     // No Bedrock → the resolver is never consulted.
     assert.equal(called, 0);
-    assert.deepEqual(rows.map(r => r.key), Object.keys(MODEL_SHORT_KEYS));
+    assert.deepEqual(rows.map(r => r.key), Object.keys(modelShortKeys()));
     for (const row of rows) assert.equal(row.wireId, row.firstParty);
   });
 

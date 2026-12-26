@@ -37,10 +37,9 @@ export interface ContextUpgrade {
 
 /**
  * The larger-context sibling of `currentModel`, or `null` when none is reachable
- * (the model already carries a `[1m]` marker, is already on a ≥1M window, or is a
- * family with no 1M variant). Provider-agnostic — keyed off the `[1m]` convention
- * and the `opus`/`sonnet` families that expose a 1M variant (core's `MODEL_ALIASES`),
- * so it needs no registry import and never special-cases a vendor entitlement.
+ * (already on a ≥1M window, or the catalog publishes no successor with a larger
+ * window). Provider-agnostic: keyed off the catalog row's `successor` and its context
+ * window, so it never special-cases a vendor or a family.
  *
  * Mirrors the reference's forward-upgrade detection (`getAvailableUpgrade`,
  * utils/model/contextWindowUpgradeCheck.ts) — the inverse of

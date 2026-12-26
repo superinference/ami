@@ -8,7 +8,7 @@ import {
   resolveOverriddenModel,
   splitOneMillionSuffix,
 } from './model-display-patterns';
-import { MODEL_ALIASES, resolveModelAlias } from './model-registry-model-env-toggles';
+import { modelAliases, resolveModelAlias } from './model-registry-model-env-toggles';
 
 export {
   formatModelFacts,
@@ -92,7 +92,7 @@ export interface AgentModelOption {
 
 /**
  * Curated agent-model option catalog: one {value,label,description} row per
- * accepted family alias (the single {@link MODEL_ALIASES} set), with the human
+ * accepted family alias (the single {@link modelAliases} set), with the human
  * copy resolved through {@link getModelDisplayName} / {@link getModelDescription}
  * (no parallel label table). When `currentModel` is a concrete id that is NOT one
  * of the alias values — a custom or pinned full model id — it is injected at the
@@ -102,10 +102,10 @@ export interface AgentModelOption {
  * (components/agents/ModelSelector.tsx:L21-L38). The SINGLE source of the agent
  * model-choice catalog — consumed by the config tool's model section so the model
  * sees the same alias set the picker offers (consolidation: replaces the inline
- * MODEL_ALIASES listing the config tool built by hand).
+ * alias listing the config tool built by hand).
  */
 export function getAgentModelOptions(currentModel?: string): AgentModelOption[] {
-  const base: AgentModelOption[] = MODEL_ALIASES.map((alias) => {
+  const base: AgentModelOption[] = modelAliases().map((alias) => {
     const canonical = resolveModelAlias(alias) ?? alias;
     const description = getModelDescription(canonical);
     const descriptionForModel = getModelDescriptionForModel(canonical);

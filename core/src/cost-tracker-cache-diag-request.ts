@@ -1,4 +1,5 @@
 // Split from cost-tracker.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { modelAliasFamily } from './model-registry-model-env-toggles';
 import type { UsageStats } from './types';
 
 /**
@@ -289,14 +290,23 @@ export function diffStringLists(
   };
 }
 
+/** Alias families whose cache-read drops are not a break signal (bridge `_cache_break_exclude_families`). */
+let cacheBreakExcludedFamilies = new Set<string>();
+
+/** Install the alias families {@link isExcludedModel} leaves out. */
+export function replaceCacheBreakExcludedFamilies(families: readonly string[]): void {
+  cacheBreakExcludedFamilies = new Set(families.map((f) => f.toLowerCase()));
+}
+
 /**
  * Models excluded from cache-break detection. Some models' server-side prompt-cache
- * semantics differ enough (e.g. Anthropic Haiku) that a cache-read drop is NOT a
- * comparable break signal, so scoring them produces false-positive break notifications.
- * Mirrors the reference's isExcludedModel (promptCacheBreakDetection.ts).
+ * semantics differ enough that a cache-read drop is NOT a comparable break signal, so
+ * scoring them produces false-positive break notifications. Which ones is catalog data:
+ * the alias families the bridge lists in `_cache_break_exclude_families`.
  */
 export function isExcludedModel(model: string): boolean {
-  return /haiku/i.test(model);
+  const family = modelAliasFamily(model);
+  return family !== undefined && cacheBreakExcludedFamilies.has(family);
 }
 
 export function fingerprint(input: string): string {

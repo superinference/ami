@@ -103,8 +103,9 @@ describe('telemetry batching', () => {
 describe('commit attribution inputs', () => {
   it('reduces provider-qualified model names and rejects empty remainders', () => {
     assert.equal(sanitizeModelName('vertex/'), undefined);
-    assert.equal(sanitizeModelName('a.b.'), undefined);
-    assert.equal(sanitizeModelName('provider:claude-x@1'), 'x');
+    assert.equal(sanitizeModelName('provider:@1'), undefined);
+    // An unlisted id keeps its own spelling (no family is trimmed by name).
+    assert.equal(sanitizeModelName('provider:claude-x@1'), 'claude-x');
   });
 
   it('counts nothing from a journal with no usable lines', () => {

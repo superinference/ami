@@ -1,3 +1,4 @@
+import { getDefaultSubagentModel } from '../src/model-registry';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import * as assert from 'node:assert/strict';
 import * as fs from 'fs';
@@ -433,14 +434,11 @@ describe('taskTool — execute with engine factory', () => {
     );
 
     assert.ok(capturedConfig);
-    // U065 provider-aware default subagent model fallback: when no _providerConfig is
-    // supplied, the subagent now falls back to the fast default model (haiku for the
-    // first-party default provider) instead of an empty model id.
-    assert.deepEqual(capturedConfig.provider, {
-      baseUrl: '',
-      apiKey: '',
-      model: 'claude-haiku-4-5',
-    });
+    // With no _providerConfig the subagent falls back to the catalog starting model of
+    // the detected provider instead of an empty model id.
+    const expected = getDefaultSubagentModel({ baseUrl: '', apiKey: '', model: '' });
+    assert.ok(expected);
+    assert.deepEqual(capturedConfig.provider, { baseUrl: '', apiKey: '', model: expected });
   });
 
   it('passes _permissionPromptHandler through to subconfig', async () => {

@@ -1,6 +1,7 @@
 // Split from provider-transform.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import type { Message, ToolDefinition } from './types';
 import { isEnvTruthy } from './analytics';
+import { modelAliasFamily } from './model-registry-model-env-toggles';
 import { API_IMAGE_MAX_BASE64_SIZE } from './tools/file-read';
 import { formatFileSize } from './utils/format';
 import { plural } from './utils/string';
@@ -15,19 +16,16 @@ export const MAX_MEDIA_PER_REQUEST = 100;
 export const SYNTHETIC_TOOL_RESULT_PLACEHOLDER = '[Tool call interrupted — no result available]';
 
 /**
- * Whether Anthropic prompt caching (cache_control breakpoints) should be emitted for
- * `model`. Mirrors the reference's `getPromptCachingEnabled`: a global `DISABLE_PROMPT_CACHING`
- * kill-switch plus per-family `DISABLE_PROMPT_CACHING_HAIKU/SONNET/OPUS` knobs. The
- * family match is by model-id substring (AMI has no fixed small/sonnet/opus alias set).
+ * Whether prompt caching (cache_control breakpoints) should be emitted for `model`: a
+ * global `DISABLE_PROMPT_CACHING` kill-switch plus a per-family
+ * `DISABLE_PROMPT_CACHING_<FAMILY>` knob, where the family is the catalog alias family
+ * the model's row belongs to (`_alias_families`), so no family is named in code.
  */
 export function getPromptCachingEnabled(model: string): boolean {
   // Global disable takes precedence.
   if (isEnvTruthy(process.env.DISABLE_PROMPT_CACHING)) return false;
-  const m = model.toLowerCase();
-  if (isEnvTruthy(process.env.DISABLE_PROMPT_CACHING_HAIKU) && m.includes('haiku')) return false;
-  if (isEnvTruthy(process.env.DISABLE_PROMPT_CACHING_SONNET) && m.includes('sonnet')) return false;
-  if (isEnvTruthy(process.env.DISABLE_PROMPT_CACHING_OPUS) && m.includes('opus')) return false;
-  return true;
+  const family = modelAliasFamily(model);
+  return !(family && isEnvTruthy(process.env[`DISABLE_PROMPT_CACHING_${family.toUpperCase()}`]));
 }
 
 /**

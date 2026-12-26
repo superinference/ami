@@ -1,4 +1,6 @@
 // One way to install a published catalog snapshot, shared by every loader.
+import { replaceCacheBreakExcludedFamilies } from './cost-tracker-cache-diag-request';
+import { replaceModelAliases, type AliasExtra } from './model-registry-model-env-toggles';
 import { replaceCompactDropWords, replaceModelDisplayWords } from './model-display-patterns';
 import { catalogFactFromRow } from './catalog-fact-from-row';
 import type { CatalogRow } from './catalog-fact-from-row';
@@ -28,6 +30,11 @@ function stringMap(section: unknown): Record<string, string> {
   return Object.fromEntries(Object.entries(section).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string')) as Record<string, string>;
 }
 
+/** A list section's string entries; anything else is dropped. */
+function stringList(section: unknown): string[] {
+  return Array.isArray(section) ? section.filter((v): v is string => typeof v === 'string') : [];
+}
+
 /** Install the provider bridge file: family lists plus its `_` rule sections. */
 export function installProviderBridge(bridge: Record<string, unknown>): void {
   const families: Record<string, string[]> = {};
@@ -46,7 +53,21 @@ export function installProviderBridge(bridge: Record<string, unknown>): void {
     stringMap(bridge._maker_orgs),
   );
   replaceModelDisplayWords(stringMap(bridge._display_words));
-  replaceCompactDropWords(Array.isArray(bridge._compact_drop_words) ? bridge._compact_drop_words.filter((w): w is string => typeof w === 'string') : []);
+  replaceCompactDropWords(stringList(bridge._compact_drop_words));
+  replaceModelAliases(stringMap(bridge._alias_families), aliasExtras(bridge._alias_extras));
+  replaceCacheBreakExcludedFamilies(stringList(bridge._cache_break_exclude_families));
+}
+
+/** `_alias_extras` rows ({ family, outside_plan? }) with string fields; anything else is dropped. */
+function aliasExtras(value: unknown): Record<string, AliasExtra> {
+  const out: Record<string, AliasExtra> = {};
+  if (!value || typeof value !== 'object') return out;
+  for (const [alias, row] of Object.entries(value as Record<string, unknown>)) {
+    const { family, outside_plan: outsidePlan } = (row ?? {}) as { family?: unknown; outside_plan?: unknown };
+    if (typeof family !== 'string') continue;
+    out[alias] = typeof outsidePlan === 'string' ? { family, outsidePlan } : { family };
+  }
+  return out;
 }
 
 interface EndpointsFile {

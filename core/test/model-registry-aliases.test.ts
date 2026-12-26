@@ -4,8 +4,8 @@ import { describe, it, before } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
 import {
-  MODEL_ALIASES,
-  MODEL_FAMILY_ALIASES,
+  modelAliases,
+  modelFamilyAliases,
   isModelAlias,
   isModelFamilyAlias,
   resolveModelAlias,
@@ -19,14 +19,14 @@ function cfg(overrides: Partial<ProviderConfig>): ProviderConfig {
 }
 
 describe('model aliases — canonical table', () => {
-  it('MODEL_ALIASES is the reference\'s canonical 7-value set', () => {
-    assert.deepEqual([...MODEL_ALIASES], [
+  it('modelAliases lists the catalog families, then its extra aliases', () => {
+    assert.deepEqual(modelAliases(), [
       'sonnet', 'opus', 'haiku', 'best', 'sonnet[1m]', 'opus[1m]', 'opusplan',
     ]);
   });
 
-  it('MODEL_FAMILY_ALIASES is the bare family trio', () => {
-    assert.deepEqual([...MODEL_FAMILY_ALIASES], ['sonnet', 'opus', 'haiku']);
+  it('modelFamilyAliases is the catalog family set', () => {
+    assert.deepEqual(modelFamilyAliases(), ['sonnet', 'opus', 'haiku']);
   });
 
   it('isModelAlias recognizes every alias, case-insensitively and trimmed', () => {

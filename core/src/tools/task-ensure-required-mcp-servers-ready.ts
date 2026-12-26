@@ -1,6 +1,7 @@
 // Split from task.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { ToolContext, Message } from '../types';
 import { isModelFamilyAlias, resolveModelAlias, getDefaultSubagentModel } from '../model-registry';
+import { cheapestAliasTarget, modelAliasFamily } from '../model-registry-model-env-toggles';
 import type { ProviderConfig } from '../types';
 import { requiredMcpServerReadiness } from '../skills';
 import { MemoryManager } from '../memory';
@@ -302,16 +303,16 @@ export const EXPLORE_MODEL_ENV = 'AMI_EXPLORE_MODEL';
  * The model a mode-only `explore` sub-agent should default to when the caller set
  * no explicit model (no per-call `model`, no agent-def model, no
  * SUPERINFERENCE_SUBAGENT_MODEL override). Mirrors the reference's explore agent,
- * which pins external runs to the fast/cheap `haiku` model for speed because
- * read-only exploration does not need the main model's capability. Returns the
- * resolved fast model id, or `undefined` to keep the parent's model.
+ * which runs on a fast, cheap model because read-only exploration does not need the
+ * main model's capability. Returns the resolved fast model id, or `undefined` to keep
+ * the parent's model.
  *
  * Rules:
  *  - {@link EXPLORE_MODEL_ENV} wins when set: `inherit` → keep parent (undefined);
  *    any other value → that model id/alias (alias-resolved).
- *  - A NON-the reference parent (e.g. a GPT/Gemini run) keeps its own model — forcing a
- *    the reference `haiku` onto a different provider's session would be wrong. Only a
- *    the reference-family (or absent) parent is auto-downshifted to the fast model.
+ *  - A parent outside the catalog's alias families keeps its own model: forcing
+ *    another maker's fast model onto its session would be wrong. A parent in one of
+ *    them (or none) moves to the target of the family whose newest model is cheapest.
  */
 export function defaultExploreModel(
   parentModel: string | undefined,
@@ -322,8 +323,10 @@ export function defaultExploreModel(
     if (override.toLowerCase() === INHERIT_MODEL_SENTINEL) return undefined;
     return resolveModelAlias(override) ?? override;
   }
-  if (parentModel && !/claude/i.test(parentModel)) return undefined;
-  return resolveModelAlias('haiku');
+  // Only a parent in a catalog alias family (or none) is downshifted; any other
+  // provider's model keeps its own.
+  if (parentModel && !modelAliasFamily(parentModel)) return undefined;
+  return cheapestAliasTarget();
 }
 
 /**

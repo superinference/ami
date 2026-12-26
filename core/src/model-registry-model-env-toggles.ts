@@ -1,5 +1,5 @@
 // Split from model-registry.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { catalogAliasTarget } from './model-facts';
+import { catalogAliasTarget, installedModelFactRows, lookupInstalledModelFact, startingModel } from './model-facts';
 import type { ProviderConfig } from './types';
 import { toApiProviderClass } from './model-capabilities';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, getBedrockRegionPrefix } from './bedrock';
@@ -7,71 +7,147 @@ import { detectProvider } from './model-registry-detect-provider';
 
 // ---------------------------------------------------------------------------
 // Model aliases — short, memorable family names accepted anywhere a model id is
-// expected. Mirrors the reference's canonical MODEL_ALIASES set
-// (utils/model/aliases.ts): a user can type a family name (`opus`) instead of a
-// full provider id. The set, the membership guard, and the alias→canonical
-// resolver live here so EVERY consumer (the subagent `model` override in
-// tools/task.ts, validateModel below, and — via the public barrel — the
-// CLI/slash paths) resolves the SAME short names to the SAME canonical ids.
-// This is the single canonical alias table: tools/task.ts previously kept its
-// own inline copy and now imports these instead (consolidation — no parallel
-// alias maps).
+// expected (`opus` instead of a full provider id). Every name, and what it resolves
+// to, is catalog data: the bridge's `_alias_families` (family → id pattern that
+// captures the version) and `_alias_extras` (alias → the family it names, and the
+// family to run on outside plan mode). The target of a family is the newest catalog
+// row its pattern matches. This is the single alias table: the subagent `model`
+// override, validateModel and the CLI/slash paths all resolve through it.
 // ---------------------------------------------------------------------------
 
-/** Canonical set of accepted model-alias inputs (case-insensitive, trimmed). */
-export const MODEL_ALIASES = [
-  'sonnet', 'opus', 'haiku', 'best', 'sonnet[1m]', 'opus[1m]', 'opusplan',
-] as const;
-
-export type ModelAlias = (typeof MODEL_ALIASES)[number];
-
-/**
- * Bare family aliases (sonnet/opus/haiku). These act as wildcards for the
- * subagent anti-downgrade check: a bare family request inherits the parent's
- * exact same-family model instead of the generic family default.
- */
-export const MODEL_FAMILY_ALIASES = ['sonnet', 'opus', 'haiku'] as const;
-
-/** The model an alias names now: the newest published one of its family. */
-export function aliasTarget(alias: ModelAlias): string {
-  const family = alias.startsWith('sonnet') ? 'sonnet' : alias === 'haiku' ? 'haiku' : 'opus';
-  return catalogAliasTarget(family) ?? MODEL_ALIAS_TARGETS[alias];
+/** An extra alias: the family it names, and optionally the family to run on outside plan mode. */
+export interface AliasExtra {
+  family: string;
+  outsidePlan?: string;
 }
 
-/** What each alias resolves to when no catalog is installed; see {@link aliasTarget}. */
-export const MODEL_ALIAS_TARGETS: Record<ModelAlias, string> = {
-  'sonnet': 'claude-sonnet-4-6',
-  'opus': 'claude-opus-4-6',
-  'haiku': 'claude-haiku-4-5',
-  'best': 'claude-opus-4-6',
-  'opusplan': 'claude-opus-4-6',
-  'sonnet[1m]': 'claude-sonnet-4-6',
-  'opus[1m]': 'claude-opus-4-6',
-};
+let aliasFamilies = new Map<string, RegExp>();
+let aliasExtras = new Map<string, AliasExtra>();
 
 /**
- * Version-specific SHORT MODEL KEYS — stable, typeable selectors that name a
- * concrete model generation without the dated, provider-prefixed literal (e.g.
- * `opus45` → `claude-opus-4-5`). Mirrors the reference's ALL_MODEL_CONFIGS /
- * ModelKey set (utils/model/configs.ts:L86-L101) so a user can pin an exact
- * version with a memorable key anywhere a model id is accepted (`--model`,
- * `/model`, the subagent `model` override). This is DISTINCT from the bare
- * FAMILY aliases in {@link MODEL_ALIASES} (opus/sonnet/haiku), which resolve to
- * the family default and act as anti-downgrade wildcards; a short key always
- * pins one concrete generation. Every target id is a model AMI recognizes in
- * model-capabilities, so the context-window / thinking-budget lookup resolves.
- * (Functional change: new version-keyed short-key selector — parity gap
- * config-resolver/configs "stable short model keys as a user-facing selector".)
+ * Install the alias data from the provider bridge: family patterns (each capturing
+ * the version) and extra aliases. An entry whose pattern does not compile, or an extra
+ * naming no installed family, is ignored.
  */
-export const MODEL_SHORT_KEYS: Record<string, string> = {
-  haiku45: 'claude-haiku-4-5',
-  sonnet45: 'claude-sonnet-4-5',
-  sonnet46: 'claude-sonnet-4-6',
-  opus45: 'claude-opus-4-5',
-  opus46: 'claude-opus-4-6',
-  opus48: 'claude-opus-4-8',
-  opus5: 'claude-opus-5',
-};
+export function replaceModelAliases(families: Record<string, string>, extras: Record<string, AliasExtra>): void {
+  const compiled = new Map<string, RegExp>();
+  for (const [family, pattern] of Object.entries(families)) {
+    try {
+      // eslint-disable-next-line security/detect-non-literal-regexp -- catalog data, not user input
+      compiled.set(family.toLowerCase(), new RegExp(pattern, 'i'));
+    } catch { /* an invalid pattern names no model */ }
+  }
+  aliasFamilies = compiled;
+  aliasExtras = new Map(
+    Object.entries(extras)
+      .filter(([, extra]) => compiled.has(extra.family.toLowerCase()) && (!extra.outsidePlan || compiled.has(extra.outsidePlan.toLowerCase())))
+      .map(([alias, extra]) => [alias.toLowerCase(), extra]),
+  );
+}
+
+/** The bare family aliases, in catalog order. */
+export function modelFamilyAliases(): string[] {
+  return [...aliasFamilies.keys()];
+}
+
+/** Every accepted alias: the families, then the extras (case-insensitive, trimmed). */
+export function modelAliases(): string[] {
+  return [...aliasFamilies.keys(), ...aliasExtras.keys()];
+}
+
+/** An accepted alias name. */
+export type ModelAlias = string;
+
+function compareVersions(a: number[], b: number[]): number {
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const d = (a[i] ?? 0) - (b[i] ?? 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** Every installed row of `family`, with the version its pattern captures. */
+function familyRows(family: string): Array<{ id: string; version: string }> {
+  const pattern = aliasFamilies.get(family);
+  if (!pattern) return [];
+  const rows: Array<{ id: string; version: string }> = [];
+  for (const id of installedModelFactRows().keys()) {
+    const version = pattern.exec(id)?.[1];
+    if (version) rows.push({ id, version });
+  }
+  return rows;
+}
+
+function versionParts(version: string): number[] {
+  return version.split(/[-.p]/).map(Number);
+}
+
+/** The newest installed row of `family`. */
+function newestInFamily(family: string): string | undefined {
+  let best: { id: string; parts: number[] } | undefined;
+  for (const { id, version } of familyRows(family)) {
+    const parts = versionParts(version);
+    if (!best || compareVersions(parts, best.parts) > 0) best = { id, parts };
+  }
+  return best?.id;
+}
+
+/**
+ * The alias family a model belongs to: the first catalog family whose name is a whole
+ * word of the id (`<host>/<maker>-<family>-4-5`, `<maker>-3-5-<family>-20241022`), so
+ * any spelling of a family model matches, whatever its prefix, version or date.
+ */
+export function modelAliasFamily(modelId: string): string | undefined {
+  const words = new Set(modelId.toLowerCase().split(/[^a-z0-9]+/));
+  for (const family of aliasFamilies.keys()) if (words.has(family)) return family;
+  return undefined;
+}
+
+/**
+ * The target of the alias family whose current model has the lowest output price:
+ * the catalog's fast, cheap default among the families. Undefined when no family's
+ * target is priced.
+ */
+export function cheapestAliasTarget(): string | undefined {
+  let best: { id: string; price: number } | undefined;
+  for (const family of aliasFamilies.keys()) {
+    const id = aliasTarget(family);
+    const price = id ? lookupInstalledModelFact(id)?.outputPerMillion : undefined;
+    if (id && price !== undefined && (!best || price < best.price)) best = { id, price };
+  }
+  return best?.id;
+}
+
+/** The family an alias names (itself for a family alias). */
+function aliasFamily(alias: string): string | undefined {
+  const key = normalizeAlias(alias);
+  return aliasFamilies.has(key) ? key : aliasExtras.get(key)?.family.toLowerCase();
+}
+
+/**
+ * The model an alias names now: what the installed selection policy picks for its
+ * family, else the newest catalog row of that family.
+ */
+export function aliasTarget(alias: ModelAlias): string | undefined {
+  const family = aliasFamily(alias);
+  if (!family) return undefined;
+  return catalogAliasTarget(family) ?? newestInFamily(family);
+}
+
+/**
+ * Version-specific SHORT MODEL KEYS — stable, typeable selectors that pin one
+ * concrete generation (`opus45` → the `opus` row whose version is 4-5): the family
+ * alias followed by the version's digits, one per installed row of each family.
+ * Distinct from the bare family aliases, which follow the newest model.
+ */
+export function modelShortKeys(): Record<string, string> {
+  const keys: Record<string, string> = {};
+  for (const family of aliasFamilies.keys()) {
+    const rows = familyRows(family).sort((a, b) => compareVersions(versionParts(a.version), versionParts(b.version)));
+    for (const { id, version } of rows) keys[`${family}${version.replace(/[^0-9]/g, '')}`] ??= id;
+  }
+  return keys;
+}
 
 /**
  * Env-var knobs that steer model routing / legacy-id remap, surfaced in
@@ -116,7 +192,8 @@ export function normalizeAlias(input: string): string {
 
 /** True when `input` (trimmed, case-insensitive) is a recognized model alias. */
 export function isModelAlias(input: string): boolean {
-  return (MODEL_ALIASES as readonly string[]).includes(normalizeAlias(input));
+  const key = normalizeAlias(input);
+  return aliasFamilies.has(key) || aliasExtras.has(key);
 }
 
 /**
@@ -125,12 +202,12 @@ export function isModelAlias(input: string): boolean {
  * which covers the bare family aliases.
  */
 export function isModelShortKey(input: string): boolean {
-  return Object.prototype.hasOwnProperty.call(MODEL_SHORT_KEYS, normalizeAlias(input));
+  return Object.prototype.hasOwnProperty.call(modelShortKeys(), normalizeAlias(input));
 }
 
-/** True when `input` is a bare family alias (sonnet/opus/haiku). */
+/** True when `input` is a bare family alias (a key of the catalog's `_alias_families`). */
 export function isModelFamilyAlias(input: string): boolean {
-  return (MODEL_FAMILY_ALIASES as readonly string[]).includes(normalizeAlias(input));
+  return aliasFamilies.has(normalizeAlias(input));
 }
 
 /**
@@ -140,10 +217,9 @@ export function isModelFamilyAlias(input: string): boolean {
  */
 export function resolveModelAlias(input: string): string | undefined {
   const key = normalizeAlias(input);
-  if (isModelAlias(key)) return aliasTarget(key as ModelAlias);
+  if (isModelAlias(key)) return aliasTarget(key);
   // Version-specific short keys (opus45/sonnet46/…) pin a concrete generation.
-  if (isModelShortKey(key)) return MODEL_SHORT_KEYS[key];
-  return undefined;
+  return modelShortKeys()[key];
 }
 
 /**
@@ -152,7 +228,7 @@ export function resolveModelAlias(input: string): string | undefined {
  * utils/model/agent.ts:L80-88).
  */
 export interface RuntimeMainLoopModelRequest {
-  /** The active permission mode (`plan` switches a `opusplan` run to Opus). */
+  /** The active permission mode (`plan` runs a deferred alias on its own family). */
   permissionMode?: string;
   /** The configured main-loop model id/alias to re-resolve at runtime. */
   mainLoopModel: string | undefined;
@@ -160,26 +236,20 @@ export interface RuntimeMainLoopModelRequest {
 
 /**
  * Re-resolve a main-loop / inherited model the same way the running main loop would
- * at spawn time, instead of copying the configured string verbatim (parity: the reference's
- * `getRuntimeMainLoopModel`, which the agent-inherit path runs the parent
- * model through — utils/model/agent.ts:L80-88). The behavioral difference AMI needs
- * is the DEFERRED `opusplan` alias: it resolves to Opus while the agent is in plan
- * mode (planning benefits from the strongest model) and to Sonnet during execution.
- * Every concrete model id — and every other alias — passes through unchanged, so a
+ * at spawn time, instead of copying the configured string verbatim. An alias the
+ * catalog marks as deferred (an `_alias_extras` entry with `outside_plan`) runs on its
+ * own family while the agent plans and on the `outside_plan` family while it executes.
+ * Every concrete model id, and every other alias, passes through unchanged, so a
  * subagent that INHERITS the parent model gets mode-conditional switching at spawn
- * without ever downgrading an explicitly-pinned model. (AMI governs the long-context
- * 1M window through model-capabilities, not a distinct model id, so unlike the reference
- * there is no separate context-size re-route here — the window is a capability of the
- * resolved model, not a different model.)
+ * without ever downgrading an explicitly-pinned model.
  */
 export function getRuntimeMainLoopModel(req: RuntimeMainLoopModelRequest): string | undefined {
   const { permissionMode, mainLoopModel } = req;
   if (!mainLoopModel) return mainLoopModel;
-  if (normalizeAlias(mainLoopModel) === 'opusplan') {
-    return permissionMode === 'plan'
-      ? aliasTarget('opus')
-      : aliasTarget('sonnet');
-  }
+  const extra = aliasExtras.get(normalizeAlias(mainLoopModel));
+  // An alias with an outside-plan family (catalog data) is deferred: its own family
+  // while planning, the other one while executing.
+  if (extra?.outsidePlan) return aliasTarget(permissionMode === 'plan' ? extra.family : extra.outsidePlan);
   return mainLoopModel;
 }
 
@@ -193,15 +263,6 @@ export function getRuntimeMainLoopModel(req: RuntimeMainLoopModelRequest): strin
 // instead of the reference's N hardcoded per-provider config tables, so the per-provider
 // mapping here REUSES that same canonical Bedrock resolver — no parallel id table.
 // ---------------------------------------------------------------------------
-
-/**
- * Canonical, provider-neutral fast model id a subagent falls back to when nothing
- * else selected a model. A read-only/delegated subagent does not need the main
- * model's full capability, so this is the fast/cheap family default (matches the
- * `haiku` alias target and the explore-mode fast default). {@link getDefaultSubagentModel}
- * maps it to the concrete id for the active provider.
- */
-export const DEFAULT_SUBAGENT_MODEL = 'claude-haiku-4-5';
 
 /**
  * Map a canonical first-party model id to the concrete id to INVOKE for the
@@ -224,16 +285,14 @@ export function toProviderModelId(
 }
 
 /**
- * Provider-aware default subagent model: the fast {@link DEFAULT_SUBAGENT_MODEL}
- * resolved to the concrete id for the provider `config` detects. Used as the FINAL
- * fallback when a subagent has no model configured anywhere (no per-call `model`,
- * no agent-definition model, no SUPERINFERENCE_SUBAGENT_MODEL override, and no
- * inheritable parent model), so a Bedrock run gets a provisioned region-scoped
- * profile id and a first-party run gets the canonical id — never an empty model
- * string. Mirrors the reference's provider-aware getHardcodedTeammateModelFallback.
+ * Provider-aware default subagent model: the model the catalog starts the detected
+ * provider on (its cheapest current tier), resolved to the concrete id to invoke there.
+ * The final fallback when a subagent has no model configured anywhere (no per-call
+ * `model`, no agent-definition model, no SUPERINFERENCE_SUBAGENT_MODEL override, and
+ * no inheritable parent model), so a run always gets a model its provider serves.
  */
 export function getDefaultSubagentModel(config: ProviderConfig): string {
-  return toProviderModelId(DEFAULT_SUBAGENT_MODEL, config);
+  return toProviderModelId(startingModel(detectProvider(config)), config);
 }
 
 /**
@@ -254,7 +313,7 @@ export interface ProviderModelString {
 
 /**
  * Per-provider canonical model-id table: for every logical short key in
- * {@link MODEL_SHORT_KEYS}, the canonical first-party id AND the concrete wire id
+ * {@link modelShortKeys}, the canonical first-party id AND the concrete wire id
  * to invoke on the provider `config` detects. Mirrors the reference's
  * ALL_MODEL_CONFIGS / getBuiltinModelStrings(provider) — one logical ModelKey
  * mapped to a provider-specific id string — so the same logical model (`opus46`)
@@ -281,7 +340,7 @@ export interface ProviderModelString {
  * cacheable) resolver instead of a point-in-time env read.
  */
 export function buildModelStrings(config: ProviderConfig, bedrockProfiles: string[]): ProviderModelString[] {
-  return Object.entries(MODEL_SHORT_KEYS).map(([key, firstParty]) => ({
+  return Object.entries(modelShortKeys()).map(([key, firstParty]) => ({
     key,
     firstParty,
     wireId: toProviderModelId(firstParty, config, bedrockProfiles),

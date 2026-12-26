@@ -351,5 +351,29 @@
   },
   "_compact_drop_words": [
     "Claude"
+  ],
+  "_alias_extras": {
+    "_comment": "Aliases beyond the bare families: the family each names, and for a deferred alias the family it runs on outside plan mode.",
+    "best": {
+      "family": "opus"
+    },
+    "sonnet[1m]": {
+      "family": "sonnet"
+    },
+    "opus[1m]": {
+      "family": "opus"
+    },
+    "opusplan": {
+      "family": "opus",
+      "outside_plan": "sonnet"
+    }
+  },
+  "_cache_break_exclude_families": [
+    "haiku"
+  ],
+  "_file_edit_help_makers": [
+    "qwen",
+    "meta",
+    "mistral"
   ]
 }
