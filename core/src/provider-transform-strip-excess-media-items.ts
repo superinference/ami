@@ -1,7 +1,7 @@
 // Split from provider-transform.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import type { Message, ToolDefinition } from './types';
 import { isEnvTruthy } from './analytics';
-import { modelAliasFamily } from './model-registry-model-env-toggles';
+import { modelAliasFamily } from './model-aliases';
 import { API_IMAGE_MAX_BASE64_SIZE } from './tools/file-read';
 import { formatFileSize } from './utils/format';
 import { plural } from './utils/string';

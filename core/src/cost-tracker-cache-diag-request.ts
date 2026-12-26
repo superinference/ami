@@ -1,5 +1,5 @@
 // Split from cost-tracker.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { modelAliasFamily } from './model-registry-model-env-toggles';
+import { modelAliasFamily } from './model-aliases';
 import type { UsageStats } from './types';
 
 /**

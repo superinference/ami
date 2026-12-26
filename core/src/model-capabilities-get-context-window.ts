@@ -1,6 +1,6 @@
 // Split from model-capabilities.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { installedModelFactRows, lookupInstalledModelFact, modelFactCandidateKeys } from './model-facts';
-import { modelAliasFamily } from './model-registry-model-env-toggles';
+import { modelAliasFamily } from './model-aliases';
 
 export const THINKING_LEVELS = ['off', 'low', 'medium', 'high', 'max'] as const;
 

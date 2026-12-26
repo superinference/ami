@@ -1,6 +1,6 @@
 // One way to install a published catalog snapshot, shared by every loader.
 import { replaceCacheBreakExcludedFamilies } from './cost-tracker-cache-diag-request';
-import { replaceModelAliases, type AliasExtra } from './model-registry-model-env-toggles';
+import { replaceModelAliases, type AliasExtra } from './model-aliases';
 import { replaceCompactDropWords, replaceModelDisplayWords } from './model-display-patterns';
 import { catalogFactFromRow } from './catalog-fact-from-row';
 import type { CatalogRow } from './catalog-fact-from-row';

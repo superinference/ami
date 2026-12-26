@@ -8,7 +8,7 @@ import {
   resolveOverriddenModel,
   splitOneMillionSuffix,
 } from './model-display-patterns';
-import { modelAliases, resolveModelAlias } from './model-registry-model-env-toggles';
+import { modelAliases, resolveModelAlias } from './model-aliases';
 
 export {
   formatModelFacts,

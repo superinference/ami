@@ -1,7 +1,7 @@
 // Model display names and comparison facts, derived from the installed catalog — no
 // model family is named in code.
 import { lookupInstalledModelFact, resolveCatalogModelId } from './model-facts';
-import { resolveModelAlias } from './model-registry-model-env-toggles';
+import { resolveModelAlias } from './model-aliases';
 
 let displayWords = new Map<string, string>();
 
