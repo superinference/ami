@@ -417,7 +417,10 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
   let bgTotalTokens = p.initialTokens ?? 0;
   const bgStartedAt = p.startedAt ?? Date.now();
   const fd = fs.openSync(outputPath, OUTPUT_FILE_OPEN_FLAGS);
-  const w = (s: string) => { try { fs.writeSync(fd, s); } catch { /* fd closed */ } };
+  // Whether anything reached the output file: thinking text and run markers are written
+  // without being added to `result`, so the empty-output placeholder must not replace them.
+  let wroteOutput = false;
+  const w = (s: string) => { try { fs.writeSync(fd, s); if (s) wroteOutput = true; } catch { /* fd closed */ } };
   // What each running tool call streamed so far, so its result does not write it a second time.
   const streamedByCall = new Map<string, string>();
   // Preserve any output accumulated before an auto-background promotion.
@@ -583,7 +586,7 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
     p.unlinkParentAbort?.();
   }
   try { fs.closeSync(fd); } catch { /* already closed */ }
-  if (!result) {
+  if (!result && !wroteOutput) {
     try { fs.writeFileSync(outputPath, '(agent produced no output)'); } catch { /* dir removed */ }
   }
   // Persist the CLEAN final answer to the `.result` sidecar so task_output can hand

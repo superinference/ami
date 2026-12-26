@@ -640,7 +640,6 @@ export class McpManager extends EventEmitter {
       getConfig: () => this.configs.get(name),
       effectiveTransport: (cfg) => this.effectiveTransport(cfg),
       isIntentionalDisconnect: () => this._intentionalDisconnect.has(name),
-      markIntentionalDisconnect: () => this._intentionalDisconnect.add(name),
       clearIntentionalDisconnect: () => this._intentionalDisconnect.delete(name),
       isDisabled: (n) => this.isDisabled(n),
       clientsMap: this.clients,

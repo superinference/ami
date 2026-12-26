@@ -21,7 +21,6 @@ export type WireMcpClientEventsDeps = {
   getConfig: () => McpServerConfig | undefined;
   effectiveTransport: (config: McpServerConfig | undefined) => McpServerConfig['transport'];
   isIntentionalDisconnect: () => boolean;
-  markIntentionalDisconnect: () => void;
   clearIntentionalDisconnect: () => void;
   isDisabled: (name: string) => boolean;
   clientsMap: Map<string, McpClient>;
