@@ -50,6 +50,13 @@ export interface ModelFact {
 }
 
 const installed = new Map<string, ModelFact>();
+let knownModelMakers = new Set<string>();
+
+/** The makers the catalog data names (catalog-model-maker installs them); see modelFactCandidateKeys. */
+export function setKnownModelMakers(makers: Iterable<string>): void {
+  knownModelMakers = new Set([...makers].map((m) => m.toLowerCase()));
+  revision++;
+}
 let sessionProvider = '';
 
 /** The {@link detectProvider} slug of the live session; scopes id lookups to that host. */
@@ -130,24 +137,31 @@ export function modelFactCandidateKeys(modelId: string): string[] {
   for (let i = 1; i < parts.length; i++) addKey(out, parts.slice(i).join('/'));
   const last = parts[parts.length - 1] ?? stripped;
   addKey(out, last);
-  const deprefixed = /^[a-z]{2}\.anthropic\./i.test(last)
-    ? last.replace(/^[a-z]{2}\.anthropic\./i, '')
-    : last.replace(/^anthropic\./i, '');
-  addKey(out, deprefixed);
-  const noVersion = deprefixed.replace(/-v\d+:\d+$/i, '');
-  addKey(out, noVersion);
-  addKey(out, noVersion.replace(/-\d{8}$/, ''));
-  // Vertex pins a release as `<id>@<date>`.
-  const [unpinned, pin] = noVersion.split('@');
-  if (pin !== undefined) {
-    addKey(out, `${unpinned}-${pin}`);
-    addKey(out, unpinned!);
+  // Hosts that name models `[region.]<maker>.<model>` (Bedrock): also try the id after
+  // each leading word segment. Later candidates only matter when earlier ones miss.
+  // Only a maker the catalog data names (knownModelMakers) is stripped, with an optional
+  // region before it: an arbitrary `word.` prefix never reaches another model's row.
+  const forms = [last];
+  const segs = last.split('.');
+  const at = knownModelMakers.has(segs[0]!.toLowerCase()) ? 0 : segs.length > 2 && knownModelMakers.has(segs[1]!.toLowerCase()) ? 1 : -1;
+  if (at >= 0 && segs.length > at + 1) forms.push(segs.slice(at + 1).join('.'));
+  for (const form of forms) {
+    addKey(out, form);
+    const noVersion = form.replace(/-v\d+:\d+$/i, '');
+    addKey(out, noVersion);
+    addKey(out, noVersion.replace(/-\d{8}$/, ''));
+    // Vertex pins a release as `<id>@<date>`.
+    const [unpinned, pin] = noVersion.split('@');
+    if (pin !== undefined) {
+      addKey(out, `${unpinned}-${pin}`);
+      addKey(out, unpinned!);
+    }
+    // Some hosts spell a version with a dot where the catalog uses a dash (`x-4.6` / `x-4-6`).
+    addKey(out, noVersion.replace(/(\d)\.(\d)/g, '$1-$2'));
   }
   // A fine-tune (`ft:<base>:<org>:…`) takes its base model's facts.
   const tuned = /^ft:([^:]+):/i.exec(stripped);
   if (tuned) for (const key of modelFactCandidateKeys(tuned[1]!)) addKey(out, key);
-  // Gateways spell Claude versions with a dot (`claude-sonnet-4.6`).
-  if (/^claude-/i.test(noVersion)) addKey(out, noVersion.replace(/(\d)\.(\d)/g, '$1-$2'));
   return out;
 }
 
@@ -176,6 +190,20 @@ export function mergeInstalledModelFacts(facts: Record<string, ModelFact>): void
     const lookup = published.toLowerCase();
     installed.set(lookup, lookup === published ? fact : { ...fact, publishedId: published });
   }
+}
+
+/** The published id of the catalog row `modelId` resolves to (as {@link lookupInstalledModelFact} finds it). */
+export function resolveCatalogModelId(modelId: string): string | undefined {
+  if (typeof modelId !== 'string' || !modelId.trim()) return undefined;
+  const own = new Set(catalogLitellmProvidersForDetected(sessionProvider));
+  const plain = modelId.trim().toLowerCase();
+  for (const key of modelFactCandidateKeys(modelId)) {
+    const fact = installed.get(key);
+    if (!fact) continue;
+    if (key !== plain && fact.provider && !own.has(fact.provider) && gatewayProviders().has(fact.provider)) continue;
+    return fact.publishedId ?? key;
+  }
+  return undefined;
 }
 
 export function lookupInstalledModelFact(modelId: string): ModelFact | undefined {

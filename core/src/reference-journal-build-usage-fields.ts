@@ -1,4 +1,5 @@
 // Split from reference-journal.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { resolveCatalogModelId } from './model-facts';
 import * as path from 'path';
 import type { DiffHunk } from './types';
 import { COMPAT_VERSION, MAX_SESSION_ID_LENGTH, MAX_SLUG_LENGTH, canonicalizePath, cappedComponent, runGit } from './reference-journal-persist-positive-capability';
@@ -71,28 +72,13 @@ export function toReferenceToolName(name: string): string {
 }
 
 /**
- * Map our model ids to ids the dashboard's pricing table can resolve. Already-dated
- * snapshot ids (…-YYYYMMDD / …-NNNNNNNN) pass through; known families map to a
- * representative priceable snapshot; everything else passes through unchanged.
- * (ALIGNMENT RISK: a model the table can't price reads $0 downstream.)
+ * The model id written to the journal: the id the model resolves to in the published
+ * catalog (which usage dashboards price from), so a dated, pinned or host-prefixed
+ * spelling is reported as the row it is priced by. An unlisted model passes through.
  */
-export const AMI_TO_REFERENCE_MODEL: Record<string, string> = {
-  'claude-opus-4-8': 'claude-opus-4-20250514',
-  'claude-opus-4-7': 'claude-opus-4-20250514',
-  'claude-opus-4': 'claude-opus-4-20250514',
-  'claude-sonnet-4': 'claude-sonnet-4-20250514',
-  'claude-haiku': 'claude-3-5-haiku-20241022',
-};
-
 export function toReferenceModelId(model: string): string {
   if (!model) return model;
-  if (/\d{8}$/.test(model)) return model; // already a dated snapshot
-  if (AMI_TO_REFERENCE_MODEL[model]) return AMI_TO_REFERENCE_MODEL[model];
-  // Family fallbacks for forward-compat variants (claude-opus-*, claude-sonnet-*, …).
-  if (/^claude-opus/.test(model)) return 'claude-opus-4-20250514';
-  if (/^claude-sonnet/.test(model)) return 'claude-sonnet-4-20250514';
-  if (/^claude-haiku|^claude-3-5-haiku/.test(model)) return 'claude-3-5-haiku-20241022';
-  return model;
+  return resolveCatalogModelId(model) ?? model;
 }
 
 // ---------------------------------------------------------------------------

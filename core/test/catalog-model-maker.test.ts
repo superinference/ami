@@ -86,6 +86,17 @@ describe('catalogModelMaker', () => {
   });
 });
 
+describe('model-hub organisation', () => {
+  it('an <org>/<model> id names its maker, even on a row served over another wire', () => {
+    replaceCatalogModelMakers({ openai: 'openai' }, [], { qwenorg: 'qwen' });
+    replaceInstalledModelFacts({ 'qwenorg/zeta-27b': { provider: 'openai' }, 'zeta-plain': { provider: 'openai' } } as never);
+    assert.equal(catalogModelMaker('qwenorg/zeta-27b'), 'qwen');
+    assert.equal(catalogModelMaker('host/runpod/qwenorg/zeta-unlisted'), 'qwen');
+    assert.equal(catalogModelMaker('zeta-plain'), 'openai');
+    assert.equal(catalogModelMaker('otherorg/zeta-unlisted'), undefined);
+  });
+});
+
 describe('region cache', () => {
   it('recomputes regions when the multi-maker host list changes', () => {
     replaceInstalledModelFacts({ 'eu.x.a1': { provider: 'host-one' }, 'x.a2': { provider: 'host-one' }, 'us.openai.b1': { provider: 'host-two' }, 'openai.b2': { provider: 'host-two' } } as never);

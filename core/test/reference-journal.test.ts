@@ -17,6 +17,7 @@ import {
   appendEntry, dashboardConfigPath, registerDataDir, maybeRegisterDataDir,
 } from '../src/reference-journal';
 import { fsHooks as loggerFsHooks, __resetLoggerForTest } from '../src/logger';
+import { replaceInstalledModelFacts } from '../src/model-facts';
 
 const tmpdirs: string[] = [];
 function mkTmp(): string {
@@ -191,16 +192,20 @@ describe('toReferenceToolName / AMI_TO_CLAUDE_TOOL', () => {
 });
 
 describe('toReferenceModelId', () => {
-  it('maps known families, passes through dated snapshots + unknowns + empty', () => {
-    assert.equal(toReferenceModelId('claude-opus-4-8'), 'claude-opus-4-20250514');
-    assert.equal(toReferenceModelId('claude-sonnet-4'), 'claude-sonnet-4-20250514');
-    assert.equal(toReferenceModelId('claude-haiku'), 'claude-3-5-haiku-20241022');
-    assert.equal(toReferenceModelId('claude-opus-4-20250514'), 'claude-opus-4-20250514'); // dated
-    assert.equal(toReferenceModelId('claude-opus-9-future'), 'claude-opus-4-20250514'); // family fallback
-    assert.equal(toReferenceModelId('claude-sonnet-x'), 'claude-sonnet-4-20250514');
-    assert.equal(toReferenceModelId('claude-haiku-x'), 'claude-3-5-haiku-20241022');
-    assert.equal(toReferenceModelId('gpt-4o'), 'gpt-4o'); // unknown passthrough
-    assert.equal(toReferenceModelId(''), '');
+  it('writes the catalog row a model resolves to; an unlisted model passes through', () => {
+    // A model is reported as the published row it is priced by — never remapped to an
+    // older family member (which made usage dashboards price it as that model).
+    replaceInstalledModelFacts({ 'zeta-model-4-8': {}, 'Zeta-Cased': {} } as never);
+    try {
+      assert.equal(toReferenceModelId('zeta-model-4-8'), 'zeta-model-4-8');
+      assert.equal(toReferenceModelId('zeta-model-4-8-20260101'), 'zeta-model-4-8'); // dated spelling
+      assert.equal(toReferenceModelId('somehost/zeta-model-4-8'), 'zeta-model-4-8'); // host prefix
+      assert.equal(toReferenceModelId('zeta-cased'), 'Zeta-Cased'); // the published spelling
+      assert.equal(toReferenceModelId('zeta-unlisted-9'), 'zeta-unlisted-9');
+      assert.equal(toReferenceModelId(''), '');
+    } finally {
+      replaceInstalledModelFacts({});
+    }
   });
 });
 
@@ -231,7 +236,7 @@ describe('buildAssistantEntry', () => {
     const e = buildAssistantEntry({
       uuid: 'u1', parentUuid: null, timestamp: '2026-01-01T00:00:00.000Z',
       sessionId: 's1', cwd: '/x', gitBranch: 'main', isSidechain: false,
-      messageId: 's1:1', model: 'claude-opus-4-8', stopReason: 'end_turn',
+      messageId: 's1:1', model: 'zeta-unlisted-model', stopReason: 'end_turn',
       usage: { promptTokens: 100, completionTokens: 20, cachedPromptTokens: 10, cacheCreationTokens: 5, reasoningTokens: 3 },
       content: [
         { type: 'text', text: 'hi' },
@@ -242,7 +247,7 @@ describe('buildAssistantEntry', () => {
     assert.equal(e.type, 'assistant');
     assert.equal(e.version, COMPAT_VERSION);
     assert.equal(e.message.id, 's1:1');
-    assert.equal(e.message.model, 'claude-opus-4-20250514');
+    assert.equal(e.message.model, 'zeta-unlisted-model');
     assert.equal(e.message.stop_reason, 'end_turn');
     // tool name mapped into dashboard vocabulary
     const tu = e.message.content.find(c => c.type === 'tool_use') as any;

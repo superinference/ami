@@ -33,7 +33,7 @@ import { AMI_TO_CLAUDE_TOOL, projectSlug, resolveGitRootUncached, sanitizeId } f
 import type { UserEntry, UserEntryArgs } from './reference-journal-build-usage-fields';
 export { COMPAT_VERSION, CURRENT_MIGRATION_VERSION, MAX_SESSION_ID_LENGTH, MAX_SLUG_LENGTH, canonicalizePath, expandConfigDir, formatStartupMigrationNotices, getUserBinDir, isDangerousStorageRoot, isDirOnPath, migrateLegacyDataDir, persistPositiveCapability, readCachedCapability, resolveHome } from './reference-journal-persist-positive-capability';
 export type { ModelAliasMigration, StartupMigrationNoticeOptions, StartupMigrationResult } from './reference-journal-persist-positive-capability';
-export { AMI_TO_CLAUDE_TOOL, AMI_TO_REFERENCE_MODEL, buildAssistantEntry, buildUsageFields, projectSlug, toReferenceModelId, toReferenceToolName } from './reference-journal-build-usage-fields';
+export { AMI_TO_CLAUDE_TOOL, buildAssistantEntry, buildUsageFields, projectSlug, toReferenceModelId, toReferenceToolName } from './reference-journal-build-usage-fields';
 export type { AssistantEntry, AssistantEntryArgs, JournalContentBlock, JournalUsage, JournalUsageInput, StructuredPatchHunk, UserEntry, UserEntryArgs } from './reference-journal-build-usage-fields';
 
 /**

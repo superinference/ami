@@ -324,10 +324,21 @@
     "gemini": "google",
     "vertex_ai-language-models": "google",
     "vertex_ai": "google",
-    "openai": "openai"
+    "openai": "openai",
+    "deepseek": "deepseek",
+    "dashscope": "qwen",
+    "mistral": "mistral"
   },
   "_maker_in_id": [
     "bedrock",
     "bedrock_converse"
-  ]
+  ],
+  "_maker_orgs": {
+    "_comment": "Model-hub organisations (the <org> of an <org>/<model> id, e.g. a self-hosted vLLM model) and the maker they publish for. Used only when the catalog has no row for the model.",
+    "qwen": "qwen",
+    "meta-llama": "meta",
+    "mistralai": "mistral",
+    "deepseek-ai": "deepseek",
+    "google": "google"
+  }
 }

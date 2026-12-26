@@ -50,7 +50,7 @@ export {
   toReferenceToolName, toReferenceModelId, buildUsageFields,
   buildAssistantEntry, buildUserEntry, appendEntry, ndjsonSafeStringify,
   dashboardConfigPath, registerDataDir, maybeRegisterDataDir,
-  AMI_TO_CLAUDE_TOOL, AMI_TO_REFERENCE_MODEL, COMPAT_VERSION,
+  AMI_TO_CLAUDE_TOOL, COMPAT_VERSION,
 } from './reference-journal';
 export type {
   JournalUsageInput, JournalUsage, JournalContentBlock, StructuredPatchHunk,

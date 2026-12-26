@@ -21,6 +21,12 @@ export function installCatalogRows(rows: Record<string, unknown>): void {
   replaceInstalledModelFacts(facts);
 }
 
+/** A `{ key: string }` rule section, without its `_`-prefixed notes; `{}` when malformed. */
+function stringMap(section: unknown): Record<string, string> {
+  if (!section || typeof section !== 'object' || Array.isArray(section)) return {};
+  return Object.fromEntries(Object.entries(section).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string')) as Record<string, string>;
+}
+
 /** Install the provider bridge file: family lists plus its `_` rule sections. */
 export function installProviderBridge(bridge: Record<string, unknown>): void {
   const families: Record<string, string[]> = {};
@@ -33,10 +39,10 @@ export function installProviderBridge(bridge: Record<string, unknown>): void {
     hosts: bridge._hosts as never,
     open: bridge._open as never,
   });
-  const makers = bridge._model_makers;
   replaceCatalogModelMakers(
-    makers && typeof makers === 'object' && !Array.isArray(makers) ? Object.fromEntries(Object.entries(makers).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string')) as Record<string, string> : {},
+    stringMap(bridge._model_makers),
     Array.isArray(bridge._maker_in_id) ? (bridge._maker_in_id as unknown[]).filter((v): v is string => typeof v === 'string') : [],
+    stringMap(bridge._maker_orgs),
   );
 }
 
