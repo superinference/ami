@@ -48,8 +48,10 @@ export function openAiCompatUsesResponses(
 ): boolean {
   const isOpenAI = !baseUrl || effectiveBaseUrl.includes('api.openai.com');
   if (!isOpenAI) return false;
-  // This family is listed as chat, but chat completions rejects function tools
-  // while reasoning is on (HTTP 400), so tool turns go to the responses endpoint.
-  if (hasTools && /^gpt-5\.6(-|$)/.test(modelId)) return true;
+  // On OpenAI's own host the Responses API is the default for every model that
+  // supports it. The catalog marks most such models `mode: chat` while listing both
+  // endpoints, and chat completions rejects function tools while reasoning is on
+  // (HTTP 400), so following `mode` broke tool turns on reasoning models.
+  if (lookupInstalledModelFact(modelId)?.supportedEndpoints?.some((e) => /\/responses\b/i.test(e))) return true;
   return resolveCatalogApiSurface(modelId) === 'responses';
 }

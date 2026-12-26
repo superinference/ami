@@ -66,10 +66,12 @@ describe('catalog wire plan — deepseek-flash', () => {
 });
 
 describe('catalog wire plan — responses API', () => {
-  it('uses responses surface only when mode or capabilities require it', () => {
+  it('the catalog surface follows mode; the OpenAI host still prefers Responses when listed', () => {
     assert.equal(openAiCompatUsesResponses('deepseek-flash', '', 'https://api.deepseek.com/v1'), false);
     assert.equal(resolveCatalogApiSurface('gpt-5.6-luna'), 'chat_completions');
-    assert.equal(openAiCompatUsesResponses('gpt-5.6-luna', '', 'https://api.openai.com/v1'), false);
+    // Listed as chat but supports /v1/responses: on OpenAI's own host it uses Responses,
+    // since chat completions rejects function tools while reasoning is on.
+    assert.equal(openAiCompatUsesResponses('gpt-5.6-luna', '', 'https://api.openai.com/v1'), true);
   });
 
   it('mode responses selects /v1/responses on first-party OpenAI', () => {
