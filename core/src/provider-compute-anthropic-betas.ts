@@ -1,4 +1,5 @@
 // Split from provider.ts (hand extraction — anthropic beta computation shared by resolveModel).
+import { catalogModelMaker } from './catalog-model-maker';
 import { supportsOneMillionContextBeta } from './model-capabilities';
 import { log } from './logger';
 import {
@@ -70,7 +71,7 @@ export const BEDROCK_EXTRA_PARAMS_BETAS: ReadonlySet<string> = new Set([
 ]);
 
 export function computeBedrockBetaExtraBody(modelId: string): Record<string, unknown> | undefined {
-  if (!modelId.toLowerCase().includes('claude')) return undefined;
+  if (catalogModelMaker(modelId) !== 'anthropic') return undefined;
   const betas = computeAnthropicBetas(modelId, { includeCacheTtlBeta: false })
     .filter(b => BEDROCK_EXTRA_PARAMS_BETAS.has(b));
   if (betas.length === 0) return undefined;

@@ -1,4 +1,5 @@
 // Split from provider.ts (hand extraction — move-only resolveModel + proxy transport).
+import { isAnthropicMakerModel, isGoogleMakerModel } from './catalog-model-maker';
 import { ignoreBlankBaseUrlEnv } from './sdk-env-hygiene'; // first: drops blank base-URL variables before the SDKs load
 import { startingModel } from './model-facts';
 import { createOpenAI } from '@ai-sdk/openai';
@@ -303,7 +304,12 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   const composedFetch = bodyFetch ?? headerFetch ?? ((proxyActive || dumpActive) ? proxyFetch : undefined);
   // L22: on the anthropic-vertex path the boundary is consumed by the cache
   // splitter; everywhere else strip it so the model never sees the sentinel.
-  const isVertexPath = provider === 'anthropic-vertex' || (model.startsWith('claude') && isVertexAIConfigured());
+  // A model's catalog maker picks the wire only when the session has not chosen a
+  // provider (or chose one of `hosts`): an explicit Bedrock, OpenRouter or other
+  // gateway session keeps its own path even for another maker's model.
+  const byMaker = (maker: 'anthropic' | 'google', hosts: readonly string[]): boolean =>
+    (!provider || hosts.includes(provider)) && (maker === 'anthropic' ? isAnthropicMakerModel(model) : isGoogleMakerModel(model));
+  const isVertexPath = provider === 'anthropic-vertex' || (byMaker('anthropic', ['anthropic-vertex', 'google-vertex']) && isVertexAIConfigured());
   const strippedFetch = isVertexPath ? composedFetch : withDynamicBoundaryStrip(composedFetch);
   // Per-request debug trace of pathname + request-id so a timeout (no server
   // request-id) can still be correlated with server logs. Gated by the shared
@@ -321,7 +327,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   }
 
   // Anthropic via Google Vertex AI
-  if (provider === 'anthropic-vertex' || (model.startsWith('claude') && isVertexAIConfigured())) {
+  if (provider === 'anthropic-vertex' || (byMaker('anthropic', ['anthropic-vertex', 'google-vertex']) && isVertexAIConfigured())) {
     const project = process.env.ANTHROPIC_VERTEX_PROJECT_ID || process.env.GOOGLE_VERTEX_PROJECT || '';
     const location = getVertexRegionForModel(model);
     // Prompt caching on anthropic-vertex is OFF by default. withVertexAnthropicCache
@@ -351,7 +357,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   }
 
   // Native Anthropic SDK
-  if (provider === 'anthropic' || model.startsWith('claude') || isFirstPartyBaseUrl(baseUrl, ['anthropic.com'])) {
+  if (provider === 'anthropic' || byMaker('anthropic', []) || isFirstPartyBaseUrl(baseUrl, ['anthropic.com'])) {
     // Beta tokens for the native path, from the single canonical source: extended-cache
     // (1h TTL) + 1M-context + interleaved-thinking / token-efficient-tools (experimental,
     // kill-switchable) + any ANTHROPIC_BETAS. All ride one comma-separated header; deduped.
@@ -388,7 +394,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   }
 
   // Native Google Generative AI SDK
-  if (provider === 'google' || provider === 'google-vertex' || model.startsWith('gemini') ||
+  if (provider === 'google' || provider === 'google-vertex' || byMaker('google', []) ||
       isFirstPartyBaseUrl(baseUrl, ['generativelanguage.googleapis.com']) ||
       baseUrl.includes('aiplatform.googleapis.com')) {
     return createGoogleGenerativeAI({ apiKey, baseURL: baseUrl || undefined })(model);

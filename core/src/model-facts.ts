@@ -202,6 +202,11 @@ export function isCatalogListedModel(modelId: string): boolean {
   return lookupInstalledModelFact(modelId) !== undefined;
 }
 
+/** The installed rows by lookup key, as installed (no alias following). Read-only. */
+export function installedModelFactRows(): ReadonlyMap<string, ModelFact> {
+  return installed;
+}
+
 /** Every catalog model id currently installed (sorted). */
 export function installedCatalogModelIds(): string[] {
   return [...installed.keys()].sort();

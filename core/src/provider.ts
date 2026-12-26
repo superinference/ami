@@ -1,3 +1,4 @@
+import { isAnthropicMakerModel } from './catalog-model-maker';
 import { thinkingScope, toolCallThoughtSignature } from './thinking-blocks';
 import { NATIVE_SDK_AMI_SLUGS } from './catalog-wire-plan';
 import { streamText, generateText, jsonSchema, Output } from 'ai';
@@ -315,7 +316,7 @@ export async function* streamChatCompletion(
   // ephemeral mid-conversation role:'system' nudges stay in-stream as user-role
   // <system-reminder> blocks so they don't bust the prompt cache. (hoistSystemPrompt)
   const { system: systemPrompt, rest: nonSystemMessages } = hoistSystemPrompt(messages);
-  const isAnthropic = modelId.startsWith('claude') ||
+  const isAnthropic = (!config.provider && isAnthropicMakerModel(modelId)) ||
     isFirstPartyBaseUrl(config.baseUrl, ['anthropic.com']) ||
     config.provider === 'anthropic' ||
     config.provider === 'anthropic-vertex';

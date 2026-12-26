@@ -1,4 +1,5 @@
 // Split from provider.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { catalogModelMaker } from './catalog-model-maker';
 import type { ToolSet, ToolCallRepairFunction } from 'ai';
 import { getModelCapabilities, resolveThinkingBudget, resolveMaxEffortLevel, modelAlwaysOnThinking } from './model-capabilities';
 import { lookupInstalledModelFact } from './model-facts';
@@ -144,7 +145,10 @@ export function buildThinkingOptions(
   // (Anthropic requires budget_tokens < max_tokens, floor 1024).
   const fact = lookupInstalledModelFact(modelId);
   const factProvider = fact?.provider ?? '';
-  const claude = /claude-(?:opus|sonnet)/i.test(modelId) || factProvider === 'anthropic' || factProvider === 'bedrock';
+  // The maker comes from the catalog row (catalogModelMaker), never from the model's name:
+  // a multi-maker host such as Bedrock also serves other makers' reasoning models.
+  const maker = catalogModelMaker(modelId);
+  const claude = maker === 'anthropic';
   if (caps?.reasoning && claude) {
     const resolved = thinking.budgetTokens ?? resolveThinkingBudget(thinking.level, modelId);
     const budgetTokens = Math.max(1024, Math.min(resolved, 24000));
@@ -158,7 +162,7 @@ export function buildThinkingOptions(
   }
 
   // A row that publishes its accepted levels takes `reasoning_effort`, whoever serves it.
-  const gemini = factProvider === 'gemini' || factProvider.startsWith('vertex_ai');
+  const gemini = maker === 'google';
   if (caps?.reasoning && fact?.reasoningEffortLevels && !gemini) {
     return { providerOptions: { openai: { reasoningEffort: publishedEffort(thinking.level, fact.reasoningEffortLevels) } } };
   }
@@ -174,7 +178,7 @@ export function buildThinkingOptions(
   // per model: a budget capped at 2.5's limits (24576 Flash / 32768 Pro), or
   // thinkingLevel for Gemini 3. Only an explicit user budget is sent as is (the SDK
   // forwards an explicit thinkingBudget unchecked).
-  if ((gemini && caps?.reasoning) || modelId.startsWith('gemini-2.5') || modelId.startsWith('gemini-3')) {
+  if (gemini && caps?.reasoning) {
     if (thinking.budgetTokens !== undefined) {
       return { providerOptions: { google: { thinkingConfig: { thinkingBudget: thinking.budgetTokens, includeThoughts: true } } } };
     }

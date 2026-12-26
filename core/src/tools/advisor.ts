@@ -1,3 +1,4 @@
+import { isAnthropicMakerModel } from '../catalog-model-maker';
 import { ToolDefinition, ToolResult, ToolContext, Message, ProviderConfig } from '../types';
 import { streamChatCompletion } from '../provider';
 import { runAuxQuery } from '../title-generator';
@@ -74,10 +75,10 @@ export function isAdvisorDisabled(env: NodeJS.ProcessEnv = process.env): boolean
   return isEnvTruthy(env[ADVISOR_DISABLE_ENV]) || isEnvTruthy(env[ADVISOR_DISABLE_ENV_ALIAS]);
 }
 
-/** True when `config` targets a first-party Anthropic (claude) model. */
+/** True when `config` targets an Anthropic model (by its catalog row, else the configured provider). */
 function isAnthropicModel(config: ProviderConfig): boolean {
   if (config.provider === 'anthropic' || config.provider === 'anthropic-vertex') return true;
-  return (config.model ?? '').toLowerCase().startsWith('claude');
+  return !config.provider && isAnthropicMakerModel(config.model ?? '');
 }
 
 /**

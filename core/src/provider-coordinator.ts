@@ -1,3 +1,4 @@
+import { isAnthropicMakerModel } from './catalog-model-maker';
 import type { ProviderConfig, ProviderSubsystem } from './types';
 import { inferProviderFromEnv, inferProviderFromKeyAndUrl, isFirstPartyBaseUrl } from './provider';
 import { RateLimitTracker } from './rate-limiter';
@@ -245,7 +246,7 @@ export class ProviderCoordinator {
   isAnthropicProvider(): boolean {
     const config = this.getConfig();
     const modelId = config.model || '';
-    return modelId.startsWith('claude') ||
+    return (!config.provider && isAnthropicMakerModel(modelId)) ||
       this.isAnthropicBaseUrl(config.baseUrl) ||
       config.provider === 'anthropic';
   }

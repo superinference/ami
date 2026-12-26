@@ -6,6 +6,7 @@ import { toolDefinitionsToOpenAI, streamChatCompletion, resolveModel, convertMes
 import type { StreamChunk } from '../src/types';
 import { fitOutputTokens, DEFAULT_MAX_OUTPUT_TOKENS } from '../src/model-capabilities';
 import { replaceInstalledModelFacts } from '../src/model-facts';
+import { replaceCatalogModelMakers } from '../src/catalog-model-maker';
 import { estimateTokens } from '../src/utils/tokens';
 import type { ToolDefinition, ProviderConfig, Message } from '../src/types';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
@@ -1052,7 +1053,10 @@ describe('buildThinkingOptions format matches SDK expectations', () => {
     replaceInstalledModelFacts({
       'claude-opus-4-8': { provider: 'anthropic', capabilities: { ...base, supportsAdaptiveThinking: true, supportsMaxReasoningEffort: true } },
       'o3': { provider: 'openai', capabilities: base },
+      // The thinking shape follows the row's maker (catalogModelMaker), not the id.
+      'gemini-2.5-pro': { provider: 'gemini', capabilities: base },
     });
+    replaceCatalogModelMakers({ anthropic: 'anthropic', openai: 'openai', gemini: 'google' }, []);
   });
 
   it('Anthropic thinking output matches @ai-sdk/anthropic providerOptions schema', () => {

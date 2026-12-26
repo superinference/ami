@@ -9,6 +9,7 @@ import {
   replaceLitellmProviderMeta,
 } from './model-facts';
 import type { LitellmProviderMeta, ModelFact } from './model-facts';
+import { replaceCatalogModelMakers } from './catalog-model-maker';
 
 /** Install the model rows. */
 export function installCatalogRows(rows: Record<string, unknown>): void {
@@ -32,6 +33,11 @@ export function installProviderBridge(bridge: Record<string, unknown>): void {
     hosts: bridge._hosts as never,
     open: bridge._open as never,
   });
+  const makers = bridge._model_makers;
+  replaceCatalogModelMakers(
+    makers && typeof makers === 'object' && !Array.isArray(makers) ? Object.fromEntries(Object.entries(makers).filter(([k, v]) => !k.startsWith('_') && typeof v === 'string')) as Record<string, string> : {},
+    Array.isArray(bridge._maker_in_id) ? (bridge._maker_in_id as unknown[]).filter((v): v is string => typeof v === 'string') : [],
+  );
 }
 
 interface EndpointsFile {

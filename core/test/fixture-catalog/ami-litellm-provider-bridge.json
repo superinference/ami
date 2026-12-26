@@ -316,5 +316,18 @@
     "google": [
       "^gemini-(\\d(?:\\.\\d)?)-pro$"
     ]
-  }
+  },
+  "_model_makers": {
+    "_comment": "Catalog providers that serve a single maker's models, and that maker. Read by catalogModelMaker; code never infers a maker from a model name.",
+    "anthropic": "anthropic",
+    "vertex_ai-anthropic_models": "anthropic",
+    "gemini": "google",
+    "vertex_ai-language-models": "google",
+    "vertex_ai": "google",
+    "openai": "openai"
+  },
+  "_maker_in_id": [
+    "bedrock",
+    "bedrock_converse"
+  ]
 }
