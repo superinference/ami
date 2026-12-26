@@ -61,7 +61,7 @@ describe('ProviderCoordinator — friendly display names on getState()', () => {
     const coord = new ProviderCoordinator(makeSubsystem());
     const st = coord.getState();
     assert.equal(st.currentModel, 'claude-sonnet-4-6', 'raw id preserved');
-    assert.equal(st.currentModelDisplay, 'Sonnet 4.6', 'friendly name rendered');
+    assert.equal(st.currentModelDisplay, 'Claude Sonnet 4.6', 'friendly name rendered');
     // Consolidated with the canonical helper — not a parallel table.
     assert.equal(st.currentModelDisplay, getModelDisplayName('claude-sonnet-4-6'));
   });

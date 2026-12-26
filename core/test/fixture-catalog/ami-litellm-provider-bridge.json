@@ -340,5 +340,16 @@
     "mistralai": "mistral",
     "deepseek-ai": "deepseek",
     "google": "google"
-  }
+  },
+  "_display_words": {
+    "_comment": "Display spellings of model-id words that are not simply capitalised. A spelling ending in '-' joins the next word (gpt-6 -> GPT-6).",
+    "gpt": "GPT-",
+    "oss": "OSS",
+    "glm": "GLM",
+    "4o": "4o",
+    "deepseek": "DeepSeek"
+  },
+  "_compact_drop_words": [
+    "Claude"
+  ]
 }

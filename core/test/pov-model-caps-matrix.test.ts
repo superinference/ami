@@ -6,6 +6,7 @@ import {
   type ThinkingLevel,
 } from '../src/model-capabilities';
 import { replaceInstalledModelFacts } from '../src/model-facts';
+import { replaceCatalogModelMakers } from '../src/catalog-model-maker';
 import type { ModelCapabilities } from '../src/model-capabilities';
 import { buildThinkingOptions } from '../src/provider';
 
@@ -55,10 +56,12 @@ const ADAPTIVE = ['claude-opus-4-6','claude-opus-4-7','claude-opus-4-8','claude-
 const ALWAYS = new Set(['claude-opus-5', 'claude-sonnet-5', 'claude-opus-5-5', 'claude-sonnet-5-5']);
 const LEGACY = ['claude-opus-4','claude-opus-4-1','claude-opus-4-5','claude-sonnet-4','claude-sonnet-4-5','claude-sonnet-4-5-20251022','claude-sonnet-4-20250514'];
 before(() => {
-  const facts: Record<string, { capabilities: ModelCapabilities }> = {};
-  for (const id of ADAPTIVE) facts[id] = fact(true, ALWAYS.has(id));
-  for (const id of LEGACY) facts[id] = fact(false);
+  // The thinking shape follows the row's maker (catalogModelMaker), so each row names its provider.
+  const facts: Record<string, { capabilities: ModelCapabilities; provider: string }> = {};
+  for (const id of ADAPTIVE) facts[id] = { ...fact(true, ALWAYS.has(id)), provider: 'anthropic' };
+  for (const id of LEGACY) facts[id] = { ...fact(false), provider: 'anthropic' };
   replaceInstalledModelFacts(facts);
+  replaceCatalogModelMakers({ anthropic: 'anthropic' }, []);
 });
 
 describe('pov-model-caps-matrix: buildThinkingOptions emits the correct shape', () => {

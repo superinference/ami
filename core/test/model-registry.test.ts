@@ -318,7 +318,7 @@ describe('getAgentModelOptions', () => {
     // Family aliases carry a one-line description resolved from the canonical id.
     const opus = opts.find(o => o.value === 'opus');
     assert.ok(opus);
-    assert.match(opus!.label, /^Opus \d+\.\d+$/);
+    assert.match(opus!.label, /^Claude Opus \d+\.\d+$/);
     assert.ok(opus!.description && opus!.description.length > 0);
   });
 
@@ -350,8 +350,8 @@ describe('getAgentModelOptions', () => {
     // model for a sub-task.
     assert.ok(opus!.descriptionForModel && opus!.descriptionForModel.length > 0);
     assert.notEqual(opus!.descriptionForModel, opus!.description);
-    assert.match(sonnet!.descriptionForModel!, /everyday/i);
-    assert.match(haiku!.descriptionForModel!, /less capable/i);
+    assert.match(sonnet!.descriptionForModel!, /per million tokens/i);
+    assert.match(haiku!.descriptionForModel!, /per million tokens/i);
   });
 
   it('omits descriptionForModel on a custom id with no canned copy', () => {
@@ -366,9 +366,9 @@ describe('getAgentModelOptions', () => {
 // ---------------------------------------------------------------------------
 describe('getModelDescriptionForModel', () => {
   it('resolves a family-level model-facing description for a known id', () => {
-    assert.match(getModelDescriptionForModel(CLAUDE_TOP)!, /most capable/i);
-    assert.match(getModelDescriptionForModel('claude-sonnet-4-5-20251022')!, /everyday/i);
-    assert.match(getModelDescriptionForModel('haiku')!, /fastest/i);
+    assert.match(getModelDescriptionForModel(CLAUDE_TOP)!, /per million tokens/i);
+    assert.match(getModelDescriptionForModel('claude-sonnet-4-5-20251022')!, /Context window/i);
+    assert.match(getModelDescriptionForModel('haiku')!, /per million tokens/i);
   });
   it('resolves through the [1m] long-context suffix and gateway prefixes', () => {
     assert.ok(getModelDescriptionForModel('openrouter/anthropic/claude-sonnet-4.6[1m]'));

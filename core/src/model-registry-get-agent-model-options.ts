@@ -1,63 +1,44 @@
 // Split from model-registry.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { lookupInstalledModelFact } from './model-facts';
 import {
+  formatModelFacts,
+  formatPrice,
   getModelDisplayName,
-  matchModelPattern,
+  getModelFacts,
   resolveOverriddenModel,
   splitOneMillionSuffix,
 } from './model-display-patterns';
-import { MODEL_ALIASES, MODEL_FAMILY_DESCRIPTION, resolveModelAlias } from './model-registry-model-env-toggles';
-import type { ModelFamily } from './model-registry-model-env-toggles';
+import { MODEL_ALIASES, resolveModelAlias } from './model-registry-model-env-toggles';
 
 export {
-  MODEL_DISPLAY_PATTERNS,
+  formatModelFacts,
   getModelDisplayName,
-  matchModelPattern,
+  getModelFacts,
   resolveOverriddenModel,
   splitOneMillionSuffix,
 } from './model-display-patterns';
 
 /**
- * Family tier → a longer, MODEL-FACING description: the capability/cost guidance an
- * agent reads when it programmatically chooses a model (e.g. the `model` override for
- * a subagent / Task). DISTINCT from {@link MODEL_FAMILY_DESCRIPTION}, which is the
- * terse one-line copy shown to the HUMAN in the picker — this copy names the
- * capability/cost trade-off explicitly so the model can reason over it when selecting
- * a model for a sub-task. Mirrors the reference's dual-audience
- * `ModelOption.descriptionForModel` (utils/model/modelOptions.ts:L38-L43).
- */
-export const MODEL_FAMILY_DESCRIPTION_FOR_MODEL: Record<ModelFamily, string> = {
-  opus: 'Most capable — best for complex, multi-step work and hard reasoning. Higher cost; prefer it only when a task is genuinely difficult.',
-  sonnet: 'Balanced — best for everyday tasks. Generally recommended for most coding tasks.',
-  haiku: 'Fastest for quick answers. Lower cost but less capable than Sonnet — use for simple, well-scoped tasks.',
-  gpt: 'OpenAI frontier model — general-purpose capability for coding and reasoning.',
-  gemini: 'Google Gemini model — general-purpose capability for coding and reasoning.',
-};
-
-/**
- * One-line, human-readable description for the /model picker, or undefined when
- * the model id is not recognized as a known family (an unknown/custom id has no
- * canned marketing copy). Mirrors the reference's per-option `description` field.
+ * One-line, human-readable description for the /model picker: the model's catalog facts
+ * (price, context window, reasoning). Undefined when the catalog does not list it.
  */
 export function getModelDescription(modelId: string): string | undefined {
-  const { base } = splitOneMillionSuffix((modelId ?? '').trim());
-  const hit = matchModelPattern(base);
-  return hit ? MODEL_FAMILY_DESCRIPTION[hit.family] : undefined;
+  return formatModelFacts(modelId);
 }
 
 /**
- * A longer, MODEL-FACING description for a model id — the capability/cost guidance an
- * agent reads when it programmatically selects a model (e.g. the `model` override for a
- * subagent / Task), as opposed to the terse human picker copy from
- * {@link getModelDescription}. Resolves the family the SAME way (through the `[1m]`
- * suffix, gateway prefixes, and dated snapshots), and returns undefined for an
- * unknown/custom id (no canned copy). Mirrors the reference's dual-audience
- * `ModelOption.descriptionForModel` (utils/model/modelOptions.ts:L38-L43).
+ * The MODEL-FACING description an agent reads when it picks a model for a sub-task: the
+ * same catalog facts, spelled out so cost and capacity can be compared. Undefined when
+ * the catalog does not list the model.
  */
 export function getModelDescriptionForModel(modelId: string): string | undefined {
-  const { base } = splitOneMillionSuffix((modelId ?? '').trim());
-  const hit = matchModelPattern(base);
-  return hit ? MODEL_FAMILY_DESCRIPTION_FOR_MODEL[hit.family] : undefined;
+  const f = getModelFacts(modelId);
+  if (!f) return undefined;
+  const parts: string[] = [];
+  if (f.input !== undefined && f.output !== undefined) parts.push(`Costs ${formatPrice(f.input)} input / ${formatPrice(f.output)} output per million tokens.`);
+  if (f.context) parts.push(`Context window ${f.context.toLocaleString('en-US')} tokens.`);
+  parts.push(f.reasoning ? 'Supports extended reasoning.' : 'No extended reasoning.');
+  return parts.join(' ');
 }
 
 /**

@@ -1,3 +1,5 @@
+import { mergeInstalledModelFacts } from '../src/model-facts';
+import { replaceCatalogModelMakers } from '../src/catalog-model-maker';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import '../src/permissions';
@@ -33,7 +35,12 @@ describe('multi-query search report', () => {
 
 describe('reviewer preconditions', () => {
   it('recognises hosted model names and needs history to review', async () => {
-    assert.notEqual(resolveAdvisorModel({ provider: 'openrouter', model: 'claude-x' } as never, {}), 'claude-x');
+    // An Anthropic model served by a gateway is still Anthropic's: its catalog row says so.
+    mergeInstalledModelFacts({ 'zeta-anthropic-row': { provider: 'anthropic' } } as never);
+    replaceCatalogModelMakers({ anthropic: 'anthropic' }, []);
+    assert.notEqual(resolveAdvisorModel({ provider: 'openrouter', model: 'zeta-anthropic-row' } as never, {}), 'zeta-anthropic-row');
+    // A family word in an unlisted id decides nothing.
+    assert.equal(resolveAdvisorModel({ provider: 'openrouter', model: 'claude-x' } as never, {}), 'claude-x');
     assert.equal(resolveAdvisorModel({ provider: 'openai' } as never, {}), undefined);
     const result = await advisorTool.execute({}, context({ _providerConfig: { provider: 'openai', model: 'm', apiKey: 'k' } }));
     assert.match(result.output, /no conversation history/);

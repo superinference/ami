@@ -96,7 +96,7 @@ describe('U105 gap — git_commit writes an attribution note when enabled (e2e)'
     const note = JSON.parse(raw);
     assert.equal(note.authoredBy, 'ami');
     assert.equal(note.surface, 'cli');
-    assert.equal(note.model, 'opus-4-8');
+    assert.equal(note.model, 'claude-opus-4-8');
     assert.equal(note.trailerApplied, true);
     assert.deepEqual(note.files, ['f.txt']);
     assert.equal(note.fileCount, 1);

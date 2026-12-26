@@ -250,10 +250,10 @@ describe('git_commit — output carries the normalized summary line', () => {
 
 describe('sanitizeModelName', () => {
   it('strips provider prefix, vendor family, and date suffix', () => {
-    assert.equal(sanitizeModelName('anthropic/claude-opus-4-8'), 'opus-4-8');
-    assert.equal(sanitizeModelName('claude-opus-4-8-20260115'), 'opus-4-8');
-    assert.equal(sanitizeModelName('us.anthropic.claude-sonnet-4-5'), 'sonnet-4-5');
-    assert.equal(sanitizeModelName('gpt-4o@2026-01-01'), '4o');
+    assert.equal(sanitizeModelName('anthropic/claude-opus-4-8'), 'claude-opus-4-8');
+    assert.equal(sanitizeModelName('claude-opus-4-8-20260115'), 'claude-opus-4-8');
+    assert.equal(sanitizeModelName('us.anthropic.claude-sonnet-4-5'), 'claude-sonnet-4-5');
+    assert.equal(sanitizeModelName('gpt-4o@2026-01-01'), 'gpt-4o');
   });
   it('returns undefined for blank/empty input', () => {
     assert.equal(sanitizeModelName(undefined), undefined);
@@ -263,11 +263,11 @@ describe('sanitizeModelName', () => {
 
 describe('resolveCommitModel + buildCommitEnv', () => {
   it('prefers AMI_COMMIT_MODEL and sanitizes it', () => {
-    assert.equal(resolveCommitModel({ AMI_COMMIT_MODEL: 'claude-opus-4-8-20260115' }), 'opus-4-8');
+    assert.equal(resolveCommitModel({ AMI_COMMIT_MODEL: 'claude-opus-4-8-20260115' }), 'claude-opus-4-8');
   });
   it('falls back to AMI_MODEL then ANTHROPIC_MODEL', () => {
-    assert.equal(resolveCommitModel({ AMI_MODEL: 'claude-haiku-4-5' }), 'haiku-4-5');
-    assert.equal(resolveCommitModel({ ANTHROPIC_MODEL: 'claude-sonnet-4-5' }), 'sonnet-4-5');
+    assert.equal(resolveCommitModel({ AMI_MODEL: 'claude-haiku-4-5' }), 'claude-haiku-4-5');
+    assert.equal(resolveCommitModel({ ANTHROPIC_MODEL: 'claude-sonnet-4-5' }), 'claude-sonnet-4-5');
   });
   it('is undefined when no model env is set', () => {
     assert.equal(resolveCommitModel({}), undefined);
@@ -276,7 +276,7 @@ describe('resolveCommitModel + buildCommitEnv', () => {
     const prev = process.env.AMI_COMMIT_MODEL;
     process.env.AMI_COMMIT_MODEL = 'claude-opus-4-8';
     try {
-      assert.equal(buildCommitEnv().AI_MODEL, 'opus-4-8');
+      assert.equal(buildCommitEnv().AI_MODEL, 'claude-opus-4-8');
     } finally {
       if (prev === undefined) delete process.env.AMI_COMMIT_MODEL;
       else process.env.AMI_COMMIT_MODEL = prev;

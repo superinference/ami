@@ -94,14 +94,14 @@ describe('display helpers honor modelOverrides reverse resolution', () => {
   const overrides = { 'claude-sonnet-4-6': OPAQUE };
 
   it('getModelDisplayName resolves an opaque override to its clean family name with overrides', () => {
-    // Without the overrides map the raw opaque id is echoed back (no pattern match).
+    // Without the overrides map the raw opaque id is echoed back (not a catalog row).
     assert.equal(getModelDisplayName(OPAQUE), OPAQUE);
-    assert.equal(getModelDisplayName(OPAQUE, overrides), 'Sonnet 4.6');
+    assert.equal(getModelDisplayName(OPAQUE, overrides), 'Claude Sonnet 4.6');
   });
   it('getModelMetadata resolves description + displayName through overrides', () => {
     const meta = getModelMetadata(OPAQUE, overrides);
-    assert.equal(meta.displayName, 'Sonnet 4.6');
-    assert.ok(meta.description && /Balanced/.test(meta.description));
+    assert.equal(meta.displayName, 'Claude Sonnet 4.6');
+    assert.ok(meta.description && /per M tokens/.test(meta.description), 'the catalog facts of the canonical row');
     // Without the map, no friendly label and no canned description.
     const bare = getModelMetadata(OPAQUE);
     assert.equal(bare.displayName, OPAQUE);
@@ -109,7 +109,7 @@ describe('display helpers honor modelOverrides reverse resolution', () => {
   });
   it('getModelMetadata leaves a non-override id untouched', () => {
     const meta = getModelMetadata('claude-opus-4-6', overrides);
-    assert.equal(meta.displayName, 'Opus 4.6');
+    assert.equal(meta.displayName, 'Claude Opus 4.6');
   });
 });
 

@@ -1,40 +1,38 @@
-import type { ModelFamily } from './model-registry-model-env-toggles';
+// Model display names and comparison facts, derived from the installed catalog — no
+// model family is named in code.
+import { lookupInstalledModelFact, resolveCatalogModelId } from './model-facts';
+import { resolveModelAlias } from './model-registry-model-env-toggles';
+
+let displayWords = new Map<string, string>();
 
 /**
- * Ordered display-name patterns, most-specific (versioned) first so a precise
- * version wins over the bare family. Each entry also carries the family tier its
- * description comes from.
+ * Install the display spellings of id words that are not simply capitalised
+ * (`gpt` → `GPT-`). A spelling ending in `-` joins the next word (`GPT-6`).
+ * Read from the provider bridge's `_display_words`.
  */
-export const MODEL_DISPLAY_PATTERNS: ReadonlyArray<{ pattern: RegExp; name: string; family: ModelFamily }> = [
-  // the reference — Opus
-  { pattern: /opus-?4[._-]?6/i, name: 'Opus 4.6', family: 'opus' },
-  { pattern: /opus-?4[._-]?5/i, name: 'Opus 4.5', family: 'opus' },
-  { pattern: /opus-?4[._-]?1/i, name: 'Opus 4.1', family: 'opus' },
-  { pattern: /claude-?3[._-]?opus/i, name: 'Claude 3 Opus', family: 'opus' },
-  { pattern: /opus-?4/i, name: 'Opus 4', family: 'opus' },
-  { pattern: /\bopus\b/i, name: 'Opus', family: 'opus' },
-  // the reference — Sonnet
-  { pattern: /sonnet-?4[._-]?6/i, name: 'Sonnet 4.6', family: 'sonnet' },
-  { pattern: /sonnet-?4[._-]?5/i, name: 'Sonnet 4.5', family: 'sonnet' },
-  { pattern: /3[._-]?7[._-]?sonnet/i, name: 'Sonnet 3.7', family: 'sonnet' },
-  { pattern: /3[._-]?5[._-]?sonnet/i, name: 'Sonnet 3.5', family: 'sonnet' },
-  { pattern: /sonnet-?4/i, name: 'Sonnet 4', family: 'sonnet' },
-  { pattern: /\bsonnet\b/i, name: 'Sonnet', family: 'sonnet' },
-  // the reference — Haiku
-  { pattern: /haiku-?4[._-]?5/i, name: 'Haiku 4.5', family: 'haiku' },
-  { pattern: /3[._-]?5[._-]?haiku/i, name: 'Haiku 3.5', family: 'haiku' },
-  { pattern: /\bhaiku\b/i, name: 'Haiku', family: 'haiku' },
-  // OpenAI
-  { pattern: /gpt-?6/i, name: 'GPT-6', family: 'gpt' },
-  { pattern: /gpt-?5/i, name: 'GPT-5', family: 'gpt' },
-  { pattern: /gpt-?4o-?mini/i, name: 'GPT-4o mini', family: 'gpt' },
-  { pattern: /gpt-?4o/i, name: 'GPT-4o', family: 'gpt' },
-  { pattern: /gpt-?4/i, name: 'GPT-4', family: 'gpt' },
-  // Google Gemini
-  { pattern: /gemini-?3/i, name: 'Gemini 3', family: 'gemini' },
-  { pattern: /gemini-?2[._-]?5[._-]?pro/i, name: 'Gemini 2.5 Pro', family: 'gemini' },
-  { pattern: /gemini-?2[._-]?5[._-]?flash/i, name: 'Gemini 2.5 Flash', family: 'gemini' },
-];
+export function replaceModelDisplayWords(words: Record<string, string>): void {
+  displayWords = new Map(Object.entries(words).map(([k, v]) => [k.toLowerCase(), v]));
+}
+
+/** Leading display words a compact label leaves out (catalog data `_compact_drop_words`). */
+let compactDropWords = new Set<string>();
+
+/** Install the leading words {@link getCompactModelName} drops. */
+export function replaceCompactDropWords(words: readonly string[]): void {
+  compactDropWords = new Set(words.map((w) => w.toLowerCase()));
+}
+
+/**
+ * A narrow-column label: the display name without a leading word the catalog lists as
+ * droppable ("Claude Opus 4.8" → "Opus 4.8"), so a panel keeps the part that tells rows
+ * apart. A name that would become empty, or an unlisted id, is returned whole.
+ */
+export function getCompactModelName(modelId: string): string {
+  const name = getModelDisplayName(modelId);
+  const space = name.indexOf(' ');
+  if (space === -1 || !compactDropWords.has(name.slice(0, space).toLowerCase())) return name;
+  return name.slice(space + 1);
+}
 
 /** Strip the optional `[1m]` long-context suffix; report whether it was present. */
 export function splitOneMillionSuffix(id: string): { base: string; is1m: boolean } {
@@ -42,31 +40,54 @@ export function splitOneMillionSuffix(id: string): { base: string; is1m: boolean
   return { base: is1m ? id.replace(/\[1m\]$/i, '') : id, is1m };
 }
 
-/** `<family>-<major>[-<minor>]`, so a newly published version is named correctly. */
-const CLAUDE_MAJOR = /(opus|sonnet|haiku)[-._]?(\d)(?!\d)/i;
-const CLAUDE_MINOR = /^[-._](\d{1,2})(?!\d)/;
+/** Letters, optionally joined by single dashes (`us`, `us-gov`): a region or maker word. */
+function isPlainWord(s: string): boolean {
+  return s.length > 0 && s.split('-').every((part) => /^[a-z]+$/i.test(part));
+}
 
-export function matchModelPattern(id: string): { name: string; family: ModelFamily } | undefined {
-  const major = CLAUDE_MAJOR.exec(id);
-  if (major) {
-    const family = major[1]!.toLowerCase() as ModelFamily;
-    const minor = CLAUDE_MINOR.exec(id.slice(major.index + major[0].length))?.[1];
-    const version = minor ? `${major[2]}.${minor}` : major[2]!;
-    return { name: `${family[0]!.toUpperCase()}${family.slice(1)} ${version}`, family };
+/** The text ends with a dotted number run (`4`, `4.6`) that starts the word or follows a dash. */
+function endsWithNumberRun(s: string): boolean {
+  const tail = s.slice(Math.max(s.lastIndexOf(' '), s.lastIndexOf('-')) + 1);
+  return tail.length > 0 && tail.split('.').every((part) => /^\d+$/.test(part));
+}
+
+/** `id` without its host path, `[region.]<maker>.` prefix, version pin or date snapshot. */
+function bareModelId(id: string): string {
+  let leaf = id.includes('/') ? id.slice(id.lastIndexOf('/') + 1) : id;
+  const segs = leaf.split('.');
+  let i = 0;
+  while (i < segs.length - 1 && isPlainWord(segs[i]!) && segs.slice(i + 1).join('.').includes('-')) i++;
+  leaf = segs.slice(i).join('.');
+  return leaf.replace(/@.*$/, '').replace(/-v\d+:\d+$/i, '').replace(/-\d{8}$/, '');
+}
+
+/** `claude-opus-4-6` → `Claude Opus 4.6`: words capitalised (or spelled by the data), number runs joined by dots. */
+function prettify(bare: string): string {
+  const out: string[] = [];
+  let glue = false;
+  for (const token of bare.split(/[-_]/).filter(Boolean)) {
+    const numeric = /^\d+$/.test(token);
+    const prev = out[out.length - 1];
+    if (numeric && prev !== undefined && !glue && endsWithNumberRun(prev)) {
+      out[out.length - 1] = `${prev}.${token}`;
+      continue;
+    }
+    const spelled = displayWords.get(token.toLowerCase());
+    const word = spelled ?? (numeric ? token : token.charAt(0).toUpperCase() + token.slice(1));
+    // A spelling ending in '-' keeps its dash and the next word joins it (GPT- + 6 → GPT-6).
+    if (glue) out[out.length - 1] = prev + word;
+    else out.push(word);
+    glue = word.endsWith('-');
   }
-  return MODEL_DISPLAY_PATTERNS.find(e => e.pattern.test(id));
+  return out.map((w) => w.replace(/-$/, '')).join(' ');
 }
 
 /**
- * Reverse of `applyModelOverride` (common/provider-config): given a
- * provider-specific override STRING that was swapped in from the settings
- * `modelOverrides` map (e.g. an opaque Bedrock inference-profile ARN) and that
- * same map, return the CANONICAL first-party model id it was an override for.
+ * Reverse of `applyModelOverride` (common/provider-config): given a provider-specific
+ * override STRING from the settings `modelOverrides` map (e.g. a Bedrock inference-profile
+ * ARN) and that map, return the canonical model id it was an override for.
  */
-export function resolveOverriddenModel(
-  modelString: string,
-  overrides: Record<string, string> | undefined,
-): string {
+export function resolveOverriddenModel(modelString: string, overrides: Record<string, string> | undefined): string {
   if (!overrides) return modelString;
   for (const [canonicalId, override] of Object.entries(overrides)) {
     if (override === modelString) return canonicalId;
@@ -75,15 +96,51 @@ export function resolveOverriddenModel(
 }
 
 /**
- * Friendly, human-readable display name for a model id ("Sonnet 4.6",
- * "GPT-4o"). Recognizes dated snapshots, gateway prefixes, and the `[1m]`
- * long-context suffix (rendered as " (1M context)").
+ * Friendly display name for a model the catalog lists ("Claude Opus 4.6", "GPT-6 Luna"),
+ * built from the catalog id it resolves to (dated, pinned, region- or host-prefixed
+ * spellings name the same row). The `[1m]` suffix renders as " (1M context)". A model
+ * the catalog does not list keeps its id.
  */
 export function getModelDisplayName(modelId: string, overrides?: Record<string, string>): string {
   const id = resolveOverriddenModel((modelId ?? '').trim(), overrides);
   if (id === '') return '';
   const { base, is1m } = splitOneMillionSuffix(id);
-  const hit = matchModelPattern(base);
-  if (!hit) return id;
-  return is1m ? `${hit.name} (1M context)` : hit.name;
+  // A family alias (`opus`) names the model it resolves to.
+  const catalogId = resolveCatalogModelId(resolveModelAlias(base) ?? base);
+  if (!catalogId) return id;
+  const name = prettify(bareModelId(catalogId));
+  return is1m ? `${name} (1M context)` : name;
+}
+
+function formatTokens(n: number): string {
+  return n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : `${Math.round(n / 1000)}K`;
+}
+
+/** `$5`, `$1.10`: a per-million price as a picker and an agent read it. */
+export function formatPrice(perMillion: number): string {
+  return Number.isInteger(perMillion) ? `$${perMillion}` : `$${perMillion.toFixed(2)}`;
+}
+
+/** The catalog facts a picker or an agent compares models by: price, context window, reasoning. */
+export function getModelFacts(modelId: string): { input?: number; output?: number; context?: number; reasoning: boolean } | undefined {
+  const { base } = splitOneMillionSuffix((modelId ?? '').trim());
+  const fact = lookupInstalledModelFact(resolveModelAlias(base) ?? base);
+  if (!fact) return undefined;
+  return {
+    input: fact.inputPerMillion,
+    output: fact.outputPerMillion,
+    context: fact.contextWindow,
+    reasoning: fact.capabilities?.reasoning === true,
+  };
+}
+
+/** One line of catalog facts ("$5 / $25 per M tokens · 1M context · reasoning"), or undefined when unlisted. */
+export function formatModelFacts(modelId: string): string | undefined {
+  const f = getModelFacts(modelId);
+  if (!f) return undefined;
+  const parts: string[] = [];
+  if (f.input !== undefined && f.output !== undefined) parts.push(`${formatPrice(f.input)} / ${formatPrice(f.output)} per M tokens`);
+  if (f.context) parts.push(`${formatTokens(f.context)} context`);
+  if (f.reasoning) parts.push('reasoning');
+  return parts.length ? parts.join(' · ') : undefined;
 }

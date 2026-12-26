@@ -10,7 +10,7 @@
  *
  * Run: cd core/core && node --import tsx --test test/model-registry-u065.test.ts
  */
-import { describe, it } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import {
@@ -18,42 +18,39 @@ import {
   getModelDescription,
   getModelMetadata,
 } from '../src/model-registry';
+import { replaceInstalledModelFacts } from '../src/model-facts';
+import { replaceModelDisplayWords } from '../src/model-display-patterns';
 
-describe('getModelDisplayName — friendly names (U065)', () => {
-  it('maps versioned Claude ids to friendly names', () => {
-    assert.equal(getModelDisplayName('claude-opus-4-6'), 'Opus 4.6');
-    assert.equal(getModelDisplayName('claude-sonnet-4-5-20251022'), 'Sonnet 4.5');
-    assert.equal(getModelDisplayName('claude-haiku-4-5-20251001'), 'Haiku 4.5');
-    assert.equal(getModelDisplayName('claude-opus-4-1'), 'Opus 4.1');
-    assert.equal(getModelDisplayName('claude-opus-4'), 'Opus 4');
+// Rows owned by this test: display names and descriptions come from the catalog, so the
+// assertions follow the rows, not any published model.
+const ROWS = {
+  'zeta-pro-4-6': { inputPerMillion: 5, outputPerMillion: 25, contextWindow: 1_000_000, capabilities: { reasoning: true } },
+  'zeta-pro-4-5-20251022': { inputPerMillion: 3, outputPerMillion: 15, contextWindow: 200_000 },
+  'gpt-9o': { inputPerMillion: 2.5, outputPerMillion: 10, contextWindow: 128_000 },
+  'gpt-9o-mini': { inputPerMillion: 0.15, outputPerMillion: 0.6, contextWindow: 128_000 },
+  'zeta-3-7-lite': {},
+};
+before(() => { replaceInstalledModelFacts(ROWS as never); replaceModelDisplayWords({ gpt: 'GPT-' }); });
+after(() => { replaceInstalledModelFacts({}); replaceModelDisplayWords({}); });
+
+describe('getModelDisplayName — names from the catalog', () => {
+  it('names a listed model from its id: words capitalised, number runs joined by dots', () => {
+    assert.equal(getModelDisplayName('zeta-pro-4-6'), 'Zeta Pro 4.6');
+    assert.equal(getModelDisplayName('zeta-3-7-lite'), 'Zeta 3.7 Lite');
   });
 
-  it('recognizes legacy Claude 3.x ids', () => {
-    assert.equal(getModelDisplayName('claude-3-opus-20240229'), 'Claude 3 Opus');
-    assert.equal(getModelDisplayName('claude-3-7-sonnet'), 'Sonnet 3.7');
-    assert.equal(getModelDisplayName('claude-3-5-haiku-latest'), 'Haiku 3.5');
-  });
-
-  it('matches through gateway prefixes (OpenRouter)', () => {
-    assert.equal(getModelDisplayName('openrouter/anthropic/claude-sonnet-4.6'), 'Sonnet 4.6');
+  it('dated, host-prefixed and dotted spellings name the same row', () => {
+    assert.equal(getModelDisplayName('zeta-pro-4-5-20251022'), 'Zeta Pro 4.5');
+    assert.equal(getModelDisplayName('openrouter/somehost/zeta-pro-4.6'), 'Zeta Pro 4.6');
   });
 
   it('appends the 1M-context suffix label', () => {
-    assert.equal(getModelDisplayName('claude-sonnet-4-6[1m]'), 'Sonnet 4.6 (1M context)');
-    assert.equal(getModelDisplayName('claude-opus-4-6[1m]'), 'Opus 4.6 (1M context)');
+    assert.equal(getModelDisplayName('zeta-pro-4-6[1m]'), 'Zeta Pro 4.6 (1M context)');
   });
 
-  it('labels bare family aliases', () => {
-    assert.equal(getModelDisplayName('opus'), 'Opus');
-    assert.equal(getModelDisplayName('sonnet'), 'Sonnet');
-    assert.equal(getModelDisplayName('haiku'), 'Haiku');
-  });
-
-  it('labels OpenAI and Gemini ids', () => {
-    assert.equal(getModelDisplayName('gpt-4o'), 'GPT-4o');
-    assert.equal(getModelDisplayName('gpt-4o-mini'), 'GPT-4o mini');
-    assert.equal(getModelDisplayName('gemini-2.5-pro'), 'Gemini 2.5 Pro');
-    assert.equal(getModelDisplayName('gemini-3-pro-preview'), 'Gemini 3');
+  it('spells words as the catalog data says (a trailing dash joins the next word)', () => {
+    assert.equal(getModelDisplayName('gpt-9o'), 'GPT-9o');
+    assert.equal(getModelDisplayName('gpt-9o-mini'), 'GPT-9o Mini');
   });
 
   it('falls back to the raw id for unknown/custom models', () => {
@@ -67,26 +64,24 @@ describe('getModelDisplayName — friendly names (U065)', () => {
   });
 });
 
-describe('getModelDescription — picker descriptions (U065)', () => {
-  it('returns a family description for known models', () => {
-    assert.match(getModelDescription('claude-opus-4-6') ?? '', /complex/i);
-    assert.match(getModelDescription('claude-sonnet-4-6') ?? '', /everyday/i);
-    assert.match(getModelDescription('claude-haiku-4-5') ?? '', /fast/i);
-    assert.match(getModelDescription('gpt-4o') ?? '', /OpenAI/i);
-    assert.match(getModelDescription('gemini-2.5-flash') ?? '', /Gemini/i);
+describe('getModelDescription — catalog facts', () => {
+  it('states price, context and reasoning for a listed model', () => {
+    assert.equal(getModelDescription('zeta-pro-4-6'), '$5 / $25 per M tokens · 1M context · reasoning');
+    assert.equal(getModelDescription('gpt-9o-mini'), '$0.15 / $0.60 per M tokens · 128K context');
   });
 
-  it('returns undefined for unknown models', () => {
+  it('a listed row with no facts has no description; an unlisted model none either', () => {
+    assert.equal(getModelDescription('zeta-3-7-lite'), undefined);
     assert.equal(getModelDescription('my-private-finetune-v2'), undefined);
     assert.equal(getModelDescription(''), undefined);
   });
 });
 
-describe('getModelMetadata — combined option annotation (U065)', () => {
-  it('bundles a display name and description for a known model', () => {
-    const meta = getModelMetadata('claude-opus-4-6');
-    assert.equal(meta.displayName, 'Opus 4.6');
-    assert.match(meta.description ?? '', /complex/i);
+describe('getModelMetadata — combined option annotation', () => {
+  it('bundles a display name and description for a listed model', () => {
+    const meta = getModelMetadata('zeta-pro-4-6');
+    assert.equal(meta.displayName, 'Zeta Pro 4.6');
+    assert.match(meta.description ?? '', /1M context/);
   });
 
   it('keeps the raw id and omits description for a custom model', () => {

@@ -33,7 +33,7 @@ after(() => {
 
 describe('attribution note edges', () => {
   it('a model name that strips to nothing is unknown', () => {
-    assert.equal(sanitizeModelName('gpt-'), undefined);
+    assert.equal(sanitizeModelName('vendor/'), undefined);
     assert.equal(sanitizeModelName('@latest'), undefined);
   });
 

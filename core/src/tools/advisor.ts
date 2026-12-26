@@ -75,10 +75,11 @@ export function isAdvisorDisabled(env: NodeJS.ProcessEnv = process.env): boolean
   return isEnvTruthy(env[ADVISOR_DISABLE_ENV]) || isEnvTruthy(env[ADVISOR_DISABLE_ENV_ALIAS]);
 }
 
-/** True when `config` targets an Anthropic model (by its catalog row, else the configured provider). */
+/** True when `config` targets an Anthropic model, whoever serves it (its catalog row,
+ *  else the configured provider). */
 function isAnthropicModel(config: ProviderConfig): boolean {
   if (config.provider === 'anthropic' || config.provider === 'anthropic-vertex') return true;
-  return !config.provider && isAnthropicMakerModel(config.model ?? '');
+  return isAnthropicMakerModel(config.model ?? '', config.provider);
 }
 
 /**

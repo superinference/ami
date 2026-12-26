@@ -338,13 +338,4 @@ export function modelStringsSignature(config: ProviderConfig): string {
 // label for a raw model id that is always a usable string).
 // ---------------------------------------------------------------------------
 
-/** Family tier → one-line picker description (the reference's modelOptions copy). */
-export const MODEL_FAMILY_DESCRIPTION = {
-  opus: 'Most capable — best for complex, multi-step work',
-  sonnet: 'Balanced — best for everyday coding tasks',
-  haiku: 'Fastest and lowest cost — best for quick answers',
-  gpt: 'OpenAI frontier model',
-  gemini: 'Google Gemini model',
-} as const;
 
-export type ModelFamily = keyof typeof MODEL_FAMILY_DESCRIPTION;

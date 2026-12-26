@@ -80,11 +80,13 @@ describe('getModelDeprecationWarning (U051)', () => {
   it('warns from the published date and successor', () => {
     replaceInstalledModelFacts({
       'claude-3-opus': { deprecationDate: '2026-01-05', successor: 'claude-opus-4-6' },
+      // The successor is named from its own catalog row.
+      'claude-opus-4-6': {},
     });
     const w = getModelDeprecationWarning('claude-3-opus-20240229');
     assert.ok(w);
     assert.match(w!, /retired on January 5, 2026/);
-    assert.match(w!, /Opus 4\.6/);
+    assert.match(w!, /Claude Opus 4\.6/);
   });
 
   it('returns null when the catalog has no retirement date', () => {

@@ -290,8 +290,8 @@ describe('git_commit writes contribution stats into the attribution note (integr
       assert.equal(note.promptCount, 2);
       assert.equal(note.memoriesRecalled, 1);
       assert.equal(note.contributionPercent, 100);
-      assert.equal(note.model, 'opus-4-8');
-      assert.equal(note.byline, '100% 2-shotted by opus-4-8, 1 memory recalled');
+      assert.equal(note.model, 'claude-opus-4-8');
+      assert.equal(note.byline, '100% 2-shotted by claude-opus-4-8, 1 memory recalled');
     } finally {
       if (prevMem === undefined) delete process.env.AMI_MEMORY_DIR; else process.env.AMI_MEMORY_DIR = prevMem;
       if (prevNotes === undefined) delete process.env.AMI_COMMIT_ATTRIBUTION_NOTES; else process.env.AMI_COMMIT_ATTRIBUTION_NOTES = prevNotes;

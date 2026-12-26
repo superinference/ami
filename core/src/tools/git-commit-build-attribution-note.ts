@@ -1,4 +1,5 @@
 // Split from git-commit.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { resolveCatalogModelId } from '../model-facts';
 import * as fs from 'fs';
 import { classifyRepoRemote } from '../utils/git';
 import { parseEnvBool } from '../utils/env';
@@ -49,14 +50,11 @@ export function resolveClientSurface(env: NodeJS.ProcessEnv = process.env): stri
 }
 
 /**
- * Collapse a raw model identifier to a stable, public short name for the commit
- * surface. Parity with the reference's `sanitizeModelName` (buildSurfaceKey +
- * sanitizeModelName): strip a provider/vendor prefix (`anthropic/claude-…`,
- * `openai/…`, a bedrock `….anthropic.*` ARN segment) and a trailing
- * `-YYYYMMDD` / `@date` snapshot suffix so `claude-opus-4-8-20260115` and
- * `anthropic/claude-opus-4-8` both normalize to `opus-4-8`. A `claude-` family
- * prefix is dropped too (the AMI trailer already carries the AMI identity). An
- * unrecognizable/blank value yields `undefined` rather than stamping noise.
+ * Collapse a raw model identifier to a stable, public name for the commit surface:
+ * drop a provider path/colon prefix, name the catalog row it spells (so a region- or
+ * maker-prefixed or dated spelling such as `us.<maker>.<model>-20260115` reads as the
+ * row id), and strip a trailing `-YYYYMMDD` / `@date` snapshot. No model family is
+ * trimmed by name. A blank value yields `undefined` rather than stamping noise.
  */
 export function sanitizeModelName(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
@@ -64,12 +62,10 @@ export function sanitizeModelName(raw: string | undefined): string | undefined {
   if (!name) return undefined;
   // Drop a provider prefix segment (last path/colon component wins).
   name = name.split(/[/:]/).pop()!;
-  // Bedrock/ARN style "us.anthropic.claude-…": keep the trailing model token.
-  name = name.split('.').pop()!;
+  // The catalog row it names (a region/maker-prefixed or dated spelling resolves to it).
+  name = (resolveCatalogModelId(name) ?? name).toLowerCase();
   // Strip a trailing date snapshot suffix (-YYYYMMDD or @anything).
   name = name.replace(/@.*$/, '').replace(/-\d{8}$/, '');
-  // Drop a leading vendor-family prefix.
-  name = name.replace(/^(claude|gpt|gemini)-/, '');
   name = name.trim();
   return name.length > 0 ? name : undefined;
 }

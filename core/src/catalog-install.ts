@@ -1,4 +1,5 @@
 // One way to install a published catalog snapshot, shared by every loader.
+import { replaceCompactDropWords, replaceModelDisplayWords } from './model-display-patterns';
 import { catalogFactFromRow } from './catalog-fact-from-row';
 import type { CatalogRow } from './catalog-fact-from-row';
 import {
@@ -44,6 +45,8 @@ export function installProviderBridge(bridge: Record<string, unknown>): void {
     Array.isArray(bridge._maker_in_id) ? (bridge._maker_in_id as unknown[]).filter((v): v is string => typeof v === 'string') : [],
     stringMap(bridge._maker_orgs),
   );
+  replaceModelDisplayWords(stringMap(bridge._display_words));
+  replaceCompactDropWords(Array.isArray(bridge._compact_drop_words) ? bridge._compact_drop_words.filter((w): w is string => typeof w === 'string') : []);
 }
 
 interface EndpointsFile {

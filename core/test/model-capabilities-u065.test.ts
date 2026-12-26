@@ -37,13 +37,14 @@ describe('getModelDeprecationWarning — catalog date (U065)', () => {
   before(() => {
     replaceInstalledModelFacts({
       'claude-3-7-sonnet': { deprecationDate: '2026-02-19', successor: 'claude-sonnet-4-6' },
+      'claude-sonnet-4-6': {},
     });
   });
 
   it('uses the published date in user-facing form', () => {
     const w = getModelDeprecationWarning('claude-3-7-sonnet');
     assert.match(w ?? '', /February 19, 2026/);
-    assert.match(w ?? '', /Sonnet 4\.6/);
+    assert.match(w ?? '', /Claude Sonnet 4\.6/);
   });
 
   it('returns the same catalog date for every hosting class', () => {

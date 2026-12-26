@@ -53,8 +53,9 @@ describe('configTool U048 parity additions', () => {
       // The agent reads this tool description when it sets the `model` key for a
       // sub-task, so the model-facing descriptionForModel blurb must be present —
       // not just the terse human label.
-      assert.ok(/everyday/i.test(d), 'should surface the sonnet model-facing blurb');
-      assert.ok(/less capable/i.test(d), 'should surface the haiku model-facing blurb');
+      // The blurb states catalog facts (price, context window) so models can be compared.
+      assert.ok(/per million tokens/i.test(d), 'should surface the model-facing price facts');
+      assert.ok(/Context window/i.test(d), 'should surface the model-facing context facts');
     });
 
     it('degrades to a static fallback when the model lister throws', () => {
