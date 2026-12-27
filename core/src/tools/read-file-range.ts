@@ -272,19 +272,11 @@ function readFileInRangeStreaming(
       // newline leaves no trailing line (no phantom empty line), matching the
       // fast path and AMI's human line-count convention.
       if (hasTrailingContent) {
+        // No byte check here: the last 'data' event already measured this same
+        // fragment (partial + chunk) against the budget and dropped it if it did
+        // not fit; stripCr only makes it shorter.
         if (currentLineIndex >= offset && currentLineIndex < endLine) {
-          const line = stripCr(partial);
-          if (truncateOnByteLimit && maxBytes !== undefined) {
-            const sep = selectedLines.length > 0 ? 1 : 0;
-            const nextBytes = selectedBytes + sep + Buffer.byteLength(line);
-            if (nextBytes > maxBytes) {
-              truncatedByBytes = true;
-            } else {
-              selectedLines.push(line);
-            }
-          } else {
-            selectedLines.push(line);
-          }
+          selectedLines.push(stripCr(partial));
         }
         currentLineIndex++;
       }

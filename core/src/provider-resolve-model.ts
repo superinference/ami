@@ -321,8 +321,10 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // claude/anthropic auto-route so a Foundry-hosted `claude-*` model is routed to
   // the Foundry resource rather than api.anthropic.com. The Foundry base URL is
   // per-resource, so it must come from config.baseUrl (or AZURE_AI_FOUNDRY_BASE_URL).
+  // Only the caller's own base URL outranks the Foundry env: an inferred default
+  // belongs to whichever provider's key was found first (e.g. OpenAI's).
   if (provider === 'azure-foundry') {
-    const foundryBase = baseUrl || process.env.AZURE_AI_FOUNDRY_BASE_URL || '';
+    const foundryBase = config.baseUrl || process.env.AZURE_AI_FOUNDRY_BASE_URL || '';
     return createOpenAI({ apiKey, baseURL: foundryBase || undefined, fetch })(model);
   }
 
