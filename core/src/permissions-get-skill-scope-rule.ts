@@ -1,7 +1,6 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as path from 'path';
-import * as os from 'os';
-import { expandPath } from './utils/path';
+import { expandPath, userHomeDir } from './utils/path';
 import { isManagedPermissionSource, permissionRuleSourceDisplayString } from './permissions-permission-mode-aliases';
 import type { PermissionRule, PermissionRuleSource, PermissionUpdateDestination } from './permissions-permission-mode-aliases';
 import { normalizeCaseForComparison } from './permissions-permission-verdict';
@@ -61,7 +60,7 @@ export function getSkillScopeRule(
   if (!filePath) return null;
   const abs = path.resolve(cwd, expandPath(filePath));
   const absFolded = normalizeCaseForComparison(abs);
-  const home = os.homedir();
+  const home = userHomeDir();
   const bases: string[] = [];
   for (const name of SKILL_CONFIG_FOLDER_NAMES) {
     bases.push(path.resolve(cwd, name, 'skills'));

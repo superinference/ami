@@ -1,7 +1,6 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as path from 'path';
-import * as os from 'os';
-import { expandPath } from './utils/path';
+import { expandPath, userHomeDir } from './utils/path';
 import { detectUnsafeHelpCommand } from './tools/bash-security';
 import { PERMISSION_MODES, PERMISSION_UPDATE_DESTINATIONS } from './permissions-permission-mode-aliases';
 import type { PermissionMode, PermissionRuleSource, PermissionUpdateDestination } from './permissions-permission-mode-aliases';
@@ -384,7 +383,7 @@ export function matchConfigFolderRoot(
     const root = path.resolve(cwd, name);
     if (pathIsWithinDir(abs, root)) return { scope: 'project-config-folder', root };
   }
-  const home = os.homedir();
+  const home = userHomeDir();
   for (const name of CONFIG_FOLDER_NAMES) {
     const root = path.join(home, name);
     if (pathIsWithinDir(abs, root)) return { scope: 'global-config-folder', root };

@@ -2,7 +2,6 @@
 import { isGitInvocationReadOnly } from './git-invocation';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { POWERSHELL_ACCEPT_EDITS_WRITE_CMDLETS } from './tools/powershell-security';
 import { deobfuscateEnvExpansion } from './tools/command-normalize';
 import type { PermissionMode } from './permissions-permission-mode-aliases';
@@ -268,7 +267,7 @@ export function isDangerousRemovalPath(resolvedPath: string): boolean {
   if (normalizedPath === '/') return true;
   if (WINDOWS_DRIVE_ROOT_REGEX.test(normalizedPath)) return true;
 
-  const normalizedHome = os.homedir().replace(/[\\/]+/g, '/');
+  const normalizedHome = userHomeDir().replace(/[\\/]+/g, '/');
   if (normalizedPath === normalizedHome) return true;
 
   // Direct children of root: /usr, /tmp, /etc (but not /usr/local).
@@ -342,6 +341,7 @@ export function findMatchingParen(s: string, start: number): number {
  */
 export { MAX_COMMAND_PARSE_DEPTH } from './command-parse-depth';
 import { MAX_COMMAND_PARSE_DEPTH } from './command-parse-depth';
+import { userHomeDir } from './utils/path';
 
 /**
  * Introspection accessor: the PowerShell edit-adjacent write CMDLETS a given
