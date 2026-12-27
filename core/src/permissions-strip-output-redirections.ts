@@ -1,10 +1,10 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as fs from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { stripHeredocBodies } from './tools/bash-security';
 import { stripQuotedSections } from './permissions-contains-shell-substitution';
 import { MAX_COMMAND_PARSE_DEPTH, findMatchingParen, isNormalizedCdCommand, unwrapShellControlStructures } from './permissions-get-paths-for-permission-check';
+import { userHomeDir } from './utils/path';
 
 /**
  * Detect that `cwd` is (or has been manipulated to look like) a BARE git repo, so
@@ -160,7 +160,7 @@ export function countDirectoryChanges(command: string): number {
 export function patternWithRoot(
   pattern: string,
   sourceRoot: string,
-  home: string = os.homedir(),
+  home: string = userHomeDir(),
 ): { relativePattern: string; root: string | null } {
   if (pattern.startsWith('//')) {
     return { relativePattern: pattern.slice(1), root: '/' };

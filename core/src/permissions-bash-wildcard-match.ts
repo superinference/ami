@@ -1,8 +1,8 @@
 // Split from permissions-bash-rule-matching.ts (move-only).
 import * as path from 'path';
-import * as os from 'os';
 import { DEFAULT_MAX_PATTERN_LENGTH } from './safe-regex';
 import { patternWithRoot } from './permissions-strip-output-redirections';
+import { userHomeDir } from './utils/path';
 
 /**
  * Split a glob into literal segments around its UNESCAPED `*` wildcards, honouring the same escapes as
@@ -112,7 +112,7 @@ export function matchRootedFileRulePattern(
   const { relativePattern, root } = patternWithRoot(
     pattern,
     opts.sourceRoot ?? process.cwd(),
-    opts.home ?? os.homedir(),
+    opts.home ?? userHomeDir(),
   );
   if (root === null) return null; // root-agnostic — caller uses the raw matcher
   const ci = opts.caseInsensitive ?? false;

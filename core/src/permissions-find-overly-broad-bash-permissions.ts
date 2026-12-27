@@ -1,6 +1,5 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as path from 'path';
-import * as os from 'os';
 import { extractCommandPaths } from './tools/bash-security';
 import { permissionRuleSourceDisplayString } from './permissions-permission-mode-aliases';
 import type { PermissionRule } from './permissions-permission-mode-aliases';
@@ -8,6 +7,7 @@ import { WINDOWS_DRIVE_ROOT_REGEX, isDangerousRemovalPath } from './permissions-
 import { splitCompoundCommand } from './permissions-strip-output-redirections';
 import type { DangerousPermissionInfo, PermissionRuleValue } from './permissions-validate-permission-update';
 import { stripEnvVarPrefix, normalizeToolName, permissionRuleValueFromString } from './permissions-bash-rule-matching';
+import { userHomeDir } from './utils/path';
 
 /**
  * The SINGLE canonical "is this an overly-broad bash allow?" predicate (shared by
@@ -107,7 +107,7 @@ export function commandHasDangerousRemoval(command: string, cwd: string = proces
       const cleaned = rawPath.replace(/^['"]|['"]$/g, '');
       let resolved: string;
       if (cleaned === '~' || cleaned.startsWith('~/')) {
-        resolved = path.join(os.homedir(), cleaned.slice(1));
+        resolved = path.join(userHomeDir(), cleaned.slice(1));
       } else if (path.isAbsolute(cleaned) || WINDOWS_DRIVE_ROOT_REGEX.test(cleaned.replace(/\\/g, '/'))) {
         resolved = cleaned;
       } else {

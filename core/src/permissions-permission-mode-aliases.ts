@@ -1,9 +1,9 @@
 // Split from permissions.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as path from 'path';
-import * as os from 'os';
 import { getManagedConfigPath } from './config';
 // The modes themselves live in a dependency-free module (see permission-modes.ts).
 import { PERMISSION_MODES, type PermissionMode } from './permission-modes';
+import { userHomeDir } from './utils/path';
 export { PERMISSION_MODES, type PermissionMode };
 
 /**
@@ -315,7 +315,7 @@ export function permissionDestinationPath(
 ): string | null {
   switch (destination) {
     case 'userSettings':
-      return path.join(os.homedir(), '.ami', 'permissions.json');
+      return path.join(userHomeDir(), '.ami', 'permissions.json');
     case 'projectSettings':
       return path.join(cwd, '.ami', 'permissions.json');
     case 'localSettings':

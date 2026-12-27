@@ -8,6 +8,8 @@ import * as path from 'node:path';
 import { isDangerousRemovalPath } from '../src/permissions-get-paths-for-permission-check';
 import { matchConfigFolderRoot } from '../src/permissions-validate-permission-update';
 import { getSkillScopeRule } from '../src/permissions-get-skill-scope-rule';
+import { permissionDestinationPath } from '../src/permissions-permission-mode-aliases';
+import { patternWithRoot } from '../src/permissions-strip-output-redirections';
 
 const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
 afterEach(() => {
@@ -39,5 +41,20 @@ describe('global config folders with an empty HOME', () => {
     const home = os.userInfo().homedir;
     const r = getSkillScopeRule(path.join(home, '.ami', 'skills', 'zeta-skill', 'SKILL.md'), '/zeta/project');
     assert.equal(r?.skillName, 'zeta-skill');
+  });
+});
+
+describe('user permission settings and ~ rules with an empty HOME', () => {
+  it('user settings go to the account home, never into the project', () => {
+    process.env.HOME = '';
+    delete process.env.USERPROFILE;
+    assert.equal(permissionDestinationPath('/zeta/project', 'userSettings'),
+      path.join(os.userInfo().homedir, '.ami', 'permissions.json'));
+  });
+
+  it('a ~/ rule pattern is anchored at the account home', () => {
+    process.env.HOME = '';
+    delete process.env.USERPROFILE;
+    assert.equal(patternWithRoot('~/notes/*.md', '/zeta/project').root, os.userInfo().homedir);
   });
 });
