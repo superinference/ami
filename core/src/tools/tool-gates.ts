@@ -395,21 +395,21 @@ export async function softFailTimedEnumeration<T>(
     timer = setTimeout(resolve, Math.max(0, timeoutMs), TIMED_OUT);
   });
 
+  let result: T | typeof TIMED_OUT;
   try {
-    const result = await Promise.race([work, timeoutP]);
-    if (result === TIMED_OUT) {
-      // Enumeration still running — swallow its eventual settle so a late
-      // rejection does not surface as an unhandled rejection.
-      void work.catch(() => {});
-      onTimeout?.();
-      return fallback;
-    }
-    return result as T;
+    result = await Promise.race([work, timeoutP]);
   } catch {
     // Producer rejected before the timeout fired — soft-fail to the fallback.
-    return fallback;
-  } finally {
-    // The Promise executor runs synchronously, so `timer` is always set here.
-    clearTimeout(timer);
+    result = fallback;
   }
+  // The Promise executor runs synchronously, so `timer` is always set here.
+  clearTimeout(timer);
+  if (result === TIMED_OUT) {
+    // Enumeration still running — swallow its eventual settle so a late
+    // rejection does not surface as an unhandled rejection.
+    void work.catch(() => {});
+    onTimeout?.();
+    return fallback;
+  }
+  return result;
 }
