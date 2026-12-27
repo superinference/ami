@@ -137,8 +137,10 @@ async function getMTLSAgent(
   tls: { cert?: string; key?: string; passphrase?: string; ca?: string },
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<unknown | undefined> {
-  const connect = buildProxyConnectOptions(env, tls) ?? tls;
-  const cacheKey = `${tls.cert ?? ''}\u0000${tls.key ?? ''}\u0000${tls.passphrase ?? ''}\u0000${connectOptionsCacheTag(buildProxyConnectOptions(env, tls))}`;
+  // `tls` always carries a cert, key or CA (getTLSConnectOptions returns undefined
+  // otherwise), so the connect options built from it are never empty.
+  const connect = buildProxyConnectOptions(env, tls)!;
+  const cacheKey = `${tls.cert ?? ''}\u0000${tls.key ?? ''}\u0000${tls.passphrase ?? ''}\u0000${connectOptionsCacheTag(connect)}`;
   if (mtlsAgentCache.has(cacheKey)) return mtlsAgentCache.get(cacheKey) ?? undefined;
   const Ctor = proxyTransportHooks.Agent ?? await loadUndiciAgentCtor();
   const agent = Ctor ? new Ctor({ connect }) : null;
@@ -382,7 +384,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     // the accompanying beta header. No-op when the knob is off.
     const contextManagement = buildAnthropicContextManagement();
     const nativeFetch = contextManagement
-      ? (withExtraBody({ context_management: contextManagement }, eagerFetch) ?? eagerFetch)
+      ? withExtraBody({ context_management: contextManagement }, eagerFetch)! // a non-empty body always wraps
       : eagerFetch;
     const nativeBetas = contextManagement
       ? [...new Set([...uniqueBetas, CONTEXT_MANAGEMENT_BETA])]

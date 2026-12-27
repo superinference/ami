@@ -110,7 +110,8 @@ function readRecords(file: string): AgentMessage[] {
 
 /** Atomically replace an inbox file: write a temp sibling, then rename over it. */
 function writeAtomic(file: string, records: AgentMessage[]): void {
-  const body = records.map((r) => JSON.stringify(r)).join('\n') + (records.length ? '\n' : '');
+  // Callers only ever replace an inbox with at least one record (an emptied inbox is unlinked).
+  const body = records.map((r) => JSON.stringify(r)).join('\n') + '\n';
   const tmp = `${file}.tmp-${process.pid}-${Math.random().toString(36).slice(2)}`;
   fs.writeFileSync(tmp, body);
   fs.renameSync(tmp, file);
