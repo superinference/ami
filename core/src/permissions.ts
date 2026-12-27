@@ -1031,7 +1031,9 @@ export class PermissionManager {
       return this.checkWhole(toolName, input);
     }
     const split = splitCommandSubstitutions(input.command);
-    const parts = split ? [split.outer, ...split.inner] : [];
+    // A part equal to the command itself (`echo '$(x)'` splits into itself) is judged once, below: recursing on it
+    // never ended.
+    const parts = split ? [split.outer, ...split.inner].filter(part => part !== input.command) : [];
     let strictest: 'allow' | 'deny' | 'ask' = 'allow';
     for (const command of parts) {
       const v = await this.check(toolName, { ...input, command });

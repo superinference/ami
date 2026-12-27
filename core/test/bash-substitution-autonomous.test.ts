@@ -29,7 +29,7 @@ describe('splitCommandSubstitutions', () => {
     ['x=$(echo $(printf y))', { outer: `x=${P}`, inner: ['echo $(printf y)'] }],
     ['echo $(printf "a)b")', { outer: `echo ${P}`, inner: ['printf "a)b"'] }],
     ['echo $(( 1 + 2 ))', null],
-    ['cat <<EOF\n$(id)\nEOF', null],
+    ['cat <<EOF\n$(id)\nEOF', { outer: `cat <<EOF\n${P}\nEOF`, inner: ['id'] }],
     ['echo $(case x in x) echo y;; esac)', null],
     ['echo `printf \\`x\\``', null],
     ['echo $(printf x', null],
