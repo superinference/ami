@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import type { ToolResult } from '../types';
 import { validatePathExpansionSafety, normalizeCaseForComparison } from '../utils/path';
 import { getErrnoCode } from '../utils/errno';
+import { userHomeDir } from '../utils/path';
 
 /**
  * Dependency seam so tests can drive branches that are otherwise shadowed by
@@ -251,8 +252,8 @@ export function isSensitivePath(filePath: string): boolean {
     const fp = normalizeCaseForComparison(p);
     return normalized === fp || normalized.startsWith(fp);
   })) return true;
-  const home = process.env.HOME || process.env.USERPROFILE || '';
-  if (!home) return false;
+  // userHomeDir() never comes back empty: with HOME unset the account's home secrets are still guarded.
+  const home = userHomeDir();
   for (const dir of SENSITIVE_HOME_DIRS) {
     const dirPath = normalizeCaseForComparison(path.join(home, dir));
     if (normalized === dirPath || normalized.startsWith(dirPath + path.sep)) return true;
