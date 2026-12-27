@@ -251,6 +251,24 @@ export function pathsOverlap(a: string, b: string, cwd: string = process.cwd()):
 }
 
 /**
+ * The user's home directory for building user-scope paths (`~/.ami/...`). An empty HOME counts as unset, then
+ * USERPROFILE, then the OS account's home: never an empty string, which `path.join` would turn into a path relative
+ * to the current directory, so a "user" file would silently land in the project.
+ */
+export function userHomeDir(env: NodeJS.ProcessEnv = process.env): string {
+  return env.HOME || env.USERPROFILE || accountHomeDir();
+}
+
+/** The OS account's home from the password database; os.homedir() would hand back an empty HOME as it is. */
+function accountHomeDir(): string {
+  try {
+    return os.userInfo().homedir || os.homedir();
+  } catch {
+    return os.homedir(); // no passwd entry for this uid
+  }
+}
+
+/**
  * Abbreviates an absolute path that lives under the user's home directory to
  * tilde form for display: `/home/user/x` -> `~/x`, and the home directory
  * itself -> `~`. Paths outside home are returned unchanged. A trailing

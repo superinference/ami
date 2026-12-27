@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { userHomeDir } from '../utils/path';
 
 /**
  * Centralized ripgrep binary resolution shared by the grep and glob tools, plus a
@@ -144,8 +145,7 @@ export function resolveRipgrepConfig(
   // No operator override and no `rg` on PATH: use the copy AMI installed for itself
   // (`~/.ami/bin/rg`, see ripgrep-install.ts), when it exists. A PATH `rg` always wins.
   if (useBuiltin && !isOnPath('rg', env)) {
-    const home = env.HOME ?? env.USERPROFILE;
-    const managed = managedRipgrepPath(home || os.homedir());
+    const managed = managedRipgrepPath(userHomeDir(env));
     try {
       if (fs.statSync(managed).isFile()) return { mode: 'builtin', command: managed };
     } catch { /* not installed */ }

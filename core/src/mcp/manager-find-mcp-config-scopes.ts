@@ -6,6 +6,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { McpServerScope } from './manager-resolve-disabled-mcp-servers';
 import type { McpServerConfig } from './manager-mcp-server-config';
+import { userHomeDir } from '../utils/path';
 
 /** The plugin-scoped substitution variables resolved AHEAD of `${ENV}` expansion. */
 export interface PluginMcpVars {
@@ -149,7 +150,7 @@ export function stableStringifyForHash(value: unknown): string {
  */
 export function findMcpConfigScopes(cwd: string): Array<{ path: string; scope: McpServerScope }> {
   const entries: Array<{ path: string; scope: McpServerScope }> = [];
-  const homeDir = process.env.HOME ?? process.env.USERPROFILE ?? '';
+  const homeDir = userHomeDir();
 
   // Precedence is first-wins (addServer rejects a duplicate name, so the first
   // config to register a server keeps it). Within a scope AMI's own config beats
