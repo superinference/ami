@@ -409,25 +409,20 @@ export function processMcpContent(result: unknown, cwd?: string, serverName?: st
           parts.push(`${provenance}${resource.text}`);
         } else if (TEXT_RESOURCE_PATTERN.test(mime) && typeof resource.blob === 'string') {
           // Text-ish MIME with base64 blob — decode, labeled with its provenance.
-          try {
-            const decoded = Buffer.from(resource.blob as string, 'base64').toString('utf-8');
-            parts.push(`${provenance}${decoded}`);
-          } catch {
-            parts.push(`[Binary resource: ${resource.uri ?? 'unknown'} (${mime})]`);
-          }
+          // Buffer.from(string, 'base64') never throws: invalid characters are skipped.
+          parts.push(`${provenance}${Buffer.from(resource.blob as string, 'base64').toString('utf-8')}`);
         } else if (typeof resource.blob === 'string') {
           // Binary resource — persist the raw bytes to the tool-results dir with a
           // mime-correct extension (so the Read tool can later open the PDF/xlsx/
           // image) and surface an actionable "saved to <path>" message instead of
           // dropping the base64 into context. Mirrors the reference's persistBlobToTextBlock.
           // Without a cwd (pure-function callers), fall back to a size placeholder.
-          let bytes: Buffer | null = null;
-          try { bytes = Buffer.from(resource.blob as string, 'base64'); } catch { bytes = null; }
-          const persisted = cwd && bytes ? persistBinaryContent(cwd, bytes, mime || undefined) : undefined;
+          const bytes = Buffer.from(resource.blob as string, 'base64');
+          const persisted = cwd ? persistBinaryContent(cwd, bytes, mime || undefined) : undefined;
           if (persisted && !('error' in persisted)) {
             parts.push(getBinaryBlobSavedMessage(persisted.filepath, mime || undefined, persisted.size, provenance));
           } else {
-            const sizeBytes = bytes ? bytes.length : Math.ceil(((resource.blob as string).length * 3) / 4);
+            const sizeBytes = bytes.length;
             parts.push(`[Binary resource: ${resource.uri ?? 'unknown'} (${mime || 'unknown type'}, ${formatSize(sizeBytes)})]`);
           }
         } else {
