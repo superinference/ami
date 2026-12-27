@@ -133,6 +133,7 @@ export async function fetchZdrModelIds(
   // timeout window even after the fetch settles. `deadline.cleanup()` in the finally
   // frees the timer the instant the request resolves (or throws) on the happy path.
   const deadline = createCombinedAbortSignal(undefined, { timeoutMs });
+  let ids = new Set<string>();
   try {
     const headers: Record<string, string> = {};
     if (opts.apiKey) headers.Authorization = `Bearer ${opts.apiKey}`;
@@ -140,11 +141,11 @@ export async function fetchZdrModelIds(
       headers,
       signal: deadline.signal,
     });
-    if (!res.ok) return new Set();
-    return parseZdrModelIds(await res.json());
+    if (res.ok) ids = parseZdrModelIds(await res.json());
   } catch {
-    return new Set();
+    // Offline or malformed feed: keep the empty set (nothing is filtered out).
   } finally {
     deadline.cleanup();
   }
+  return ids;
 }

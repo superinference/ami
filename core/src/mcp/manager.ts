@@ -1158,7 +1158,7 @@ export class McpManager extends EventEmitter {
     if (signal?.aborted) {
       throw new Error(`OAuth flow for "${name}" was aborted before it started`);
     }
-    const config = this.configs.get(name) ?? this.pendingServers.get(name)?.config;
+    const config = this.configs.get(name); // a pending server is always in configs too
     if (!config) {
       throw new Error(`Unknown MCP server "${name}" — nothing to authenticate`);
     }
@@ -1248,7 +1248,7 @@ export class McpManager extends EventEmitter {
    * whether a persisted credential was actually present and cleared.
    */
   forgetOAuthToken(name: string): boolean {
-    const config = this.configs.get(name) ?? this.pendingServers.get(name)?.config;
+    const config = this.configs.get(name); // a pending server is always in configs too
     if (!config?.oauth || !config.url || (config.transport !== 'http' && config.transport !== 'sse')) {
       return false;
     }
@@ -1443,7 +1443,7 @@ export class McpManager extends EventEmitter {
    * Returns `{}` for a server with neither a stdio command nor oauth config.
    */
   private launchFields(name: string): { command?: string; args?: string[]; oauth?: McpOAuthCredentialState } {
-    const config = this.configs.get(name) ?? this.pendingServers.get(name)?.config;
+    const config = this.configs.get(name); // a pending server is always in configs too
     if (!config) return {};
     const out: { command?: string; args?: string[]; oauth?: McpOAuthCredentialState } = {};
     // A stdio server (explicit `stdio` or the default when no transport is set) has a
@@ -1580,7 +1580,7 @@ export class McpManager extends EventEmitter {
    * (`revoked`) so the caller can tailor its message.
    */
   async logout(name: string): Promise<{ loggedOut: boolean; hadToken: boolean; revoked: boolean }> {
-    const config = this.configs.get(name) ?? this.pendingServers.get(name)?.config;
+    const config = this.configs.get(name); // a pending server is always in configs too
     if (!config) {
       throw new Error(`Unknown MCP server "${name}" — nothing to log out of`);
     }

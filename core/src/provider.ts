@@ -434,8 +434,9 @@ export async function* streamChatCompletion(
     const convPoints = buildConversationCachePoints(coreMessages, promptCachingEnabled, cacheControl);
     for (const idx of Object.keys(convPoints)) breakpointIndices.add(Number(idx));
     for (const idx of breakpointIndices) {
-      const msg = coreMessages[idx] as Record<string, unknown> | undefined;
-      if (!msg) continue;
+      // Every index is in range: 0 only when the list is non-empty, the rest come
+      // from buildConversationCachePoints, which returns positions of the list.
+      const msg = coreMessages[idx] as Record<string, unknown>;
       const content = msg.content;
       if (Array.isArray(content)) {
         const hasTextPart = content.some((p: Record<string, unknown>) =>
@@ -902,14 +903,13 @@ export async function* streamChatCompletionWithRetry(
   const mockRateLimit = parseMockRateLimit(process.env[MOCK_RATE_LIMIT_ENV]);
   let mockRateLimitRemaining = mockRateLimit?.count ?? 0;
   const streamImpl: typeof streamChatCompletion = mockRateLimit
-    ? async function* mockRateLimited(c, m, t, sig, o) {
-        // The retry loop stops reading at the injected error chunk, so nothing may follow it.
-        if (mockRateLimitRemaining > 0) {
-          mockRateLimitRemaining--;
-          yield buildMockRateLimitChunk(mockRateLimit);
-        } else {
-          yield* baseStreamImpl(c, m, t, sig, o);
-        }
+    ? (c, m, t, sig, o) => {
+        if (mockRateLimitRemaining <= 0) return baseStreamImpl(c, m, t, sig, o);
+        mockRateLimitRemaining--;
+        // The retry loop stops reading at the injected error chunk and only iterates
+        // the result with for-await, so a one-element iterator is enough (a generator
+        // would leave a continuation after its yield that never runs).
+        return [buildMockRateLimitChunk(mockRateLimit)].values() as unknown as ReturnType<typeof streamChatCompletion>;
       }
     : baseStreamImpl;
   // L4: resolve the configurable DEFAULT prompt-cache TTL (AMI_PROMPT_CACHE_TTL)
@@ -1031,7 +1031,8 @@ export async function* streamChatCompletionWithRetry(
       trackStall();
       resetIdle();
       if (chunk.type === 'error' && !contentStarted) {
-        const statusCode = extractStatusCode(chunk.error ?? '');
+        const errorText = chunk.error ?? '';
+        const statusCode = extractStatusCode(errorText);
 
         if (statusCode === 401) {
           yield withRequestId(chunk);
@@ -1044,7 +1045,7 @@ export async function* streamChatCompletionWithRetry(
         // interleaved-thinking, structured-outputs, …). Clearing cacheTtl alone left the
         // other betas on the wire, so the retry 400'd again; `disableBetas` makes
         // computeAnthropicBetas return [] so the next attempt carries no beta header.
-        if (statusCode === 400 && attempt < maxRetries && isGatewayRejection((chunk.error ?? '').toLowerCase())) {
+        if (statusCode === 400 && attempt < maxRetries && isGatewayRejection(errorText.toLowerCase())) {
           config = { ...config, cacheTtl: undefined, disableBetas: true };
           break; // retry without ANY beta headers
         }
@@ -1077,7 +1078,7 @@ export async function* streamChatCompletionWithRetry(
         // x-should-retry:true (which would otherwise hammer a deterministic failure).
         // Mirrors the reference's detectPromptTooLong special-casing.
         if (statusCode === 400) {
-          const tooLong = detectPromptTooLong(chunk.error ?? '');
+          const tooLong = detectPromptTooLong(errorText);
           if (tooLong) {
             const counts = tooLong.actualTokens !== undefined && tooLong.limitTokens !== undefined
               ? ` (${tooLong.actualTokens} > ${tooLong.limitTokens} tokens)`
@@ -1097,7 +1098,7 @@ export async function* streamChatCompletionWithRetry(
         const shouldRetryHdr = chunk.responseHeaders?.['x-should-retry'];
         // A streamed overload may lose its 529 status; detect it from the body so it
         // is still retried (unless the API explicitly says x-should-retry: false).
-        const bodyOverloaded = statusCode === null && isOverloadedError(chunk.error ?? '');
+        const bodyOverloaded = statusCode === null && isOverloadedError(errorText);
         // An empty/degenerate stream (streamChatCompletion's EMPTY_STREAM_ERROR
         // sentinel) is a transient proxy failure — retry it with backoff, matching
         // the reference's non-streaming-fallback-on-empty-stream behavior.
@@ -1129,7 +1130,7 @@ export async function* streamChatCompletionWithRetry(
           // number so a human reading the debug log can tell WHY it is retrying
           // (overloaded_error vs 429 vs ECONNRESET vs timeout), not just a number.
           const gateway = identifyGateway(chunk.responseHeaders);
-          log('api', `API retry (attempt ${attempt + 1}/${maxRetries}): status=${statusCode ?? (bodyOverloaded ? OVERLOADED_ERROR_STATUS : 'none')} ${gateway ? `gateway=${gateway} ` : ''}${sanitizeErrorMessage(chunk.error ?? '')}`);
+          log('api', `API retry (attempt ${attempt + 1}/${maxRetries}): status=${statusCode ?? (bodyOverloaded ? OVERLOADED_ERROR_STATUS : 'none')} ${gateway ? `gateway=${gateway} ` : ''}${sanitizeErrorMessage(errorText)}`);
 
           let delayMs: number;
           const retryAfterSeconds = chunk.retryAfter;

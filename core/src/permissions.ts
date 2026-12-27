@@ -2849,10 +2849,8 @@ export class PermissionManager {
     if (typeof fp !== 'string' || !fp) return false;
     const ci = this.pathRuleCaseInsensitive(toolName);
     const abs = path.resolve(process.cwd(), expandPath(fp, process.cwd()));
-    const forms = new Set<string>([abs]);
-    try {
-      for (const hop of getPathsForPermissionCheck(abs)) forms.add(hop);
-    } catch { /* resolution failure — literal absolute form only */ }
+    // getPathsForPermissionCheck never throws: it stops at the first link it cannot read.
+    const forms = new Set<string>([abs, ...getPathsForPermissionCheck(abs)]);
     for (const form of forms) {
       if (matchRootedFileRulePattern(rule.pattern, form, { caseInsensitive: ci }) === true) return true;
     }

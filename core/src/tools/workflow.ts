@@ -335,12 +335,10 @@ export const workflowTool: ToolDefinition = {
           // Per-agent recovery (parity: onRetryAgent / onSkipAgent). task_kill
           // retry/skip of THIS agent drives the live runtime to re-run or settle
           // just this agent, then tears down its (stuck) sub-engine — the rest of
-          // the workflow keeps running. Only wired when the runtime surfaced a
-          // stable agent id for this call.
-          ...(agentId !== undefined ? {
-            retryFn: () => { wfRuntime?.retryAgent(agentId); ac.abort(); },
-            skipFn: () => { wfRuntime?.skipAgent(agentId); ac.abort(); },
-          } : {}),
+          // the workflow keeps running. This handler is only called by the
+          // WorkflowRuntime, which always passes the agent's number.
+          retryFn: () => { wfRuntime?.retryAgent(agentId as number); ac.abort(); },
+          skipFn: () => { wfRuntime?.skipAgent(agentId as number); ac.abort(); },
         });
         if (fm && workflowFlowId) fm.addAgent(workflowFlowId, taskId);
       }
