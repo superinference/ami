@@ -146,8 +146,8 @@ export function getAgentModelDisplay(model?: string | null): string {
   if (raw === '') return 'Inherit from parent (default)';
   if (raw.toLowerCase() === 'inherit') return 'Inherit from parent';
   const canonical = resolveModelAlias(raw) ?? raw;
-  const display = getModelDisplayName(canonical);
-  return display === '' ? raw : display;
+  // `canonical` is never empty here, so the display name never is either.
+  return getModelDisplayName(canonical);
 }
 
 /**

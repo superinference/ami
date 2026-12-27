@@ -179,8 +179,9 @@ export function convertMessages(messages: Message[], opts: { thinkingScope?: str
 
     if (msg.role === 'assistant') {
       const thinking = thinkingPartsFor(msg, opts.thinkingScope);
+      // thinkingPartsFor returns parts only for a message with text (it has no tool calls here).
       if (thinking.length > 0) {
-        return { role: 'assistant', content: [...thinking, { type: 'text' as const, text: msg.content ?? '' }] };
+        return { role: 'assistant', content: [...thinking, { type: 'text' as const, text: msg.content as string }] };
       }
       return { role: 'assistant', content: msg.content ?? '' };
     }

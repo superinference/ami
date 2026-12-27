@@ -62,9 +62,7 @@ function compareVersions(a: number[], b: number[]): number {
 }
 
 /** Every installed row of `family`, with the version its pattern captures. */
-function familyRows(family: string): Array<{ id: string; version: string }> {
-  const pattern = aliasFamilies.get(family);
-  if (!pattern) return [];
+function familyRows(pattern: RegExp): Array<{ id: string; version: string }> {
   const rows: Array<{ id: string; version: string }> = [];
   for (const id of installedModelFactRows().keys()) {
     const version = pattern.exec(id)?.[1];
@@ -77,10 +75,10 @@ function versionParts(version: string): number[] {
   return version.split(/[-.p]/).map(Number);
 }
 
-/** The newest installed row of `family`. */
-function newestInFamily(family: string): string | undefined {
+/** The newest installed row matching a family `pattern`. */
+function newestInFamily(pattern: RegExp): string | undefined {
   let best: { id: string; parts: number[] } | undefined;
-  for (const { id, version } of familyRows(family)) {
+  for (const { id, version } of familyRows(pattern)) {
     const parts = versionParts(version);
     if (!best || compareVersions(parts, best.parts) > 0) best = { id, parts };
   }
@@ -118,10 +116,13 @@ export function aliasExtra(alias: string): AliasExtra | undefined {
   return aliasExtras.get(normalizeAlias(alias));
 }
 
-/** The family an alias names (itself for a family alias). */
-function aliasFamily(alias: string): string | undefined {
+/** The family an alias names (itself for a family alias), with its pattern. */
+function aliasFamily(alias: string): [string, RegExp] | undefined {
   const key = normalizeAlias(alias);
-  return aliasFamilies.has(key) ? key : aliasExtras.get(key)?.family.toLowerCase();
+  const family = aliasFamilies.has(key) ? key : aliasExtras.get(key)?.family.toLowerCase();
+  // An extra is kept only when its family is installed, so a named family always has a pattern.
+  const pattern = aliasFamilies.get(family ?? '');
+  return pattern ? [family as string, pattern] : undefined;
 }
 
 /**
@@ -129,9 +130,9 @@ function aliasFamily(alias: string): string | undefined {
  * family, else the newest catalog row of that family.
  */
 export function aliasTarget(alias: ModelAlias): string | undefined {
-  const family = aliasFamily(alias);
-  if (!family) return undefined;
-  return catalogAliasTarget(family) ?? newestInFamily(family);
+  const found = aliasFamily(alias);
+  if (!found) return undefined;
+  return catalogAliasTarget(found[0]) ?? newestInFamily(found[1]);
 }
 
 /**
@@ -142,8 +143,8 @@ export function aliasTarget(alias: ModelAlias): string | undefined {
  */
 export function modelShortKeys(): Record<string, string> {
   const keys: Record<string, string> = {};
-  for (const family of aliasFamilies.keys()) {
-    const rows = familyRows(family).sort((a, b) => compareVersions(versionParts(a.version), versionParts(b.version)));
+  for (const [family, pattern] of aliasFamilies) {
+    const rows = familyRows(pattern).sort((a, b) => compareVersions(versionParts(a.version), versionParts(b.version)));
     for (const { id, version } of rows) keys[`${family}${version.replace(/[^0-9]/g, '')}`] ??= id;
   }
   return keys;

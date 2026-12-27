@@ -395,7 +395,8 @@ export async function* streamChatCompletion(
   try {
     validateImagesForAPI(capped);
   } catch (err) {
-    yield { type: 'error', error: err instanceof Error ? err.message : String(err) };
+    // validateImagesForAPI only throws ImageSizeError.
+    yield { type: 'error', error: (err as Error).message };
     return;
   }
   // Thinking blocks go back only when this request carries Anthropic thinking, and
@@ -902,12 +903,13 @@ export async function* streamChatCompletionWithRetry(
   let mockRateLimitRemaining = mockRateLimit?.count ?? 0;
   const streamImpl: typeof streamChatCompletion = mockRateLimit
     ? async function* mockRateLimited(c, m, t, sig, o) {
+        // The retry loop stops reading at the injected error chunk, so nothing may follow it.
         if (mockRateLimitRemaining > 0) {
           mockRateLimitRemaining--;
           yield buildMockRateLimitChunk(mockRateLimit);
-          return;
+        } else {
+          yield* baseStreamImpl(c, m, t, sig, o);
         }
-        yield* baseStreamImpl(c, m, t, sig, o);
       }
     : baseStreamImpl;
   // L4: resolve the configurable DEFAULT prompt-cache TTL (AMI_PROMPT_CACHE_TTL)

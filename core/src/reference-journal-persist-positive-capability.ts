@@ -138,12 +138,9 @@ export function isDirOnPath(
   return rawPath.split(path.delimiter).some((entry) => {
     const e = entry.trim();
     if (!e) return false;
-    try {
-      const r = path.resolve(e);
-      return isWindows ? r.toLowerCase() === resolvedDir.toLowerCase() : r === resolvedDir;
-    } catch {
-      return false;
-    }
+    // `e` is a non-empty string, which path.resolve never rejects.
+    const r = path.resolve(e);
+    return isWindows ? r.toLowerCase() === resolvedDir.toLowerCase() : r === resolvedDir;
   });
 }
 

@@ -1251,16 +1251,12 @@ export class SessionManager {
       return [];
     }
     const out: string[] = [];
-    const seen = new Set<string>();
+    // Directory entry names are unique, so each `sessions` dir is seen once.
     for (const name of names) {
       if (matchWorktreeForProjectDir(name, worktreeCwds) === null) continue;
       const dir = path.join(root, name, 'sessions');
-      if (seen.has(dir)) continue;
       try {
-        if (fs.statSync(dir).isDirectory()) {
-          seen.add(dir);
-          out.push(dir);
-        }
+        if (fs.statSync(dir).isDirectory()) out.push(dir);
       } catch { /* no sessions subdir / stat race — skip */ }
     }
     return out;
