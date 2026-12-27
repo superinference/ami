@@ -11,6 +11,8 @@ import {
 import { commandHasRulePrefix, stripSingleQuotedSpans } from './permissions-policy-memo';
 import { permissionRuleExtractPrefix } from './permissions-get-skill-scope-rule';
 import { matchPattern } from './permissions-bash-wildcard-match';
+import { MAX_COMMAND_PARSE_DEPTH } from './permissions-get-paths-for-permission-check';
+import { splitCommandSubstitutions } from './tools/bash-command-substitution';
 import { SAFE_ENV_VARS, stripEnvVarPrefix } from './permissions-bash-rule-validation';
 
 function matchBashSub(pattern: string, sub: string, ruleAction: 'allow' | 'deny' | 'ask'): boolean {
@@ -106,12 +108,37 @@ export function matchBashPattern(pattern: string, command: string, ruleAction: '
   // cannot hide inside a substitution (e.g. `echo $(rm -rf x)`). Allow matching
   // stays STRICT above — decomposition can only ADD denies, never broaden allows.
   if (ruleAction === 'allow') return false;
-  for (const inner of extractCommandSubstitutions(normalized)) {
+  for (const inner of substitutionCommands(command, normalized)) {
     for (const sub of splitCompoundCommand(inner)) {
       if (matchBashSub(pattern, sub, ruleAction)) return true;
     }
   }
   return false;
+}
+
+/**
+ * The commands the substitutions of `command` run, nested ones included. Matching normalizes the command first,
+ * which drops here-doc bodies, but bash expands `$(…)` and backticks in an unquoted body; so the command as written
+ * is split with the here-doc-aware splitter, whose quoted bodies stay text. When it cannot split the command with
+ * certainty, every substitution in the raw text counts, quoted bodies included: a deny rule errs toward firing.
+ */
+function substitutionCommands(command: string, normalized: string): string[] {
+  const found = new Set(extractCommandSubstitutions(normalized));
+  const walk = (cmd: string, depth: number): void => {
+    if (depth > MAX_COMMAND_PARSE_DEPTH) return;
+    const split = splitCommandSubstitutions(cmd);
+    if (!split) {
+      for (const inner of extractCommandSubstitutions(cmd)) found.add(inner);
+      return;
+    }
+    for (const inner of split.inner) {
+      if (inner === cmd || found.has(inner)) continue;
+      found.add(inner);
+      walk(inner, depth + 1);
+    }
+  };
+  if (command.includes('<<')) walk(command, 0);
+  return [...found];
 }
 
 /** True when a single argument token carries a VARIABLE expansion whose value

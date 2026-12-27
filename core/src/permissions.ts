@@ -1296,7 +1296,12 @@ export class PermissionManager {
     // from auto-approving irreversible operations via wildcards). Covers a
     // destructive bash command AND any tool whose injected isDestructive resolver
     // flags this input (parity: the reference's generic Tool.isDestructive(input)).
-    const isDestructiveToolCall = this.mode === 'ask' && this.isDestructiveToolUse(toolName, input);
+    // In acceptEdits an explicit allow rule keeps its meaning for the command it names, but a bash command whose
+    // substitution makes it destructive is not that command: `cat *` must not approve `cat $(rm x)`.
+    const isDestructiveToolCall = (this.mode === 'ask' ||
+      (this.mode === 'acceptEdits' && toolName === 'bash' && typeof input.command === 'string' &&
+        hasCommandSubstitution(input.command))) &&
+      this.isDestructiveToolUse(toolName, input);
 
     // Code-execution allow-rule downgrade: a matched over-broad interpreter /
     // package-runner / shell allow rule (e.g. Bash(python:*), Bash(npx:*),
