@@ -17,7 +17,7 @@ import { getFileReadingLimits, getLineNumberStyle, getFileReadErrorOnBudget } fr
 import { readFileInRange, FileTooLargeError, FAST_PATH_MAX_SIZE } from './read-file-range';
 import { log } from '../logger';
 import { KNOWN_BINARY_EXTENSIONS, VIDEO_EXTENSIONS, isBinaryByExtension, checkBinaryContent } from '../utils/binary';
-import { shQuote } from '../utils/shell-compute-progress-slices';
+import { findMediaTool, quoteForShell, type MediaTool } from '../utils/media-tools';
 /**
  * Hard OOM backstop for a FULL (un-ranged) text read, even when `allow_large`
  * bypasses the 256KB partial-view cap. A read above this is rejected with a
@@ -115,12 +115,17 @@ export const MAX_IMAGE_FILE_BYTES = 128 * 1024 * 1024;
 export { KNOWN_BINARY_EXTENSIONS, isBinaryByExtension, checkBinaryContent };
 
 /**
- * How to look at a video file_read cannot open: pull a few frames out as images, which it
- * reads and shows. The command is an example for ffmpeg; the path is quoted for a POSIX shell.
+ * How to look at a video file_read cannot open: pull a few frames out as images, which it reads and
+ * shows. ffmpeg is looked up on PATH (no exec) for this OS; when it is missing the agent is told how to
+ * install it here instead of being handed a command that cannot run.
  */
-export function videoFramesHint(videoPath: string): string {
+export function videoFramesHint(videoPath: string, tool: MediaTool = findMediaTool('ffmpeg'), platform: NodeJS.Platform = process.platform): string {
+  if (!tool.path) {
+    return ` It is a video: to look at it, extract a few frames as images, but ffmpeg is not installed on this machine`
+      + ` (install it with: ${tool.install}; ask the user first), then read the frames with file_read, which shows images.`;
+  }
   return ` It is a video: to look at it, extract a few frames as images with bash, for example`
-    + ` \`ffmpeg -i ${shQuote(videoPath)} -vf fps=1 -frames:v 4 frame-%02d.png\` if ffmpeg is installed,`
+    + ` \`${tool.command} -i ${quoteForShell(videoPath, platform)} -vf fps=1 -frames:v 4 frame-%02d.png\`,`
     + ` then read the frames with file_read, which shows images.`;
 }
 

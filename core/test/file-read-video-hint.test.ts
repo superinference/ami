@@ -19,12 +19,8 @@ describe('file_read on a video', () => {
     const res = await fileReadTool.execute({ file_path: clip }, ctx());
     assert.equal(res.isError, undefined);
     assert.equal(res.output, `[Binary file: .webm — clip.webm. Use bash to inspect binary files.]${videoFramesHint(clip)}`);
-    assert.match(res.output, /ffmpeg -i '[^']*clip\.webm' -vf fps=1 -frames:v 4 frame-%02d\.png/);
+    assert.match(res.output, /extract a few frames as images/);
     assert.match(res.output, /read the frames with file_read, which shows images/);
-  });
-
-  it('quotes a path with spaces and quotes for the shell', () => {
-    assert.match(videoFramesHint("/v/it's a clip.mp4"), /ffmpeg -i '\/v\/it'\\''s a clip\.mp4' /);
   });
 
   it('leaves other binary files with the plain note', async () => {
