@@ -289,7 +289,12 @@ export function classifyError(error: string | Error | unknown): ClassifiedError 
        lower.includes('verify') || lower.includes('not yet valid') || lower.includes('revoked') ||
        lower.includes('hostname') || lower.includes('untrusted') || lower.includes('rejected')))
   ) {
-    return { category: 'ssl_error', message: errorString, retryable: false, shouldCompact: false, shouldFallback: false };
+    // Keep a code that only the error or its cause carries (a generic "fetch
+    // failed" on top), so the per-code hint can name the actual TLS failure.
+    const message = causeCode && !errorString.toLowerCase().includes(causeCode.toLowerCase())
+      ? `${errorString} (${causeCode})`
+      : errorString;
+    return { category: 'ssl_error', message, retryable: false, shouldCompact: false, shouldFallback: false };
   }
 
   // Network error — retryable after a delay

@@ -273,7 +273,16 @@ export function formatTimeoutError(timeoutMs: number, partial: boolean): string 
  * handshake for lack of a client cert. Mirrors the reference's caCerts.ts / mtls.ts
  * remedy enumeration.
  */
-export function formatSslError(original: string): string {
+export function formatSslError(original: string, code?: string): string {
+  // A revoked certificate is not a trust-store problem: adding a CA or turning
+  // verification off would accept a certificate its issuer withdrew.
+  if (code === 'CERT_REVOKED' || /\bcert(ificate)?[_ ]revoked\b|certificate (has been |was )?revoked/i.test(original)) {
+    return (
+      `SSL/TLS certificate error: ${original}${code ? ` (${code})` : ''}. The server's certificate has been revoked ` +
+      'by its issuer. Do not bypass this (no NODE_TLS_REJECT_UNAUTHORIZED=0, no extra CA): check that the provider ' +
+      'base URL points at the right host, and contact the provider or your proxy administrator to replace the certificate.'
+    );
+  }
   return (
     `SSL/TLS certificate error: ${original}. Possible fixes: ` +
     '(1) Set NODE_EXTRA_CA_CERTS=/path/to/ca-bundle.crt for corporate proxies ' +

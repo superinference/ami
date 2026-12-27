@@ -698,8 +698,6 @@ export interface EngineConfig {
   editorMode?: 'vim' | 'normal';
   /** Render full (untruncated) long API-error text + extra diagnostics. Parity: `verbose`. */
   verbose?: boolean;
-  /** Separate, typically-stronger reviewer/advisor model that reviews the conversation
-   *  mid-session. Parity: `advisorModel`. */
   /** Natural-language auto-mode (YOLO) rule configuration. Parity: `settings.autoMode`. */
   autoMode?: AutoModeConfig;
   /** Default install/update channel. Parity: `autoUpdatesChannel`. */
@@ -707,15 +705,11 @@ export interface EngineConfig {
   /** Remembered responses for env-detected API keys (truncated), so a detected key is
    *  prompted once then trusted/rejected. Parity: `customApiKeyResponses`. */
   customApiKeyResponses?: { approved: string[]; rejected: string[] };
-  /** Minutes-away threshold after which an idle-return prompt is shown. Parity: IdleReturnDialog. */
   /** Enable automatic session-memory extraction/consolidation (default true). Parity:
    *  `isAutoMemoryEnabled` / `autoDreamEnabled`. */
   autoMemoryEnabled?: boolean;
   /** Run session-memory extraction only every N eligible turns. Parity: extraction throttle. */
   sessionMemoryInterval?: number;
-  /** Master switch for time-based idle microcompact (default off). Parity: timeBasedMCConfig.enabled. */
-  /** Idle-gap threshold (minutes) before microcompact fires, tuned against the server
-   *  prompt-cache TTL. Parity: `gapThresholdMinutes`. */
   /** Enable file checkpointing/history (default true); false disables snapshots.
    *  Parity: `fileCheckpointingEnabled`. */
   fileCheckpointingEnabled?: boolean;
@@ -729,9 +723,6 @@ export interface EngineConfig {
   /** Cap on output tokens for this run/fork (sizes the request `max_tokens`). Parity:
    *  `maxOutputTokens`. */
   maxOutputTokens?: number;
-  /** Show rotating capability tips (default true). Parity: `spinnerTipsEnabled`. */
-  /** Disable fenced-code syntax highlighting while keeping UI color. Parity:
-   *  `syntaxHighlightingDisabled`. */
   /** Reduce/disable animations for accessibility (persistent, vs env-only). Parity:
    *  `prefersReducedMotion`. */
   prefersReducedMotion?: boolean;
@@ -739,16 +730,10 @@ export interface EngineConfig {
   promptSuggestionEnabled?: boolean;
   /** Retention window (days) for stale worktrees/files cleanup. Parity: `cleanupPeriodDays`. */
   cleanupPeriodDays?: number;
-  /** Enable the LLM-generated permission explainer (default true). Parity:
-   *  `permissionExplainerEnabled`. */
-  /** Directory (relative to project root) where plan .md files are written. Parity:
-   *  `plansDirectory`. */
   /** Capture a heap dump when the RSS memory-warning threshold is crossed (not just a
    *  warning). Reuses {@link memoryWarningRssBytes} as the trigger level. Parity:
    *  heapDumpService `auto-1.5GB`. */
   heapDumpOnMemoryWarning?: boolean;
-  /** Apply /model, /thinking, /fast immediately to an in-flight turn rather than
-   *  deferring to turn end. Parity: `shouldInferenceConfigCommandBeImmediate`. */
   /** Backend that runs teammates/subagents; 'auto' resolves against the live
    *  environment. Parity: `teammateMode`. */
   teammateMode?: 'auto' | 'tmux' | 'in-process';
@@ -771,7 +756,6 @@ export interface EngineConfig {
   /** Map of canonical model id → provider-specific model string (e.g. a Bedrock
    *  inference-profile ARN), layered on top of the resolved model. Parity: `modelOverrides`. */
   modelOverrides?: Record<string, string>;
-  /** Terminal notification channel for turn-completion alerts. Parity: NOTIFICATION_CHANNELS. */
   /** Hard off-switch for LSP-plugin recommendations. Parity: `lspRecommendationDisabled`. */
   lspRecommendationDisabled?: boolean;
   /** Running count of LSP recommendations the user has ignored. Once it reaches
@@ -782,13 +766,6 @@ export interface EngineConfig {
   /** Skip the code-block picker on `/copy` and always copy the full response. Parity:
    *  `copyFullResponse`. */
   copyFullResponse?: boolean;
-  /** Execute tool calls as they stream in during the assistant message (vs waiting for the
-   *  whole message). Runtime gate. Parity: `streamingToolExecution` (query/config.ts). */
-  /** Show a one-line preview of each teammate's latest message in the teammate spinner tree.
-   *  Parity: `showTeammateMessagePreview`. */
-  /** Opt-in consent flag that suppresses the auto-mode (YOLO) permission-opt-in dialog on
-   *  subsequent runs once the user has accepted it. Parity: `skipAutoPermissionPrompt`
-   *  (components/AutoModeOptInDialog.tsx). */
 }
 
 export interface PermissionSubsystem {

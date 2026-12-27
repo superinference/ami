@@ -1247,7 +1247,7 @@ export async function* streamChatCompletionWithRetry(
       } else if (isSslError(err)) {
         // SSL/TLS errors are not transient — fail immediately with actionable hints
         const original = err instanceof Error ? err.message : String(err);
-        throw new Error(formatSslError(original));
+        throw new Error(formatSslError(original, findErrorCode(err)));
       } else if (!contentStarted && attempt < maxRetries && isNetworkError(err)) {
         networkRetry = true;
         // Record the root errno + SSL flag for the dropped connection so a

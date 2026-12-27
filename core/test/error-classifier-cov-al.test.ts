@@ -40,7 +40,7 @@ test('classifySafetyCheckFailure: overflow is never retryable; duration kept', (
 
 test('friendlyErrorMessage: revoked certificate wording', () => {
   const out = friendlyErrorMessage(classifyError(Object.assign(new Error('fetch failed'), { code: 'CERT_REVOKED' })));
-  assert.match(out, /SSL\/TLS certificate error/);
+  assert.match(out, /certificate has been revoked/);
 });
 
 import { sanitizeMessageHTML, normalizeErrorMessage, getPromptTooLongTokenGap, parseMaxTokensContextOverflow } from '../src/error-classifier-classified-error.ts';
