@@ -153,14 +153,8 @@ export function resolveRipgrepConfig(
   return { mode: 'system', command: 'rg' };
 }
 
-// Cached availability status (singleton), keyed by the resolved command so a config
-// change (e.g. AMI_RIPGREP_PATH set at runtime) re-probes instead of serving a stale
-// result. Mirrors the reference's `ripgrepStatus` singleton + `testRipgrepOnFirstUse`.
-let ripgrepStatus: { working: boolean; lastTested: number; config: RipgrepConfig } | null = null;
-
-/** Clear the cached probe result (used by tests and after a config change). */
+/** Clear the cached PATH lookups (used by tests and after a config change). */
 export function resetRipgrepStatus(): void {
-  ripgrepStatus = null;
   onPathCache.clear();
 }
 
@@ -175,9 +169,8 @@ export function getRipgrepStatus(env: NodeJS.ProcessEnv = process.env): {
   working: boolean | null;
 } {
   const config = resolveRipgrepConfig(env);
-  const working = ripgrepStatus && ripgrepStatus.config.command === config.command
-    ? ripgrepStatus.working
-    : null;
-  return { mode: config.mode, path: config.command, working };
+  // No in-process self-test is cached any more (the probe was removed), so the
+  // working flag is always unknown; the doctor command runs its own probe.
+  return { mode: config.mode, path: config.command, working: null };
 }
 

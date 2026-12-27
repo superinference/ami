@@ -213,7 +213,9 @@ export const readMcpResourceTool: ToolDefinition = {
       const result = await mcpManager.readResource(server, input.uri as string, { signal: context.abortSignal });
       const dir = path.join(os.tmpdir(), 'ami-mcp-resources');
       const contents = normalizeResourceResult(result, dir, server);
-      if (!contents.length || contents.every((c) => !c.text && !c.blobSavedTo)) {
+      // A saved blob always carries its saved-file note as text, so "no text"
+      // alone means the entry has nothing to show.
+      if (!contents.length || contents.every((c) => !c.text)) {
         return { output: `MCP resource "${input.uri as string}" returned no content.`, metadata: { contents } };
       }
       const rendered = JSON.stringify({ contents }, null, 2);

@@ -45,6 +45,9 @@ export function createMcpConnectTool(serverName: string, description: string): T
         abortSignal.addEventListener('abort', onAbort, { once: true });
       });
 
+      // Message of a hard connect failure; the catch falls through so it is
+      // reported after the abort listener is removed.
+      let failure: string;
       try {
         await Promise.race([mcpManager.ensureConnected(serverName), abortPromise]);
         const tools = mcpManager.getToolsForServer(serverName);
@@ -90,14 +93,15 @@ export function createMcpConnectTool(serverName: string, description: string): T
             metadata: { status: 'needs-auth' },
           };
         }
-        return {
-          output: `Failed to connect to MCP server '${serverName}': ${message}`,
-          isError: true,
-          metadata: { status: 'error' },
-        };
+        failure = message;
       } finally {
         if (onAbort && abortSignal) abortSignal.removeEventListener('abort', onAbort);
       }
+      return {
+        output: `Failed to connect to MCP server '${serverName}': ${failure}`,
+        isError: true,
+        metadata: { status: 'error' },
+      };
     },
   };
 }

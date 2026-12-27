@@ -302,6 +302,9 @@ export const webFetchTool: ToolDefinition = {
       ? AbortSignal.any([context.abortSignal, deadlineSignal])
       : deadlineSignal;
 
+    // Message of an unclassified fetch failure; set by the catch below, which
+    // falls through so the generic error is returned after the deadline cleanup.
+    let failureMessage: string;
     try {
       const { body, bodyBuffer, statusCode, contentType, finalUrl, truncated, headers, redirectStatusCode } = await doHttpGet(
         url,
@@ -373,8 +376,10 @@ export const webFetchTool: ToolDefinition = {
           const parser = new PDFParse({ data: pdfBuffer });
           // Time-bound the in-process extraction so a hostile/malformed PDF cannot
           // hang the agent; the parser is always destroyed (even on timeout).
-          const pdf = await parsePdfWithTimeout<{ text?: string; total?: number }>(parser, PDF_PARSE_TIMEOUT_MS);
-          const pdfText = (pdf.text || '').trim();
+          // pdf-parse's TextResult always carries a string `text` (initialised to
+          // '' and filled with per-page markers), so no nullish guard is needed.
+          const pdf = await parsePdfWithTimeout<{ text: string; total: number }>(parser, PDF_PARSE_TIMEOUT_MS);
+          const pdfText = pdf.text.trim();
           if (pdfText.length > 100) {
             const truncated = spillToolText(context.cwd, 'pdf', pdfText, outputMaxChars);
             return {
@@ -594,14 +599,15 @@ export const webFetchTool: ToolDefinition = {
         };
       }
 
-      return {
-        output: `Error fetching ${sanitizedUrl}: ${message}`,
-        isError: true,
-      };
+      failureMessage = message;
     } finally {
       // Free the deadline timer immediately now that the fetch has settled,
       // rather than letting it linger in native memory until it would fire.
       deadline.cleanup();
     }
+    return {
+      output: `Error fetching ${sanitizedUrl}: ${failureMessage}`,
+      isError: true,
+    };
   },
 };

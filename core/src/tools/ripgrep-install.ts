@@ -202,6 +202,7 @@ async function install(): Promise<EnsureRipgrepResult> {
 
   const binDir = managedBinDir(home);
   let work: string | undefined;
+  let reason: string;
   try {
     fs.mkdirSync(binDir, { recursive: true, mode: 0o700 });
     work = fs.mkdtempSync(path.join(binDir, '.install-'));
@@ -231,12 +232,13 @@ async function install(): Promise<EnsureRipgrepResult> {
     try { fs.rmSync(marker, { force: true }); } catch { /* best effort */ }
     return { ok: true, path: target, installed: true };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    reason = err instanceof Error ? err.message : String(err);
     try { fs.mkdirSync(binDir, { recursive: true, mode: 0o700 }); fs.writeFileSync(marker, String(h.now())); } catch { /* best effort */ }
-    return { ok: false, reason };
   } finally {
     if (work) { try { fs.rmSync(work, { recursive: true, force: true }); } catch { /* best effort */ } }
   }
+  // Reached only from the catch above, after the scratch dir is gone.
+  return { ok: false, reason };
 }
 
 /**

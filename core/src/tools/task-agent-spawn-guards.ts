@@ -51,7 +51,13 @@ export async function removeWorktreeIfClean(baseCwd: string, worktreePath: strin
     // the reference prefixes all read-only status reads with --no-optional-locks,
     // utils/git.ts getIsClean/getChangedFiles).
     const status = (await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, '--no-optional-locks', 'status', '--porcelain'], { cwd: worktreePath, encoding: 'utf-8', timeout: 5000 })).stdout.trim();
-    const unpushed = (await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, '--no-optional-locks', 'rev-list', 'HEAD', '--not', '--remotes'], { cwd: worktreePath, encoding: 'utf-8', timeout: 5000 })).stdout.trim();
+    // Only commits the agent made count: exclude everything reachable from the
+    // base checkout's HEAD as well as the remotes. Without the base exclusion a
+    // repository with no remote (or a base branch with local-only commits) reads
+    // every pre-existing commit as "unpushed" and a change-free worktree leaks.
+    // An unreadable base HEAD throws, so the worktree is kept (fail closed).
+    const baseHead = (await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, '--no-optional-locks', 'rev-parse', '--verify', 'HEAD'], { cwd: baseCwd, encoding: 'utf-8', timeout: 5000 })).stdout.trim();
+    const unpushed = (await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, '--no-optional-locks', 'rev-list', 'HEAD', '--not', baseHead, '--remotes'], { cwd: worktreePath, encoding: 'utf-8', timeout: 5000 })).stdout.trim();
     if (shouldRemoveWorktree(status, unpushed, runningAgentCount)) {
       await execFileAsyncTask('git', [...GIT_HARDENING_ARGS, 'worktree', 'remove', '--force', worktreePath], { cwd: baseCwd, timeout: 10000 });
       return true;

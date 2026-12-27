@@ -251,7 +251,8 @@ export const taskListTool: ToolDefinition = {
       if (isAgentTask(t.command)) {
         const name = agentDisplayName(t);
         let ref = `agent "${name}"`;
-        if ((agentNameCounts.get(name) ?? 0) > 1) {
+        // Every agent task was tallied above under the same name, so the count exists.
+        if (agentNameCounts.get(name)! > 1) {
           ref += ` [ambiguous: address by id ${t.taskId}]`;
         }
         // Composite liveness (parity: InProcessBackend.isActive): a running agent

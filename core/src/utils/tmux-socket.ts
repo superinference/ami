@@ -224,10 +224,11 @@ export async function ensureTmuxIsolationDir(tmpBase: string): Promise<string | 
     return await initPromise;
   } catch (err) {
     tmuxSocketHooks.onDebug(`socket dir setup failed (${(err as Error).message}); not overriding TMUX_TMPDIR`);
-    return null;
   } finally {
     initPromise = null;
   }
+  // Reached only from the catch above: setup failed, degrade to no override.
+  return null;
 }
 
 /**

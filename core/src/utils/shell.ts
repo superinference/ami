@@ -108,9 +108,9 @@ export const shellHooks = {
    * {@link MAX_PERSISTED_OUTPUT_BYTES}; tests may lower it so the room≤0 / capped
    * branch is reachable without writing tens of megabytes.
    */
-  // Default mirrors {@link MAX_PERSISTED_OUTPUT_BYTES} (defined below); reassigned
-  // after that const so a single source of truth is kept. Tests may lower it.
-  getMaxPersistedOutputBytes: (): number => 64 * 1024 * 1024,
+  // Reads {@link MAX_PERSISTED_OUTPUT_BYTES} (defined below) at call time, so a
+  // single source of truth is kept. Tests may lower it.
+  getMaxPersistedOutputBytes: (): number => MAX_PERSISTED_OUTPUT_BYTES,
 };
 
 /**
@@ -278,7 +278,9 @@ export function execFileNoThrow(
         const e = err as NodeJS.ErrnoException & { signal?: NodeJS.Signals };
         const code = typeof e.code === 'number' ? e.code : 1;
         if (preserveOutputOnError) {
-          const error = e.message || (e.signal ? String(e.signal) : String(code));
+          // Node's execFile errors always carry a message ("Command failed: …"
+          // for an exit/signal, the errno text for a launch failure).
+          const error = e.message;
           settle({ stdout: out, stderr: errOut, code, error });
         } else {
           settle({ stdout: '', stderr: '', code });
@@ -302,7 +304,6 @@ export function execFileNoThrow(
  * boundary so a runaway producer can't exhaust the disk.
  */
 export const MAX_PERSISTED_OUTPUT_BYTES = 64 * 1024 * 1024;
-shellHooks.getMaxPersistedOutputBytes = (): number => MAX_PERSISTED_OUTPUT_BYTES;
 
 /** True when `shellPath` can be executed (X_OK, or `--version` as a fallback). */
 function isExecutable(shellPath: string): boolean {
@@ -1047,11 +1048,12 @@ export function execCommand(
     // bytes on a cadence, firing EVEN on a silent tick (empty slices) so a
     // caller's progress loop wakes on a quiet long-runner. Armed only when a
     // caller supplies onProgress and the cadence is > 0.
-    const emitProgress = (): void => {
-      if (settled || !onProgress) return;
+    // Only ever run by progressTimer, which exists only with an onProgress and is
+    // cleared by cleanUp() in the same step that sets `settled`.
+    const emitProgress = (report: NonNullable<typeof onProgress>): void => {
       if (!progressDirty) {
         // No new output since the last tick — still fire so the loop wakes.
-        onProgress('', '', progressTotalLines, progressBytes, false);
+        report('', '', progressTotalLines, progressBytes, false);
         return;
       }
       progressDirty = false;
@@ -1065,11 +1067,11 @@ export function execCommand(
         ? sampleLines
         : Math.max(progressTotalLines, Math.round((progressBytes / bytesRead) * sampleLines));
       progressTotalLines = totalLines;
-      onProgress(last5, last100, totalLines, progressBytes, bytesRead < progressBytes);
+      report(last5, last100, totalLines, progressBytes, bytesRead < progressBytes);
     };
     const effProgressInterval = progressIntervalMs ?? DEFAULT_PROGRESS_INTERVAL_MS;
     const progressTimer = (onProgress && effProgressInterval > 0)
-      ? setInterval(emitProgress, effProgressInterval)
+      ? setInterval(() => emitProgress(onProgress), effProgressInterval)
       : null;
 
     const cleanUp = (): void => {
@@ -1132,8 +1134,8 @@ export function execCommand(
     proc.on('exit', (code, signal) => {
       if (settled) return;
       const drain = (): void => {
+        // cleanUp() clears this timer when the run settles, so it only fires unsettled.
         exitDrainTimer = setTimeout(() => {
-          if (settled) return;
           // Output arrived within the window — the pipe is still flushing, so
           // extend the quiet period rather than truncating a large result.
           if (Date.now() - lastDataTime < EXIT_DRAIN_QUIET_MS) { drain(); return; }
