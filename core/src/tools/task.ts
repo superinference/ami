@@ -1688,6 +1688,10 @@ export const taskTool: ToolDefinition = {
       abortController: subAbort,
       maxTurns: agentMaxTurns,
       detachedMode: !!context.detachedMode,
+      // A sub-agent is a helper handed one job; the parent owns the edits. Run detached it must not take
+      // the parent's bug-fix brief (edit the repo, no task_complete before a file_edit): asked to describe
+      // a chart, it answered that no edit was applicable instead of describing it.
+      taskType: 'generic',
       agentDepth: childDepth._agentDepth,
       maxAgentDepth: childDepth._maxAgentDepth,
       // Agent provenance for the child's query-source analytics tag (parity: the reference's
