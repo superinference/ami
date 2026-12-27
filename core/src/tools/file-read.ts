@@ -16,7 +16,8 @@ import { memoryFreshnessReminder } from '../memory';
 import { getFileReadingLimits, getLineNumberStyle, getFileReadErrorOnBudget } from './file-read-limits';
 import { readFileInRange, FileTooLargeError, FAST_PATH_MAX_SIZE } from './read-file-range';
 import { log } from '../logger';
-import { KNOWN_BINARY_EXTENSIONS, isBinaryByExtension, checkBinaryContent } from '../utils/binary';
+import { KNOWN_BINARY_EXTENSIONS, VIDEO_EXTENSIONS, isBinaryByExtension, checkBinaryContent } from '../utils/binary';
+import { shQuote } from '../utils/shell-compute-progress-slices';
 /**
  * Hard OOM backstop for a FULL (un-ranged) text read, even when `allow_large`
  * bypasses the 256KB partial-view cap. A read above this is rejected with a
@@ -112,6 +113,16 @@ export const MAX_IMAGE_FILE_BYTES = 128 * 1024 * 1024;
 // low-level util (git untracked-file capture) can reuse the SAME heuristic without
 // importing this heavy tool module. Re-exported here to preserve file-read's API.
 export { KNOWN_BINARY_EXTENSIONS, isBinaryByExtension, checkBinaryContent };
+
+/**
+ * How to look at a video file_read cannot open: pull a few frames out as images, which it
+ * reads and shows. The command is an example for ffmpeg; the path is quoted for a POSIX shell.
+ */
+export function videoFramesHint(videoPath: string): string {
+  return ` It is a video: to look at it, extract a few frames as images with bash, for example`
+    + ` \`ffmpeg -i ${shQuote(videoPath)} -vf fps=1 -frames:v 4 frame-%02d.png\` if ffmpeg is installed,`
+    + ` then read the frames with file_read, which shows images.`;
+}
 
 /**
  * Document (non-text, specially-parsed) file extensions, stored WITHOUT a leading
@@ -821,7 +832,8 @@ export const fileReadTool: ToolDefinition = {
 
     // Fast-reject known binary extensions before reading bytes
     if (KNOWN_BINARY_EXTENSIONS.has(ext)) {
-      return { output: `[Binary file: ${ext} — ${path.basename(resolved)}. Use bash to inspect binary files.]` };
+      const binary = `[Binary file: ${ext} — ${path.basename(resolved)}. Use bash to inspect binary files.]`;
+      return { output: VIDEO_EXTENSIONS.has(ext) ? binary + videoFramesHint(resolved) : binary };
     }
 
     // BOM sniff: UTF-16 / UTF-8-BOM files contain null bytes that would trip the

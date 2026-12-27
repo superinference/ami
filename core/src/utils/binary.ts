@@ -13,6 +13,11 @@ import * as path from 'path';
 /** Bytes sampled from the head of a file for the content-density binary check. */
 export const BINARY_CHECK_BYTES = 8192;
 
+/** Video file extensions: binary, but the agent can still look at their frames as images. */
+export const VIDEO_EXTENSIONS: ReadonlySet<string> = new Set([
+  '.mp4', '.avi', '.mov', '.mkv', '.webm', '.wmv', '.flv', '.m4v', '.mpeg', '.mpg',
+]);
+
 /**
  * File extensions that are binary by convention. Checking the extension first is a
  * zero-I/O fast path that avoids opening + sniffing a file whose type is obvious.
@@ -35,7 +40,7 @@ export const KNOWN_BINARY_EXTENSIONS = new Set([
   // Media — audio
   '.mp3', '.wav', '.flac', '.ogg', '.aac', '.m4a', '.opus', '.wma', '.aiff',
   // Media — video
-  '.mp4', '.avi', '.mov', '.mkv', '.webm', '.wmv', '.flv', '.m4v', '.mpeg', '.mpg',
+  ...VIDEO_EXTENSIONS,
   // Media — image (non-viewable; viewable images handled separately)
   '.heic', '.heif', '.tiff', '.tif',
   // E-books
