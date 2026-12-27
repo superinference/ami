@@ -120,6 +120,8 @@ export const CONFIG_KEY_DESCRIPTIONS: Record<keyof ProjectConfig, string> = {
   provider: 'Provider to use (anthropic, openai, google, …).',
   redactThinking: 'Ask Anthropic models to redact their thinking (beta).',
   respectGitignore: 'Make file search skip what .gitignore ignores.',
+  ffmpegAutoInstall:
+    'Install ffmpeg (a pinned, SHA-256-checked static build) into ~/.ami/bin the first time a video is opened and the machine has none, on Linux, macOS and Windows. Default true; false makes the agent ask you to install it.',
   ripgrepAutoInstall:
     'Install ripgrep (into ~/.ami/bin, from the pinned official release) the first time a search needs it and none is on PATH. On by default; false keeps the slower grep fallback. Env: AMI_RIPGREP_AUTO_INSTALL.',
   safeMode: 'Skip the project\'s hooks, MCP servers, memory and skills.',

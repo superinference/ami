@@ -109,6 +109,8 @@ export interface ProjectConfig {
    * grep / in-process fallbacks. Env override: `AMI_RIPGREP_AUTO_INSTALL`.
    */
   ripgrepAutoInstall?: boolean;
+  /** Install ffmpeg into ~/.ami/bin when a video is opened and none is installed (default true). */
+  ffmpegAutoInstall?: boolean;
   model?: string;
   provider?: string;
   baseUrl?: string;

@@ -17,6 +17,7 @@ import { getFileReadingLimits, getLineNumberStyle, getFileReadErrorOnBudget } fr
 import { readFileInRange, FileTooLargeError, FAST_PATH_MAX_SIZE } from './read-file-range';
 import { log } from '../logger';
 import { KNOWN_BINARY_EXTENSIONS, VIDEO_EXTENSIONS, isBinaryByExtension, checkBinaryContent } from '../utils/binary';
+import { prepareFfmpeg } from './ffmpeg-install';
 import { findMediaTool, quoteForShell, type MediaTool } from '../utils/media-tools';
 /**
  * Hard OOM backstop for a FULL (un-ranged) text read, even when `allow_large`
@@ -838,7 +839,10 @@ export const fileReadTool: ToolDefinition = {
     // Fast-reject known binary extensions before reading bytes
     if (KNOWN_BINARY_EXTENSIONS.has(ext)) {
       const binary = `[Binary file: ${ext} — ${path.basename(resolved)}. Use bash to inspect binary files.]`;
-      return { output: VIDEO_EXTENSIONS.has(ext) ? binary + videoFramesHint(resolved) : binary };
+      if (!VIDEO_EXTENSIONS.has(ext)) return { output: binary };
+      // The agent looks at a video through frames, so make sure ffmpeg is there (AMI installs its own).
+      const ff = await prepareFfmpeg();
+      return { output: binary + videoFramesHint(resolved, ff.tool) + (ff.note ? ` (${ff.note}.)` : '') };
     }
 
     // BOM sniff: UTF-16 / UTF-8-BOM files contain null bytes that would trip the

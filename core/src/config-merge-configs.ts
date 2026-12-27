@@ -148,6 +148,7 @@ export function mergeConfigs(
     if (layer.permissionAutoAnswer !== undefined) merged.permissionAutoAnswer = deepMergeConfigObjects(merged.permissionAutoAnswer as Record<string, unknown> | undefined, layer.permissionAutoAnswer as Record<string, unknown>) as typeof merged.permissionAutoAnswer;
     if (layer.lspAutoInstall !== undefined) merged.lspAutoInstall = layer.lspAutoInstall;
     if (layer.ripgrepAutoInstall !== undefined) merged.ripgrepAutoInstall = layer.ripgrepAutoInstall;
+    if (layer.ffmpegAutoInstall !== undefined) merged.ffmpegAutoInstall = layer.ffmpegAutoInstall;
     if (layer.architectEnabled !== undefined) merged.architectEnabled = layer.architectEnabled;
     if (layer.architectModel !== undefined) merged.architectModel = layer.architectModel;
     if (layer.embeddedSearchTools !== undefined) merged.embeddedSearchTools = layer.embeddedSearchTools;

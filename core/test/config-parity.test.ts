@@ -73,7 +73,7 @@ describe('config parity — Gap 1: unknown top-level keys are surfaced', () => {
       // Persisted GitHub-repo -> local-clone-path MRU registry (global-only internal state,
       // declared/validated like skillUsage).
       githubRepoPaths: { 'acme/widget': ['/home/u/widget'] },
-      permissionAutoAnswer: { answer: 'allow', seconds: 120 }, lspAutoInstall: 'ask', ripgrepAutoInstall: false,
+      permissionAutoAnswer: { answer: 'allow', seconds: 120 }, lspAutoInstall: 'ask', ripgrepAutoInstall: false, ffmpegAutoInstall: false,
       strictPluginOnlyCustomization: ['skills'],
       // Engine-behavior knobs (U010 w78): read off the merged config by the engine
       // factory, now declared/validated/merged so a config-file value takes effect.
