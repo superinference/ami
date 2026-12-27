@@ -49,8 +49,8 @@ export function setCache(url: string, content: string): void {
   const sizeBytes = Buffer.byteLength(content, 'utf-8');
   // Evict oldest entries if over limit
   while (cacheTotalBytes + sizeBytes > CACHE_MAX_BYTES && fetchCache.size > 0) {
-    const oldest = fetchCache.keys().next().value;
-    if (oldest === undefined) break;
+    // size > 0 guarantees the iterator yields a key.
+    const oldest = fetchCache.keys().next().value as string;
     const oldEntry = fetchCache.get(oldest)!;
     cacheTotalBytes -= oldEntry.sizeBytes;
     fetchCache.delete(oldest);

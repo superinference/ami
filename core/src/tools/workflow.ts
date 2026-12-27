@@ -130,7 +130,8 @@ export const workflowTool: ToolDefinition = {
       try {
         script = fs.readFileSync(scriptPath, 'utf-8');
       } catch (err) {
-        return { output: `Error: cannot read workflow script: ${err instanceof Error ? err.message : String(err)}`, isError: true };
+        // fs.readFileSync only throws Error (SystemError) instances.
+        return { output: `Error: cannot read workflow script: ${(err as Error).message}`, isError: true };
       }
       scriptPathUsed = scriptPath;
     } else if (input.name) {
@@ -147,7 +148,8 @@ export const workflowTool: ToolDefinition = {
       try {
         script = fs.readFileSync(found, 'utf-8');
       } catch (err) {
-        return { output: `Error: cannot read workflow script: ${err instanceof Error ? err.message : String(err)}`, isError: true };
+        // fs.readFileSync only throws Error (SystemError) instances.
+        return { output: `Error: cannot read workflow script: ${(err as Error).message}`, isError: true };
       }
       nameUsed = name;
     } else if (input.script) {
@@ -666,7 +668,9 @@ export const workflowTool: ToolDefinition = {
       const killed = workflowAbort!.signal.aborted;
       const status: 'completed' | 'failed' | 'killed' = killed ? 'killed' : sawError ? 'failed' : 'completed';
       const exitCode = status === 'completed' ? 0 : 1;
-      try { writeTaskOutputNoFollow(wfOutputPath, out || '(no output)'); } catch { /* dir gone / symlink */ }
+      // `out` is never empty: runWorkflow always returns the completion header and
+      // the error path always writes an "Error executing workflow" line.
+      try { writeTaskOutputNoFollow(wfOutputPath, out); } catch { /* dir gone / symlink */ }
       unlinkParentAbort();
       if (pm) {
         // Record final-result stats distinct from the live counters, then route the
