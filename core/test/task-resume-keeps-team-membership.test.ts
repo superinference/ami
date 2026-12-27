@@ -9,7 +9,8 @@ import * as path from 'path';
 import { taskTool, resetAgentRegistry, getAgentByName } from '../src/tools/task';
 import { teamCreateTool, resetTeam } from '../src/tools/team';
 import { PermissionManager } from '../src/permissions';
-import type { ToolContext, EngineConfig, PermissionRule } from '../src/types';
+import type { ToolContext, EngineConfig } from '../src/types';
+import type { PermissionRule } from '../src/permissions-permission-mode-aliases';
 
 let dataDir: string;
 before(() => { dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-resume-team-')); process.env.SUPERINFERENCE_DATA_DIR = dataDir; });
@@ -31,7 +32,7 @@ describe('task: resuming a teammate', () => {
       await taskTool.execute({ prompt: 'write it', name: 'worker', team_name: 'crew' }, ctx);
       const first = getAgentByName('worker');
       assert.ok(first, 'the teammate is registered under its name');
-      await taskTool.execute({ prompt: 'now add more', resume: first!.taskId ?? (first as unknown as string) }, ctx);
+      await taskTool.execute({ prompt: 'now add more', resume: first! }, ctx);
       assert.equal(configs.length, 2, 'the resumed run built its own engine');
       const scratchpad = (cfg: EngineConfig): PermissionRule[] =>
         (cfg.permissionRules ?? []).filter((r) => r.tool === '*' && r.action === 'allow' && /\.ami\/teams\/crew\/memory\/\*\*$/.test(r.pattern ?? ''));
@@ -47,8 +48,8 @@ describe('task: resuming a teammate', () => {
       }
       const pm = new PermissionManager('auto-allow', configs[1]!.permissionRules as PermissionRule[]);
       const note = path.join(tmp, '.ami/teams/crew/memory/notes.md');
-      const verdict = pm.check('file_edit', { file_path: note });
-      assert.notEqual(verdict.action, 'ask', 'a write to the team notes does not prompt');
+      const verdict = await pm.check('file_edit', { file_path: note });
+      assert.notEqual(verdict, 'ask', 'a write to the team notes does not prompt');
     } finally {
       resetTeam(); resetAgentRegistry();
       fs.rmSync(tmp, { recursive: true, force: true });
@@ -69,7 +70,7 @@ describe('task: resuming a teammate', () => {
       await teamCreateTool.execute({ team_name: 'crew' }, ctx);
       await taskTool.execute({ prompt: 'write it', name: 'worker', team_name: 'crew' }, ctx);
       const first = getAgentByName('worker');
-      const resumed = await taskTool.execute({ prompt: 'again', resume: first!.taskId ?? (first as unknown as string), team_name: 'crew' }, ctx);
+      const resumed = await taskTool.execute({ prompt: 'again', resume: first!, team_name: 'crew' }, ctx);
       assert.doesNotMatch(resumed.output, /team_name requires name/);
       assert.equal(configs.length, 2, 'the resumed run built its engine');
       const unnamed = await taskTool.execute({ prompt: 'new one', team_name: 'crew' }, ctx);

@@ -77,7 +77,7 @@ describe('runHttpHook env-var proxy routing (gap: route HTTP hooks through the p
 
     let fetchCalled = false;
     let seenUrl = '';
-    let seenRedirect: RequestRedirect | undefined;
+    let seenRedirect: RequestInit['redirect'];
     hm.setProxiedHookFetch((async (url: any, init: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
       fetchCalled = true;
       seenUrl = String(url);

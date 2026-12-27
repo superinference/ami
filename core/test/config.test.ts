@@ -671,6 +671,7 @@ describe('mergeConfigs — additive array merge', () => {
       { sandboxExcludedCommands: ['git', 'docker'] },                 // cliArgs
       {},
       { sandboxExcludedCommands: ['git', 'ls'] },                     // projectConfig
+      null,                                                           // globalConfig
     );
     // 'git' appears in both layers but only once in the result; order = first-seen.
     assert.deepEqual(merged.sandboxExcludedCommands, ['git', 'ls', 'docker']);
@@ -908,7 +909,7 @@ describe('validateProjectConfigValues', () => {
     // The validator listed only ask/auto-allow/deny-all, so a "plan" or "acceptEdits"
     // written by /config came back as an invalid-value diagnostic on the next load.
     for (const mode of ['ask', 'auto', 'auto-allow', 'deny-all', 'acceptEdits', 'bypassPermissions', 'plan'] as const) {
-      assert.deepEqual(validateProjectConfigValues({ permissionMode: mode }), [], mode);
+      assert.deepEqual(validateProjectConfigValues({ permissionMode: mode } as Parameters<typeof validateProjectConfigValues>[0]), [], mode);
     }
   });
 

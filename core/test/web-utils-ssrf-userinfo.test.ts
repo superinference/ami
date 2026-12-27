@@ -145,7 +145,7 @@ describe('httpGet — refuses to follow a credential-bearing redirect (e2e)', ()
       const res = new EventEmitter() as unknown as http.IncomingMessage & {
         resume: () => void;
       };
-      res.resume = () => {};
+      res.resume = () => res;
       if (!parsed.username && !parsed.password) {
         // First hop: 302 to a credential-bearing PUBLIC target.
         res.statusCode = 302;

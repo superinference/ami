@@ -88,7 +88,7 @@ describe('ProcessManager.retryAgentTask / skipAgentTask', () => {
   it('does not serialize the internal recovery callbacks in task snapshots', () => {
     const pm = makePm();
     registerAgent(pm, 'a5', { retryFn: () => {}, skipFn: () => {} });
-    const snap = pm.get('a5') as Record<string, unknown>;
+    const snap = pm.get('a5') as unknown as Record<string, unknown>;
     assert.equal(snap._retryFn, undefined);
     assert.equal(snap._skipFn, undefined);
   });

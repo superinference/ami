@@ -414,28 +414,28 @@ describe('CronScheduler — computeNextRun OR semantics (lines 231-239)', () => 
 
   it('supports range in cron fields (e.g., 1-5 for DOW)', () => {
     const next = sched.computeNextRun('0 9 * * 1-5'); // weekdays only
-    assert.ok(next > Date.now() - 1000);
-    const d = new Date(next);
+    assert.ok(next !== null && next > Date.now() - 1000);
+    const d = new Date(next!);
     assert.ok(d.getDay() >= 1 && d.getDay() <= 5, 'Should be a weekday');
   });
 
   it('supports step in cron fields (e.g., */15)', () => {
     const next = sched.computeNextRun('*/15 * * * *');
-    const d = new Date(next);
+    const d = new Date(next!);
     assert.ok(d.getMinutes() % 15 === 0, 'Minutes should be a multiple of 15');
   });
 
   it('handles DOM + DOW both restricted (OR semantics)', () => {
     // On the 1st of the month OR on Sundays at 12:00
     const next = sched.computeNextRun('0 12 1 * 0');
-    const d = new Date(next);
+    const d = new Date(next!);
     assert.ok(d.getDate() === 1 || d.getDay() === 0,
       'Should match either 1st of month OR Sunday');
   });
 
   it('supports comma-separated DOW list', () => {
     const next = sched.computeNextRun('0 9 * * 1,3,5');
-    const d = new Date(next);
+    const d = new Date(next!);
     assert.ok([1, 3, 5].includes(d.getDay()), 'Should be Mon, Wed, or Fri');
   });
 });

@@ -41,7 +41,7 @@ describe('readTeamFile', () => {
       ],
     }));
     const t = readTeamFile(d)!;
-    const [, a, b, c] = t.members as Array<Record<string, unknown>>;
+    const [, a, b, c] = t.members as unknown as Array<Record<string, unknown>>;
     assert.equal(a!.permissionMode, undefined);
     assert.equal(a!.backendType, undefined);
     assert.equal(a!.tmuxPaneId, undefined);

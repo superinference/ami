@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { taskTool } from '../src/tools/task';
 import type { ToolContext } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 function ctx(overrides?: Partial<ToolContext>): ToolContext {
   return {
@@ -22,7 +23,7 @@ describe('taskTool — completed-agent usage trailer', () => {
       { prompt: 'measure me', mode: 'explore' },
       ctx({
         _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-        _engineFactory: (_cfg) => ({ submit: fakeSubmit }),
+        _engineFactory: ((_cfg: EngineConfig) => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
       }),
     );
 

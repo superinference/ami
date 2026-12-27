@@ -97,7 +97,7 @@ test('hooks is a recognized SAFE skill property (no permission prompt for a scop
     description: 'd',
     hooks: [{ event: 'preToolUse', hook: { type: 'command', command: 'x' } }],
   };
-  assert.equal(skillHasOnlySafeProperties(skill), true);
+  assert.equal(skillHasOnlySafeProperties(skill as unknown as SkillDefinition), true);
 });
 
 test('SkillDefinition / AgentDefinition accept a hooks field', () => {

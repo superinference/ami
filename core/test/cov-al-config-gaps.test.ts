@@ -61,6 +61,7 @@ function deadWatcher(): fs.FSWatcher {
 type Internals = Record<string, unknown> & {
   ensureGlobalWatch(): void; ensureManagedWatch(): void; ensureWatch(): void; onWatcherError(e?: unknown): void;
   onWatchEvent(f: string | null): void; onGlobalWatchEvent(f: string | null): void; applyDeletion(): void;
+  stop(): Promise<void>; get(): unknown; onConfigChange(cb: () => void): void;
 };
 
 describe('ConfigService failure arms', () => {
@@ -68,7 +69,7 @@ describe('ConfigService failure arms', () => {
     fs.mkdirSync(path.join(process.env.HOME!, '.ami'), { recursive: true });
     const w = deadWatcher();
     mock.method(fsHooks, 'watch', () => w);
-    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals;
     svc.ensureGlobalWatch();
     assert.equal(svc.globalWatcher, w);
     w.emit('error', new Error('EIO'));
@@ -78,14 +79,14 @@ describe('ConfigService failure arms', () => {
   it('global watch() throwing leaves global hot-reload off', () => {
     fs.mkdirSync(path.join(process.env.HOME!, '.ami'), { recursive: true });
     mock.method(fsHooks, 'watch', boom);
-    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals;
     svc.ensureGlobalWatch();
     assert.equal(svc.globalWatcher, null);
   });
 
   it('an internal write to the global file is not treated as a change', () => {
     const t = fakeTimers();
-    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals;
     markInternalWrite(path.join(process.env.HOME!, '.ami', 'config.json'));
     svc.onGlobalWatchEvent('config.json');
     assert.equal(t.pending.size, 0);
@@ -93,7 +94,7 @@ describe('ConfigService failure arms', () => {
 
   it('managed watch is a no-op while its directory is absent', () => {
     process.env.SUPERINFERENCE_MANAGED_CONFIG = path.join(temp(), 'missing', 'config.json');
-    const svc = new ConfigService(temp(), { watchManaged: true }) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(temp(), { watchManaged: true }) as unknown as Internals;
     svc.ensureManagedWatch();
     assert.equal(svc.managedWatcher, null);
   });
@@ -103,7 +104,7 @@ describe('ConfigService failure arms', () => {
     const cwd = temp();
     fs.mkdirSync(path.join(cwd, '.ami'));
     mock.method(fsHooks, 'watch', boom);
-    const svc = new ConfigService(cwd, { fallbackPollMs: 0 }) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(cwd, { fallbackPollMs: 0 }) as unknown as Internals;
     svc.started = true;
     svc.ensureWatch();
     assert.equal(t.pending.size, 1);
@@ -115,7 +116,7 @@ describe('ConfigService failure arms', () => {
   });
 
   it('watcher error with a dead handle clears it', () => {
-    const svc = new ConfigService(temp()) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(temp()) as unknown as Internals;
     svc.watcher = deadWatcher();
     svc.onWatcherError(new Error('EIO'));
     assert.equal(svc.watcher, null);
@@ -123,7 +124,7 @@ describe('ConfigService failure arms', () => {
 
   it('ignores other filenames and re-arms the debounce on repeated events', async () => {
     const t = fakeTimers();
-    const svc = new ConfigService(temp()) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(temp()) as unknown as Internals;
     svc.onWatchEvent('other.json');
     assert.equal(t.pending.size, 0);
     svc.onWatchEvent('config.json');
@@ -150,7 +151,7 @@ describe('ConfigService failure arms', () => {
   it('applyDeletion survives a throwing onConfigChange callback', () => {
     const cwd = temp();
     write(path.join(cwd, '.ami', 'config.json'), '{"model":"m"}');
-    const svc = new ConfigService(cwd) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(cwd) as unknown as Internals;
     svc.onConfigChange(() => { throw new Error('cb'); });
     svc.applyDeletion();
     assert.deepEqual(svc.get(), {});

@@ -32,7 +32,7 @@ function tool(name: string, eagerInputStreaming?: boolean): ToolDefinition {
     isReadOnly: true,
     ...(eagerInputStreaming !== undefined ? { eagerInputStreaming } : {}),
     execute: async () => ({ content: '', isError: false }),
-  } as ToolDefinition;
+  } as unknown as ToolDefinition;
 }
 
 // ===========================================================================
@@ -132,7 +132,7 @@ describe('U020/w78 — resolveModel per-tool eager streaming wiring', () => {
     }) as typeof globalThis.fetch;
   });
 
-  const cfg: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant-x', model: 'claude-opus-4-8' };
+  const cfg: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant-x', model: 'claude-opus-4-8' } as ProviderConfig;
   const wireTools = JSON.stringify({
     model: 'claude-opus-4-8',
     tools: [{ name: 'eager_one' }, { name: 'plain_two' }],
@@ -256,7 +256,7 @@ describe('U020/w78 — retry-backoff heartbeat through streamChatCompletionWithR
     } as ProviderConfig;
     const ac = new AbortController();
     const delays: number[] = [];
-    const statuses: number[] = [];
+    const statuses: Array<number | null> = [];
     let text = '';
     for await (const c of streamChatCompletionWithRetry(
       config, [{ role: 'user', content: 'hi' }] as Message[], [], ac.signal,

@@ -56,7 +56,7 @@ describe('task_output U212: tail_bytes byte window override', () => {
 
   it('clamps a tail_bytes above the ceiling down to the max', async () => {
     const { ctx: c, seen } = capture();
-    const props = taskOutputTool.inputSchema.properties as Record<string, { maximum: number }>;
+    const props = taskOutputTool.inputSchema.properties as unknown as Record<string, { maximum: number }>;
     const max = props.tail_bytes.maximum;
     await taskOutputTool.execute!({ task_id: 't', tail_bytes: max * 100 }, c);
     assert.equal(seen(), max, 'over-ceiling request is clamped to the max');

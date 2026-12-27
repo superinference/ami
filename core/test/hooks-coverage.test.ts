@@ -1226,7 +1226,7 @@ describe('processHookEntry — remaining event hooks', () => {
     hm.loadFromFile(tmpDir);
 
     assert.equal(hm.getSummary().stopFailure, 1);
-    await hm.executeStopFailure({ error: 'boom', hookIndex: 0 });
+    await hm.executeStopFailure({ error: 'unknown', errorMessage: 'boom', hookIndex: 0 });
     assert.equal(hm.getSummary().stopFailure, 0);
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
@@ -1238,7 +1238,7 @@ describe('processHookEntry — remaining event hooks', () => {
     hm.setWorkspaceTrusted(true);
     hm.loadFromFile(tmpDir);
 
-    await hm.executeStopFailure({ error: 'boom', hookIndex: 0 });
+    await hm.executeStopFailure({ error: 'unknown', errorMessage: 'boom', hookIndex: 0 });
     assert.ok(true);
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
@@ -1866,9 +1866,10 @@ describe('execute* — newer hook types with programmatic registration', () => {
     hm.onStopFailure(async () => { throw new Error('boom'); });
     hm.onStopFailure(async (ctx) => { received = ctx; });
 
-    await hm.executeStopFailure({ error: 'stop failed', hookIndex: 2 });
+    await hm.executeStopFailure({ error: 'unknown', errorMessage: 'stop failed', hookIndex: 2 });
     assert.ok(received);
-    assert.equal(received!.error, 'stop failed');
+    assert.equal(received!.error, 'unknown');
+    assert.equal(received!.errorMessage, 'stop failed');
     assert.equal(received!.hookIndex, 2);
   });
 });

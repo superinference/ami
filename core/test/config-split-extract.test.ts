@@ -22,7 +22,7 @@ describe('config split chunks', () => {
 
   it('fsHooks and jsonHooks default to real fs/JSON.parse', () => {
     assert.equal(typeof fsHooks.readFileSync, 'function');
-    assert.equal(jsonHooks.parse('{"ok":true}').ok, true);
+    assert.equal((jsonHooks.parse('{"ok":true}') as { ok: boolean }).ok, true);
   });
 
   it('getManagedConfigPath and drop-in dir resolve consistently', () => {

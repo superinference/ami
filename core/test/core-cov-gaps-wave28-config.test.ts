@@ -161,7 +161,7 @@ describe('wave28 — config DI residual arms', () => {
     fs.writeFileSync(path.join(cwd, '.ami', 'config.json'), '{}');
 
     installFlushableTimers();
-    let managedFake: ReturnType<typeof fakeWatcher> | null = null;
+    let managedFake = null as ReturnType<typeof fakeWatcher> | null;
     let throwOnWatch = false;
     configFsHooks.watch = ((dir: unknown) => {
       if (throwOnWatch && String(dir) === managedDir) {
@@ -209,7 +209,7 @@ describe('wave28 — config DI residual arms', () => {
     fs.writeFileSync(path.join(cwd, '.ami', 'config.json'), '{}');
 
     const timers = installFlushableTimers();
-    let managedCb: ((e: string, f: string | null) => void) | null = null;
+    let managedCb = null as ((e: string, f: string | null) => void) | null;
     configFsHooks.watch = ((dir: unknown, cb: (e: string, f: string | null) => void) => {
       if (String(dir) === managedDir) managedCb = cb;
       return fakeWatcher() as unknown as fs.FSWatcher;

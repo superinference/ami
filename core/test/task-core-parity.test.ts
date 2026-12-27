@@ -14,6 +14,7 @@ import {
   DEFAULT_FORK_MAX_TURNS,
 } from '../src/tools/task';
 import type { ToolContext, ToolDefinition } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 type Ev = Record<string, unknown>;
 
@@ -47,7 +48,7 @@ async function runTask(
       executeSubagentStart: async () => {},
       executeSubagentStop: async () => {},
     } as unknown as ToolContext['_hookManager']),
-    _engineFactory: (c) => { cfg = c as typeof cfg; toolNames = (c.tools as ToolDefinition[]).map(t => t.name); return { submit: fakeSubmit }; },
+    _engineFactory: (c: EngineConfig) => { cfg = c as typeof cfg; toolNames = (c.tools as ToolDefinition[]).map(t => t.name); return { submit: fakeSubmit }; },
     ...ctx,
   } as unknown as ToolContext);
   return { isError: result.isError, output: result.output, cfg, toolNames, submittedPrompt, hookInput };

@@ -34,7 +34,7 @@ class SeamScheduler extends CronScheduler {
 }
 
 function writePersist(s: SeamScheduler, content: string): string {
-  const p = s.priv().persistPath as string;
+  const p = s.priv().persistPath as unknown as string;
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, content);
   return p;
@@ -70,7 +70,7 @@ describe('CronScheduler fsOps seam', () => {
     const s = new SeamScheduler(tmp(), 'sess-d');
     const d = s.create({ cron: '*/5 * * * *', prompt: 'x', recurring: true, durable: true });
     const m = s.create({ cron: '*/5 * * * *', prompt: 'm', recurring: true, durable: false });
-    const p = s.priv().persistPath as string;
+    const p = s.priv().persistPath as unknown as string;
     writePersist(s, '{not json');
     s.priv().reloadDurable();
     assert.ok(s.get(d.id));
@@ -85,7 +85,7 @@ describe('CronScheduler fsOps seam', () => {
 
   it('stopWatching tolerates a close() that throws', () => {
     const s = new SeamScheduler(tmp(), 'sess-e');
-    s.priv().watcher = { close: boom };
+    (s.priv() as Record<string, unknown>).watcher = { close: boom };
     s.priv().stopWatching();
     assert.equal(s.priv().watcher, null);
   });
@@ -103,7 +103,7 @@ describe('CronScheduler fsOps seam', () => {
 
   it('acquireLock: unreadable lock is reclaimed; a total fault returns false', () => {
     const s = new SeamScheduler(tmp(), 'sess-g');
-    const lockPath = s.priv().lockPath as string;
+    const lockPath = s.priv().lockPath as unknown as string;
     fs.mkdirSync(path.dirname(lockPath), { recursive: true });
     fs.writeFileSync(lockPath, 'x');
     const realRead = fs.readFileSync;
@@ -177,19 +177,19 @@ describe('CronScheduler fsOps seam', () => {
     const s = new SeamScheduler(tmp(), 'sess-o');
     const j = s.create({ cron: '*/5 * * * *', prompt: 'x', recurring: true, durable: true });
     s.update(j.id, { prompt: 'z' });
-    const saved = JSON.parse(fs.readFileSync(s.priv().persistPath as string, 'utf-8'));
+    const saved = JSON.parse(fs.readFileSync(s.priv().persistPath as unknown as string, 'utf-8'));
     assert.equal(saved[0].prompt, 'z');
   });
 
   it('acquireLock: failed pid rewrite and failed stale unlink are tolerated', () => {
     const s = new SeamScheduler(tmp(), 'sess-p');
-    const lockPath = s.priv().lockPath as string;
+    const lockPath = s.priv().lockPath as unknown as string;
     fs.mkdirSync(path.dirname(lockPath), { recursive: true });
     fs.writeFileSync(lockPath, JSON.stringify({ sessionId: 'sess-p', pid: 999999999, timestamp: Date.now() }));
     s.setFs({ writeFileSync: boom as typeof fs.writeFileSync });
     assert.equal(s.priv().acquireLock(), true);
     const s2 = new SeamScheduler(tmp(), 'sess-q');
-    const lp2 = s2.priv().lockPath as string;
+    const lp2 = s2.priv().lockPath as unknown as string;
     fs.mkdirSync(path.dirname(lp2), { recursive: true });
     fs.writeFileSync(lp2, 'garbage');
     s2.setFs({ unlinkSync: boom as typeof fs.unlinkSync });

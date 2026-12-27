@@ -151,7 +151,7 @@ describe('LSPClient e2e: initialize handshake + request/response round-trip', ()
 
   it('round-trips a request and correlates the result by id', async () => {
     client = makeClient();
-    const result = await client.request<Array<{ uri: string }>>(mockFile, dir, 'textDocument/definition', {
+    const result = await client.request<Array<{ uri: string; range: { start: { line: number } } }>>(mockFile, dir, 'textDocument/definition', {
       textDocument: { uri: `file://${mockFile}` }, position: { line: 4, character: 1 },
     });
     assert.ok(Array.isArray(result));

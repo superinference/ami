@@ -124,7 +124,7 @@ describe('readNativeManagedPolicy (gaps 2-4) — platform-aware, bounded, never-
 
   it('darwin: skips the plutil spawn entirely when no plist file exists', () => {
     mock.method(execHooks, 'existsSync', (() => false) as typeof fs.existsSync);
-    const exec = mock.method(execHooks, 'execFileSync', (() => '{}') as typeof execHooks.execFileSync);
+    const exec = mock.method(execHooks, 'execFileSync', (() => '{}') as unknown as typeof execHooks.execFileSync);
     withPlatform('darwin', () => {
       assert.equal(readNativeManagedPolicy(), null);
     });
@@ -223,7 +223,7 @@ describe('loadManagedConfig — native OS policy integration (gaps 2-4)', () => 
       isSymbolicLink: () => false,
       mode: 0o644,
     })) as unknown as typeof fs.lstatSync);
-    mock.method(fsHooks, 'readFileSync', (() => '{"model":"file-model","maxTurns":5}') as typeof fs.readFileSync);
+    mock.method(fsHooks, 'readFileSync', (() => '{"model":"file-model","maxTurns":5}') as unknown as typeof fs.readFileSync);
     mock.method(execHooks, 'execFileSync', ((_c: string, args: string[]) =>
       args.includes(WINDOWS_REGISTRY_KEY_PATH_HKLM)
         ? `    Settings    REG_SZ    {"model":"native-model"}`

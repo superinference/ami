@@ -346,7 +346,7 @@ describe('SessionMemoryExtractor.extractFacts: parses valid facts from a transcr
   });
 
   it('returns [] on a stream error chunk', async () => {
-    const ex = extractorWith(() => streamError);
+    const ex = extractorWith(streamError);
     const facts = await ex.extractFacts(toolResults, msgs);
     assert.deepEqual(facts, []);
   });

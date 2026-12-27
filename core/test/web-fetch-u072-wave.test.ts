@@ -284,7 +284,7 @@ function seamFor(hops: HopMap): typeof _webHooks.rawGet {
   ) => {
     const hop = hops[url];
     const res = new EventEmitter() as unknown as http.IncomingMessage & { resume: () => void };
-    res.resume = () => {};
+    res.resume = () => res;
     if (hop && hop.location) {
       res.statusCode = hop.status;
       res.headers = { location: hop.location };

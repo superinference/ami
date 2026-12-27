@@ -134,7 +134,7 @@ describe('U079b glob — ripgrep route uses native --sortr=modified and skips st
       seen = args;
       cb(null, 'a.ts\n');
       return { kill() {} } as never;
-    }) as typeof globHooks.execFileImpl;
+    }) as unknown as typeof globHooks.execFileImpl;
     await globTool.execute!({ pattern: '**/*.ts' }, ctx);
     assert.ok(seen.includes('--sortr=modified'), 'rg orders newest-first natively');
   });

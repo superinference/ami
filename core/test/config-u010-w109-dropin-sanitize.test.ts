@@ -51,27 +51,27 @@ describe('U010/w109 — isEligibleManagedDropIn', () => {
   });
 
   it('rejects a non-.json entry', () => {
-    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ file: true })) as typeof fs.lstatSync);
+    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ file: true })) as unknown as typeof fs.lstatSync);
     assert.equal(isEligibleManagedDropIn('notes.txt', '/etc/x/config.d'), false);
   });
 
   it('accepts a regular .json file', () => {
-    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ file: true })) as typeof fs.lstatSync);
+    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ file: true })) as unknown as typeof fs.lstatSync);
     assert.equal(isEligibleManagedDropIn('10-team.json', '/etc/x/config.d'), true);
   });
 
   it('accepts a symlinked .json entry (trust-checked downstream)', () => {
-    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ symlink: true })) as typeof fs.lstatSync);
+    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ symlink: true })) as unknown as typeof fs.lstatSync);
     assert.equal(isEligibleManagedDropIn('20-link.json', '/etc/x/config.d'), true);
   });
 
   it('refuses a FIFO/device named *.json (would block readFileSync)', () => {
-    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ special: true })) as typeof fs.lstatSync);
+    mock.method(fsHooks, 'lstatSync', (() => fakeStats({ special: true })) as unknown as typeof fs.lstatSync);
     assert.equal(isEligibleManagedDropIn('pipe.json', '/etc/x/config.d'), false);
   });
 
   it('refuses a directory named *.json', () => {
-    mock.method(fsHooks, 'lstatSync', (() => fakeStats({})) as typeof fs.lstatSync);
+    mock.method(fsHooks, 'lstatSync', (() => fakeStats({})) as unknown as typeof fs.lstatSync);
     assert.equal(isEligibleManagedDropIn('subdir.json', '/etc/x/config.d'), false);
   });
 
@@ -83,7 +83,7 @@ describe('U010/w109 — isEligibleManagedDropIn', () => {
   });
 
   it('falls back to eligible when the stat seam cannot report a type', () => {
-    mock.method(fsHooks, 'lstatSync', (() => ({ isSymbolicLink: () => false }) as unknown as fs.Stats) as typeof fs.lstatSync);
+    mock.method(fsHooks, 'lstatSync', (() => ({ isSymbolicLink: () => false }) as unknown as fs.Stats) as unknown as typeof fs.lstatSync);
     assert.equal(isEligibleManagedDropIn('10-team.json', '/etc/x/config.d'), true);
   });
 });

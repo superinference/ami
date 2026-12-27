@@ -10,10 +10,7 @@ function makeContext(cwd: string): ToolContext {
   return {
     cwd,
     abortSignal: new AbortController().signal,
-    readFileTimestamps: new Map(),
     filesRead: new Set(),
-    setToolResult: () => {},
-    tokenTracker: { addTokens: () => {}, getTokens: () => ({ input: 0, output: 0, cacheCreation: 0, cacheRead: 0 }) } as any,
   };
 }
 

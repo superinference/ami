@@ -157,10 +157,12 @@ describe('HookManager — PostToolUse updatedToolOutput', () => {
       return { updatedToolOutput: 'replaced output' };
     });
     const result = await hookManager.executePostToolUse({
+      messages: [],
+      turnCount: 0,
       toolName: 'Bash',
       toolInput: { command: 'echo hi' },
       isError: false,
-      output: 'hi',
+      toolOutput: 'hi',
       durationMs: 100,
     });
     assert.equal(result?.updatedToolOutput, 'replaced output');
@@ -169,10 +171,12 @@ describe('HookManager — PostToolUse updatedToolOutput', () => {
   it('executePostToolUse returns updatedToolOutput from hook', async () => {
     hookManager.onPostToolUse(async () => ({ updatedToolOutput: 'new output' }));
     const result = await hookManager.executePostToolUse({
+      messages: [],
+      turnCount: 0,
       toolName: 'Read',
       toolInput: {},
       isError: false,
-      output: 'original',
+      toolOutput: 'original',
       durationMs: 50,
     });
     assert.equal(result?.updatedToolOutput, 'new output');
@@ -185,10 +189,12 @@ describe('HookManager — PostToolUse updatedToolOutput', () => {
       updatedToolOutput: 'replaced',
     }));
     const result = await hookManager.executePostToolUse({
+      messages: [],
+      turnCount: 0,
       toolName: 'Bash',
       toolInput: {},
       isError: false,
-      output: 'original',
+      toolOutput: 'original',
       durationMs: 10,
     });
     assert.equal(result?.additionalContext, 'extra context');
@@ -199,10 +205,12 @@ describe('HookManager — PostToolUse updatedToolOutput', () => {
     hookManager.onPostToolUse(async () => ({ updatedToolOutput: 'first' }));
     hookManager.onPostToolUse(async () => ({ updatedToolOutput: 'second' }));
     const result = await hookManager.executePostToolUse({
+      messages: [],
+      turnCount: 0,
       toolName: 'Bash',
       toolInput: {},
       isError: false,
-      output: 'original',
+      toolOutput: 'original',
       durationMs: 10,
     });
     assert.equal(result?.updatedToolOutput, 'second');
@@ -211,10 +219,12 @@ describe('HookManager — PostToolUse updatedToolOutput', () => {
   it('returns void when no hook sets updatedToolOutput or additionalContext', async () => {
     hookManager.onPostToolUse(async () => {});
     const result = await hookManager.executePostToolUse({
+      messages: [],
+      turnCount: 0,
       toolName: 'Bash',
       toolInput: {},
       isError: false,
-      output: 'original',
+      toolOutput: 'original',
       durationMs: 10,
     });
     assert.equal(result, undefined);

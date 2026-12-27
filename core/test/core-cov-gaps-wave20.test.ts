@@ -114,6 +114,7 @@ import { projectStateDir } from '../src/reference-journal';
 import { log as realDebugLog } from '../src/logger';
 import { gitExec } from '../src/worktree-manager';
 import type { Message, ToolContext } from '../src/types';
+import type { ProviderConfig } from '../src/types';
 
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-cov-'));
 
@@ -230,7 +231,7 @@ describe('wave20 — advisor residual || / ?? / focus / failure arms', () => {
     const ar = await advisorTool.execute!(
       { focus: '  which wins?  ' },
       ctx({
-        _providerConfig: { provider: 'openai', model: 'm', apiKey: 'k' },
+        _providerConfig: { provider: 'openai', model: 'm', apiKey: 'k' } as ProviderConfig,
         _parentMessages: [{ role: 'user', content: 'task' }],
         _advisorStreamImpl: failStream,
       }),
@@ -244,7 +245,7 @@ describe('wave20 — advisor residual || / ?? / focus / failure arms', () => {
     const ar2 = await advisorTool.execute!(
       {},
       ctx({
-        _providerConfig: { provider: 'openai', model: 'm', apiKey: 'k' },
+        _providerConfig: { provider: 'openai', model: 'm', apiKey: 'k' } as ProviderConfig,
         _parentMessages: [{ role: 'user', content: 'task' }],
         _advisorStreamImpl: emptyStream,
       }),
@@ -377,7 +378,7 @@ describe('wave20 — task-tracker watch close catch (237/243-245/249)', () => {
         },
         unref: () => w.unref?.(),
         ref: () => w.ref?.(),
-      } as fs.FSWatcher;
+      } as unknown as fs.FSWatcher;
     }) as typeof fs.watch;
 
     const handle = watchTaskList(d, () => {}, { debounceMs: 60_000 });
@@ -579,8 +580,8 @@ describe('wave20 — log-sink / rate-limit / flow-manager / tools-index', () => 
     fm.listFlows();
 
     const reg = new ToolRegistry();
-    reg.register({ name: 'zzz_core', description: 'd', inputSchema: {}, isReadOnly: true, execute: async () => ({ output: '' }) }, 'core');
-    reg.register({ name: 'aaa_mcp', description: 'd', inputSchema: {}, isReadOnly: true, execute: async () => ({ output: '' }) }, 'mcp');
+    reg.register({ name: 'zzz_core', description: 'd', inputSchema: { type: 'object', properties: {} }, isReadOnly: true, execute: async () => ({ output: '' }) }, 'core');
+    reg.register({ name: 'aaa_mcp', description: 'd', inputSchema: { type: 'object', properties: {} }, isReadOnly: true, execute: async () => ({ output: '' }) }, 'mcp');
     const pool = reg.assembleToolPool();
     assert.ok(pool[0]!.name === 'zzz_core' || pool.length >= 2);
     assert.equal(reg.get('missing-alias'), undefined);

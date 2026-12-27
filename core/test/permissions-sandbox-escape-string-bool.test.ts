@@ -7,7 +7,7 @@ import { PermissionManager } from '../src/permissions';
 // must read the flag the same way, otherwise a string "true" runs unsandboxed with no prompt.
 describe('dangerouslyDisableSandbox is confirmed however the provider serializes it', () => {
   const cmd = 'which chromium chromium-browser google-chrome';
-  const modes = ['auto-allow', 'bypass', 'acceptEdits', 'ask'] as const;
+  const modes = ['auto-allow', 'bypassPermissions', 'acceptEdits', 'ask'] as const;
   for (const mode of modes) {
     for (const flag of [true, 'true', 'TRUE', ' true ']) {
       it(`${mode}: ${JSON.stringify(flag)} asks`, async () => {
@@ -33,6 +33,6 @@ describe('dangerouslyDisableSandbox is confirmed however the provider serializes
     const pm = new PermissionManager('ask', []);
     const input = { command: cmd, dangerouslyDisableSandbox: 'true' };
     await pm.check('bash', input);
-    assert.deepEqual(pm.deriveDecisionReason('bash', input, 'ask'), { type: 'sandboxOverride' });
+    assert.deepEqual((pm as unknown as { deriveDecisionReason(t: string, i: unknown, d: string): unknown }).deriveDecisionReason('bash', input, 'ask'), { type: 'sandboxOverride' });
   });
 });

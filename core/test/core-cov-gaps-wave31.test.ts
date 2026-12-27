@@ -90,8 +90,8 @@ describe('wave31 — memory non-clobber + index helpers', () => {
 describe('wave31 — analytics IncrementalContext + tracker opts', () => {
   it('drives tracker arms and AnalyticsTracker construction opts', () => {
     const tr = new IncrementalContextTracker();
-    const hashOf = (m: { id: string }) => m.id;
-    const isUser = (m: { role: string }) => m.role === 'user';
+    const hashOf = (m: { id: string; role?: string }) => m.id;
+    const isUser = (m: { id: string; role?: string }) => m.role === 'user';
     tr.delta('a', [], hashOf, isUser);
     tr.delta('a', [{ id: '1', role: 'assistant' }], hashOf, isUser);
     tr.delta('a', [{ id: '1', role: 'user' }], hashOf, isUser);

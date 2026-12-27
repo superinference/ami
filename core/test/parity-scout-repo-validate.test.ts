@@ -22,7 +22,7 @@ describe('scout – normalizeRepoUrl', () => {
 
 describe('scout – cachedCloneMatches', () => {
   it('true when origin matches, false on mismatch or error', () => {
-    scoutHooks.execFileSync = (() => 'https://github.com/o/r.git\n') as typeof scoutHooks.execFileSync;
+    scoutHooks.execFileSync = (() => 'https://github.com/o/r.git\n') as unknown as typeof scoutHooks.execFileSync;
     assert.equal(cachedCloneMatches('/x', 'https://github.com/o/r'), true);
     assert.equal(cachedCloneMatches('/x', 'https://github.com/o/OTHER'), false);
     // Distinct path so the negative (throwing) probe is not served from /x's cache.
@@ -43,8 +43,8 @@ describe('scout – cache re-clone on repo mismatch', () => {
     }) as typeof scoutHooks.execFileSync;
     scoutHooks.rmSync = (() => { purged = true; }) as typeof scoutHooks.rmSync;
     scoutHooks.mkdirSync = (() => undefined) as unknown as typeof scoutHooks.mkdirSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
-    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as typeof scoutHooks.readFileSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
+    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync;
 
     // After purge the dir no longer exists; emulate that so the clone branch runs.
     let existsCalls = 0;
@@ -69,8 +69,8 @@ describe('scout – git source safety gate', () => {
     let cloneCalled = false;
     scoutHooks.existsSync = (() => false) as typeof scoutHooks.existsSync;
     scoutHooks.mkdirSync = (() => undefined) as unknown as typeof scoutHooks.mkdirSync;
-    scoutHooks.execFileSync = (() => { cloneCalled = true; return '' as unknown as Buffer; }) as typeof scoutHooks.execFileSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
+    scoutHooks.execFileSync = (() => { cloneCalled = true; return '' as unknown as Buffer; }) as unknown as typeof scoutHooks.execFileSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
 
     const r = await scoutTool.execute({ repo: 'ext::sh -c "touch /tmp/pwned"' }, ctx());
     assert.equal(r.isError, true, 'dangerous transport source must be rejected');
@@ -81,7 +81,7 @@ describe('scout – git source safety gate', () => {
   it('rejects an argument-injection source (leading -)', async () => {
     let cloneCalled = false;
     scoutHooks.existsSync = (() => false) as typeof scoutHooks.existsSync;
-    scoutHooks.execFileSync = (() => { cloneCalled = true; return '' as unknown as Buffer; }) as typeof scoutHooks.execFileSync;
+    scoutHooks.execFileSync = (() => { cloneCalled = true; return '' as unknown as Buffer; }) as unknown as typeof scoutHooks.execFileSync;
     const r = await scoutTool.execute({ repo: '--upload-pack=touch /tmp/x' }, ctx());
     assert.equal(r.isError, true);
     assert.equal(cloneCalled, false, 'no clone for a flag-shaped source');
@@ -95,8 +95,8 @@ describe('scout – git source safety gate', () => {
       if (args[0] === 'clone') cloneCalled = true;
       return '' as unknown as Buffer;
     }) as typeof scoutHooks.execFileSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
-    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as typeof scoutHooks.readFileSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
+    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync;
     await scoutTool.execute({ repo: 'owner/repo' }, ctx());
     assert.equal(cloneCalled, true, 'valid shorthand must proceed to clone');
   });
@@ -112,8 +112,8 @@ describe('scout – clone prompt hardening', () => {
       if (args[0] === 'clone') cloneOpts = opts as typeof cloneOpts;
       return '' as unknown as Buffer;
     }) as typeof scoutHooks.execFileSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
-    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as typeof scoutHooks.readFileSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
+    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync;
 
     await scoutTool.execute({ repo: 'owner/repo' }, ctx());
     assert.ok(cloneOpts, 'clone ran');
@@ -134,20 +134,20 @@ describe('scout – truncation markers', () => {
       if (args.includes('get-url')) return 'https://github.com/owner/repo\n';
       return '';
     }) as typeof scoutHooks.execFileSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
-    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as typeof scoutHooks.readFileSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
+    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync;
     Object.assign(scoutHooks, over);
   }
 
   it('marks an over-cap file listing', async () => {
     const many = Array.from({ length: 55 }, (_, i) => `./f${i}.ts`).join('\n');
-    cachedRepo({ execSync: (() => many as unknown as Buffer) as typeof scoutHooks.execSync });
+    cachedRepo({ execSync: (() => many as unknown as Buffer) as unknown as typeof scoutHooks.execSync });
     const r = await scoutTool.execute({ repo: 'owner/repo' }, ctx());
     assert.match(r.output, /showing first 50; more files exist/i, 'file truncation marker missing');
   });
 
   it('marks a README longer than the cap', async () => {
-    cachedRepo({ readFileSync: (() => 'x'.repeat(5000) as unknown as Buffer) as typeof scoutHooks.readFileSync });
+    cachedRepo({ readFileSync: (() => 'x'.repeat(5000) as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync });
     const r = await scoutTool.execute({ repo: 'owner/repo' }, ctx());
     assert.match(r.output, /README truncated to first 3000 chars/i, 'README truncation marker missing');
   });
@@ -166,7 +166,7 @@ describe('scout – truncation markers', () => {
   });
 
   it('adds no marker when nothing is truncated', async () => {
-    cachedRepo({ execSync: (() => './only.ts\n' as unknown as Buffer) as typeof scoutHooks.execSync });
+    cachedRepo({ execSync: (() => './only.ts\n' as unknown as Buffer) as unknown as typeof scoutHooks.execSync });
     const r = await scoutTool.execute({ repo: 'owner/repo' }, ctx());
     assert.doesNotMatch(r.output, /more files exist|truncated|showing first/i, 'no marker for small output');
   });

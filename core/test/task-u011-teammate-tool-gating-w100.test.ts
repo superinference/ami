@@ -11,6 +11,7 @@ import {
 } from '../src/tools/task';
 import { restoreTeam, resetTeam } from '../src/tools/team';
 import type { ToolContext, ToolDefinition } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // U011 (w100) gap: in-process teammate-only tool gating.
@@ -33,7 +34,7 @@ async function runTask(
     cwd: process.cwd(),
     abortSignal: new AbortController().signal,
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-    _engineFactory: (c) => {
+    _engineFactory: (c: EngineConfig) => {
       toolNames = (c.tools as ToolDefinition[]).map(t => t.name);
       return { submit: fakeSubmit };
     },

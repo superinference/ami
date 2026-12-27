@@ -13,6 +13,7 @@ import {
   INHERIT_MODEL_SENTINEL,
 } from '../src/tools/task';
 import type { ToolContext, ToolDefinition } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 async function runTask(
   input: Record<string, unknown>,
@@ -26,7 +27,7 @@ async function runTask(
     cwd: process.cwd(),
     abortSignal: new AbortController().signal,
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-    _engineFactory: (c) => { cfg = c as typeof cfg; toolNames = (c.tools as ToolDefinition[]).map(t => t.name); return { submit: fakeSubmit }; },
+    _engineFactory: (c: EngineConfig) => { cfg = c as typeof cfg; toolNames = (c.tools as ToolDefinition[]).map(t => t.name); return { submit: fakeSubmit }; },
     ...ctx,
   } as unknown as ToolContext);
   return { isError: result.isError, output: result.output, cfg, toolNames, submittedPrompt };

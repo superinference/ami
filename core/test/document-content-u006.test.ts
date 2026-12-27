@@ -61,7 +61,7 @@ describe('convertMessages — document content block', () => {
     const out = convertMessages(messages);
     assert.equal(out.length, 1);
     assert.equal(out[0].role, 'user');
-    const parts = out[0].content as Array<Record<string, unknown>>;
+    const parts = out[0].content as unknown as Array<Record<string, unknown>>;
     assert.ok(Array.isArray(parts));
     assert.equal(parts.length, 1);
     assert.deepEqual(parts[0], { type: 'file', data: PDF_B64, mediaType: 'application/pdf' });

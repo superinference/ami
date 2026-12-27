@@ -205,7 +205,7 @@ describe('double-nesting prevention', () => {
   });
 
   it('result must NOT contain a nested provider key', () => {
-    const cfg = resolveConfig({ envGoogleApiKey: 'AIza-test' }) as Record<string, unknown>;
+    const cfg = resolveConfig({ envGoogleApiKey: 'AIza-test' }) as unknown as Record<string, unknown>;
     assert.equal('provider' in cfg, false, 'provider must not be nested inside provider');
   });
 

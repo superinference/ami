@@ -11,7 +11,7 @@ import {
   type ToolPairingRepairDiagnostics,
 } from '../src/provider-transform';
 import { streamChatCompletion } from '../src/provider';
-import type { Message } from '../src/types';
+import type { Message, StreamChunk } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // U119 / w79 — strict + observable tool-pairing repair, orphaned-thinking filter

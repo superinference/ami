@@ -196,7 +196,7 @@ describe('U509 — on-exit teardown', () => {
     mock.method(tmuxSocketHooks, 'getuid', () => 77);
     const killed: string[] = [];
     mock.method(tmuxSocketHooks, 'killAmiTmuxServerSync', (p: string) => { killed.push(p); });
-    let handler: (() => void) | null = null;
+    let handler = null as (() => void) | null;
     mock.method(tmuxSocketHooks, 'registerTeardown', (fn: () => void) => { handler = fn; });
 
     await ensureTmuxIsolationDir('/base');

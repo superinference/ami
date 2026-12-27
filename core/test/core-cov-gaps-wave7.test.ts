@@ -298,8 +298,8 @@ describe('command-spec + session-env wave7', () => {
   it('session-env win32 short-circuit + clearCwdEnvFiles', async () => {
     _sessionEnvHooks.platform = 'win32';
     invalidateSessionEnvCache();
-    const s = await getSessionEnvironmentScript('s-win', process.cwd());
-    assert.ok(s === null || typeof s === 'string');
+    const s = await getSessionEnvironmentScript('s-win');
+    assert.equal(s, null, 'Windows has no session environment script');
     const rep = describeSessionEnvironment();
     assert.ok(rep && typeof rep === 'object');
     _sessionEnvHooks.platform = 'linux';

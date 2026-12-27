@@ -40,7 +40,7 @@ async function collect(gen: AsyncGenerator<StreamChunk>): Promise<StreamChunk[]>
 describe('streamChatCompletionWithRetry - body-detected overload retry', () => {
   it('retries a status-less "overloaded_error" body and reports status 529', async () => {
     let attempts = 0;
-    const retryStatuses: number[] = [];
+    const retryStatuses: Array<number | null> = [];
 
     const fakeStream = (async function* () {
       attempts++;

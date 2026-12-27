@@ -96,7 +96,7 @@ describe('U079c glob — ripgrep route negates orphaned + read-deny globs', () =
       seen = args;
       cb(null, 'a.ts\n');
       return { kill() {} } as never;
-    }) as typeof globHooks.execFileImpl;
+    }) as unknown as typeof globHooks.execFileImpl;
     await globTool.execute!({ pattern: '**/*.ts' }, ctx);
     return seen;
   }

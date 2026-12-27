@@ -29,7 +29,7 @@ async function run(impl: unknown, extra: Record<string, unknown> = {}) {
   for await (const c of streamChatCompletionWithRetry(CFG, [{ role: 'user', content: 'hi' }] as never, [], new AbortController().signal, {
     streamImpl: impl as never, maxRetries: 2, baseDelayMs: 1, maxDelayMs: 5, idleTimeoutMs: 0, heartbeatIntervalMs: 1000,
     onRetry: (...a: unknown[]) => retries.push(a), ...extra,
-  } as never)) out.push(c as Chunk);
+  } as never)) out.push(c as unknown as Chunk);
   return { out, retries };
 }
 

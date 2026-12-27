@@ -18,7 +18,7 @@ import {
 
 describe('config-known-keys (direct module)', () => {
   it('flags unknown keys and suggests near-misses', () => {
-    assert.deepEqual(findUnknownConfigKeys({ modle: 'x' }), ['modle']);
+    assert.deepEqual(findUnknownConfigKeys({ modle: 'x' } as never), ['modle']);
     assert.equal(suggestKnownConfigKey('modle'), 'model');
     assert.equal(suggestKnownConfigKey('model'), undefined);
   });

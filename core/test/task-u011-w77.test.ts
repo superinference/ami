@@ -6,6 +6,7 @@ import * as os from 'os';
 import { taskTool, resetAgentRegistry } from '../src/tools/task';
 import { resetTeam, readTeamFile, registerTeamMemberInto, loadTeamFromDisk } from '../src/tools/team';
 import type { ToolContext } from '../src/types';
+import type { TeamFile } from '../src/tools/team-team-member';
 
 function ctx(cwd: string, overrides?: Partial<ToolContext>): ToolContext {
   return {
@@ -45,7 +46,7 @@ describe('taskTool — handoff safety review (yolo/auto handoff)', () => {
   it('prepends a SECURITY WARNING when an auto-allow subagent ran a dangerous command', async () => {
     const result = await taskTool.execute(
       { prompt: 'do cleanup', description: 'cleanup', mode: 'general', permission_mode: 'auto-allow' },
-      ctx(process.cwd(), { _engineFactory: () => ({ submit: dangerousRun }) }),
+      ctx(process.cwd(), { _engineFactory: (() => ({ submit: dangerousRun })) as unknown as ToolContext['_engineFactory'] }),
     );
     assert.ok(result.output.includes('SECURITY WARNING'),
       `expected a handoff SECURITY WARNING, got: ${result.output}`);
@@ -55,7 +56,7 @@ describe('taskTool — handoff safety review (yolo/auto handoff)', () => {
   it('does NOT add a warning for the SAME dangerous run under an interactive (ask) mode', async () => {
     const result = await taskTool.execute(
       { prompt: 'do cleanup', description: 'cleanup', mode: 'general', permission_mode: 'ask' },
-      ctx(process.cwd(), { _engineFactory: () => ({ submit: dangerousRun }) }),
+      ctx(process.cwd(), { _engineFactory: (() => ({ submit: dangerousRun })) as unknown as ToolContext['_engineFactory'] }),
     );
     assert.ok(!result.output.includes('SECURITY WARNING'),
       `ask mode must not trigger the yolo handoff review, got: ${result.output}`);
@@ -65,7 +66,7 @@ describe('taskTool — handoff safety review (yolo/auto handoff)', () => {
     const result = await taskTool.execute(
       { prompt: 'do cleanup', description: 'cleanup', mode: 'general', permission_mode: 'auto-allow' },
       ctx(process.cwd(), {
-        _engineFactory: () => ({ submit: dangerousRun }),
+        _engineFactory: (() => ({ submit: dangerousRun })) as unknown as ToolContext['_engineFactory'],
         _handoffClassifier: () => { throw new Error('reviewer offline'); },
       }),
     );
@@ -97,7 +98,7 @@ describe('taskTool — team_name parameter', () => {
     writeTeam(tmp, 'alpha');
     const result = await taskTool.execute(
       { prompt: 'help', description: 'd', team_name: 'alpha' },
-      ctx(tmp, { _engineFactory: () => ({ submit: oneLine }) }),
+      ctx(tmp, { _engineFactory: (() => ({ submit: oneLine })) as unknown as ToolContext['_engineFactory'] }),
     );
     assert.ok(result.isError);
     assert.ok(result.output.includes('team_name requires name'), result.output);
@@ -106,7 +107,7 @@ describe('taskTool — team_name parameter', () => {
   it('rejects a team_name that does not exist', async () => {
     const result = await taskTool.execute(
       { prompt: 'help', description: 'd', name: 'worker', team_name: 'ghost' },
-      ctx(tmp, { _engineFactory: () => ({ submit: oneLine }) }),
+      ctx(tmp, { _engineFactory: (() => ({ submit: oneLine })) as unknown as ToolContext['_engineFactory'] }),
     );
     assert.ok(result.isError);
     assert.ok(result.output.includes('not found'), result.output);
@@ -116,7 +117,7 @@ describe('taskTool — team_name parameter', () => {
     writeTeam(tmp, 'alpha');
     const result = await taskTool.execute(
       { prompt: 'help', description: 'd', name: 'worker', team_name: 'alpha' },
-      ctx(tmp, { _engineFactory: () => ({ submit: oneLine }) }),
+      ctx(tmp, { _engineFactory: (() => ({ submit: oneLine })) as unknown as ToolContext['_engineFactory'] }),
     );
     assert.ok(!result.isError, result.output);
     const team = readTeamFile(path.join(tmp, '.ami', 'teams', 'alpha'));
@@ -137,7 +138,7 @@ describe('taskTool — team_name parameter', () => {
     await taskTool.execute(
       { prompt: 'help', description: 'd', name: 'bgworker', team_name: 'alpha', run_in_background: true },
       ctx(tmp, {
-        _engineFactory: () => ({ submit: oneLine }),
+        _engineFactory: (() => ({ submit: oneLine })) as unknown as ToolContext['_engineFactory'],
         processManager: pm as unknown as ToolContext['processManager'],
       }),
     );

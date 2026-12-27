@@ -38,13 +38,13 @@ describe('xargs auto-allow disabled on Windows', () => {
 
   it('classifies an xargs read-only pipeline as safe on a POSIX platform', () => {
     Object.defineProperty(process, 'platform', { value: 'linux' });
-    const pm = new PermissionManager({ cwd: process.cwd() });
+    const pm = new PermissionManager();
     assert.equal(pm.classifyBashCommand(safeXargsPipeline), 'safe');
   });
 
   it('refuses the SAME xargs pipeline on win32 (never auto-allowed)', () => {
     Object.defineProperty(process, 'platform', { value: 'win32' });
-    const pm = new PermissionManager({ cwd: process.cwd() });
+    const pm = new PermissionManager();
     // The discriminating assertion: on win32 it must NOT classify as 'safe'
     // (before the fix it did, because isXargsSafe ignored the platform).
     assert.notEqual(pm.classifyBashCommand(safeXargsPipeline), 'safe');

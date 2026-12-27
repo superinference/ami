@@ -724,7 +724,7 @@ describe('classifyError — SDK LoadAPIKeyError', () => {
 
 describe('classifyError — SDK NoSuchModelError', () => {
   it('classifies as model_unavailable with shouldFallback', () => {
-    const err = new NoSuchModelError({ modelId: 'gpt-99', modelType: 'chat' });
+    const err = new NoSuchModelError({ modelId: 'gpt-99', modelType: 'languageModel' });
     const result = classifyError(err);
     assertClassification(result, { category: 'model_unavailable', retryable: false, shouldCompact: false, shouldFallback: true });
   });
@@ -732,7 +732,7 @@ describe('classifyError — SDK NoSuchModelError', () => {
 
 describe('classifyError — SDK InvalidPromptError', () => {
   it('classifies as context_overflow with shouldCompact', () => {
-    const err = new InvalidPromptError({ prompt: [], reason: 'Prompt too long' });
+    const err = new InvalidPromptError({ prompt: [], message: 'Prompt too long' });
     const result = classifyError(err);
     assertClassification(result, { category: 'context_overflow', retryable: true, shouldCompact: true, shouldFallback: false });
   });
@@ -749,7 +749,7 @@ describe('classifyError — SDK NoContentGeneratedError', () => {
 
 describe('classifyError — SDK EmptyResponseBodyError', () => {
   it('classifies as server_error (retryable)', () => {
-    const err = new EmptyResponseBodyError({ url: 'https://api.example.com', message: 'Empty response' });
+    const err = new EmptyResponseBodyError({ message: 'Empty response' });
     const result = classifyError(err);
     assertClassification(result, { category: 'server_error', retryable: true, shouldCompact: false, shouldFallback: true });
     assert.equal(result.suggestedDelay, 3000);

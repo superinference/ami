@@ -38,7 +38,7 @@ describe('streamChatCompletionWithRetry — connection-error diagnostic is logge
         throw Object.assign(new Error('Connection error.'), { cause: root });
       }
       yield { type: 'done', finishReason: 'stop' };
-    }) as unknown as Parameters<typeof streamChatCompletionWithRetry>[4]['streamImpl'];
+    }) as unknown as NonNullable<Parameters<typeof streamChatCompletionWithRetry>[4]>['streamImpl'];
 
     await drain(streamChatCompletionWithRetry(
       baseConfig, msgs, [], new AbortController().signal,

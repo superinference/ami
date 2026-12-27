@@ -162,7 +162,7 @@ describe('processHookEntry command fn bodies — execute paths', () => {
 
   it('stopFailure command hook body runs on executeStopFailure', async () => {
     const { hm, marker } = markerHook('stopFailure');
-    await hm.executeStopFailure({ error: 'boom', hookIndex: 0 });
+    await hm.executeStopFailure({ error: 'unknown', errorMessage: 'boom', hookIndex: 0 });
     assert.equal(fs.existsSync(marker), true);
   });
 

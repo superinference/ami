@@ -530,7 +530,7 @@ describe('tool_search — parity enhancements', () => {
 
   it('exact bare tool name is a fast path that loads and returns the schema', async () => {
     const loaded: string[] = [];
-    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => loaded.push(n) };
+    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => { loaded.push(n); } };
     const result = await toolSearchTool.execute({ query: 'bash' }, c);
     const parsed = JSON.parse(result.output);
     assert.equal(parsed.name, 'bash');

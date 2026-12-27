@@ -205,7 +205,7 @@ describe('wave18 — config residual arms', () => {
       queueMicrotask(() => fakeWatcher.emit('close'));
     };
     fakeWatcher.unref = () => {};
-    mock.method(fsHooks, 'watch', (() => fakeWatcher) as typeof fsHooks.watch);
+    mock.method(fsHooks, 'watch', (() => fakeWatcher) as unknown as typeof fsHooks.watch);
 
     const svc = new ConfigService(d, {
       watchGlobal: false,
@@ -421,7 +421,7 @@ describe('wave18 — lsp client residual arms', () => {
         }
       }, 0);
       return proc as never;
-    }) as typeof client._spawn;
+    }) as unknown as typeof client._spawn;
 
     // Register a fake language via env is hard; skip if no config — use internal ensure if available
     // Drive dispatch throw swallow (mjs:683) via onData with bad handler
@@ -703,7 +703,7 @@ describe('wave18 — shell residual arms', () => {
     resetPowerShellCache();
     mock.method(shellHooks, 'realpathSync', (() => {
       throw new Error('enoent');
-    }) as typeof shellHooks.realpathSync);
+    }) as unknown as typeof shellHooks.realpathSync);
     mock.method(shellHooks, 'platform', (() => 'linux') as typeof shellHooks.platform);
     mock.method(shellHooks, 'execFileSync', ((file: string, args?: readonly string[]) => {
       if (file === 'which' || String(args?.[0]) === 'pwsh') return '/snap/bin/pwsh\n';

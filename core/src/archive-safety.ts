@@ -174,7 +174,7 @@ export interface ExtractResult {
  * default. A caller in a tighter context (e.g. a small-bundle-only install path)
  * can lower a limit without touching the shared constant.
  */
-export type ArchiveLimits = Partial<typeof ARCHIVE_LIMITS>;
+export type ArchiveLimits = Partial<Record<keyof typeof ARCHIVE_LIMITS, number>>;
 
 /**
  * Safely extract a zip archive entirely in memory, enforcing the resource

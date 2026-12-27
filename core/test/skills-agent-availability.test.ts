@@ -9,6 +9,7 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { parseAgentSkills, parseAllowedAgentTypes, SAFE_SKILL_PROPERTIES, MAX_SKILL_ARG_NAMES, MAX_SKILL_ARG_NAME_LENGTH, type AgentDefinition } from '../src/skills';
 import { skillHasOnlySafeProperties } from '../src/tools/skill-resolve-skill-target';
+import type { SkillDefinition } from '../src/skills';
 
 const base: AgentDefinition = {
   name: 'worker',
@@ -60,23 +61,23 @@ describe('SAFE_SKILL_PROPERTIES / skillHasOnlySafeProperties', () => {
 
   it('returns true when all properties are safe', () => {
     assert.equal(
-      skillHasOnlySafeProperties({ name: 'x', description: 'y', version: '1', aliases: ['a'] }),
+      skillHasOnlySafeProperties({ name: 'x', description: 'y', version: '1', aliases: ['a'] } as unknown as SkillDefinition),
       true,
     );
   });
 
   it('tolerates an unlisted property only when it carries no meaningful value', () => {
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: undefined }), true);
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: null }), true);
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: [] }), true);
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: {} }), true);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: undefined } as unknown as SkillDefinition), true);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: null } as unknown as SkillDefinition), true);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: [] } as unknown as SkillDefinition), true);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', danger: {} } as unknown as SkillDefinition), true);
   });
 
   it('returns false for an unlisted property with a meaningful value', () => {
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', beforeRun: 'rm -rf /' }), false);
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', extra: { a: 1 } }), false);
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', extra: [1] }), false);
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', flag: false }), false);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', beforeRun: 'rm -rf /' } as unknown as SkillDefinition), false);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', extra: { a: 1 } } as unknown as SkillDefinition), false);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', extra: [1] } as unknown as SkillDefinition), false);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', flag: false } as unknown as SkillDefinition), false);
   });
 });
 

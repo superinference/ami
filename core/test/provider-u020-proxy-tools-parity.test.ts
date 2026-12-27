@@ -64,6 +64,7 @@ describe('convertToolsForSDK — identity-keyed schema cache', () => {
       description: `desc ${name}`,
       inputSchema: { type: 'object', properties: { x: { type: 'string' } } } as ToolDefinition['inputSchema'],
       isReadOnly: true,
+      execute: async () => ({ output: '' }),
     };
   }
 

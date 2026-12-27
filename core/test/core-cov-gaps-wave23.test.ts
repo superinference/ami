@@ -72,6 +72,14 @@ import {
 } from '../src/provider';
 import { MOCK_RATE_LIMIT_ENV } from '../src/error-classifier';
 
+/** A HookManager bound to a workspace and session, the way the engine sets one up. */
+function hookManagerAt(cwd: string, sessionId: string): HookManager {
+  const hm = new HookManager();
+  hm.setCwd(cwd);
+  hm.setSessionId(sessionId);
+  return hm;
+}
+
 const TEMP = path.join(os.tmpdir(), 'ami-cov-w23');
 const REAL_HOOK_SPAWN = hookSpawnHooks.spawn;
 
@@ -137,10 +145,10 @@ function fakeChild(opts: {
 describe('wave23 — hooks residual arms', () => {
   it('stdin destroy/write catch + async abort + preventContinuation + plugin load fail', async () => {
     const d = mkTmp('hk23-');
-    const hm = new HookManager({ cwd: d, sessionId: 'w23' });
+    const hm = hookManagerAt(d, 'w23');
 
     // Force stdin.write throw → catch end arm (mjs:1304) and destroy throw (mjs:1276)
-    hookSpawnHooks.spawn = (() => fakeChild({ writeThrow: true, destroyThrow: true })) as typeof hookSpawnHooks.spawn;
+    hookSpawnHooks.spawn = (() => fakeChild({ writeThrow: true, destroyThrow: true })) as unknown as typeof hookSpawnHooks.spawn;
     hm.registerConfigEntries(
       [
         {
@@ -157,7 +165,7 @@ describe('wave23 — hooks residual arms', () => {
     } as never);
 
     // Also requestPrompt path: write throws, requestPrompt true → skip end in catch
-    hookSpawnHooks.spawn = (() => fakeChild({ writeThrow: true })) as typeof hookSpawnHooks.spawn;
+    hookSpawnHooks.spawn = (() => fakeChild({ writeThrow: true })) as unknown as typeof hookSpawnHooks.spawn;
     hm.registerConfigEntries(
       [
         {
@@ -236,7 +244,7 @@ describe('wave23 — hooks residual arms', () => {
       () => runWithTimeout(new Promise(() => {}), 5, 'sessionEnd hooks'),
       /timed out|exceeded/i,
     );
-    await hm.emitSessionEnd?.({ reason: 'clear' } as never).catch?.(() => {});
+    await hm.executeSessionEnd({ sessionId: 'w23', cwd: d, reason: 'clear' } as never);
 
     // Plugin load failure categorize (mjs:2213) — unreadable plugins tree
     const plugRoot = path.join(d, 'plugins');
@@ -252,7 +260,7 @@ describe('wave23 — hooks residual arms', () => {
     assert.ok(snap === undefined || typeof snap === 'string');
 
     // journalPathFor throw → undefined (mjs:2011)
-    const badHm = new HookManager({ cwd: '\0', sessionId: 'w23' } as never);
+    const badHm = hookManagerAt('\0', 'w23');
     void badHm;
 
     // matchesHookIf fallback content
@@ -384,8 +392,8 @@ describe('wave23 — memory residual arms', () => {
     const mm = new MemoryManager(d, { additionalInstructionDirs: [extra] });
 
     // Instruction discovery with additional dirs enabled (mjs:1598-1602)
-    const ctx = mm.getInstructionContext?.() ?? mm.loadInstructions?.() ?? '';
-    assert.ok(typeof ctx === 'string' || Array.isArray(ctx) || ctx === undefined || true);
+    const ctx = mm.getInstructionContext();
+    assert.ok(ctx.includes('# extra'), 'an additional instruction dir contributes its CLAUDE.md');
 
     // createFileIfAbsent non-EEXIST throw (mjs:437): parent is a file
     const blocker = path.join(d, 'block');
@@ -402,7 +410,7 @@ describe('wave23 — memory residual arms', () => {
     const bare = mkTmp('mem23-bare-');
     void mm; // walk instructions from bare
     const mm2 = new MemoryManager(bare);
-    void mm2.getInstructionContext?.();
+    assert.equal(typeof mm2.getInstructionContext(), 'string');
 
     // Relative time ago catch (mjs:1689) — inject throwing _statSync
     mm._statSync = (() => {
@@ -430,8 +438,8 @@ describe('wave23 — memory residual arms', () => {
     // search / load header catch on unreadable (mjs:1483)
     fs.chmodSync(secret, 0o000);
     try {
-      void mm.listMemories?.();
-      void mm.searchMemories?.('secret');
+      void mm.loadMemories();
+      void mm.scanMemoryHeaders();
     } finally {
       fs.chmodSync(secret, 0o644);
     }
@@ -442,7 +450,7 @@ describe('wave23 — memory residual arms', () => {
       return fs.statSync(p);
     }) as typeof mm._statSync;
     try {
-      void mm.searchMemories?.('x');
+      void mm.scanMemoryHeaders();
     } catch {
       /* */
     }
@@ -454,7 +462,7 @@ describe('wave23 — memory residual arms', () => {
 
     // ensureMemoryDirMode catch via save into weird path
     try {
-      mm.saveMemory?.({ name: 't', description: 'd', type: 'project', content: 'c' } as never);
+      mm.saveMemory('t', 'c', 'd', 'project');
     } catch {
       /* */
     }
@@ -489,8 +497,8 @@ describe('wave23 — analytics residual arms', () => {
       rand: () => 0.5,
       persistFailedBatches: true,
       failedBatchDir: storeDir,
-      baseBackoffMs: 1,
-      maxBackoffMs: 2,
+      otlpBaseBackoffMs: 1,
+      otlpMaxBackoffMs: 2,
     });
     tracker.log('w23_a', { x: 1 });
     await tracker.flushOtlp();
@@ -529,8 +537,8 @@ describe('wave23 — analytics residual arms', () => {
       otlpMaxAttempts: 2,
       sleepImpl: async () => {},
       rand: () => 0.25,
-      baseBackoffMs: 1,
-      maxBackoffMs: 2,
+      otlpBaseBackoffMs: 1,
+      otlpMaxBackoffMs: 2,
     } as never);
     await sender.enqueueAsync?.('ev', { a: 1 });
     await sender.flush?.();
@@ -637,7 +645,7 @@ describe('wave23 — plugins residual arms', () => {
 describe('wave23 — provider residual arms', () => {
   it('debug-trace catches + forceFresh + timeout host catch + mock rate limit', async () => {
     // withRequestIdDebugTrace: logging catch arms (mjs:561/567/607/669)
-    const base = async (input: RequestInfo | URL) => {
+    const base = async (input: string | URL | Request) => {
       const url = String(input);
       if (url.includes('bad-json')) {
         return {
@@ -729,6 +737,7 @@ describe('wave23 — provider residual arms', () => {
         } as never,
         [{ role: 'user', content: 'hi' }],
         [],
+        new AbortController().signal,
       );
       await gen.next();
     } catch {

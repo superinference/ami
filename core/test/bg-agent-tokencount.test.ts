@@ -40,7 +40,7 @@ describe('taskTool – background agent tokenCount roster column', () => {
         ctx({
           cwd: tmpDir,
           _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-          _engineFactory: (_cfg: any) => ({ submit: fakeSubmit }),
+          _engineFactory: ((_cfg: unknown) => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
           processManager: pm,
         }),
       );

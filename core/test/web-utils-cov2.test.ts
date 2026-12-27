@@ -120,7 +120,7 @@ describe('pinnedDnsLookup (cov2)', () => {
   it('handles the (hostname, callback) convention where options is the callback', () => {
     const lookup = pinnedDnsLookup('93.184.216.34');
     let addr: unknown;
-    (lookup as (h: string, c: (e: unknown, a: unknown, f?: number) => void) => void)(
+    (lookup as unknown as (h: string, c: (e: unknown, a: unknown, f?: number) => void) => void)(
       'anything.example', (_e, a) => { addr = a; },
     );
     assert.equal(addr, '93.184.216.34');

@@ -227,7 +227,7 @@ describe('McpOAuthSession.invalidateCredentials', () => {
     await session.onUnauthorized(null); // AT with RT, expires at 1000+3600_000
     // Make the token look expired and the refresh fail with invalid_grant.
     t = 5_000_000;
-    routes['https://as.example/token'] = { body: { error: 'invalid_grant', error_description: 'dead' } };
+    (routes as Record<string, unknown>)['https://as.example/token'] = { body: { error: 'invalid_grant', error_description: 'dead' } };
     const header = await session.authorizationHeader(); // triggers silent refresh → invalid_grant
     assert.equal(header, null);
     // The dead grant was cleared (hasRefreshToken would be false) — a subsequent

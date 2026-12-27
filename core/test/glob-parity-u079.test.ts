@@ -173,7 +173,7 @@ describe('U079 glob — ripgrep route threads the toggles into rg args', () => {
       seen = args;
       cb(null, 'a.ts\n');
       return { kill() {} } as never;
-    }) as typeof globHooks.execFileImpl;
+    }) as unknown as typeof globHooks.execFileImpl;
     await globTool.execute!({ pattern: '**/*.ts' }, ctx);
     return seen;
   }

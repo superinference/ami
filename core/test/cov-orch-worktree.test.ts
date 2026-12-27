@@ -13,7 +13,7 @@ import {
   removeSessionWorktreeIfClean,
   withFetchHeadLock,
 } from '../src/worktree-manager';
-import type { WorktreeSession } from '../src/worktree-manager';
+import type { WorktreeSession } from '../src/worktree-manager-parse-pr-reference';
 
 const dirs: string[] = [];
 function tmp(prefix = 'cov-orch-wt-'): string {

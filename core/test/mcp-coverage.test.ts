@@ -2317,6 +2317,7 @@ describe('OC7 — processMcpContent handles different MCP content types', () => 
   it('extracts text from content items with type text', () => {
     const result = { content: [{ type: 'text', text: 'hello world' }] };
     const processed = processMcpContent(result);
+    assert.ok(processed);
     assert.equal(processed.text, 'hello world');
     assert.equal(processed.metadata, undefined);
   });
@@ -2327,6 +2328,7 @@ describe('OC7 — processMcpContent handles different MCP content types', () => 
       { type: 'text', text: 'line 2' },
     ] };
     const processed = processMcpContent(result);
+    assert.ok(processed);
     assert.equal(processed.text, 'line 1\nline 2');
   });
 
@@ -2335,6 +2337,7 @@ describe('OC7 — processMcpContent handles different MCP content types', () => 
       { type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' },
     ] };
     const processed = processMcpContent(result);
+    assert.ok(processed);
     assert.ok(processed.text.includes('image/png'), `Expected image reference, got: ${processed.text}`);
     assert.ok(processed.metadata?.mcpImages, 'Expected mcpImages in metadata');
     const images = processed.metadata!.mcpImages as Array<{ mimeType: string; data: string }>;
@@ -2347,6 +2350,7 @@ describe('OC7 — processMcpContent handles different MCP content types', () => 
       { type: 'resource', resource: { uri: 'file:///a.json', mimeType: 'application/json', text: '{"key":"value"}' } },
     ] };
     const processed = processMcpContent(result);
+    assert.ok(processed);
     assert.ok(processed.text.includes('{"key":"value"}'), `Expected resource text, got: ${processed.text}`);
   });
 
@@ -2355,6 +2359,7 @@ describe('OC7 — processMcpContent handles different MCP content types', () => 
       { type: 'resource', resource: { uri: 'file:///a.pdf', mimeType: 'application/pdf', blob: 'YmluYXJ5ZGF0YQ==' } },
     ] };
     const processed = processMcpContent(result);
+    assert.ok(processed);
     assert.ok(processed.text.includes('Binary') || processed.text.includes('binary') || processed.text.includes('blob'), `Expected binary reference, got: ${processed.text}`);
   });
 
@@ -2364,6 +2369,7 @@ describe('OC7 — processMcpContent handles different MCP content types', () => 
       { type: 'image', data: 'cG5n', mimeType: 'image/jpeg' },
     ] };
     const processed = processMcpContent(result);
+    assert.ok(processed);
     assert.ok(processed.text.includes('Here is the chart'), 'Should contain text content');
     assert.ok(processed.text.includes('image/jpeg'), 'Should reference image');
     assert.ok(processed.metadata?.mcpImages, 'Should have image metadata');

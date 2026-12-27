@@ -3,6 +3,7 @@ import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { taskTool, resetAgentRegistry, ALL_AGENT_DISALLOWED_TOOLS, resolveSubagentModel } from '../src/tools/task';
 import type { ToolContext, ToolDefinition } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 function skillManagerWith(tools: string[]) {
   return {
@@ -88,7 +89,7 @@ describe('resolveSubagentModel anti-downgrade', () => {
         cwd: process.cwd(),
         abortSignal: new AbortController().signal,
         _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-        _engineFactory: (c) => { cfg = c as typeof cfg; return { submit: fakeSubmit }; },
+        _engineFactory: (c: EngineConfig) => { cfg = c as typeof cfg; return { submit: fakeSubmit }; },
       } as unknown as ToolContext,
     );
     assert.equal(cfg!.provider!.model, 'claude-opus-4-8');

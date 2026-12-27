@@ -239,10 +239,10 @@ describe('skillTool.execute — forked sub-engine permission mode', () => {
       ctx({
         _skillManager: manager({ name: 'sub', context: 'fork' }),
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory(
+        _engineFactory: (fakeEngineFactory(
           [{ type: 'text_delta', text: 'x' }],
           c => { captured = c; },
-        ),
+        )) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.equal(captured.permissionMode, 'ask');
@@ -257,10 +257,10 @@ describe('skillTool.execute — forked sub-engine permission mode', () => {
         _skillManager: manager({ name: 'sub', context: 'fork' }),
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
         _parentPermissionRules: rules,
-        _engineFactory: fakeEngineFactory(
+        _engineFactory: (fakeEngineFactory(
           [{ type: 'text_delta', text: 'x' }],
           c => { captured = c; },
-        ),
+        )) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.deepEqual(captured.permissionRules, rules);
@@ -273,10 +273,10 @@ describe('skillTool.execute — forked sub-engine permission mode', () => {
       ctx({
         _skillManager: manager({ name: 'trusted', context: 'fork', permissionMode: 'auto-allow' }),
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory(
+        _engineFactory: (fakeEngineFactory(
           [{ type: 'text_delta', text: 'x' }],
           c => { captured = c; },
-        ),
+        )) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.equal(captured.permissionMode, 'auto-allow');

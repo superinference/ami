@@ -92,8 +92,8 @@ describe('config helpers gap closure', () => {
       { field: 'maxTurns', message: 'must be positive', value: -1 },
     ];
     assert.ok(formatConfigValueIssues(fake).includes('maxTurns'));
-    const tip = getConfigValidationTip('maxTurns', 'type');
-    assert.ok(tip === undefined || typeof tip === 'string');
+    const tip = getConfigValidationTip('maxTurns', { kind: 'type', type: 'number' });
+    assert.equal(typeof tip, 'string');
     assert.ok(getConfigValidationDocLink('maxTurns').includes('http'));
     const tree = buildConfigDiagnosticsTree([
       { source: 'project', path: '/p', severity: 'error', message: 'x' },

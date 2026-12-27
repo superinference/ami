@@ -158,7 +158,7 @@ describe('CronScheduler — isLoading gate', () => {
     s.setBusyCheck(() => busy);
     const fired: string[] = [];
     tick(s, (job) => fired.push(job.id));
-    assert.deepEqual(fired, [], 'should defer while busy');
+    assert.deepEqual(fired, [] as string[], 'should defer while busy');
     busy = false;
     tick(s, (job) => fired.push(job.id));
     assert.deepEqual(fired, [j.id], 'fires once no longer busy');

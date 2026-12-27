@@ -148,7 +148,7 @@ describe('exit-worktree wave8 — default stash seam', () => {
     // pluralize n=1 vs n!=1 via keep on non-worktree (message paths)
     const r = await exitWorktreeTool.execute!(
       { action: 'keep' },
-      { cwd: d, sessionId: 'w8', permissionMode: 'allow' } as ToolContext,
+      { cwd: d, sessionId: 'w8', permissionMode: 'allow' } as unknown as ToolContext,
     );
     assert.ok(typeof r.output === 'string');
   });

@@ -13,7 +13,7 @@ function primed(prev: Record<string, unknown>) {
 
 test('diagnoseCause returns the top cause', () => {
   const d = primed({});
-  assert.equal(d.diagnoseCause({ ...base, model: 'claude-opus-4-1' } as never, Date.now()), 'model_switched');
+  assert.equal((d as unknown as { diagnoseCause(req: never, now: number): string }).diagnoseCause({ ...base, model: 'claude-opus-4-1' } as never, Date.now()), 'model_switched');
 });
 
 test('cause details: tool add with schema change, negative char delta, added-only betas, defaults', () => {

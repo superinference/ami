@@ -137,6 +137,7 @@ import {
 import { clampCount, suggestSimilarPaths, suggestPathCorrection, suggestPathUnderCwd, isENOENT, logScanError, levenshteinDistance } from '../src/tools/path-suggest';
 import { log as realDebugLog } from '../src/logger';
 import type { ToolContext } from '../src/types';
+import type { ProviderConfig } from '../src/types';
 
 const TEMP = fs.mkdtempSync(path.join(os.tmpdir(), 'ami-cov-'));
 
@@ -289,13 +290,13 @@ describe('wave15 B1 — mailbox / advisor / cron-run residual / task-kill / repl
     let ar = await advisorTool.execute!({}, ctx({}));
     assert.ok(ar.isError);
     process.env[ADVISOR_DISABLE_ENV] = '1';
-    ar = await advisorTool.execute!({}, ctx({ _providerConfig: { provider: 'openai', model: 'm' } }));
+    ar = await advisorTool.execute!({}, ctx({ _providerConfig: { provider: 'openai', model: 'm' } as ProviderConfig }));
     assert.ok(ar.isError);
     delete process.env[ADVISOR_DISABLE_ENV];
     ar = await advisorTool.execute!(
       {},
       ctx({
-        _providerConfig: { provider: 'openai', model: 'm' },
+        _providerConfig: { provider: 'openai', model: 'm' } as ProviderConfig,
         _parentMessages: [],
       }),
     );

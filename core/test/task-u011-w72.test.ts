@@ -164,7 +164,7 @@ describe('subagent activity relay — omit structured_output from the preview', 
 
   it('still relays a real tool call so the preview is not empty', () => {
     const relayed = mapChildToSubagentEvent(
-      { type: 'tool_use_start', toolName: 'file_read', input: { file_path: 'src/x.ts' } } as EngineEvent,
+      { type: 'tool_use_start', toolName: 'file_read', input: { file_path: 'src/x.ts' } } as unknown as EngineEvent,
       'node-1', 1,
     );
     assert.ok(relayed && relayed.type === 'subagent_progress');

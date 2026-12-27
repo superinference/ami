@@ -327,7 +327,7 @@ describe('wave19 — sandbox / session-search / read-ignore', () => {
     const ranked = await searchSessionsRanked(cwd, 'no-literal-match-zzz', {
       limit: 3,
       recentFill: true,
-      rankFn: async (cands) => cands.map((c) => c.sessionId),
+      rankFn: async (_query, cands) => cands.map((c) => c.sessionId),
     });
     assert.ok(Array.isArray(ranked));
 

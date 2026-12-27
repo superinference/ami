@@ -151,7 +151,7 @@ describe('RateLimitTracker — proactive early warning (end-to-end)', () => {
     assert.equal(s.shouldWarn, true);
     assert.equal(s.proactive, true);
     assert.equal(s.severity, 'warning');
-    assert.ok(s.warnMessage && s.warnMessage.includes('weekly limit'), s.warnMessage);
+    assert.match(s.warnMessage ?? '', /weekly limit/);
   });
 
   it('does not set proactive when the warning is a per-bucket utilization warning', () => {
@@ -164,7 +164,7 @@ describe('RateLimitTracker — proactive early warning (end-to-end)', () => {
     const s = t.getStatus();
     assert.equal(s.shouldWarn, true);
     assert.notEqual(s.proactive, true);
-    assert.ok(s.warnMessage && s.warnMessage.includes('request rate limit'), s.warnMessage);
+    assert.match(s.warnMessage ?? '', /request rate limit/);
   });
 
   it('a custom earlyWarningConfigs=[] disables the proactive path', () => {

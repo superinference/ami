@@ -17,6 +17,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as nodePath from 'path';
 import { webFetchTool } from '../src/tools/web-fetch';
+import type { httpGet } from '../src/tools/web-utils';
+
+type HttpGetResult = Awaited<ReturnType<typeof httpGet>>;
 import type { ToolContext } from '../src/types';
 
 let tmp: string;
@@ -35,6 +38,7 @@ const stubHttpGet = async (url: string): Promise<HttpGetResult> => ({
   statusCode: 200,
   contentType: 'text/plain',
   finalUrl: url,
+  headers: {},
 });
 
 function ctx(withNetwork = false): ToolContext {

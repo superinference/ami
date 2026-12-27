@@ -141,7 +141,7 @@ describe('subagent-limiter wave10 — queued reject with signal', () => {
 // ---------------------------------------------------------------------------
 describe('exit/enter worktree wave10', () => {
   it('calls userFacingName / isDestructive / toAutoClassifierInput', () => {
-    assert.equal(exitWorktreeTool.userFacingName?.(), 'Exiting worktree');
+    assert.equal(exitWorktreeTool.userFacingName?.({}), 'Exiting worktree');
     assert.equal(exitWorktreeTool.isDestructive?.({ action: 'remove' }), true);
     assert.equal(exitWorktreeTool.isDestructive?.({ action: 'keep' }), false);
     assert.equal(exitWorktreeTool.toAutoClassifierInput?.({ action: 'merge' }), 'merge');
@@ -246,7 +246,7 @@ describe('config wave10 — ConfigService watcher/timer arms', () => {
     fakeWatcher.close = () => { throw new Error('already-closed'); };
     fakeWatcher.unref = () => {};
 
-    mock.method(fsHooks, 'watch', (() => fakeWatcher) as typeof fsHooks.watch);
+    mock.method(fsHooks, 'watch', (() => fakeWatcher) as unknown as typeof fsHooks.watch);
 
     const svc = new ConfigService(d, {
       watchGlobal: false,
@@ -308,7 +308,7 @@ describe('task-tracker wave10', () => {
     assert.equal(r.isError, false);
 
     // Watch then close immediately (covers close/clearTimeout/watcher.close catch)
-    const handle = watchTaskList(d, () => { throw new Error('cb'); }, 'team-a');
+    const handle = watchTaskList(d, () => { throw new Error('cb'); });
     handle.close();
     handle.close(); // second close — null watcher
 

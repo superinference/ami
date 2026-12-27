@@ -135,6 +135,8 @@ describe('PostToolUseFailure hook — error / is_interrupt / tool_use_id (end to
     const cap = path.join(cwd, 'fail.json');
     const mgr = makeManager(cwd, [captureHook('postToolUseFailure', cap)]);
     const ctx: PostToolUseContext = {
+      messages: [],
+      turnCount: 0,
       toolName: 'bash',
       toolInput: { command: 'nope' },
       toolOutput: 'command not found',

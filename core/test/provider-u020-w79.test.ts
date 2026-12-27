@@ -63,7 +63,7 @@ describe('streamChatCompletionWithRetry — connection-failure retry status is n
     assert.equal(attempts, 2, 'expected one retry after the network drop');
     assert.ok(seen.length >= 1, 'onRetry must fire for the network retry');
     assert.ok(seen.every((s) => s === null), `network retry status must be null, got ${JSON.stringify(seen)}`);
-    assert.ok(!seen.includes(0), 'network retry must NOT use the 0 sentinel');
+    assert.ok(!(seen as unknown[]).includes(0), 'network retry must NOT use the 0 sentinel');
   });
 
   it('reports null (no HTTP response) when a request timeout is retried', async () => {
@@ -94,7 +94,7 @@ describe('streamChatCompletionWithRetry — connection-failure retry status is n
     assert.equal(attempts, 2, 'expected one retry after the timeout');
     assert.ok(seen.length >= 1, 'onRetry must fire for the timeout retry');
     assert.ok(seen.every((s) => s === null), `timeout retry status must be null, got ${JSON.stringify(seen)}`);
-    assert.ok(!seen.includes(0), 'timeout retry must NOT use the 0 sentinel');
+    assert.ok(!(seen as unknown[]).includes(0), 'timeout retry must NOT use the 0 sentinel');
   });
 
   it('still reports the real numeric HTTP status for a server-error retry', async () => {

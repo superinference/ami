@@ -187,7 +187,7 @@ describe('Critic — evaluate fail-closed path', () => {
     const res = await critic.evaluate('q', 'r', provider, new AbortController().signal);
     assert.equal(res.approved, false);
     assert.equal(res.score, 0);
-    assert.match(res.reason, /Critic evaluation failed: stream exploded/);
+    assert.match(res.reason ?? '', /Critic evaluation failed: stream exploded/);
   });
 
   it('fail-closes when the stream throws a non-Error (uses String(err))', async () => {
@@ -197,7 +197,7 @@ describe('Critic — evaluate fail-closed path', () => {
     const res = await critic.evaluate('q', 'r', provider, new AbortController().signal);
     assert.equal(res.approved, false);
     assert.equal(res.score, 0);
-    assert.match(res.reason, /Critic evaluation failed: raw-string-failure/);
+    assert.match(res.reason ?? '', /Critic evaluation failed: raw-string-failure/);
   });
 
   it('parses a valid JSON decision streamed back (approved + clamped score)', async () => {
@@ -242,7 +242,7 @@ describe('Critic — evaluate fail-closed path', () => {
     const critic = new Critic(0.05, 0.1, (() => s()) as any);
     const res = await critic.evaluate('q', 'r', provider, new AbortController().signal);
     assert.equal(res.approved, false);
-    assert.match(res.reason, /no valid JSON/);
+    assert.match(res.reason ?? '', /no valid JSON/);
   });
 });
 

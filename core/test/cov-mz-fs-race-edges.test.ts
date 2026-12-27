@@ -19,7 +19,7 @@ const realCp = req('child_process') as typeof import('node:child_process');
 function patch(target: object, name: string, impl: (...a: never[]) => unknown): () => void {
   const m = mock.method(target as never, name as never, impl as never);
   syncBuiltinESMExports();
-  return () => { m.mock.restore(); syncBuiltinESMExports(); };
+  return () => { (m as unknown as { mock: { restore(): void } }).mock.restore(); syncBuiltinESMExports(); };
 }
 
 const dirs: string[] = [];

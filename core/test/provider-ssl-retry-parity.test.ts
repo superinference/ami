@@ -38,11 +38,11 @@ describe('streamChatCompletionWithRetry — 408/409 are retryable', () => {
   for (const status of [408, 409]) {
     it(`retries HTTP ${status}`, async () => {
       let calls = 0;
-      const seen: number[] = [];
+      const seen: Array<number | null> = [];
       const streamImpl = (async function* (): AsyncGenerator<StreamChunk> {
         if (calls++ === 0) { yield { type: 'error', error: `HTTP ${status}: transient` }; return; }
         yield { type: 'done', finishReason: 'stop' };
-      }) as unknown as Parameters<typeof streamChatCompletionWithRetry>[5]['streamImpl'];
+      }) as unknown as NonNullable<Parameters<typeof streamChatCompletionWithRetry>[4]>['streamImpl'];
       await drain(streamChatCompletionWithRetry(
         baseConfig, msgs, [], new AbortController().signal,
         { streamImpl, baseDelayMs: 0, onRetry: (_a, _m, _d, s) => seen.push(s) },

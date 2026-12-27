@@ -51,7 +51,9 @@ describe('withCacheSafeToolDeny', () => {
     assert.equal(out.baseUrl, BASE.baseUrl);
     assert.equal(out.maxTokens, BASE.maxTokens);
     // The thinking config must be the same reference so the cache key is unchanged.
-    assert.equal(out.thinking, BASE.thinking);
+    const thinkingOf = (c: ProviderConfig) => (c as unknown as { thinking?: unknown }).thinking;
+    assert.ok(thinkingOf(BASE));
+    assert.equal(thinkingOf(out), thinkingOf(BASE));
   });
 
   it('does not mutate the input config (returns a shallow copy)', () => {

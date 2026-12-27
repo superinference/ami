@@ -24,8 +24,8 @@ describe('getAgentModelDisplay', () => {
   });
 
   it('resolves a family alias to its friendly display name', () => {
-    assert.equal(getAgentModelDisplay('opus'), getModelDisplayName(aliasTarget('opus')));
-    assert.equal(getAgentModelDisplay('sonnet'), getModelDisplayName(aliasTarget('sonnet')));
+    assert.equal(getAgentModelDisplay('opus'), getModelDisplayName(aliasTarget('opus') ?? assert.fail('opus resolves to a model')));
+    assert.equal(getAgentModelDisplay('sonnet'), getModelDisplayName(aliasTarget('sonnet') ?? assert.fail('sonnet resolves to a model')));
   });
 
   it('passes an unrecognized custom id through verbatim', () => {

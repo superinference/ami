@@ -44,6 +44,7 @@ type Internals = {
   ensureGlobalWatch(): void; ensureWatch(): void; scheduleWatchRetry(): void; scheduleStabilityRetry(): void;
   handlePossibleDeletion(): void; applyDeletion(): void; onGlobalWatchEvent(f: string | null): void;
   onManagedWatchEvent(f: string | null): void; globalSnapshot: string | null;
+  stop(): Promise<void>;
 };
 
 describe('diagnostics without a home directory', () => {
@@ -76,7 +77,7 @@ describe('diagnostics without a home directory', () => {
 
 describe('ConfigService global tier', () => {
   it('stays quiet while the global directory does not exist', () => {
-    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals & ConfigService;
+    const svc = new ConfigService(temp(), { watchGlobal: true }) as unknown as Internals;
     assert.equal(svc.globalSnapshot, 'null');
     svc.ensureGlobalWatch();
     svc.stop();

@@ -69,6 +69,7 @@ describe('managed LSP catalog', () => {
     const py = findManagedSpec('python');
     assert.ok(py, 'python has a managed server');
     assert.equal(py!.id, 'pyright');
+    assert.ok(py!.kind !== 'binary', 'pyright installs from npm');
     assert.match(py!.url, /^https:\/\/registry\.npmjs\.org\//);
     assert.match(py!.integrity, /^sha512-[A-Za-z0-9+/]+=*$/);
     assert.match(py!.version, /^\d+\.\d+\.\d+$/);

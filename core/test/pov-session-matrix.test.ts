@@ -6,6 +6,7 @@ import * as os from 'os';
 
 import { SessionManager, assertPathWithin } from '../src/session';
 import type { Session, SessionListEntry, FileChange } from '../src/session';
+import { asSessionId } from '../src/types';
 
 // --------------------------------------------------------------------------
 // Helpers — all state lives in fs.mkdtempSync temp dirs (cleaned in after()).
@@ -20,7 +21,7 @@ function makeTempDir(): string {
 
 function makeSession(id: string, messages: Session['messages'] = []): Session {
   return {
-    id,
+    id: asSessionId(id),
     messages,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
@@ -118,8 +119,8 @@ describe('SessionManager — save/list/load round-trip', () => {
       assert.ok(e.fileSize! > 0);
     }
     const byId = new Map(entries.map(e => [e.id, e]));
-    assert.equal(byId.get('l-1')!.messageCount, 1);
-    assert.equal(byId.get('l-2')!.messageCount, 2);
+    assert.equal(byId.get(asSessionId('l-1'))!.messageCount, 1);
+    assert.equal(byId.get(asSessionId('l-2'))!.messageCount, 2);
   });
 
   it('list preview is the first user message, flattened and trimmed', () => {

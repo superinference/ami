@@ -215,7 +215,7 @@ describe('U049 w99 — execCommand merges per-shell env overrides', () => {
     mock.method(shellHooks, 'getEnvironmentOverrides', (() => Promise.resolve({ TMUX_TMPDIR: '/iso/async' })) as typeof shellHooks.getEnvironmentOverrides);
     const p = execCommand('echo hi', { cwd: os.tmpdir(), stallTimeoutMs: 0, shellPath: '/bin/bash' });
     // Deferred: spawn has NOT happened yet on this tick.
-    assert.equal(captured.opts, undefined, 'spawn is deferred until the async override settles');
+    assert.equal(captured.opts as unknown, undefined, 'spawn is deferred until the async override settles');
     await new Promise((r) => setImmediate(r));
     assert.ok(captured.opts, 'spawn ran after the override promise settled');
     assert.equal((captured.opts!.env as NodeJS.ProcessEnv).TMUX_TMPDIR, '/iso/async');

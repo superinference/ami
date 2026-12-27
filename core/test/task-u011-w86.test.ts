@@ -43,7 +43,7 @@ async function runTask(
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'opusplan' },
     _emitChild: () => {},
     _hookManager: hookManager as unknown as ToolContext['_hookManager'],
-    _engineFactory: (c) => { cfg = c; return { submit: fakeSubmit, shutdown: () => {} }; },
+    _engineFactory: (c: EngineConfig) => { cfg = c; return { submit: fakeSubmit, shutdown: () => {} }; },
     ...ctx,
   } as unknown as ToolContext);
   return { isError: result.isError, output: result.output, cfg };

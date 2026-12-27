@@ -40,7 +40,7 @@ import {
 } from '../src/session-environment';
 
 function preCtx(overrides: Partial<PreToolUseContext> = {}): PreToolUseContext {
-  return { messages: [], turnCount: 0, apiMessages: [], toolName: 'bash', toolInput: { command: 'ls' }, ...overrides };
+  return { messages: [], turnCount: 0, toolName: 'bash', toolInput: { command: 'ls' }, ...overrides };
 }
 
 function loadHooks(entries: any[]): { hm: HookManager; tmp: string } {

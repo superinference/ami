@@ -12,7 +12,7 @@ import {
   MAX_MEDIA_PER_REQUEST,
 } from '../src/provider-transform';
 import { streamChatCompletion } from '../src/provider';
-import type { Message, ToolDefinition, ImageContent } from '../src/types';
+import type { Message, StreamChunk, ToolDefinition, ImageContent } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // U119 — gaps on provider-transform.ts

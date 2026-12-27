@@ -64,12 +64,12 @@ function seedFs(
     const key = String(p);
     if (key in contentByPath) return contentByPath[key];
     throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
-  }) as typeof fs.readFileSync);
+  }) as unknown as typeof fs.readFileSync);
   mock.method(fsHooks, 'readdirSync', ((p: fs.PathLike) => {
     const key = String(p);
     if (key in dirEntries) return dirEntries[key] as unknown as fs.Dirent[];
     throw Object.assign(new Error('ENOTDIR'), { code: 'ENOTDIR' });
-  }) as typeof fs.readdirSync);
+  }) as unknown as typeof fs.readdirSync);
 }
 
 describe('U010/w108 — loadManagedConfig empty-source fall-through', () => {

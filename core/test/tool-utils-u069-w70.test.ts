@@ -44,7 +44,7 @@ describe('U069 [8/17] special-file pre-guard in resolveFilePath', () => {
   it('still allows a not-yet-existing create target (lstat ENOENT is skipped)', () => {
     const target = path.join(dir, 'new-file.txt');
     const { error } = resolveFilePath(target, dir);
-    assert.equal(error, undefined, error?.output);
+    assert.equal(error, undefined, JSON.stringify(error));
   });
 });
 
@@ -67,7 +67,7 @@ describe('U069 [16] UNC blocking in resolveSearchPath', () => {
       const sub = path.join(dir, 'src');
       fs.mkdirSync(sub);
       const { resolved, error } = resolveSearchPath(sub, dir);
-      assert.equal(error, undefined, error);
+      assert.equal(error, undefined, JSON.stringify(error));
       assert.equal(resolved, sub);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

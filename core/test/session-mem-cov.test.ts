@@ -13,6 +13,7 @@ import { projectStateDir } from '../src/reference-journal';
 import type { ProviderConfig, Message } from '../src/types';
 import type { SessionFact } from '../src/session-memory';
 import type { StreamChunk } from '../src/types';
+import { asSessionId } from '../src/types';
 
 const IS_ROOT = typeof process.getuid === 'function' && process.getuid() === 0;
 
@@ -34,7 +35,7 @@ after(() => {
 
 function baseSession(over: Partial<Session> = {}): Session {
   return {
-    id: 'sess-1',
+    id: asSessionId('sess-1'),
     messages: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -77,7 +78,7 @@ describe('SessionManager — default dir, ensureDir, truncation, preview', () =>
       messages: [
         { role: 'user', content: long },
         { role: 'system', content: long },
-        { role: 'tool', content: long, toolCallId: 't1' } as Message,
+        { role: 'tool', content: long, toolCallId: 't1' } as unknown as Message,
         { role: 'system', content: '[Previous conversation summary]' + 'y'.repeat(6000) },
         { role: 'assistant', content: 'short' },
       ],
@@ -157,8 +158,8 @@ describe('SessionManager — default dir, ensureDir, truncation, preview', () =>
 
   it('extractPreview shortens long first user messages and reports no-messages', () => {
     const mgr = new SessionManager('/unused', mkTmp());
-    mgr.save(baseSession({ id: 'a', messages: [{ role: 'user', content: 'word '.repeat(60) }] }));
-    mgr.save(baseSession({ id: 'b', messages: [{ role: 'assistant', content: 'hi' }] }));
+    mgr.save(baseSession({ id: asSessionId('a'), messages: [{ role: 'user', content: 'word '.repeat(60) }] }));
+    mgr.save(baseSession({ id: asSessionId('b'), messages: [{ role: 'assistant', content: 'hi' }] }));
     const list = mgr.list();
     const a = list.find(e => e.id === 'a')!;
     assert.ok(a.preview.endsWith('...'));
@@ -170,7 +171,7 @@ describe('SessionManager — default dir, ensureDir, truncation, preview', () =>
     const mgr = new SessionManager('/unused', mkTmp());
     // First user message > 5000 chars is stored as a blob ref; list() must still
     // produce a readable preview from the inline preview field (no blob read).
-    mgr.save(baseSession({ id: 'big', messages: [{ role: 'user', content: 'hello world '.repeat(600) }] }));
+    mgr.save(baseSession({ id: asSessionId('big'), messages: [{ role: 'user', content: 'hello world '.repeat(600) }] }));
     const entry = mgr.list().find(e => e.id === 'big')!;
     assert.ok(entry.preview.startsWith('hello world'));
     assert.ok(entry.preview.endsWith('...'));
@@ -239,7 +240,7 @@ describe('SessionManager.loadLatest — resilience', () => {
   it('survives a file that throws during the mtime sort and returns an intact one', () => {
     const dir = mkTmp();
     const mgr = new SessionManager('/unused', dir);
-    mgr.save(baseSession({ id: 'good' }));
+    mgr.save(baseSession({ id: asSessionId('good') }));
     // Dangling symlink named *.json: statSync (during sort) and readFileSync both throw.
     fs.symlinkSync(path.join(dir, 'does-not-exist.json'), path.join(dir, 'aaa.json'));
     const latest = mgr.loadLatest();

@@ -73,7 +73,7 @@ import { createRequire, syncBuiltinESMExports } from 'module';
 import { mock } from 'node:test';
 const realFs = createRequire(import.meta.url)('fs') as typeof fs;
 function patchFs<K extends keyof typeof fs>(name: K, impl: (...a: unknown[]) => unknown): () => void {
-  const m = mock.method(realFs, name as never, impl as never);
+  const m = mock.method(realFs as unknown as Record<string, (...a: unknown[]) => unknown>, name as string, impl);
   syncBuiltinESMExports();
   return () => { m.mock.restore(); syncBuiltinESMExports(); };
 }

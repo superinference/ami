@@ -45,7 +45,7 @@ describe('U395 — bash function capture is base64-encoded (special-char safe)',
     let captured = '';
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'statSync', (() => ({ size: 10 }) as fs.Stats) as typeof shellHooks.statSync);
+    mock.method(shellHooks, 'statSync', (() => ({ size: 10 }) as fs.Stats) as unknown as typeof shellHooks.statSync);
     mock.method(shellHooks, 'execFileSync', ((_f: string, args: string[]) => {
       captured = args[args.length - 1];
       return '';
@@ -61,7 +61,7 @@ describe('U395 — bash function capture is base64-encoded (special-char safe)',
     let captured = '';
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'statSync', (() => ({ size: 10 }) as fs.Stats) as typeof shellHooks.statSync);
+    mock.method(shellHooks, 'statSync', (() => ({ size: 10 }) as fs.Stats) as unknown as typeof shellHooks.statSync);
     mock.method(shellHooks, 'execFileSync', ((_f: string, args: string[]) => {
       captured = args[args.length - 1];
       return '';
@@ -115,7 +115,7 @@ describe('U395 — post-creation snapshot verification via stat().size', () => {
     let opts: child_process.ExecFileSyncOptions | undefined;
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'statSync', (() => ({ size: 42 }) as fs.Stats) as typeof shellHooks.statSync);
+    mock.method(shellHooks, 'statSync', (() => ({ size: 42 }) as fs.Stats) as unknown as typeof shellHooks.statSync);
     mock.method(shellHooks, 'execFileSync', ((_f: string, _a: string[], o: child_process.ExecFileSyncOptions) => {
       opts = o;
       return '';
@@ -129,8 +129,8 @@ describe('U395 — post-creation snapshot verification via stat().size', () => {
     const dbg = mock.method(shellHooks, 'onShellDebug', () => undefined);
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'statSync', (() => ({ size: 2048 }) as fs.Stats) as typeof shellHooks.statSync);
-    mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'statSync', (() => ({ size: 2048 }) as fs.Stats) as unknown as typeof shellHooks.statSync);
+    mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     assert.ok(createShellSnapshot('/bin/bash'));
     assert.ok(dbg.mock.calls.some(c => /Shell snapshot created successfully \(2048 bytes\)/.test(String(c.arguments[0]))));
   });
@@ -141,8 +141,8 @@ describe('U395 — post-creation snapshot verification via stat().size', () => {
     let calls = 0;
     mock.method(shellHooks, 'existsSync', (() => { calls += 1; return calls === 1; }) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'readdirSync', (() => ['leftover.sh', 'other.sh'] as unknown as fs.Dirent[]) as typeof shellHooks.readdirSync);
-    mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'readdirSync', (() => ['leftover.sh', 'other.sh'] as unknown as fs.Dirent[]) as unknown as typeof shellHooks.readdirSync);
+    mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     assert.equal(createShellSnapshot('/bin/bash'), null);
     assert.ok(dbg.mock.calls.some(c => /Snapshot file was not created/.test(String(c.arguments[0]))));
     assert.ok(dbg.mock.calls.some(c => /contains 2 file\(s\)/.test(String(c.arguments[0]))));
@@ -154,7 +154,7 @@ describe('U395 — post-creation snapshot verification via stat().size', () => {
     mock.method(shellHooks, 'existsSync', (() => { calls += 1; return calls === 1; }) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
     mock.method(shellHooks, 'readdirSync', (() => { throw new Error('ENOENT'); }) as typeof shellHooks.readdirSync);
-    mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     assert.equal(createShellSnapshot('/bin/bash'), null);
     assert.ok(dbg.mock.calls.some(c => /Snapshot directory not accessible/.test(String(c.arguments[0]))));
   });
@@ -164,7 +164,7 @@ describe('U395 — post-creation snapshot verification via stat().size', () => {
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
     mock.method(shellHooks, 'statSync', (() => { throw new Error('ENOENT'); }) as typeof shellHooks.statSync);
-    mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     assert.ok(createShellSnapshot('/bin/bash'));
     assert.ok(dbg.mock.calls.some(c => /Shell snapshot created \(size unknown\)/.test(String(c.arguments[0]))));
   });

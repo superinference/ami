@@ -28,7 +28,7 @@ async function captureTimers(fn: () => Promise<void>): Promise<TimerLike[]> {
   const captured: TimerLike[] = [];
   const realSetTimeout = globalThis.setTimeout;
   mock.method(globalThis, 'setTimeout', ((handler: (...a: unknown[]) => void, ms?: number, ...rest: unknown[]) => {
-    const t = (realSetTimeout as (...a: unknown[]) => unknown)(handler, ms, ...rest) as TimerLike;
+    const t = (realSetTimeout as unknown as (...a: unknown[]) => unknown)(handler, ms, ...rest) as TimerLike;
     captured.push(t);
     return t;
   }) as typeof setTimeout);

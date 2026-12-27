@@ -24,11 +24,11 @@ import { Profiler, type SpanNode } from '../src/profiler';
 
 // --- helpers ---------------------------------------------------------------
 
-function metricMap(payload: Record<string, unknown>): Record<string, unknown> {
+function metricMap(payload: Record<string, unknown>): Record<string, Record<string, unknown>> {
   const rm = (payload.resourceMetrics as Array<Record<string, unknown>>)[0];
   const sm = (rm.scopeMetrics as Array<Record<string, unknown>>)[0];
   const metrics = sm.metrics as Array<Record<string, unknown>>;
-  return Object.fromEntries(metrics.map(m => [m.name as string, m]));
+  return Object.fromEntries(metrics.map(m => [m.name as string, m])) as Record<string, Record<string, unknown>>;
 }
 function spanList(payload: Record<string, unknown>): Array<Record<string, unknown>> {
   const rs = (payload.resourceSpans as Array<Record<string, unknown>>)[0];

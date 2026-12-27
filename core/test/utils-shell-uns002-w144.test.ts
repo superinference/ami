@@ -72,7 +72,7 @@ describe('UNS002 findExecutable: cwd-shadow skip diagnostic', () => {
     const planted = path.join(process.cwd(), 'git'); // resolves inside cwd → shadowed
     const real = '/usr/bin/git';
     mock.method(shellHooks, 'existsSync', (() => false) as typeof shellHooks.existsSync);
-    mock.method(shellHooks, 'execFileSync', (() => `${planted}\r\n${real}\r\n`) as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => `${planted}\r\n${real}\r\n`) as unknown as typeof shellHooks.execFileSync);
     const debug = captureDebug();
 
     assert.equal(findExecutable('git'), real, 'the trusted (non-cwd) candidate is returned');
@@ -84,7 +84,7 @@ describe('UNS002 findExecutable: cwd-shadow skip diagnostic', () => {
 
   it('emits NO skip diagnostic when the first candidate is already trusted', () => {
     mock.method(shellHooks, 'existsSync', (() => false) as typeof shellHooks.existsSync);
-    mock.method(shellHooks, 'execFileSync', (() => '/usr/bin/node\n') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '/usr/bin/node\n') as unknown as typeof shellHooks.execFileSync);
     const debug = captureDebug();
 
     assert.equal(findExecutable('node'), '/usr/bin/node');

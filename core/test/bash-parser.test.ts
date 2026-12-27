@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { parseBashAST, extractCommands } from '../src/tools/bash-parser';
+import { parseBashAST as parseBashASTRaw, PARSE_ABORTED, extractCommands, type CommandNode } from '../src/tools/bash-parser';
+
+/** Parse without a budget: these inputs never hit the abort path, so assert that and narrow it away. */
+function parseBashAST(input: string): CommandNode | null {
+  const ast = parseBashASTRaw(input);
+  assert.notEqual(ast, PARSE_ABORTED, `parse of ${JSON.stringify(input).slice(0, 80)} must not abort`);
+  return ast as CommandNode | null;
+}
 import {
   validateBashSecurity,
   validateASTCommands,

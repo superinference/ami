@@ -33,14 +33,14 @@ describe('createReadRuleSuggestion', () => {
 
   it('builds a relative path/** rule for a relative path', () => {
     const update = createReadRuleSuggestion('src/lib');
-    assert.ok(update);
-    assert.deepEqual(update!.rules, [{ toolName: 'file_read', ruleContent: 'src/lib/**' }]);
+    assert.ok(update && update.type === 'addRules');
+    assert.deepEqual(update.rules, [{ toolName: 'file_read', ruleContent: 'src/lib/**' }]);
   });
 
   it('POSIX-normalizes Windows separators', () => {
     const update = createReadRuleSuggestion('C:\\Users\\me\\proj');
-    assert.ok(update);
-    assert.equal(update!.rules[0]!.ruleContent, 'C:/Users/me/proj/**');
+    assert.ok(update && update.type === 'addRules');
+    assert.equal(update.rules[0]!.ruleContent, 'C:/Users/me/proj/**');
   });
 
   it('honors an explicit (non-default) destination', () => {

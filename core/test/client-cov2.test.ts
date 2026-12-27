@@ -1187,7 +1187,7 @@ describe('OAuth 2.1 HTTP integration', () => {
       seenAuth = req.headers.authorization as string | undefined;
       res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: {} }));
     });
-    const oauth = { authorizationHeader: async () => 'Bearer tok-123', onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => 'Bearer tok-123', onUnauthorized: async () => false, onForbidden: async () => false };
     const c = track(new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth }));
     await c.connectHTTP(url);
     await c.ping();
@@ -1206,7 +1206,7 @@ describe('OAuth 2.1 HTTP integration', () => {
         res.end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { ok: true } }));
       }
     });
-    const oauth = { authorizationHeader: async () => null, onUnauthorized: async (www: string | null) => { sawWww = www; return true; } };
+    const oauth = { authorizationHeader: async () => null, onUnauthorized: async (www: string | null) => { sawWww = www; return true; }, onForbidden: async () => false };
     const c = track(new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth }));
     await c.connectHTTP(url);
     const result = await (c as unknown as { sendHttpRequest: (m: string, p: object) => Promise<unknown> }).sendHttpRequest('tools/list', {});
@@ -1217,7 +1217,7 @@ describe('OAuth 2.1 HTTP integration', () => {
 
   it('rejects when re-authorization fails on 401', async () => {
     const { url } = await initServer((_msg, _req, res) => { res.statusCode = 401; res.end(JSON.stringify({ error: 'nope' })); });
-    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false, onForbidden: async () => false };
     const c = track(new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth }));
     await c.connectHTTP(url);
     await assert.rejects(
@@ -1229,7 +1229,7 @@ describe('OAuth 2.1 HTTP integration', () => {
   it('does not re-authorize twice (the retried request is not re-triggered)', async () => {
     let calls = 0;
     const { url } = await initServer((_msg, _req, res) => { calls++; res.statusCode = 401; res.end(JSON.stringify({ error: 'again' })); });
-    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => true };
+    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => true, onForbidden: async () => false };
     const c = track(new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth }));
     await c.connectHTTP(url);
     await assert.rejects(() => (c as unknown as { sendHttpRequest: (m: string, p: object) => Promise<unknown> }).sendHttpRequest('tools/list', {}));

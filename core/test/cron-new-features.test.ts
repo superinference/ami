@@ -34,22 +34,22 @@ beforeEach(() => {
 describe('CronScheduler — computeNextRun', () => {
   it('computes next run for simple cron expressions', () => {
     const next = sched.computeNextRun('0 9 * * *');
-    assert.ok(next > Date.now());
+    assert.ok(next !== null && next > Date.now());
   });
 
   it('computes next run with both DOM and DOW restricted (OR semantics)', () => {
     const next = sched.computeNextRun('0 9 15 * 1');
-    assert.ok(next > Date.now());
+    assert.ok(next !== null && next > Date.now());
   });
 
   it('computes next run with only DOM restricted', () => {
     const next = sched.computeNextRun('0 9 15 * *');
-    assert.ok(next > Date.now());
+    assert.ok(next !== null && next > Date.now());
   });
 
   it('computes next run with only DOW restricted', () => {
     const next = sched.computeNextRun('0 9 * * 1');
-    assert.ok(next > Date.now());
+    assert.ok(next !== null && next > Date.now());
   });
 });
 
@@ -132,7 +132,7 @@ describe('CronScheduler — basic CRUD', () => {
     assert.equal(job.prompt, 'hello');
     assert.equal(job.recurring, true);
     assert.equal(job.durable, false);
-    assert.ok(job.nextRun > Date.now() - 1000);
+    assert.ok(job.nextRun !== undefined && job.nextRun > Date.now() - 1000);
   });
 
   it('deletes a job', () => {

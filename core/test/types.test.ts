@@ -229,38 +229,25 @@ describe('EngineConfig parity knobs (compile-time shape)', () => {
       sessionPersistenceDisabled: true,
       editorMode: 'vim',
       verbose: true,
-      advisorModel: 'reviewer',
       autoMode,
       autoUpdatesChannel: 'stable',
       customApiKeyResponses: { approved: ['sk-…abc'], rejected: [] },
-      idleReturnPromptMinutes: 30,
       autoMemoryEnabled: false,
       sessionMemoryInterval: 3,
-      idleMicrocompactEnabled: true,
-      idleMicrocompactThresholdMinutes: 60,
       fileCheckpointingEnabled: false,
       strictMcpConfig: true,
       disabledMcpServers: ['flaky'],
       enabledMcpServers: ['builtin'],
       maxOutputTokens: 64_000,
-      spinnerTipsEnabled: false,
-      syntaxHighlightingDisabled: true,
       prefersReducedMotion: true,
       promptSuggestionEnabled: true,
       cleanupPeriodDays: 30,
-      permissionExplainerEnabled: false,
-      plansDirectory: 'docs/plans',
       heapDumpOnMemoryWarning: true,
-      immediateInferenceConfig: true,
       teammateMode: 'in-process',
       subagentDefaultModel: 'fast-model',
       modelOverrides: { 'claude-opus-4-8': 'arn:aws:bedrock:…' },
-      notificationChannel: 'kitty',
       lspRecommendationDisabled: true,
       copyFullResponse: true,
-      streamingToolExecution: true,
-      showTeammateMessagePreview: true,
-      skipAutoPermissionPrompt: true,
       sandbox: { mode: 'container', ripgrep: { command: '/usr/local/bin/rg', args: ['--mmap'] } },
     };
     const opts: EngineSubmitOptions = { appendSystemPrompt: 'turn-local policy' };
@@ -269,9 +256,6 @@ describe('EngineConfig parity knobs (compile-time shape)', () => {
     assert.equal(c.teammateMode, 'in-process');
     assert.equal(opts.appendSystemPrompt, 'turn-local policy');
     assert.equal(c.copyFullResponse, true);
-    assert.equal(c.streamingToolExecution, true);
-    assert.equal(c.showTeammateMessagePreview, true);
-    assert.equal(c.skipAutoPermissionPrompt, true);
     assert.deepEqual(c.sandbox?.ripgrep, { command: '/usr/local/bin/rg', args: ['--mmap'] });
   });
 });

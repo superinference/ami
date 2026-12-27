@@ -17,6 +17,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { PermissionManager } from '../src/permissions';
 import type { SandboxPolicy } from '../src/types';
+import type { PermissionRule } from '../src/permissions-permission-mode-aliases';
 
 function pmWith(rules: PermissionRule[]): PermissionManager {
   return new PermissionManager('ask', rules);

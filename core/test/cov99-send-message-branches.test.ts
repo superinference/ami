@@ -85,7 +85,9 @@ describe('direct member delivery', () => {
     assert.deepEqual(deliverDirectMemberMessage(undefined as never, 'x'), { success: false, error: 'no_team_context', recipientName: undefined });
     assert.equal(deliverDirectMemberMessage('worker', undefined as never).recipientName, 'worker');
     registerMailboxNotifier('someone', () => {});
-    assert.equal(deliverDirectMemberMessage(TEAM_LEAD_NAME, 'hi').error, 'unknown_recipient');
+    const r = deliverDirectMemberMessage(TEAM_LEAD_NAME, 'hi');
+    assert.equal(r.success, false);
+    assert.equal(!r.success && r.error, 'unknown_recipient');
     assert.equal(deliverDirectMemberMessage('ghost', 'hi').success, false);
   });
 

@@ -10,6 +10,7 @@ import {
 } from '../src/tools/task';
 import { ProcessManager } from '../src/process-manager';
 import type { ToolContext } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // Gap U011/w92: Reverse-lookup of a (background) agent's DISPLAY LABEL — prefer
@@ -45,7 +46,7 @@ async function runTask(
     abortSignal: new AbortController().signal,
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
     _emitChild: (e: Record<string, unknown>) => { childEvents.push(e); },
-    _engineFactory: (_c) => ({ submit: fakeSubmit, shutdown: () => {} }),
+    _engineFactory: (_c: EngineConfig) => ({ submit: fakeSubmit, shutdown: () => {} }),
     ...ctx,
   } as unknown as ToolContext);
   return { isError: result.isError, output: result.output, childEvents };

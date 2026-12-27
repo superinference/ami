@@ -14,6 +14,7 @@ describe('ToolRegistry', () => {
       name: 'test_tool',
       description: 'A test tool',
       inputSchema: { type: 'object' as const, properties: { x: { type: 'string', description: 'x' } } },
+      isReadOnly: true,
       execute: async () => ({ output: 'ok' }),
     };
     reg.register(tool);
@@ -362,7 +363,7 @@ import { resolveModel, convertMessages, toolDefinitionsToOpenAI } from '../src/p
 
 describe('provider — resolveModel', () => {
   it('returns model object for config', () => {
-    const m = resolveModel({ baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-test', provider: 'openai' });
+    const m = resolveModel({ baseUrl: 'https://api.openai.com/v1', apiKey: 'sk-test', provider: 'openai' } as ProviderConfig);
     assert.ok(m !== null && m !== undefined);
   });
 
@@ -395,6 +396,7 @@ describe('provider — toolDefinitionsToOpenAI', () => {
       name: 'test',
       description: 'test tool',
       inputSchema: { type: 'object' as const, properties: { x: { type: 'string', description: 'x' } } },
+      isReadOnly: true,
       execute: async () => ({ output: 'ok' }),
     }];
     const result = toolDefinitionsToOpenAI(tools);
@@ -405,10 +407,11 @@ describe('provider — toolDefinitionsToOpenAI', () => {
 
 // ---- utils/shell.ts ----
 import { execCommand } from '../src/utils/shell';
+import type { ProviderConfig } from '../src/types';
 
 describe('shell — execCommand', () => {
   it('executes simple command', async () => {
-    const r = await execCommand('echo hello', '/tmp');
+    const r = await execCommand('echo hello', { cwd: '/tmp' });
     assert.ok(r.stdout.includes('hello'));
   });
 });

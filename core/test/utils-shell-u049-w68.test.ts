@@ -124,7 +124,7 @@ describe('U049 createShellSnapshot: creation and failure handling', () => {
     let calls = 0;
     mock.method(shellHooks, 'existsSync', (() => { calls += 1; return calls === 1; }) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     assert.equal(createShellSnapshot('/bin/bash'), null);
     assert.ok(dbg.mock.calls.some(c => /Snapshot file was not created/.test(String(c.arguments[0]))));
   });
@@ -145,7 +145,7 @@ describe('U049 createShellSnapshot: creation and failure handling', () => {
   it('memoizes per shell path (getCachedShellSnapshot runs createShellSnapshot once)', () => {
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    const spy = mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    const spy = mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     const a = getCachedShellSnapshot('/bin/bash');
     const b = getCachedShellSnapshot('/bin/bash');
     assert.equal(a, b);
@@ -161,7 +161,7 @@ describe('U049 createShellSnapshot: creation and failure handling', () => {
 describe('U049 execCommand: snapshot sourcing wiring', () => {
   it('does NOT source a snapshot by default (env unset) — behavior unchanged', async () => {
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
-    const snapSpy = mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    const snapSpy = mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     const fake = new FakeProc();
     const cap = spawnCapture(fake);
     const p = execCommand('echo hi', { cwd: os.tmpdir(), stallTimeoutMs: 0, shellPath: '/bin/bash' });
@@ -175,7 +175,7 @@ describe('U049 execCommand: snapshot sourcing wiring', () => {
     process.env[SHELL_SNAPSHOT_ENV] = '1';
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     const fake = new FakeProc();
     const cap = spawnCapture(fake);
     const p = execCommand('echo hi', { cwd: os.tmpdir(), stallTimeoutMs: 0, shellPath: '/bin/bash' });
@@ -209,7 +209,7 @@ describe('U049 execCommand: snapshot sourcing wiring', () => {
     resetShellSnapshotCache();
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
     mock.method(shellHooks, 'mkdirSync', (() => undefined) as typeof shellHooks.mkdirSync);
-    mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     getCachedShellSnapshot('/bin/bash'); // cached non-null
     mock.restoreAll();
     const dbg2 = mock.method(shellHooks, 'onShellDebug', () => undefined);
@@ -228,7 +228,7 @@ describe('U049 execCommand: snapshot sourcing wiring', () => {
   it('skipSnapshot:true bypasses the snapshot even when enabled', async () => {
     process.env[SHELL_SNAPSHOT_ENV] = '1';
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
-    const snapSpy = mock.method(shellHooks, 'execFileSync', (() => '') as typeof shellHooks.execFileSync);
+    const snapSpy = mock.method(shellHooks, 'execFileSync', (() => '') as unknown as typeof shellHooks.execFileSync);
     const fake = new FakeProc();
     const cap = spawnCapture(fake);
     const p = execCommand('echo hi', { cwd: os.tmpdir(), stallTimeoutMs: 0, shellPath: '/bin/bash', skipSnapshot: true });

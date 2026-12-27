@@ -130,7 +130,7 @@ describe('U031-w77 spawn — AbortSignal cancellation', () => {
     const id = pm.spawn('sleep 30', { cwd: tmp, signal: ac.signal });
     assert.equal(pm.getStatus(id), 'running');
     ac.abort();
-    await waitFor(() => pm.getStatus(id) === 'killed');
+    await waitFor(() => pm!.getStatus(id) === 'killed');
     assert.equal(pm.getStatus(id), 'killed');
   });
 
@@ -139,7 +139,7 @@ describe('U031-w77 spawn — AbortSignal cancellation', () => {
     pm = new ProcessManager(tmp);
     const ac = new AbortController();
     const id = pm.spawn('sleep 30', { cwd: tmp, signal: ac.signal });
-    await waitFor(() => pm.getStatus(id) === 'running');
+    await waitFor(() => pm!.getStatus(id) === 'running');
     ac.abort('interrupt');
     // Give the listener a tick; it must NOT have flipped the task to killed.
     await new Promise((r) => setTimeout(r, 60));
@@ -156,7 +156,7 @@ describe('U031-w77 getStderr — distinct stderr capture', () => {
     tmp = makeTmpDir();
     pm = new ProcessManager(tmp);
     const id = pm.spawn("echo to-stdout; echo to-stderr 1>&2", { cwd: tmp });
-    await waitFor(() => pm.getStatus(id) !== 'running');
+    await waitFor(() => pm!.getStatus(id) !== 'running');
     const merged = pm.getOutput(id, 100)!.output;
     const stderr = pm.getStderr(id);
     assert.match(merged, /to-stdout/);
@@ -170,7 +170,7 @@ describe('U031-w77 getStderr — distinct stderr capture', () => {
     pm = new ProcessManager(tmp);
     assert.equal(pm.getStderr('nope'), '');
     const id = pm.spawn('echo only-stdout', { cwd: tmp });
-    await waitFor(() => pm.getStatus(id) !== 'running');
+    await waitFor(() => pm!.getStatus(id) !== 'running');
     assert.equal(pm.getStderr(id), '');
   });
 
@@ -263,7 +263,7 @@ describe('U031-w77 attentionState — needs_input / plan_ready', () => {
     tmp = makeTmpDir();
     pm = new ProcessManager(tmp);
     const id = pm.spawn("printf 'Continue? (y/n) '; sleep 30", { cwd: tmp });
-    await waitFor(() => pm.getOutputSize(id) > 0);
+    await waitFor(() => pm!.getOutputSize(id) > 0);
     const t0 = Date.now();
     let last = 0;
     last = (pm as any).stallTick(id, last, t0);
@@ -324,7 +324,7 @@ describe('U031-w77 task_output / task_list — stderr + attention rendering', ()
     tmp = makeTmpDir();
     pm = new ProcessManager(tmp);
     const id = pm.spawn("echo on-stdout; echo on-stderr 1>&2", { cwd: tmp });
-    await waitFor(() => pm.getStatus(id) !== 'running');
+    await waitFor(() => pm!.getStatus(id) !== 'running');
     const res = await taskOutputTool.execute!({ task_id: id }, toolCtx(pm, tmp));
     assert.match(res.output, /--- stderr ---/);
     assert.match(res.output, /on-stderr/);

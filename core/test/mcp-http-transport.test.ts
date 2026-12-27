@@ -175,7 +175,7 @@ describe('MCP HTTP transport — notification handling', () => {
   });
 
   it('notifications/initialized sent without id field', async () => {
-    let capturedNotification: Record<string, unknown> | null = null;
+    let capturedNotification = null as Record<string, unknown> | null;
     server = http.createServer((req, res) => {
       if (req.method === 'GET') { res.writeHead(405); res.end(); return; }
       let body = '';
@@ -216,7 +216,7 @@ describe('MCP HTTP transport — notification handling', () => {
   });
 
   it('regular requests still include id field', async () => {
-    let capturedInitialize: Record<string, unknown> | null = null;
+    let capturedInitialize = null as Record<string, unknown> | null;
     server = http.createServer((req, res) => {
       if (req.method === 'GET') { res.writeHead(405); res.end(); return; }
       let body = '';
@@ -697,7 +697,7 @@ describe('MCP HTTP transport — server→client stream defensive branches (M13)
       });
     });
     port = await listenOnRandom(server);
-    const oauth = { authorizationHeader: async () => 'Bearer stream-tok', onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => 'Bearer stream-tok', onUnauthorized: async () => false, onForbidden: async () => false };
     client = new McpClient({ command: '', requestTimeout: 5000, connectTimeout: 5000, oauth });
 
     await client.connectHTTP(`http://127.0.0.1:${port}/`);
@@ -720,7 +720,7 @@ describe('MCP HTTP transport — server→client stream defensive branches (M13)
       req.on('end', () => { respondInitOrAck(body ? JSON.parse(body) : {}, res); });
     });
     port = await listenOnRandom(server);
-    const oauth = { authorizationHeader: async () => 'Bearer oauth-tok', onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => 'Bearer oauth-tok', onUnauthorized: async () => false, onForbidden: async () => false };
     client = new McpClient({ command: '', headers: { Authorization: 'Bearer custom-static' }, requestTimeout: 5000, connectTimeout: 5000, oauth });
 
     await client.connectHTTP(`http://127.0.0.1:${port}/`);
@@ -845,7 +845,7 @@ describe('MCP HTTP transport — server→client stream defensive branches (M13)
     port = await listenOnRandom(server);
     // A slow OAuth header keeps openHttpStream suspended in buildStreamHeaders
     // until after we disconnect — exercising the post-await httpStreamClosed guard.
-    const oauth = { authorizationHeader: async () => { await new Promise((r) => setTimeout(r, 40)); return 'Bearer slow'; }, onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => { await new Promise((r) => setTimeout(r, 40)); return 'Bearer slow'; }, onUnauthorized: async () => false, onForbidden: async () => false };
     client = new McpClient({ command: '', requestTimeout: 5000, connectTimeout: 5000, oauth });
 
     await client.connectHTTP(`http://127.0.0.1:${port}/`);

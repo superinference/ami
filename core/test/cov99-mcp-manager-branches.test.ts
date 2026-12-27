@@ -175,7 +175,7 @@ describe('config shapes and desktop import', () => {
   });
 
   it('reads nothing from a missing, malformed or non-object desktop config', () => {
-    const env = { platform: 'darwin' as const, isWsl: false, env: {}, homedir: root };
+    const env = { platform: 'darwin' as const, isWsl: false, env: {}, homedir: root, exists: () => true, readdir: () => [] };
     for (const readFile of [() => { throw new Error('ENOENT'); }, () => '{', () => '[1]', () => 'null', () => '{"mcpServers":[1]}']) {
       assert.deepEqual(readDesktopMcpServers({ env, readFile }), {});
     }

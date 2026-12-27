@@ -239,7 +239,7 @@ describe('scout git-no-prompt + abort', () => {
       calls.push({ args, env: opts?.env });
       return '' as unknown as Buffer;
     }) as typeof scoutHooks.execFileSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
     try {
       await scoutTool.execute({ repo: 'owner/repo' }, ctx(tmp));
       const clone = calls.find(c => c.args.includes('clone'));

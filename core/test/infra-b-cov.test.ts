@@ -20,7 +20,7 @@ import type { ProviderConfig } from '../src/types';
 // HTTP server, node:test mock.timers, and the title-generator DI seam.
 // ===========================================================================
 
-const PROVIDER: ProviderConfig = { model: 'test-model', apiKey: 'k' };
+const PROVIDER: ProviderConfig = { model: 'test-model', apiKey: 'k' } as ProviderConfig;
 
 function makeTmpDir(prefix = 'infra-b-'): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -68,7 +68,7 @@ describe('generateTitle (DI seam)', () => {
       seenModel = provider.model;
       return (async function* () { yield { type: 'content_delta', text: 'T' } as any; yield { type: 'done' } as any; })();
     };
-    await generateTitle('x', { model: 'primary', apiKey: 'k' }, undefined, streamer as any);
+    await generateTitle('x', { model: 'primary', apiKey: 'k' } as ProviderConfig, undefined, streamer as any);
     assert.equal(seenModel, 'primary');
   });
 
@@ -78,7 +78,7 @@ describe('generateTitle (DI seam)', () => {
       seenModel = provider.model;
       return (async function* () { yield { type: 'content_delta', text: 'T' } as any; yield { type: 'done' } as any; })();
     };
-    await generateTitle('x', { model: 'primary', apiKey: 'k' }, 'compact-model', streamer as any);
+    await generateTitle('x', { model: 'primary', apiKey: 'k' } as ProviderConfig, 'compact-model', streamer as any);
     assert.equal(seenModel, 'compact-model');
   });
 
@@ -489,6 +489,7 @@ describe('hooks — command/http closures produce structured results', () => {
       const res = await hm.executePostToolUse({
         messages: [], turnCount: 1, toolName: 'bash', toolInput: {}, toolOutput: 'orig', isError: false,
       } as any);
+      assert.ok(res);
       assert.equal(res.updatedToolOutput, 'rewritten');
       assert.equal(res.additionalContext, undefined);
     } finally {
@@ -510,6 +511,7 @@ describe('hooks — command/http closures produce structured results', () => {
         { event: 'sessionStart', hook: { type: 'http', url: `http://127.0.0.1:${port}/` } },
       ]));
       const res = await hm.executeSessionStart({ sessionId: 's', cwd: '.' } as any);
+      assert.ok(res);
       assert.equal(res.initialUserMessage, 'from-http');
     } finally {
       server.close();
@@ -722,24 +724,28 @@ describe('hooks — command/http decision return shapes', () => {
   it('permissionRequest: plain ALLOW output allows', async () => {
     const hm = load([{ event: 'permissionRequest', hook: { type: 'command', command: 'echo ALLOW' } }]);
     const r = await hm.executePermissionRequest({ toolName: 'bash', toolInput: {} } as any);
+    assert.ok(r);
     assert.deepEqual(r, { action: 'allow' });
   });
 
   it('permissionRequest: DENY: prefix denies with reason', async () => {
     const hm = load([{ event: 'permissionRequest', hook: { type: 'command', command: 'echo DENY:too risky' } }]);
     const r = await hm.executePermissionRequest({ toolName: 'bash', toolInput: {} } as any);
+    assert.ok(r);
     assert.deepEqual(r, { action: 'deny', reason: 'too risky' });
   });
 
   it('permissionRequest: JSON decision approve allows (via http raw JSON)', async () => {
     const hm = load([{ event: 'permissionRequest', hook: { type: 'http', url: `http://127.0.0.1:${port}/approve` } }]);
     const r = await hm.executePermissionRequest({ toolName: 'bash', toolInput: {} } as any);
+    assert.ok(r);
     assert.deepEqual(r, { action: 'allow' });
   });
 
   it('permissionRequest: JSON permissionDecision deny denies (via http raw JSON)', async () => {
     const hm = load([{ event: 'permissionRequest', hook: { type: 'http', url: `http://127.0.0.1:${port}/deny` } }]);
     const r = await hm.executePermissionRequest({ toolName: 'bash', toolInput: {} } as any);
+    assert.ok(r);
     assert.deepEqual(r, { action: 'deny', reason: 'blocked by policy' });
   });
 
@@ -755,18 +761,21 @@ describe('hooks — command/http decision return shapes', () => {
   it('sessionStart: JSON initialUserMessage (http) wins', async () => {
     const hm = load([{ event: 'sessionStart', hook: { type: 'http', url: `http://127.0.0.1:${port}/initial` } }]);
     const r = await hm.executeSessionStart({ sessionId: 's', cwd: '.' } as any);
+    assert.ok(r);
     assert.equal(r.initialUserMessage, 'start here');
   });
 
   it('sessionStart: command SYSTEM: prefix becomes initialUserMessage', async () => {
     const hm = load([{ event: 'sessionStart', hook: { type: 'command', command: `echo '{"systemMessage":"sys hi"}'` } }]);
     const r = await hm.executeSessionStart({ sessionId: 's', cwd: '.' } as any);
+    assert.ok(r);
     assert.equal(r.initialUserMessage, 'sys hi');
   });
 
   it('postToolUse: JSON additionalContext (http) is surfaced', async () => {
     const hm = load([{ event: 'postToolUse', hook: { type: 'http', url: `http://127.0.0.1:${port}/ctx` } }]);
     const r = await hm.executePostToolUse({ messages: [], turnCount: 1, toolName: 'bash', toolInput: {}, toolOutput: 'o', isError: false } as any);
+    assert.ok(r);
     assert.equal(r.additionalContext, 'extra context');
     assert.equal(r.updatedToolOutput, undefined);
   });
@@ -774,6 +783,7 @@ describe('hooks — command/http decision return shapes', () => {
   it('userPromptSubmit: JSON additionalContext (http) is surfaced', async () => {
     const hm = load([{ event: 'userPromptSubmit', hook: { type: 'http', url: `http://127.0.0.1:${port}/ctx` } }]);
     const r = await hm.executeUserPromptSubmit({ prompt: 'x', turnCount: 1 } as any);
+    assert.ok(r);
     assert.equal(r.additionalContext, 'extra context');
   });
 
@@ -798,6 +808,7 @@ describe('hooks — permissionDenied retry + denyRulesHold hold-over', () => {
     const hm = new HookManager();
     hm.onPermissionDenied(async () => ({ action: 'allow' }) as any);
     const r = await hm.executePermissionDenied({ toolName: 'bash', toolInput: {} } as any);
+    assert.ok(r);
     assert.deepEqual(r, { retry: true });
 
     const hm2 = new HookManager();

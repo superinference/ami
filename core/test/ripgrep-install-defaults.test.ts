@@ -71,7 +71,7 @@ describe('ripgrep installer: failure paths', () => {
     Object.assign(ripgrepInstallHooks, {
       assets: () => ({ 'linux-x64': { file: 'rg.tar.gz', sha256: sha(bytes) } }),
       fetch: async () => ({ ok: true, status: 200, arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer }),
-      execFileSync: (() => '') as typeof ripgrepInstallHooks.execFileSync,
+      execFileSync: (() => '') as unknown as typeof ripgrepInstallHooks.execFileSync,
       ...over,
     });
   };
@@ -100,7 +100,7 @@ describe('ripgrep installer: failure paths', () => {
   });
 
   it('rejects an archive that has no ripgrep binary in it', async () => {
-    withArchive(zlib.gzipSync(Buffer.from('x')), { execFileSync: (() => '') as typeof ripgrepInstallHooks.execFileSync });
+    withArchive(zlib.gzipSync(Buffer.from('x')), { execFileSync: (() => '') as unknown as typeof ripgrepInstallHooks.execFileSync });
     const r = await ensureManagedRipgrep();
     assert.equal(r.ok, false);
     assert.match(r.ok ? '' : r.reason, /did not contain the ripgrep binary/);

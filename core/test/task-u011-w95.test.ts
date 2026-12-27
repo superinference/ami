@@ -91,12 +91,12 @@ describe('taskTool fork — inherits the parent exact tool pool', () => {
       { _parentToolNames: ['grep', 'file_read', 'bash'], _parentMessages: PARENT_MSGS },
     );
     assert.ok(!isError, output);
-    assert.deepEqual(cfg.tools.map(t => t.name), ['grep', 'file_read', 'bash']);
+    assert.deepEqual(cfg.tools!.map(t => t.name), ['grep', 'file_read', 'bash']);
   });
 
   it('REGRESSION discriminator: without a threaded parent pool, fork rebuilds the full general pool', async () => {
     const { cfg } = await run({ prompt: 'continue', mode: 'fork' }, { _parentMessages: PARENT_MSGS });
-    const names = cfg.tools.map(t => t.name);
+    const names = cfg.tools!.map(t => t.name);
     // The rebuilt general pool is far wider than a 3-tool parent pool and is NOT
     // limited to the parent's three tools in that order.
     assert.ok(names.length > 3, 'general rebuild is wider than the 3-tool parent pool');
@@ -130,7 +130,7 @@ describe('taskTool fork — threads the parent rendered system prompt verbatim',
       { _parentSystemPrompt: PARENT_PROMPT, _parentToolNames: ['grep'] },
     );
     assert.notEqual(cfg.systemPrompt, PARENT_PROMPT, 'general spawn uses its own lean prompt, not the parent stance');
-    assert.ok(cfg.tools.length > 1, 'general spawn uses its own pool, not the 1-tool parent pool');
+    assert.ok(cfg.tools!.length > 1, 'general spawn uses its own pool, not the 1-tool parent pool');
   });
 });
 
@@ -159,7 +159,7 @@ describe('taskTool fork resume — no re-seeding of the parent fork context', ()
       'fork resume does NOT re-seed the parent transcript (the reloaded session already holds it)',
     );
     // The resumed fork STILL inherits the cache-identical pool + prompt.
-    assert.deepEqual(resumed.cfg.tools.map(t => t.name), ['bash', 'grep'], 'resumed fork keeps the exact parent pool');
+    assert.deepEqual(resumed.cfg.tools!.map(t => t.name), ['bash', 'grep'], 'resumed fork keeps the exact parent pool');
     assert.equal(resumed.cfg.systemPrompt, 'P', 'resumed fork keeps the parent rendered prompt');
   });
 });

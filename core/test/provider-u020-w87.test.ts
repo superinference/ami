@@ -175,8 +175,8 @@ describe('buildAnthropicContextManagement', () => {
     assert.ok(cm);
     const edit = cm!.edits[0] as Record<string, Record<string, number> & { type: string; clear_tool_inputs: boolean }>;
     assert.equal(edit.type, 'clear_tool_uses_20250919');
-    assert.equal((edit.trigger as { value: number }).value, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS);
-    assert.equal((edit.clear_at_least as { value: number }).value, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS - DEFAULT_CONTEXT_EDIT_TARGET_INPUT_TOKENS);
+    assert.equal((edit.trigger as unknown as { value: number }).value, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS);
+    assert.equal((edit.clear_at_least as unknown as { value: number }).value, DEFAULT_CONTEXT_EDIT_MAX_INPUT_TOKENS - DEFAULT_CONTEXT_EDIT_TARGET_INPUT_TOKENS);
     assert.equal(edit.clear_tool_inputs, true);
   });
 

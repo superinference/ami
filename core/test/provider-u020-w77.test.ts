@@ -124,7 +124,7 @@ describe('U020/w77 — extra request metadata (CLAUDE_CODE_EXTRA_METADATA knob)'
     // Explicit config.metadata.extra takes precedence over the env knob.
     assert.deepEqual(
       resolveExtraMetadata(
-        { model: 'm', metadata: { extra: { c: 3 } } } as ProviderConfig,
+        { model: 'm', metadata: { extra: { c: 3 } } } as unknown as ProviderConfig,
         { AMI_EXTRA_METADATA: '{"a":1}' },
       ),
       { c: 3 },

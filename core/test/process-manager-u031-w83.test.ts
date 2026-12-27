@@ -29,7 +29,7 @@ afterEach(() => { mock.restoreAll(); });
 describe('collectProcessTree — bounded + timed descendant enumeration', () => {
   function mockPosixTable(table: string): void {
     mock.method(shellHooks, 'platform', () => 'linux' as NodeJS.Platform);
-    mock.method(shellHooks, 'execSync', (() => table) as typeof shellHooks.execSync);
+    mock.method(shellHooks, 'execSync', (() => table) as unknown as typeof shellHooks.execSync);
   }
 
   it('passes the hard per-read timeout to execSync (default = DESCENDANT_WALK_TIMEOUT_MS)', () => {

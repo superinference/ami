@@ -39,7 +39,7 @@ describe('header and command parsing leftovers', () => {
         'anthropic-ratelimit-unified-status': 'allowed',
       });
       assert.ok((info.unifiedWindows ?? []).every((w) => !Number.isNaN(w.utilization)));
-      assert.equal((info.unifiedWindows ?? []).filter((w) => w.utilization > 0).length, 0);
+      assert.equal((info.unifiedWindows ?? []).filter((w) => (w.utilization ?? 0) > 0).length, 0);
     }
   });
 

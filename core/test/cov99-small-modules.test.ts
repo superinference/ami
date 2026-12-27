@@ -77,7 +77,7 @@ describe('skillbook', () => {
 describe('config layering', () => {
   it('lets a later layer override the interface preferences', () => {
     const layer = { maxSkillProgressMessages: 2, tipsEnabled: false, composerHintsEnabled: false, composerHintsOverride: { a: 1 }, heapDumpOnMemoryWarning: true };
-    const merged = mergeConfigs({}, {}, layer as never) as unknown as Record<string, unknown>;
+    const merged = mergeConfigs({}, {}, layer as never, null) as unknown as Record<string, unknown>;
     for (const [key, value] of Object.entries(layer)) assert.deepEqual(merged[key], value, key);
   });
 

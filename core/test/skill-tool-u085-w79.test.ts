@@ -134,7 +134,7 @@ describe('requiresGitRepo is a reviewed-safe property', () => {
     const s: SkillDefinition = {
       name: 's', description: 'd', content: 'body', filePath: '<test>', requiresGitRepo: true,
     };
-    assert.equal(skillHasOnlySafeProperties(s as unknown as Record<string, unknown>), true);
+    assert.equal(skillHasOnlySafeProperties(s as unknown as SkillDefinition), true);
   });
 });
 

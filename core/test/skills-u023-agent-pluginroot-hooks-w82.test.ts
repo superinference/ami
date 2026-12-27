@@ -75,7 +75,7 @@ describe('withFrontmatterHookPluginRoot (U023/w82)', () => {
     const input = [cmd('x')];
     assert.equal(withFrontmatterHookPluginRoot(input, '   '), input);
     assert.equal(withFrontmatterHookPluginRoot(input, undefined), input);
-    assert.equal(withFrontmatterHookPluginRoot([], '/bundle').length, 0);
+    assert.deepEqual(withFrontmatterHookPluginRoot([], '/bundle'), []);
     assert.equal(withFrontmatterHookPluginRoot(undefined, '/bundle'), undefined);
   });
 });

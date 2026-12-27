@@ -158,10 +158,10 @@ describe('skillTool.execute — forked skill applies U085 behaviors', () => {
           listSkills: () => [],
         } as any,
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'claude-opus-5[1m]' },
-        _engineFactory: (cfg: any) => {
+        _engineFactory: ((cfg: any) => {
           captured = cfg;
           return fakeEngineFactory([{ type: 'text_delta', text: 'x' }])(cfg);
-        },
+        }) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.equal(captured.provider.model, 'claude-opus-5');
@@ -177,7 +177,7 @@ describe('skillTool.execute — forked skill applies U085 behaviors', () => {
           listSkills: () => [],
         } as any,
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory([{ type: 'text_delta', text: 'ok' }]),
+        _engineFactory: (fakeEngineFactory([{ type: 'text_delta', text: 'ok' }])) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(!r.isError);
@@ -198,10 +198,10 @@ describe('skillTool.execute — forked skill applies U085 behaviors', () => {
           listSkills: () => [],
         } as any,
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
-        _engineFactory: (cfg: any) => {
+        _engineFactory: ((cfg: any) => {
           captured = cfg;
           return fakeEngineFactory([{ type: 'text_delta', text: 'x' }])(cfg);
-        },
+        }) as unknown as ToolContext['_engineFactory'],
       }),
     );
     const names = captured.tools.map((t: any) => t.name).sort();

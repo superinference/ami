@@ -8,6 +8,7 @@ import {
 import { resetTeam } from '../src/tools/team';
 import { resolveModelAlias } from '../src/model-registry';
 import type { ToolContext } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 type Ev = Record<string, unknown>;
 
@@ -42,7 +43,7 @@ async function runTask(
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
     _emitChild: () => {},
     _hookManager: hookManager as unknown as ToolContext['_hookManager'],
-    _engineFactory: (c) => {
+    _engineFactory: (c: EngineConfig) => {
       model = c.provider?.model;
       return { submit: fakeSubmit, shutdown: () => {} };
     },

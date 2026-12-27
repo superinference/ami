@@ -61,11 +61,11 @@ afterEach(() => {
   modelStringsInitHooks.resolveBedrockProfiles = defaultResolver;
 });
 
-const cfg = (over: Partial<ProviderConfig> = {}): ProviderConfig => ({ provider: 'anthropic', ...over });
+const cfg = (over: Partial<ProviderConfig> = {}): ProviderConfig => ({ provider: 'anthropic', ...over } as ProviderConfig);
 // Explicit Bedrock provider: detectProvider returns config.provider verbatim when
 // set, so a Bedrock-class config must declare it (the env toggle only applies when
 // provider is unset). Profiles still come from AMI_BEDROCK_INFERENCE_PROFILES / hook.
-const bed = (): ProviderConfig => ({ provider: 'amazon-bedrock' });
+const bed = (): ProviderConfig => ({ provider: 'amazon-bedrock' } as ProviderConfig);
 
 describe('U065 (w102) — ensureModelStringsInitialized barrier', () => {
   it('non-Bedrock resolves immediately with canonical (passthrough) wire ids', async () => {

@@ -52,8 +52,8 @@ describe('scout – scp-form clone (E2E through scoutTool)', () => {
       if (args[0] === 'clone') clonedUrl = args[args.length - 2]; // [...,'clone','--depth','1',URL,localPath]
       return '' as unknown as Buffer;
     }) as typeof scoutHooks.execFileSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
-    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as typeof scoutHooks.readFileSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
+    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync;
 
     const r = await scoutTool.execute({ repo: 'git@github.com:owner/repo.git' }, ctx());
     assert.equal(r.isError, undefined, `scp-form scout should succeed: ${r.output}`);

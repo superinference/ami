@@ -26,6 +26,7 @@ import * as os from 'os';
 import { SessionManager, contentToTexts } from '../src/session';
 import type { Session } from '../src/session';
 import type { Message } from '../src/types';
+import { asSessionId } from '../src/types';
 
 function makeTempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'si-session-preview-'));
@@ -33,7 +34,7 @@ function makeTempDir(): string {
 
 function makeSession(id: string, messages: Message[] = []): Session {
   return {
-    id,
+    id: asSessionId(id),
     messages,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

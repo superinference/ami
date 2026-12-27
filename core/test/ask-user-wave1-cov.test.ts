@@ -2,6 +2,9 @@ import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { askUserQuestionTool } from '../src/tools/ask-user';
 import type { ToolContext } from '../src/types';
+/** A loose, test-only view of the JSON-schema tree so nested paths can be asserted directly. */
+type SchemaView = { type?: string; required?: string[]; default?: unknown; properties: Record<string, SchemaView>; items: SchemaView; additionalProperties: SchemaView };
+const schemaOf = (t: { inputSchema: unknown }): SchemaView => t.inputSchema as SchemaView;
 
 function ctx(overrides: Partial<ToolContext> = {}): ToolContext {
   return {
@@ -69,31 +72,31 @@ describe('askUserQuestionTool – execute behavior (wave1)', () => {
 
 describe('askUserQuestionTool – schema contract (wave1)', () => {
   it('top-level required is explicitly empty (all fields optional)', () => {
-    assert.deepEqual(askUserQuestionTool.inputSchema.required, []);
+    assert.deepEqual(schemaOf(askUserQuestionTool).required, []);
   });
 
   it('per-question option items require label + description and allow a preview', () => {
     const optItems =
-      askUserQuestionTool.inputSchema.properties.questions.items.properties.options.items;
+      schemaOf(askUserQuestionTool).properties.questions.items.properties.options.items;
     assert.deepEqual(optItems.required, ['label', 'description']);
     assert.ok('preview' in optItems.properties);
     assert.equal(optItems.properties.preview.type, 'string');
   });
 
   it('multiSelect defaults to false', () => {
-    const ms = askUserQuestionTool.inputSchema.properties.questions.items.properties.multiSelect;
+    const ms = schemaOf(askUserQuestionTool).properties.questions.items.properties.multiSelect;
     assert.equal(ms.type, 'boolean');
     assert.equal(ms.default, false);
   });
 
   it('answers is a string-valued map', () => {
-    const answers = askUserQuestionTool.inputSchema.properties.answers;
+    const answers = schemaOf(askUserQuestionTool).properties.answers;
     assert.equal(answers.type, 'object');
     assert.equal(answers.additionalProperties.type, 'string');
   });
 
   it('annotations carry notes + preview per question', () => {
-    const ann = askUserQuestionTool.inputSchema.properties.annotations;
+    const ann = schemaOf(askUserQuestionTool).properties.annotations;
     assert.equal(ann.type, 'object');
     const shape = ann.additionalProperties.properties;
     assert.equal(shape.notes.type, 'string');
@@ -101,7 +104,7 @@ describe('askUserQuestionTool – schema contract (wave1)', () => {
   });
 
   it('metadata exposes a source identifier field', () => {
-    const meta = askUserQuestionTool.inputSchema.properties.metadata;
+    const meta = schemaOf(askUserQuestionTool).properties.metadata;
     assert.equal(meta.type, 'object');
     assert.equal(meta.properties.source.type, 'string');
   });

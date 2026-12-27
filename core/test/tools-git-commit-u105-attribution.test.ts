@@ -70,7 +70,7 @@ describe('U105 gap — buildAttributionNote record shape', () => {
       committedAt: '2026-01-02T03:04:05.000Z',
     });
     // No fabricated char-level percentage field.
-    assert.equal((note as Record<string, unknown>).claudePercent, undefined);
+    assert.equal((note as unknown as Record<string, unknown>).claudePercent, undefined);
   });
 
   it('maps an unknown model to null', () => {

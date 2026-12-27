@@ -25,8 +25,8 @@ function cachedRepo(over: Partial<typeof scoutHooks>) {
     if (args.includes('get-url')) return 'https://github.com/owner/repo\n';
     return '';
   }) as typeof scoutHooks.execFileSync;
-  scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
-  scoutHooks.readFileSync = (() => '' as unknown as Buffer) as typeof scoutHooks.readFileSync;
+  scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
+  scoutHooks.readFileSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync;
   Object.assign(scoutHooks, over);
 }
 

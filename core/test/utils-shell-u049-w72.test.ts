@@ -195,7 +195,7 @@ describe('U049 execCommand preventCwdChanges (cwd tracking)', () => {
 
   it('appends an exit-code-preserving pwd -P capture when preventCwdChanges:false', async () => {
     mock.method(shellHooks, 'existsSync', (() => true) as typeof shellHooks.existsSync);
-    mock.method(shellHooks, 'readFileSync', (() => '/captured/dir\n') as typeof shellHooks.readFileSync);
+    mock.method(shellHooks, 'readFileSync', (() => '/captured/dir\n') as unknown as typeof shellHooks.readFileSync);
     const unlinkSpy = mock.method(shellHooks, 'unlinkSync', (() => undefined) as typeof shellHooks.unlinkSync);
     const fake = new FakeProc();
     const cap = spawnCapture(fake);

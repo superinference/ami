@@ -105,7 +105,7 @@ describe('withEagerToolStreaming — per-tool wire field injection', () => {
   });
 
   it('is wired into the native Anthropic path only when the knob is on', () => {
-    const cfg: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant-x', model: 'claude-opus-4-6' };
+    const cfg: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant-x', model: 'claude-opus-4-6' } as ProviderConfig;
     // The real wiring lives in resolveModel: with the knob off the model resolves
     // without throwing; with it on it still resolves (the fetch is only exercised on
     // a real request). This asserts the opt-in path constructs a model cleanly.

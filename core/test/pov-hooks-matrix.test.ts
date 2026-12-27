@@ -621,7 +621,7 @@ describe('HookManager — loadFromFile + firing (command hooks)', () => {
       mgr.executeFileChanged({ filePath: 'f.ts', event: 'change' }),
       mgr.executeElicitation({ mcpServerName: 'srv' }),
       mgr.executeElicitationResult({ mcpServerName: 'srv' }),
-      mgr.executeStopFailure({ error: 'e', hookIndex: 0 }),
+      mgr.executeStopFailure({ error: 'unknown', errorMessage: 'e', hookIndex: 0 }),
       mgr.executePostToolUseFailure({ ...baseCtx, toolName: 'bash', toolInput: {}, toolOutput: '', isError: true }),
       mgr.executePostSampling(baseCtx),
       mgr.executeError(baseCtx),

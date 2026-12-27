@@ -129,7 +129,7 @@ describe('McpManager.reloadFromConfig — config-hash diff / stale detection', (
     const { mgr } = newManager();
     const p = tmpConfig({ mcpServers: { a: { command: 'a1' } } });
     mgr.loadFromConfig(p);
-    let seen: { path: string; diff: unknown } | null = null;
+    let seen = null as { path: string; diff: unknown } | null;
     mgr.on('config-reloaded', (cp: string, diff: unknown) => { seen = { path: cp, diff }; });
     rewrite(p, { mcpServers: { a: { command: 'a2' } } });
     mgr.reloadFromConfig(p);

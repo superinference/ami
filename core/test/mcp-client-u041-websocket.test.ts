@@ -322,7 +322,7 @@ describe('U041 — WebSocket transport end-to-end (real socket)', () => {
         'HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
         `Sec-WebSocket-Accept: ${wsAccept(key)}\r\n\r\n`,
       );
-      let acc = Buffer.alloc(0);
+      let acc: Buffer = Buffer.alloc(0);
       socket.on('data', (chunk: Buffer) => {
         acc = Buffer.concat([acc, chunk]);
         const { texts, closed, rest } = decodeFrames(acc);

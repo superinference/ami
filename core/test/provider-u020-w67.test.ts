@@ -167,10 +167,12 @@ describe('toolDefinitionsToOpenAI — per-tool strict + kill-switch strip', () =
   const strictTool: ToolDefinition = {
     name: 'emit', description: 'emit', inputSchema: { type: 'object', properties: {} },
     isReadOnly: true, strict: true,
+    execute: async () => ({ output: '' }),
   };
   const looseTool: ToolDefinition = {
     name: 'plain', description: 'plain', inputSchema: { type: 'object', properties: {} },
     isReadOnly: true,
+    execute: async () => ({ output: '' }),
   };
 
   it('emits strict only for an opted-in tool on a structured-outputs-capable model', () => {
@@ -217,7 +219,7 @@ describe('normalizeToolChoice', () => {
 
 // ---------------------------------------------------------------------------
 describe('tool_choice wiring into streamChatCompletion', () => {
-  const tool: ToolDefinition = { name: 'bash', description: 'run', inputSchema: { type: 'object', properties: {} }, isReadOnly: false };
+  const tool: ToolDefinition = { name: 'bash', description: 'run', inputSchema: { type: 'object', properties: {} }, isReadOnly: false, execute: async () => ({ output: '' }) };
   const base: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o' };
 
   it('forwards config.toolChoice to streamText when tools are present', async () => {
@@ -263,7 +265,7 @@ describe('resolvePromptCacheStrategy', () => {
 
 // ---------------------------------------------------------------------------
 describe('prompt-cache markers — strategy knob + skipCacheWrite', () => {
-  const tool: ToolDefinition = { name: 'bash', description: 'run', inputSchema: { type: 'object', properties: {} }, isReadOnly: false };
+  const tool: ToolDefinition = { name: 'bash', description: 'run', inputSchema: { type: 'object', properties: {} }, isReadOnly: false, execute: async () => ({ output: '' }) };
   const anthropic: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-ant', baseUrl: '', model: SUPPORTED };
   const msgs: Message[] = [{ role: 'system', content: 'sys' }, { role: 'user', content: 'hello' }];
 

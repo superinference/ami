@@ -51,7 +51,7 @@ function seamFor(hops: Record<string, Hop>): typeof _webHooks.rawGet {
   ) => {
     const hop = hops[url] ?? { status: 404 };
     const res = new EventEmitter() as unknown as http.IncomingMessage & { resume: () => void };
-    res.resume = () => {};
+    res.resume = () => res;
     res.statusCode = hop.status;
     res.headers = { 'content-type': 'text/plain', ...(hop.headers ?? {}) };
     process.nextTick(() => {

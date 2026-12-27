@@ -13,7 +13,7 @@ function tool(name: string): ToolDefinition {
     description: `desc for ${name}`,
     inputSchema: { type: 'object', properties: {} },
     handler: async () => ({ output: '' }),
-  } as ToolDefinition;
+  } as unknown as ToolDefinition;
 }
 
 describe('formatDeferredToolLine (U004)', () => {

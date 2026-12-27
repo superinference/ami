@@ -10,7 +10,7 @@ let tmpDir: string;
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'si-hooks-lc-'));
-  hm = new HookManager(tmpDir, 'test-session');
+  hm = new HookManager();
 });
 
 const sessionCtx = { sessionId: 'test', cwd: '/tmp' };

@@ -39,7 +39,7 @@ describe('tool_search parity — case-insensitive name resolution (cross-framewo
   // --- bare fast-path (FIX: resolveSearchableTool in the bare fast path) ---
   it('bare PascalCase name loads the snake_case tool (RED without CI fallback)', async () => {
     const loaded: string[] = [];
-    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => loaded.push(n) };
+    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => { loaded.push(n); } };
     const result = await toolSearchTool.execute({ query: 'Bash' }, c);
     assert.equal(result.isError, false);
     const parsed = JSON.parse(result.output);
@@ -58,7 +58,7 @@ describe('tool_search parity — case-insensitive name resolution (cross-framewo
 
   it('exact-case bare name still wins (unchanged happy path)', async () => {
     const loaded: string[] = [];
-    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => loaded.push(n) };
+    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => { loaded.push(n); } };
     const result = await toolSearchTool.execute({ query: 'bash' }, c);
     const parsed = JSON.parse(result.output);
     assert.equal(parsed.name, 'bash');
@@ -68,7 +68,7 @@ describe('tool_search parity — case-insensitive name resolution (cross-framewo
   // --- select: single (FIX: resolveSearchableTool in single-select) ---
   it('select:Bash (uppercase) returns the bash schema and loads canonical name', async () => {
     const loaded: string[] = [];
-    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => loaded.push(n) };
+    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => { loaded.push(n); } };
     const result = await toolSearchTool.execute({ query: 'select:Bash' }, c);
     assert.equal(result.isError, false);
     const parsed = JSON.parse(result.output);
@@ -87,7 +87,7 @@ describe('tool_search parity — case-insensitive name resolution (cross-framewo
   // --- select: multi (FIX: resolveSearchableTool in multi-select) ---
   it('select:Bash,GREP loads both tools under canonical names', async () => {
     const loaded: string[] = [];
-    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => loaded.push(n) };
+    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => { loaded.push(n); } };
     const result = await toolSearchTool.execute({ query: 'select:Bash,GREP' }, c);
     assert.equal(result.isError, false);
     const parsed = JSON.parse(result.output);
@@ -108,7 +108,7 @@ describe('tool_search parity — case-insensitive name resolution (cross-framewo
   // --- case-insensitive dedupe (FIX: lower-cased seen-set) ---
   it('select:bash,BASH collapses to a single tool (no double-load)', async () => {
     const loaded: string[] = [];
-    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => loaded.push(n) };
+    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => { loaded.push(n); } };
     const result = await toolSearchTool.execute({ query: 'select:bash,BASH' }, c);
     assert.equal(result.isError, false);
     const parsed = JSON.parse(result.output);
@@ -121,7 +121,7 @@ describe('tool_search parity — case-insensitive name resolution (cross-framewo
 
   it('select:bash,BASH,grep dedupes the case-variant pair but keeps grep (multi)', async () => {
     const loaded: string[] = [];
-    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => loaded.push(n) };
+    const c: ToolContext = { ...ctx, _loadDeferredTool: (n) => { loaded.push(n); } };
     const result = await toolSearchTool.execute({ query: 'select:bash,BASH,grep' }, c);
     assert.equal(result.isError, false);
     const parsed = JSON.parse(result.output);

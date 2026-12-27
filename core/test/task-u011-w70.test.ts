@@ -46,7 +46,7 @@ async function runTask(
       executeSubagentStart: async (c: Record<string, unknown>) => { subagentHookCtxs.push({ phase: 'start', ...c }); },
       executeSubagentStop: async (c: Record<string, unknown>) => { subagentHookCtxs.push({ phase: 'stop', ...c }); },
     } as unknown as ToolContext['_hookManager'],
-    _engineFactory: (c) => { cfg = c; void (c.tools as ToolDefinition[]); return { submit: fakeSubmit, shutdown: () => {} }; },
+    _engineFactory: (c: EngineConfig) => { cfg = c; void (c.tools as ToolDefinition[]); return { submit: fakeSubmit, shutdown: () => {} }; },
     ...ctx,
   } as unknown as ToolContext);
   return { isError: result.isError, output: result.output, cfg, submittedPrompt, subagentHookCtxs };

@@ -83,7 +83,7 @@ describe('glob-metacharacter block on write/create', () => {
     const existing = path.join(dir, '[id].tsx');
     fs.writeFileSync(existing, 'export default 1;');
     const res = validateFileWritePath(existing);
-    assert.equal(res.valid, true, res.error);
+    assert.equal(res.valid, true, JSON.stringify(res));
   });
 
   it('allows a normal non-existent create target', () => {

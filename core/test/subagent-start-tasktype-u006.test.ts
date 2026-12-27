@@ -31,7 +31,7 @@ describe('taskTool — subagent_start taskType (the reference task_type parity)'
       ctx({
         _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'm' },
         _emitChild: (e: EngineEvent) => emitted.push(e),
-        _engineFactory: () => ({ submit: gen([{ type: 'text_delta', text: 'ok' }]) }),
+        _engineFactory: (() => ({ submit: gen([{ type: 'text_delta', text: 'ok' }]) })) as unknown as ToolContext['_engineFactory'],
       }),
     );
     const start = emitted.find(e => e.type === 'subagent_start');
@@ -46,7 +46,7 @@ describe('taskTool — subagent_start taskType (the reference task_type parity)'
       ctx({
         _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'm' },
         _emitChild: (e: EngineEvent) => emitted.push(e),
-        _engineFactory: () => ({ submit: gen([{ type: 'text_delta', text: 'ok' }]) }),
+        _engineFactory: (() => ({ submit: gen([{ type: 'text_delta', text: 'ok' }]) })) as unknown as ToolContext['_engineFactory'],
       }),
     );
     const start = emitted.find(e => e.type === 'subagent_start');

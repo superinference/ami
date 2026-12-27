@@ -456,7 +456,7 @@ describe('wave21 — glob residual arms', () => {
     process.env[GLOB_RIPGREP_ENV] = '1';
     globHooks.timeoutMs = 30;
     globHooks.sigkillGraceMs = 5;
-    globHooks.execFileImpl = ((cmd, args, opts, cb) => {
+    globHooks.execFileImpl = ((_cmd: string, _args: string[], _opts: unknown, cb: (e: Error | null, out: string, err: string) => void) => {
       const child = {
         kill: () => {
           throw new Error('already-gone');
@@ -468,7 +468,7 @@ describe('wave21 — glob residual arms', () => {
         (cb as (e: Error | null, so: string, se: string) => void)(err, '', '');
       }, 80);
       return child as never;
-    }) as typeof globHooks.execFileImpl;
+    }) as unknown as typeof globHooks.execFileImpl;
 
     const r = await globTool.execute!({ pattern: '*.ts', path: d }, ctx({ cwd: d }));
     assert.ok(typeof r.output === 'string');
@@ -812,8 +812,8 @@ describe('wave21 — analytics residual arms', () => {
       rand: () => 0.5,
       persistFailedBatches: true,
       failedBatchDir: storeDir,
-      baseBackoffMs: 1,
-      maxBackoffMs: 2,
+      otlpBaseBackoffMs: 1,
+      otlpMaxBackoffMs: 2,
     });
     tracker2.log('w21_b', {});
     await tracker2.flushOtlp();
@@ -1168,18 +1168,10 @@ describe('wave21 — send-message residual arms', () => {
 // hooks residual
 // ---------------------------------------------------------------------------
 describe('wave21 — hooks residual arms', () => {
-  it('stdin destroy/write catch + async abort + plugin load + preventContinuation', async () => {
+  it('a project PreToolUse command that fails and a PostToolUse hook that says continue:false both take effect', async () => {
     const d = mkTmp('hk21-');
-    const hm = new HookManager({ cwd: d, sessionId: 'w21' });
-
-    // journalPathFor catch → undefined
-    const bad = new HookManager({ cwd: '\0', sessionId: 'w21' } as never);
-    void bad;
-
-    // Fire sessionEnd with budget so timeout catch may run
-    await hm.emitSessionEnd?.({ reason: 'clear' } as never).catch?.(() => {});
-
-    // Register a command hook that fails stdin write
+    const hm = new HookManager();
+    hm.setWorkspaceTrusted(true);
     const hooksJson = path.join(d, '.ami', 'hooks.json');
     fs.mkdirSync(path.dirname(hooksJson), { recursive: true });
     fs.writeFileSync(
@@ -1207,35 +1199,10 @@ describe('wave21 — hooks residual arms', () => {
         },
       }),
     );
-    try {
-      hm.loadFromConfig?.(d);
-    } catch {
-      /* */
-    }
-    try {
-      await hm.runPreToolUseHooks?.({ toolName: 'bash', toolInput: { command: 'echo' } } as never);
-    } catch {
-      /* */
-    }
-    try {
-      const post = await hm.runPostToolUseHooks?.({
-        toolName: 'bash',
-        toolInput: {},
-        toolResult: 'ok',
-      } as never);
-      void post;
-    } catch {
-      /* */
-    }
-
-    // teammateIdle matcher path if available
-    try {
-      await (hm as unknown as { emitTeammateIdle?: (c: unknown) => Promise<void> }).emitTeammateIdle?.({
-        teammateName: 't',
-        teamName: 'x',
-      });
-    } catch {
-      /* */
-    }
+    hm.loadFromFile(d);
+    const pre = await hm.executePreToolUse({ messages: [], turnCount: 0, toolName: 'bash', toolInput: { command: 'echo' } });
+    assert.ok(pre, 'a PreToolUse decision is returned');
+    const post = await hm.executePostToolUse({ messages: [], turnCount: 0, toolName: 'bash', toolInput: {}, toolOutput: 'ok', isError: false });
+    assert.equal(post && post.blockingError, 'stop', 'continue:false surfaces the stop reason as a blocking error');
   });
 });

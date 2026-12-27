@@ -32,6 +32,7 @@ describe('askUserQuestionTool – definition', () => {
     assert.ok('questions' in props, 'supports multi-question array');
     assert.ok('question' in props, 'supports single-question shorthand');
     const questionsItems = props.questions.items;
+    assert.ok(questionsItems, 'questions is an array schema with item shape');
     assert.ok(questionsItems.required?.includes('question'));
     assert.ok(questionsItems.required?.includes('options'));
   });

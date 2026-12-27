@@ -8,6 +8,7 @@ import {
 } from '../src/tools/task';
 import { PermissionManager, type PermissionRule } from '../src/permissions';
 import type { ToolContext, ToolDefinition } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 type Ev = Record<string, unknown>;
 
@@ -34,7 +35,7 @@ async function runTask(
     cwd: process.cwd(),
     abortSignal: new AbortController().signal,
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-    _engineFactory: (c) => {
+    _engineFactory: (c: EngineConfig) => {
       cfg = c as typeof cfg;
       toolNames = (c.tools as ToolDefinition[]).map(t => t.name);
       return { submit: fakeSubmit };

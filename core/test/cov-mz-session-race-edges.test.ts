@@ -14,7 +14,7 @@ function patch<K extends keyof typeof fs>(name: K, impl: (orig: (typeof fs)[K], 
   const orig = (realFs[name] as (...a: unknown[]) => unknown).bind(realFs) as (typeof fs)[K];
   const m = mock.method(realFs, name as never, ((...a: unknown[]) => impl(orig, ...a)) as never);
   syncBuiltinESMExports();
-  return () => { m.mock.restore(); syncBuiltinESMExports(); };
+  return () => { (m as unknown as { mock: { restore(): void } }).mock.restore(); syncBuiltinESMExports(); };
 }
 
 function session(id: string, extra: Record<string, unknown> = {}) {

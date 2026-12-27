@@ -8,7 +8,7 @@ describe('analytics helpers', () => {
   });
 
     it('omits non-finite metrics', () => {
-    const payload = JSON.stringify(toOtlpMetricsPayload({ gauges: { g: NaN, ok: 1 }, counters: { c: Infinity, yes: 2 } } as never));
+    const payload = JSON.stringify(toOtlpMetricsPayload({ gauges: { g: NaN, ok: 1 }, counters: { c: Infinity, yes: 2 } } as never, 'sess'));
     assert.ok(payload.includes('"ok"') && payload.includes('"yes"'));
     assert.ok(!payload.includes('"g"') && !payload.includes('"c"'));
   });

@@ -46,7 +46,7 @@ let origPath: string | undefined;
 const execCalls: string[] = [];
 async function fakeExecCommand(command: string): Promise<ExecCommandResult> {
   execCalls.push(command);
-  return { stdout: '[mocked: no real process was spawned]', stderr: '', exitCode: 0 };
+  return { stdout: '[mocked: no real process was spawned]', stderr: '', exitCode: 0, signal: null };
 }
 
 function makeContext(overrides: Partial<ToolContext> = {}): ToolContext {

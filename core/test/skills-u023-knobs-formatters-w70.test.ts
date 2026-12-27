@@ -13,7 +13,7 @@ describe('isSkillImmediate (parity: the reference command `immediate`)', () => {
     const skill: Partial<SkillDefinition> = { immediate: true };
     assert.equal(skill.immediate, true);
     assert.ok(SAFE_SKILL_PROPERTIES.has('immediate'));
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', immediate: true }), true);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', immediate: true } as unknown as SkillDefinition), true);
   });
 });
 
@@ -22,7 +22,7 @@ describe('parseShellFrontmatter (parity: the reference parseShellFrontmatter)', 
     const skill: Partial<SkillDefinition> = { shell: 'powershell' as FrontmatterShell };
     assert.equal(skill.shell, 'powershell');
     assert.ok(SAFE_SKILL_PROPERTIES.has('shell'));
-    assert.equal(skillHasOnlySafeProperties({ name: 'x', shell: 'bash' }), true);
+    assert.equal(skillHasOnlySafeProperties({ name: 'x', shell: 'bash' } as unknown as SkillDefinition), true);
   });
 });
 
@@ -30,7 +30,7 @@ describe('applySkillTemplateVariables (parity: the reference {{key}} SKILL_MODEL
           it('`templateVars` is a known safe property', () => {
     assert.ok(SAFE_SKILL_PROPERTIES.has('templateVars'));
     assert.equal(
-      skillHasOnlySafeProperties({ name: 'x', templateVars: { a: '1' } }),
+      skillHasOnlySafeProperties({ name: 'x', templateVars: { a: '1' } } as unknown as SkillDefinition),
       true,
     );
   });

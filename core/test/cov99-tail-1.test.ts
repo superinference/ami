@@ -74,7 +74,7 @@ describe('team declarations', () => {
 describe('transcript and activity helpers', () => {
   it('ignore blank command segments and describe calls without input', () => {
     assert.equal(typeof classifyBashAccess('ls /tmp/ ; ; cat x'), 'object');
-    for (const tool of ['file_write', 'bash', 'grep']) assert.doesNotThrow(() => describeToolActivity(tool, undefined));
+    for (const tool of ['file_write', 'bash', 'grep']) assert.doesNotThrow(() => describeToolActivity(tool, undefined as unknown as Record<string, unknown>));
   });
 });
 

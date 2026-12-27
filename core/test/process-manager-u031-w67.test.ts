@@ -62,7 +62,7 @@ describe('ProcessManager.kill – robust process-tree kill', () => {
     t.mock.method(
       shellHooks,
       'execSync',
-      (() => `  ${rootPid}     1\n  ${escapee}  ${rootPid}\n  999999999     1\n`) as typeof shellHooks.execSync,
+      (() => `  ${rootPid}     1\n  ${escapee}  ${rootPid}\n  999999999     1\n`) as unknown as typeof shellHooks.execSync,
     );
     const killed: number[] = [];
     t.mock.method(shellHooks, 'kill', ((pid: number, sig: NodeJS.Signals) => {

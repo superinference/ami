@@ -41,7 +41,7 @@ describe('settings-guard — canOverride', () => {
 describe('settings-guard — filterManagedKeys', () => {
   it('strips managed-only keys from user config', () => {
     const config = { theme: 'dark', disableBypassPermissionsMode: true, model: 'opus' };
-    const result = filterManagedKeys(config, 'user');
+    const result = filterManagedKeys(config, 'global');
     assert.deepEqual(result.filtered, { theme: 'dark', model: 'opus' });
     assert.deepEqual(result.rejected, ['disableBypassPermissionsMode']);
   });

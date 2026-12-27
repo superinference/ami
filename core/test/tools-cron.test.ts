@@ -101,22 +101,26 @@ describe('CronScheduler – cron parsing', () => {
 
   it('computes next run for every-minute cron', () => {
     const next = sched.computeNextRun('* * * * *');
+    assert.ok(next);
     assert.ok(next > Date.now() - 1000);
     assert.ok(next < Date.now() + 120000);
   });
 
   it('computes next run for step expressions', () => {
     const next = sched.computeNextRun('*/10 * * * *');
+    assert.ok(next);
     assert.ok(next > Date.now() - 1000);
   });
 
   it('handles range expressions', () => {
     const next = sched.computeNextRun('0-30 * * * *');
+    assert.ok(next);
     assert.ok(next > 0);
   });
 
   it('handles list expressions', () => {
     const next = sched.computeNextRun('0,15,30,45 * * * *');
+    assert.ok(next);
     assert.ok(next > 0);
   });
 

@@ -260,7 +260,7 @@ describe('assistantAutoBackgrounded metadata', () => {
     const pm = { spawn: () => 'task-dd', get: () => ({ pid: 1, outputPath: '/tmp/task-dd.output' }) };
     const res = await bashTool.execute(
       { command: 'long-task' },
-      baseCtx({ detachedMode: true, processManager: pm } as Partial<ToolContext>),
+      baseCtx({ detachedMode: true, processManager: pm } as unknown as Partial<ToolContext>),
     );
     const md = res.metadata as Record<string, unknown>;
     assert.equal(md.backgrounded, true);
@@ -274,7 +274,7 @@ describe('assistantAutoBackgrounded metadata', () => {
   it('does NOT flag assistantAutoBackgrounded for an interactive auto-background', async () => {
     mock.method(_bashHooks, 'execCommand', async () => ({ stdout: '', stderr: '', exitCode: null }));
     const pm = { spawn: () => 'task-ii', get: () => ({ pid: 1, outputPath: '/tmp/task-ii.output' }) };
-    const res = await bashTool.execute({ command: 'long-task' }, baseCtx({ processManager: pm } as Partial<ToolContext>));
+    const res = await bashTool.execute({ command: 'long-task' }, baseCtx({ processManager: pm } as unknown as Partial<ToolContext>));
     const md = res.metadata as Record<string, unknown>;
     assert.equal(md.backgrounded, true);
     assert.equal(md.assistantAutoBackgrounded, undefined);

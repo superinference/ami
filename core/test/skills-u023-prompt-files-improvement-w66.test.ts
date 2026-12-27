@@ -138,7 +138,7 @@ describe('skillHasOnlySafeProperties with the new fields', () => {
         files: { 'a.md': 'x' },
         getPromptForCommand: () => 'p',
         progressMessage: 'running',
-      }),
+      } as unknown as SkillDefinition),
       true,
     );
   });

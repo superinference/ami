@@ -141,7 +141,7 @@ describe('U010/w111 — loadManagedConfig result cache', () => {
     mock.method(fsHooks, 'readFileSync', ((p: fs.PathOrFileDescriptor) => {
       if (String(p) === managedPath) count += 1;
       return JSON.stringify({ model: 'mocked' });
-    }) as typeof fs.readFileSync);
+    }) as unknown as typeof fs.readFileSync);
 
     assert.equal((loadManagedConfig() as ProjectConfig).model, 'mocked');
     assert.equal((loadManagedConfig() as ProjectConfig).model, 'mocked');

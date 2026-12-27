@@ -34,7 +34,7 @@ async function runDrain(tmpDir: string, pm: ProcessManager): Promise<any> {
     ctx({
       cwd: tmpDir,
       _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-      _engineFactory: () => ({ submit: fakeSubmit }),
+      _engineFactory: (() => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
       processManager: pm,
     }),
   );

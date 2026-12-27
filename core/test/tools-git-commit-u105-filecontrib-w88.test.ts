@@ -154,7 +154,7 @@ describe('U105 — buildAttributionNote fileContributions', () => {
   it('includes fileContributions when provided', () => {
     const note = buildAttributionNote({
       surface: 'cli', model: 'opus', trailerApplied: true, files: ['a'],
-      fileContributions: [{ path: 'a', agentContribution: 3, ratio: 0.5 }],
+      fileContributions: [{ path: 'a', agentContribution: 3, totalChars: 6, ratio: 0.5 }],
     });
     assert.deepEqual(note.fileContributions, [{ path: 'a', agentContribution: 3, ratio: 0.5 }]);
   });

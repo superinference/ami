@@ -429,7 +429,7 @@ describe('convertMessages', () => {
     const result = convertMessages(messages);
     assert.equal(result.length, 1);
     assert.equal(result[0].role, 'user');
-    const parts = result[0].content as Array<Record<string, unknown>>;
+    const parts = result[0].content as unknown as Array<Record<string, unknown>>;
     assert.ok(Array.isArray(parts));
     const img = parts.find(p => p.type === 'image')!;
     assert.ok(img, 'should contain an image part');
@@ -663,7 +663,7 @@ describe('convertToolsForSDK', () => {
     const tool = result['parameterized'];
     assert.ok(tool, 'Tool should exist');
     // The AI SDK wraps schemas via jsonSchema(), storing them as inputSchema
-    assert.ok(tool.inputSchema || tool.parameters, 'Tool should have inputSchema or parameters');
+    assert.ok(tool.inputSchema || (tool as { parameters?: unknown }).parameters, 'Tool should have inputSchema or parameters');
   });
 });
 

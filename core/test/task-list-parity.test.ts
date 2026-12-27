@@ -22,6 +22,7 @@ let idSeq = 0;
 function mkTask(over: Partial<BackgroundProcess> = {}): BackgroundProcess {
   idSeq++;
   return {
+    kind: 'bash',
     taskId: over.taskId ?? `bg-${idSeq.toString(16).padStart(8, '0')}`,
     pid: over.pid ?? 1000 + idSeq,
     command: over.command ?? 'sleep 60',
@@ -276,6 +277,7 @@ describe('task_list parity — frozen elapsed for terminal tasks (endTime)', () 
   it('renders a terminal task\'s duration from endTime, not the growing wall clock', async () => {
     const now = Date.now();
     const task: BackgroundProcess = {
+      kind: 'bash',
       taskId: 'bg-frozen01',
       pid: 4242,
       command: 'echo done',

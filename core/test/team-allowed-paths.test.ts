@@ -114,7 +114,7 @@ describe('U038 teamAllowedPaths — declarative team-wide path permissions', () 
         abortSignal: new AbortController().signal,
         _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
         _parentPermissionRules: [parentRule],
-        _engineFactory: (cfg) => { captured = cfg as EngineConfig; return { submit: fakeSubmit }; },
+        _engineFactory: (cfg: EngineConfig) => { captured = cfg as EngineConfig; return { submit: fakeSubmit }; },
       } as unknown as ToolContext,
     );
     assert.ok(!r.isError, `teammate spawn failed: ${r.output}`);
@@ -138,7 +138,7 @@ describe('U038 teamAllowedPaths — declarative team-wide path permissions', () 
         sessionId: 'sess-tap',
         abortSignal: new AbortController().signal,
         _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-        _engineFactory: (cfg) => { captured = cfg as EngineConfig; return { submit: fakeSubmit }; },
+        _engineFactory: (cfg: EngineConfig) => { captured = cfg as EngineConfig; return { submit: fakeSubmit }; },
       } as unknown as ToolContext,
     );
     assert.ok(!r.isError, r.output);

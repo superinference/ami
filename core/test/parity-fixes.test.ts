@@ -7,6 +7,9 @@ import {
   executeWorkflow,
 } from '../src/tools/workflow-runtime';
 import type { ToolContext } from '../src/types';
+/** A loose, test-only view of the JSON-schema tree so nested paths can be asserted directly. */
+type SchemaView = { type?: string; required?: string[]; default?: unknown; properties: Record<string, SchemaView>; items: SchemaView; additionalProperties: SchemaView };
+const schemaOf = (t: { inputSchema: unknown }): SchemaView => t.inputSchema as SchemaView;
 
 function ctx(): ToolContext {
   return {
@@ -21,14 +24,14 @@ function ctx(): ToolContext {
 
 describe('askUserQuestionTool — new schema fields', () => {
   it('options items include preview field', () => {
-    const questions = askUserQuestionTool.inputSchema.properties.questions;
+    const questions = schemaOf(askUserQuestionTool).properties.questions;
     const optionProps = questions.items.properties.options.items.properties;
     assert.ok('preview' in optionProps, 'options items should have preview');
     assert.equal(optionProps.preview.type, 'string');
   });
 
   it('schema includes annotations field', () => {
-    const props = askUserQuestionTool.inputSchema.properties;
+    const props = schemaOf(askUserQuestionTool).properties;
     assert.ok('annotations' in props, 'schema should have annotations');
     assert.equal(props.annotations.type, 'object');
     assert.ok(props.annotations.additionalProperties);
@@ -38,7 +41,7 @@ describe('askUserQuestionTool — new schema fields', () => {
   });
 
   it('schema includes metadata with source field', () => {
-    const props = askUserQuestionTool.inputSchema.properties;
+    const props = schemaOf(askUserQuestionTool).properties;
     assert.ok('metadata' in props, 'schema should have metadata');
     assert.equal(props.metadata.type, 'object');
     assert.ok('source' in props.metadata.properties);
@@ -46,7 +49,7 @@ describe('askUserQuestionTool — new schema fields', () => {
   });
 
   it('schema includes answers field', () => {
-    const props = askUserQuestionTool.inputSchema.properties;
+    const props = schemaOf(askUserQuestionTool).properties;
     assert.ok('answers' in props, 'schema should have answers');
     assert.equal(props.answers.type, 'object');
   });

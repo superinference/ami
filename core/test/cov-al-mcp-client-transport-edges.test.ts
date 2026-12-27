@@ -64,7 +64,7 @@ it('ws: a failed initialize puts the client in error', async () => {
 it('setHeaders and the HTTP stream buffer seam accept input', () => {
   const client = new McpClient({ command: '' });
   client.setHeaders({ 'X-Test': '1' });
-  client.processHttpStreamBuffer(undefined as unknown as string);
+  (client as unknown as { processHttpStreamBuffer(b: string): void }).processHttpStreamBuffer(undefined as unknown as string);
   assert.equal(client.state, 'disconnected');
 });
 

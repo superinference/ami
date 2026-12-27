@@ -187,7 +187,7 @@ describe('classifyError — other SDK error classes', () => {
   });
 
   it('InvalidPromptError → context_overflow (compact + retry)', () => {
-    const r = classifyError(new InvalidPromptError({ prompt: [], reason: 'bad prompt' }));
+    const r = classifyError(new InvalidPromptError({ prompt: [], message: 'bad prompt' }));
     assert.equal(r.category, 'context_overflow');
     assert.equal(r.shouldCompact, true);
     assert.equal(r.retryable, true);
@@ -199,7 +199,7 @@ describe('classifyError — other SDK error classes', () => {
 
   it('EmptyResponseBodyError → server_error', () => {
     assertShape(
-      classifyError(new EmptyResponseBodyError({ url: 'https://api.example.com', message: 'empty body' })),
+      classifyError(new EmptyResponseBodyError({ message: 'empty body' })),
       S.server,
       'emptybody',
     );

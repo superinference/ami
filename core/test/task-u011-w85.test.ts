@@ -44,7 +44,7 @@ async function runTask(
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
     _emitChild: () => {},
     _hookManager: hookManager as unknown as ToolContext['_hookManager'],
-    _engineFactory: (c) => { cfg = c; return { submit: fakeSubmit, shutdown: () => {} }; },
+    _engineFactory: (c: EngineConfig) => { cfg = c; return { submit: fakeSubmit, shutdown: () => {} }; },
     ...ctx,
   } as unknown as ToolContext);
   return { isError: result.isError, output: result.output, cfg };
@@ -188,12 +188,14 @@ describe('applyPlanReadOnlyBash — structural read-only bash for a plan agent',
     description: 'run shell',
     inputSchema: { type: 'object', properties: {} },
     execute: async () => ({ output: 'ran' }),
+    isReadOnly: false,
   };
   const read: ToolDefinition = {
     name: 'file_read',
     description: 'read',
     inputSchema: { type: 'object', properties: {} },
     execute: async () => ({ output: 'contents' }),
+    isReadOnly: true,
   };
 
   it('is a no-op when not plan-required', () => {

@@ -9,6 +9,7 @@ import { replaceInstalledModelFacts } from '../src/model-facts';
 import { replaceCatalogModelMakers } from '../src/catalog-model-maker';
 import type { ModelCapabilities } from '../src/model-capabilities';
 import { buildThinkingOptions } from '../src/provider';
+import type { ThinkingConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // POV: EXHAUSTIVE guard for the #24 class (adaptive vs legacy thinking).
@@ -29,10 +30,10 @@ import { buildThinkingOptions } from '../src/provider';
 before(() => clearDynamicCapabilities());
 beforeEach(() => clearDynamicCapabilities());
 
-const THINK_HIGH = { enabled: true, level: 'high' as ThinkingLevel };
+const THINK_HIGH: ThinkingConfig = { enabled: true, level: 'high' };
 
 // Helper: reach into the anthropic providerOptions block (or undefined).
-function anthropicThinking(modelId: string, thinking = THINK_HIGH): Record<string, unknown> | undefined {
+function anthropicThinking(modelId: string, thinking: ThinkingConfig = THINK_HIGH): Record<string, unknown> | undefined {
   const opts = buildThinkingOptions(modelId, thinking) as {
     providerOptions?: { anthropic?: { thinking?: Record<string, unknown>; effort?: unknown } };
   };

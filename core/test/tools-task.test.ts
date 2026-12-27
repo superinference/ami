@@ -7,6 +7,7 @@ import { taskTool, resetAgentRegistry, SUBAGENT_SYSTEM_PROMPT, EXPLORE_SUBAGENT_
 import type { ToolContext } from '../src/types';
 import { ProcessManager } from '../src/process-manager';
 import { projectStateDir } from '../src/reference-journal';
+import type { EngineConfig } from '../src/types';
 
 function ctx(overrides?: Partial<ToolContext>): ToolContext {
   return {
@@ -162,7 +163,7 @@ describe('taskTool – execute error handling', () => {
       { prompt: 'test task', mode: 'explore' },
       ctx({
         _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-        _engineFactory: (_cfg) => ({ submit: fakeSubmit }),
+        _engineFactory: ((_cfg: EngineConfig) => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(!result.isError);
@@ -255,7 +256,7 @@ describe('taskTool – execute error handling', () => {
       { prompt: 'quiet task' },
       ctx({
         _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-        _engineFactory: (_cfg) => ({ submit: fakeSubmit }),
+        _engineFactory: ((_cfg: EngineConfig) => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(!result.isError);

@@ -79,28 +79,28 @@ describe('U049 findExecutable: trusted Windows executable discovery', () => {
 
   it('falls back to where.exe when default git locations are absent', () => {
     mock.method(shellHooks, 'existsSync', (() => false) as typeof shellHooks.existsSync);
-    mock.method(shellHooks, 'execFileSync', (() => '/opt/git/cmd/git.exe\n') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '/opt/git/cmd/git.exe\n') as unknown as typeof shellHooks.execFileSync);
     assert.equal(findExecutable('git'), '/opt/git/cmd/git.exe');
   });
 
   it('SECURITY: rejects a candidate planted directly in the cwd, returns the next trusted one', () => {
     mock.method(shellHooks, 'existsSync', (() => false) as typeof shellHooks.existsSync);
     const planted = path.join(process.cwd(), 'git.exe');
-    mock.method(shellHooks, 'execFileSync', (() => `${planted}\r\n/opt/git/cmd/git.exe\r\n`) as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => `${planted}\r\n/opt/git/cmd/git.exe\r\n`) as unknown as typeof shellHooks.execFileSync);
     assert.equal(findExecutable('git'), '/opt/git/cmd/git.exe');
   });
 
   it('SECURITY: rejects a candidate planted in a cwd SUBDIRECTORY (subtree guard)', () => {
     mock.method(shellHooks, 'existsSync', (() => false) as typeof shellHooks.existsSync);
     const plantedSub = path.join(process.cwd(), 'node_modules', '.bin', 'git.exe');
-    mock.method(shellHooks, 'execFileSync', (() => `${plantedSub}\n/usr/bin/git\n`) as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => `${plantedSub}\n/usr/bin/git\n`) as unknown as typeof shellHooks.execFileSync);
     assert.equal(findExecutable('git'), '/usr/bin/git');
   });
 
   it('returns null when every candidate is cwd-shadowed', () => {
     mock.method(shellHooks, 'existsSync', (() => false) as typeof shellHooks.existsSync);
     const planted = path.join(process.cwd(), 'git.exe');
-    mock.method(shellHooks, 'execFileSync', (() => `${planted}\n`) as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => `${planted}\n`) as unknown as typeof shellHooks.execFileSync);
     assert.equal(findExecutable('git'), null);
   });
 
@@ -112,7 +112,7 @@ describe('U049 findExecutable: trusted Windows executable discovery', () => {
 
   it('skips the git default-location probe for a non-git executable', () => {
     const existsSpy = mock.method(shellHooks, 'existsSync', (() => false) as typeof shellHooks.existsSync);
-    mock.method(shellHooks, 'execFileSync', (() => '/usr/bin/node\n') as typeof shellHooks.execFileSync);
+    mock.method(shellHooks, 'execFileSync', (() => '/usr/bin/node\n') as unknown as typeof shellHooks.execFileSync);
     assert.equal(findExecutable('node'), '/usr/bin/node');
     assert.equal(existsSpy.mock.callCount(), 0, 'non-git must not probe git install dirs');
   });

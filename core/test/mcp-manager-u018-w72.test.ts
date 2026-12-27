@@ -139,7 +139,7 @@ describe('Gap 55 — public outbound notification API', () => {
     const captured: Array<Record<string, unknown>> = [];
     const server = createNotifyCapturingServer(captured);
     const port = await listen(server);
-    const client = new McpClient({ url: `http://127.0.0.1:${port}/`, transport: 'http' });
+    const client = new McpClient({ command: '' });
     await client.connectHTTP(`http://127.0.0.1:${port}/`);
     await client.notify('file_updated', { filePath: '/a.txt', oldContent: 'x', newContent: 'y' });
     const notif = captured.find((m) => m.method === 'file_updated');
@@ -165,7 +165,7 @@ describe('Gap 55 — public outbound notification API', () => {
     const server = createNotifyCapturingServer(captured);
     const port = await listen(server);
     const mgr = new McpManager();
-    const client = new McpClient({ url: `http://127.0.0.1:${port}/`, transport: 'http' });
+    const client = new McpClient({ command: '' });
     await client.connectHTTP(`http://127.0.0.1:${port}/`);
     // register the live client on the manager so setRootPaths can reach it
     (mgr as unknown as { clients: Map<string, McpClient> }).clients.set('s', client);
@@ -182,7 +182,7 @@ describe('Gap 55 — public outbound notification API', () => {
     const server = createNotifyCapturingServer(captured);
     const port = await listen(server);
     const mgr = new McpManager();
-    const client = new McpClient({ url: `http://127.0.0.1:${port}/`, transport: 'http' });
+    const client = new McpClient({ command: '' });
     await client.connectHTTP(`http://127.0.0.1:${port}/`);
     mgr.setRootPaths(['/w']);
     (mgr as unknown as { clients: Map<string, McpClient> }).clients.set('s', client);

@@ -830,13 +830,13 @@ log(String(result));
       ctx({
         cwd: tmpDir,
         _providerConfig: { baseUrl: 'http://test', apiKey: 'k', model: 'm' },
-        _engineFactory: (_cfg: any) => ({
+        _engineFactory: ((_cfg: any) => ({
           submit: async function* () {
             // yield nothing text-related
             yield { type: 'turn_complete' };
           },
           shutdown: () => {},
-        }),
+        })) as unknown as ToolContext['_engineFactory'],
       }),
     );
 

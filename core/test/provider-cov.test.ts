@@ -34,7 +34,7 @@ import {
 } from '../src/provider';
 import { ProviderCoordinator } from '../src/provider-coordinator';
 import { withProviderInferenceEnvCleared } from './provider-inference-test-env';
-import type { ProviderConfig, ProviderSubsystem, Message, StreamChunk } from '../src/types';
+import type { ToolDefinition, ProviderConfig, ProviderSubsystem, Message, StreamChunk } from '../src/types';
 import {
   CostTracker,
   categorizeTool,
@@ -528,7 +528,7 @@ describe('provider.ts — model resolution fallbacks', () => {
 
   it('resolveModel falls back to the OpenAI base URL when nothing is inferable', () => {
     withCleanEnv(() => {
-      const model = resolveModel({ apiKey: 'nondescript-opaque-key', model: 'custom-local-model' });
+      const model = resolveModel({ apiKey: 'nondescript-opaque-key', model: 'custom-local-model' } as ProviderConfig);
       assert.ok(model, 'a model object is returned'); // no network; just the SDK model
     });
   });
@@ -566,8 +566,8 @@ describe('provider.ts — streamChatCompletion setup branches', () => {
     for (const k of VE) { saved[k] = process.env[k]; delete process.env[k]; }
     try {
       // No model / no inferable provider / unmatched host -> modelId gpt-4o fallback.
-      const config: ProviderConfig = { apiKey: 'nondescript-opaque-key', baseUrl: 'http://does-not-resolve.invalid/v1' };
-      const tools: ToolDefinition[] = [{ name: 'bash', description: 'run', inputSchema: { type: 'object', properties: {} } }];
+      const config: ProviderConfig = { apiKey: 'nondescript-opaque-key', baseUrl: 'http://does-not-resolve.invalid/v1' } as ProviderConfig;
+      const tools: ToolDefinition[] = [{ name: 'bash', description: 'run', inputSchema: { type: 'object', properties: {} }, isReadOnly: false, execute: async () => ({ output: '' }) }];
       const messages: Message[] = [
         { role: 'system', content: 'first system' },
         { role: 'system', content: 'second system' },
@@ -631,9 +631,9 @@ describe('ProviderCoordinator — health, compaction, credential pool branches',
   });
 
   it('isAnthropicProvider is true via model, baseUrl, or provider, and false otherwise', () => {
-    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: CLAUDE_MID } })).isAnthropicProvider(), true);
+    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: CLAUDE_MID } as ProviderConfig })).isAnthropicProvider(), true);
     assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: 'x', baseUrl: 'https://api.anthropic.com' } })).isAnthropicProvider(), true);
-    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: 'x', provider: 'anthropic' } })).isAnthropicProvider(), true);
+    assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: 'x', provider: 'anthropic' } as ProviderConfig })).isAnthropicProvider(), true);
     assert.equal(new ProviderCoordinator(sub({ primary: { apiKey: 'k', model: GPT_MAIN, baseUrl: 'https://api.openai.com/v1', provider: 'openai' } })).isAnthropicProvider(), false);
   });
 
@@ -710,7 +710,7 @@ describe('ProviderCoordinator — health, compaction, credential pool branches',
     const saved = process.env.GROQ_API_KEY;
     process.env.GROQ_API_KEY = 'gsk_env';
     try {
-      const c = new ProviderCoordinator({ primary: { apiKey: '', model: '' } });
+      const c = new ProviderCoordinator({ primary: { apiKey: '', model: '' } as ProviderConfig });
       // Env-inferred provider populates currentProvider/currentModel.
       assert.ok(c.getState().currentProvider.length > 0);
     } finally {
@@ -720,7 +720,7 @@ describe('ProviderCoordinator — health, compaction, credential pool branches',
 
   it('falls back to "unknown" model/provider when nothing can be inferred', () => {
     withProviderInferenceEnvCleared(() => {
-      const c = new ProviderCoordinator({ primary: { apiKey: '', model: '' } });
+      const c = new ProviderCoordinator({ primary: { apiKey: '', model: '' } as ProviderConfig });
       assert.equal(c.getState().currentModel, 'unknown');
       assert.equal(c.getState().currentProvider, 'unknown');
     });
@@ -1049,34 +1049,34 @@ describe('model-registry — listProviders / formatModelList / validateModel', (
 
   it('detectProvider honors an explicit provider and every key/url/env signal', () => {
     // Explicit provider wins (checked before the vertex-env short-circuit).
-    assert.equal(detectProvider({ provider: 'cohere', apiKey: 'x' }), 'cohere');
+    assert.equal(detectProvider({ provider: 'cohere', apiKey: 'x' } as ProviderConfig), 'cohere');
     // The remaining signals are only consulted when the vertex env is absent.
     const keys = ['ANTHROPIC_VERTEX_PROJECT_ID', 'CLAUDE_CODE_USE_VERTEX'];
     const saved: Record<string, string | undefined> = {};
     for (const k of keys) { saved[k] = process.env[k]; delete process.env[k]; }
     try {
       // Key-prefix detection.
-      assert.equal(detectProvider({ apiKey: 'sk-ant-abc' }), 'anthropic');
-      assert.equal(detectProvider({ apiKey: 'AIzaXYZ' }), 'google');
-      assert.equal(detectProvider({ apiKey: 'sk-or-abc' }), 'openrouter');
-      assert.equal(detectProvider({ apiKey: 'gsk_abc' }), 'groq');
-      assert.equal(detectProvider({ apiKey: 'xai-abc' }), 'xai');
-      assert.equal(detectProvider({ apiKey: 'pplx-abc' }), 'perplexity');
+      assert.equal(detectProvider({ apiKey: 'sk-ant-abc' } as ProviderConfig), 'anthropic');
+      assert.equal(detectProvider({ apiKey: 'AIzaXYZ' } as ProviderConfig), 'google');
+      assert.equal(detectProvider({ apiKey: 'sk-or-abc' } as ProviderConfig), 'openrouter');
+      assert.equal(detectProvider({ apiKey: 'gsk_abc' } as ProviderConfig), 'groq');
+      assert.equal(detectProvider({ apiKey: 'xai-abc' } as ProviderConfig), 'xai');
+      assert.equal(detectProvider({ apiKey: 'pplx-abc' } as ProviderConfig), 'perplexity');
       // URL detection (no key).
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://generativelanguage.googleapis.com/v1' }), 'google');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://aiplatform.googleapis.com/x' }), 'google-vertex');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.anthropic.com' }), 'anthropic');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://openrouter.ai/api/v1' }), 'openrouter');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.groq.com/openai/v1' }), 'groq');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.mistral.ai/v1' }), 'mistral');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.x.ai/v1' }), 'xai');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.deepseek.com' }), 'deepseek');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.together.xyz/v1' }), 'togetherai');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'http://localhost:11434/v1' }), 'ollama');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'http://127.0.0.1:11434/v1' }), 'ollama');
-      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.openai.com/v1' }), 'openai');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://generativelanguage.googleapis.com/v1' } as ProviderConfig), 'google');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://aiplatform.googleapis.com/x' } as ProviderConfig), 'google-vertex');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.anthropic.com' } as ProviderConfig), 'anthropic');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://openrouter.ai/api/v1' } as ProviderConfig), 'openrouter');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.groq.com/openai/v1' } as ProviderConfig), 'groq');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.mistral.ai/v1' } as ProviderConfig), 'mistral');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.x.ai/v1' } as ProviderConfig), 'xai');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.deepseek.com' } as ProviderConfig), 'deepseek');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.together.xyz/v1' } as ProviderConfig), 'togetherai');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'http://localhost:11434/v1' } as ProviderConfig), 'ollama');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'http://127.0.0.1:11434/v1' } as ProviderConfig), 'ollama');
+      assert.equal(detectProvider({ apiKey: '', baseUrl: 'https://api.openai.com/v1' } as ProviderConfig), 'openai');
       // Generic sk- key -> openai; nothing at all -> openai default.
-      assert.equal(detectProvider({ apiKey: 'sk-plain-key' }), 'openai');
+      assert.equal(detectProvider({ apiKey: 'sk-plain-key' } as ProviderConfig), 'openai');
     } finally {
       for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
@@ -1088,7 +1088,7 @@ describe('model-registry — listProviders / formatModelList / validateModel', (
     process.env.ANTHROPIC_VERTEX_PROJECT_ID = 'proj-123';
     delete process.env.CLAUDE_CODE_USE_VERTEX;
     try {
-      assert.equal(detectProvider({ apiKey: 'nondescript-key' }), 'anthropic-vertex');
+      assert.equal(detectProvider({ apiKey: 'nondescript-key' } as ProviderConfig), 'anthropic-vertex');
     } finally {
       if (saved === undefined) delete process.env.ANTHROPIC_VERTEX_PROJECT_ID; else process.env.ANTHROPIC_VERTEX_PROJECT_ID = saved;
       if (savedUse === undefined) delete process.env.CLAUDE_CODE_USE_VERTEX; else process.env.CLAUDE_CODE_USE_VERTEX = savedUse;
@@ -1100,7 +1100,7 @@ describe('model-registry — listProviders / formatModelList / validateModel', (
     const saved: Record<string, string | undefined> = {};
     for (const k of keys) { saved[k] = process.env[k]; delete process.env[k]; }
     try {
-      assert.equal(detectProvider({ apiKey: 'nondescript-key', baseUrl: 'https://unknown.example/v1' }), 'openai');
+      assert.equal(detectProvider({ apiKey: 'nondescript-key', baseUrl: 'https://unknown.example/v1' } as ProviderConfig), 'openai');
     } finally {
       for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
     }
@@ -1114,15 +1114,15 @@ describe('model-registry — listProviders / formatModelList / validateModel', (
   });
 
     it('validateModel rejects unknown ids for providers with no catalog rows', async () => {
-    const res = await validateModel({ provider: 'ollama', apiKey: '', baseUrl: '' }, 'anything');
+    const res = await validateModel({ provider: 'ollama', apiKey: '', baseUrl: '' } as ProviderConfig, 'anything');
     assert.equal(res.valid, false);
     assert.deepEqual(res.available, installedCatalogModelIds());
   });
 
   it('validateModel accepts catalog ids without a live listing', async () => {
-    const res = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' }, GPT_MAIN);
+    const res = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' } as ProviderConfig, GPT_MAIN);
     assert.equal(res.valid, true);
-    const miss = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' }, 'nothing-like-this');
+    const miss = await validateModel({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' } as ProviderConfig, 'nothing-like-this');
     assert.equal(miss.valid, false);
     assert.equal(miss.suggestion, undefined);
   });
@@ -1164,10 +1164,10 @@ describe('model-registry — catalog listing + capability refresh', () => {
   });
 
   it('returns the published catalog for anthropic without network', async () => {
-    const models = await listModels({ provider: 'anthropic', apiKey: 'sk-ant-xxx' });
+    const models = await listModels({ provider: 'anthropic', apiKey: 'sk-ant-xxx' } as ProviderConfig);
     assert.ok(models.length > 0);
     assert.ok(models.every((m) => m.id && m.name));
-    const diag = await listModelsDiagnostic({ provider: 'anthropic', apiKey: 'sk-ant-xxx' });
+    const diag = await listModelsDiagnostic({ provider: 'anthropic', apiKey: 'sk-ant-xxx' } as ProviderConfig);
     assert.equal(diag.diagnostic, null);
     assert.ok(diag.models.length > 0);
   });
@@ -1178,7 +1178,7 @@ describe('model-registry — catalog listing + capability refresh', () => {
       res.end(JSON.stringify({ data: [{ id: GPT_MAIN, owned_by: 'openai' }] }));
     });
     await listen(server);
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
+    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` } as ProviderConfig;
     const refreshed = await refreshAdvertisedModelCapabilities(cfg);
     const catalog = await listModels(cfg);
     await new Promise<void>((r) => server.close(() => r()));
@@ -1189,7 +1189,7 @@ describe('model-registry — catalog listing + capability refresh', () => {
   it('listModelsDiagnostic surfaces refresh errors while keeping the catalog list', async () => {
     const server = http.createServer((req, res) => { res.writeHead(500); res.end('nope'); });
     await listen(server);
-    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` };
+    const cfg: ProviderConfig = { provider: 'openai', apiKey: 'sk-x', baseUrl: `http://127.0.0.1:${portOf(server)}/v1` } as ProviderConfig;
     const diag = await listModelsDiagnostic(cfg);
     await new Promise<void>((r) => server.close(() => r()));
     assert.ok(diag.models.length > 0);
@@ -1197,13 +1197,13 @@ describe('model-registry — catalog listing + capability refresh', () => {
   });
 
   it('skips refresh when no baseUrl is configured', async () => {
-    const diag = await listModelsDiagnostic({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' });
+    const diag = await listModelsDiagnostic({ provider: 'openai', apiKey: 'sk-x', baseUrl: '' } as ProviderConfig);
     assert.equal(diag.diagnostic, null);
     assert.ok(diag.models.length > 0);
   });
 
   it('listModels for google returns catalog gemini ids only', async () => {
-    const models = await listModels({ provider: 'google', apiKey: 'AIzaKey' });
+    const models = await listModels({ provider: 'google', apiKey: 'AIzaKey' } as ProviderConfig);
     assert.ok(models.some((m) => m.id.startsWith('gemini-')));
   });
 });

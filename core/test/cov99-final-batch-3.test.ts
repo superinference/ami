@@ -57,7 +57,7 @@ describe('agent prerequisites', () => {
   it('stops waiting once nothing is pending any more', async () => {
     const states = [{ srv: 'pending' }, {}];
     let clock = 0;
-    const result = await ensureRequiredMcpServersReady(['srv'], () => states.shift() ?? {}, 'agent', { sleep: async () => {}, now: () => (clock += 1) });
+    const result = await ensureRequiredMcpServersReady(['srv'], () => (states.shift() ?? {}) as Record<string, string>, 'agent', { sleep: async () => {}, now: () => (clock += 1) });
     assert.equal(result.ready, false);
   });
 });

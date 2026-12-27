@@ -41,7 +41,7 @@ async function runTask(
     abortSignal: new AbortController().signal,
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
     _emitChild: (e: Record<string, unknown>) => { childEvents.push(e); },
-    _engineFactory: (c) => { cfg = c; void (c.tools as ToolDefinition[]); return { submit: fakeSubmit, shutdown: () => {} }; },
+    _engineFactory: (c: EngineConfig) => { cfg = c; void (c.tools as ToolDefinition[]); return { submit: fakeSubmit, shutdown: () => {} }; },
     ...ctx,
   } as unknown as ToolContext);
   return { isError: result.isError, output: result.output, cfg, childEvents };

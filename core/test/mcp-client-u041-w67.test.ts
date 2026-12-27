@@ -221,7 +221,7 @@ describe('needs-auth on a tool-call auth failure', () => {
       rpcError(res, msg.id, -1, 'unexpected');
     });
     servers.push(srv.close);
-    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false, onForbidden: async () => false };
     const c = new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth });
     let emitted = false;
     c.on('needs-auth', () => { emitted = true; });
@@ -241,7 +241,7 @@ describe('needs-auth on a tool-call auth failure', () => {
       rpcError(res, msg.id, -1, 'unexpected');
     });
     servers.push(srv.close);
-    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false, onForbidden: async () => false };
     const c = new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth });
     await c.connectHTTP(srv.url);
     const err = await c.callTool('t', {}).then(() => null, e => e);
@@ -262,7 +262,7 @@ describe('needs-auth on a tool-call auth failure', () => {
       rpcError(res, msg.id, -1, 'unexpected');
     });
     servers.push(srv.close);
-    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false, onForbidden: async () => false };
     const c = new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth });
     await c.connectHTTP(srv.url);
     await c.callTool('t', {}).catch(() => {});
@@ -289,7 +289,7 @@ describe('McpManager surfaces tool-call needs-auth end to end', () => {
       rpcError(res, msg.id, -1, 'unexpected');
     });
     servers.push(srv.close);
-    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false };
+    const oauth = { authorizationHeader: async () => null, onUnauthorized: async () => false, onForbidden: async () => false };
     const client = new McpClient({ command: 'x', args: [], connectTimeout: 3000, requestTimeout: 3000, oauth });
     const mgr = new McpManager();
     mgr._createClient = (() => client) as unknown as typeof mgr._createClient;

@@ -687,7 +687,7 @@ describe('MemoryManager — readMemory + Stored Memories index mode', () => {
 
   it('getMemoryContext shows MEMORY.md, never the memory bodies', () => {
     const mgr = new MemoryManager(tmpDir);
-    mgr.saveMemory('m1', 'short body one', 'd1', 'project', 'private', { addToIndex: true });
+    mgr.saveMemory('m1', 'short body one', 'd1', 'project', 'private', true);
     const ctx = mgr.getMemoryContext();
     assert.ok(ctx.includes('### MEMORY.md\n\n- [m1](m1.md) — d1'), ctx.slice(ctx.indexOf('### MEMORY.md')));
     assert.ok(!ctx.includes('short body one'));

@@ -19,7 +19,7 @@ function patch<K extends 'lstatSync' | 'statSync'>(name: K, impl: (orig: (...a: 
   const orig = (realFs[name] as (...a: unknown[]) => unknown).bind(realFs);
   const m = mock.method(realFs, name as never, ((p: string, ...rest: unknown[]) => impl(orig, p, ...rest)) as never);
   syncBuiltinESMExports();
-  return () => { m.mock.restore(); syncBuiltinESMExports(); };
+  return () => { (m as unknown as { mock: { restore(): void } }).mock.restore(); syncBuiltinESMExports(); };
 }
 
 it('grep fallback skips entries that vanish or turn into links mid-walk', () => {

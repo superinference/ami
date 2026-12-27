@@ -127,7 +127,7 @@ describe('skillTool.execute — forked sub-engine honors a path-scoped allowlist
         }),
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
         _parentPermissionRules: parentRules,
-        _engineFactory: fakeEngineFactory(c => { captured = c; }),
+        _engineFactory: (fakeEngineFactory(c => { captured = c; })) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.deepEqual(captured.permissionRules, [
@@ -146,7 +146,7 @@ describe('skillTool.execute — forked sub-engine honors a path-scoped allowlist
         _skillManager: manager({ name: 'plain', context: 'fork', allowedTools: ['Read'] }),
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
         _parentPermissionRules: parentRules,
-        _engineFactory: fakeEngineFactory(c => { captured = c; }),
+        _engineFactory: (fakeEngineFactory(c => { captured = c; })) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.deepEqual(captured.permissionRules, parentRules);

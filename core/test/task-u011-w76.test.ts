@@ -50,7 +50,7 @@ describe('taskTool – background drain collapses consecutive read/search progre
         ctx({
           cwd: tmpDir,
           _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-          _engineFactory: () => ({ submit: fakeSubmit }),
+          _engineFactory: (() => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
           processManager: pm,
         }),
       );
@@ -79,7 +79,7 @@ describe('taskTool – background drain collapses consecutive read/search progre
         ctx({
           cwd: tmpDir,
           _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-          _engineFactory: () => ({ submit: fakeSubmit }),
+          _engineFactory: (() => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
           processManager: pm,
         }),
       );
@@ -230,7 +230,7 @@ describe('taskTool + task_output – clean final answer round-trip (gap 9)', () 
         ctx({
           cwd: tmpDir,
           _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-          _engineFactory: () => ({ submit: fakeSubmit }),
+          _engineFactory: (() => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
           processManager: pm,
         }),
       );

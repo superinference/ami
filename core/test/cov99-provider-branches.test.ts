@@ -70,7 +70,7 @@ describe('non-streaming fallback', () => {
       generateTextImpl: (async (o: { abortSignal?: AbortSignal }) => { observed = o.abortSignal?.aborted; throw new Error('aborted'); }) as never,
     }));
     assert.notEqual(observed, false, 'a started request already sees the abort');
-    assert.ok(!chunks.some((c) => c.type === 'text_delta'));
+    assert.ok(!chunks.some((c) => c.type === 'content_delta'));
   });
 });
 
@@ -83,10 +83,10 @@ describe('retry loop', () => {
     // The injected Retry-After rounds up to 1s; a cap below it would hand the 429 back.
     const chunks = await collect(streamChatCompletionWithRetry(config(), user, [], new AbortController().signal, {
       baseDelayMs: 1, maxDelayMs: 1000,
-      streamImpl: async function* () { realCalls++; yield { type: 'text_delta', text: 'ok' } as never; yield { type: 'done' } as never; },
+      streamImpl: async function* () { realCalls++; yield { type: 'content_delta', text: 'ok' } as never; yield { type: 'done' } as never; },
     }));
     assert.equal(realCalls, 1);
-    assert.ok(chunks.some((c) => c.type === 'text_delta'));
+    assert.ok(chunks.some((c) => c.type === 'content_delta'));
   });
 
   for (const [label, extra] of [

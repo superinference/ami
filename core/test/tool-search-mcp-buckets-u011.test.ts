@@ -8,6 +8,7 @@ function mk(name: string, description: string, extra: Partial<ToolDefinition> = 
     name,
     description,
     inputSchema: { type: 'object', properties: {} },
+    isReadOnly: true,
     execute: async () => ({ output: '', isError: false }),
     ...extra,
   };

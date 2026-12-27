@@ -111,7 +111,7 @@ describe('U051: streamChatCompletion uses the model DEFAULT budget when maxToken
       captured = cfg.maxOutputTokens;
       return { stream: (async function* () { /* no parts */ })() };
     };
-    const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-x', model };
+    const config: ProviderConfig = { provider: 'anthropic', apiKey: 'sk-x', model } as ProviderConfig;
     const gen = streamChatCompletion(config, NO_MSG, [], new AbortController().signal, {
       streamTextImpl: fakeStreamText as never,
     });

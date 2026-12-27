@@ -323,8 +323,8 @@ describe('resolveModel Vertex branches', () => {
 describe('convertToolsForSDK', () => {
   it('converts each tool, preserving description, and emits no execute()', () => {
     const tools: ToolDefinition[] = [
-      { name: 'bash', description: 'run shell', inputSchema: { type: 'object', properties: {} } },
-      { name: 'grep', description: 'search', inputSchema: { type: 'object', properties: {} } },
+      { name: 'bash', description: 'run shell', inputSchema: { type: 'object', properties: {} }, execute: async () => ({ output: '' }), isReadOnly: true },
+      { name: 'grep', description: 'search', inputSchema: { type: 'object', properties: {} }, execute: async () => ({ output: '' }), isReadOnly: true },
     ];
     const out = convertToolsForSDK(tools) as Record<string, any>;
     assert.deepEqual(Object.keys(out).sort(), ['bash', 'grep']);
@@ -595,8 +595,8 @@ describe('buildAnthropicCacheControl', () => {
 // ---------------------------------------------------------------------------
 describe('buildRepairToolCall', () => {
   const tools: ToolDefinition[] = [
-    { name: 'file_read', description: '', inputSchema: { type: 'object', properties: {} } },
-    { name: 'bash', description: '', inputSchema: { type: 'object', properties: {} } },
+    { name: 'file_read', description: '', inputSchema: { type: 'object', properties: {} }, execute: async () => ({ output: '' }), isReadOnly: true },
+    { name: 'bash', description: '', inputSchema: { type: 'object', properties: {} }, execute: async () => ({ output: '' }), isReadOnly: true },
   ];
   const repair = buildRepairToolCall(tools);
   const call = (toolName: string) => ({ toolCall: { toolName, toolCallId: 'x', input: '{}', toolType: 'function', type: 'tool-call' } } as any);

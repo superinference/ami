@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import type { ProcessManager } from '../src/process-manager';
 import * as assert from 'node:assert/strict';
 import {
   checkAgentCaps,
@@ -80,7 +81,7 @@ describe('checkAgentCaps — concurrent cap', () => {
         }
         return count;
       },
-    };
+    } as unknown as ProcessManager;
   }
 
   it('allows spawn when no process manager is present', () => {
@@ -142,7 +143,7 @@ describe('checkAgentCaps — concurrent cap', () => {
         }
         return count;
       },
-    };
+    } as unknown as ProcessManager;
     const ctx = { _agentSpawnCount: { value: 0 }, processManager: pm };
     assert.equal(checkAgentCaps(ctx), null);
   });
@@ -161,7 +162,7 @@ describe('checkAgentCaps — session cap checked before concurrent cap', () => {
         }
         return count;
       },
-    };
+    } as unknown as ProcessManager;
     const ctx = { _agentSpawnCount: { value: 50 }, processManager: pm };
     const err = checkAgentCaps(ctx);
     assert.ok(err !== null);

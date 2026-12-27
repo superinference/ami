@@ -77,8 +77,8 @@ describe('McpManager gaps', () => {
 
   it('a second OAuth provider build aborts the first flow for the same server', () => {
     const mgr = new McpManager();
-    const p1 = mgr.buildOAuthProvider('d', oauthCfg()) as unknown as { opts: { signal: AbortSignal } };
-    const p2 = mgr.buildOAuthProvider('d', oauthCfg()) as unknown as { opts: { signal: AbortSignal } };
+    const p1 = (mgr as unknown as { buildOAuthProvider(n: string, c: unknown): unknown }).buildOAuthProvider('d', oauthCfg()) as unknown as { opts: { signal: AbortSignal } };
+    const p2 = (mgr as unknown as { buildOAuthProvider(n: string, c: unknown): unknown }).buildOAuthProvider('d', oauthCfg()) as unknown as { opts: { signal: AbortSignal } };
     assert.equal(p1.opts.signal.aborted, true);
     assert.equal(p2.opts.signal.aborted, false);
   });

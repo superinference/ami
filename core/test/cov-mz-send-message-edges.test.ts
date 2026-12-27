@@ -6,7 +6,7 @@ import {
 } from '../src/tools/send-message';
 import type { ToolContext } from '../src/types';
 
-const ctx = (): ToolContext => ({ cwd: process.cwd() });
+const ctx = (): ToolContext => ({ cwd: process.cwd() } as ToolContext);
 beforeEach(() => resetAllMailboxes());
 
 describe('send_message edge paths', () => {
@@ -54,7 +54,7 @@ import { taskKillTool } from '../src/tools/task-kill';
 describe('task_kill input validation', () => {
   it('rejects a non-boolean interrupt', async () => {
     const pm = { list: () => [], getStatus: () => undefined } as unknown as ToolContext['processManager'];
-    const r = await taskKillTool.execute({ task_id: 't1', interrupt: 'yes' }, { cwd: process.cwd(), processManager: pm });
+    const r = await taskKillTool.execute({ task_id: 't1', interrupt: 'yes' }, { cwd: process.cwd(), processManager: pm } as ToolContext);
     assert.equal(r.isError, true);
     assert.match(r.output, /"interrupt" must be a boolean/);
   });

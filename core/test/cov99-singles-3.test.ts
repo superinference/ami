@@ -80,7 +80,7 @@ describe('record predicates', () => {
 
 describe('construction defaults and messages', () => {
   it('builds a keyring store without touching the keyring', () => {
-    const storage = createLibsecretStorage({ service: 's', account: 'a' }) as unknown as Record<string, unknown>;
+    const storage = createLibsecretStorage({ service: 's', account: 'a', serialize: String, deserialize: (raw: string) => raw }) as unknown as Record<string, unknown>;
     assert.ok(Object.values(storage).some((member) => typeof member === 'function'));
   });
 

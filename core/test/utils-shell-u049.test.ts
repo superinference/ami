@@ -138,7 +138,7 @@ describe('killTree – POSIX full process-tree kill on abort', () => {
     mock.method(
       shellHooks,
       'execSync',
-      (() => '  1000     1\n  1001  1000\n  1002  1001\n  1003  1001\n  9999     1\n') as typeof shellHooks.execSync,
+      (() => '  1000     1\n  1001  1000\n  1002  1001\n  1003  1001\n  9999     1\n') as unknown as typeof shellHooks.execSync,
     );
     const killed: number[] = [];
     mock.method(shellHooks, 'kill', ((pid: number) => { killed.push(pid); }) as typeof shellHooks.kill);

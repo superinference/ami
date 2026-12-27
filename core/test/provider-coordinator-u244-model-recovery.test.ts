@@ -78,7 +78,7 @@ describe('ProviderCoordinator — model-recovery notification (U244)', () => {
 
   it("falls back to 'unknown' as the recovery target when the primary has no model id", () => {
     const sub = makeSubsystem({ fallbackModel: 'gpt-3.5-turbo' });
-    sub.primary.model = undefined;
+    (sub.primary as { model?: string }).model = undefined;
     const coord = new ProviderCoordinator(sub);
     coord.recordError();
     coord.recordSuccess();

@@ -179,7 +179,7 @@ describe('U208 w101 bashTool — structured result metadata', () => {
     };
     const result = await bashTool.execute(
       { command: 'npm run dev', run_in_background: true },
-      ctx({ processManager: pm } as Partial<ToolContext>),
+      ctx({ processManager: pm } as unknown as Partial<ToolContext>),
     );
     assert.equal(result.isError, false);
     const meta = result.metadata as Record<string, unknown>;

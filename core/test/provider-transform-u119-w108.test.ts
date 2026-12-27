@@ -7,7 +7,7 @@ import {
   type UnavailableToolReferenceDiagnostics,
 } from '../src/provider-transform';
 import { streamChatCompletion } from '../src/provider';
-import type { Message, ToolDefinition } from '../src/types';
+import type { Message, StreamChunk, ToolDefinition } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // U119 / w108 — strip references to tools no longer in the request's tool set.
@@ -151,6 +151,7 @@ describe('U119/w108 integration: stale-tool references never reach the provider'
     description: 'd',
     inputSchema: { type: 'object', properties: {} },
     isReadOnly: true,
+    execute: async () => ({ output: '' }),
   });
 
   async function capture(messages: Message[], tools: ToolDefinition[]): Promise<Record<string, unknown>> {

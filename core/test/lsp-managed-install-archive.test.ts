@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
 import * as crypto from 'node:crypto';
-import { extractTarball, installManagedLsp, MANAGED_LSP_MAX_DOWNLOAD_BYTES, type ManagedLspSpec } from '../src/lsp/managed-install';
+import { extractTarball, installManagedLsp, MANAGED_LSP_MAX_DOWNLOAD_BYTES, type ManagedLspSpec, type ManagedNpmSpec } from '../src/lsp/managed-install';
 
 function entry(name: string, data: Buffer | string, type = '0', prefix = ''): Buffer {
   const body = Buffer.isBuffer(data) ? data : Buffer.from(data);
@@ -77,7 +77,7 @@ describe('extractTarball', () => {
 });
 
 describe('installManagedLsp download guards', () => {
-  const spec = (over: Partial<ManagedLspSpec> = {}): ManagedLspSpec => ({
+  const spec = (over: Partial<ManagedNpmSpec> = {}): ManagedNpmSpec => ({
     id: 'fakels', language: 'fake', displayName: 'FakeLS', version: '1.0.0',
     url: 'https://registry.npmjs.org/fakels/-/fakels-1.0.0.tgz',
     integrity: 'sha512-' + crypto.createHash('sha512').update('x').digest('base64'),

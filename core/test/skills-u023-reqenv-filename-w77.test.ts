@@ -84,7 +84,7 @@ describe('isSkillEnabled honors requiredEnv alongside isEnabled', () => {
 describe('requiredEnv is a SAFE skill property', () => {
   it('is in the SAFE allowlist and does not force the permission gate', () => {
     assert.equal(SAFE_SKILL_PROPERTIES.has('requiredEnv'), true);
-    assert.equal(skillHasOnlySafeProperties({ name: 's', requiredEnv: ['FOO'] }), true);
+    assert.equal(skillHasOnlySafeProperties({ name: 's', requiredEnv: ['FOO'] } as unknown as SkillDefinition), true);
   });
 });
 

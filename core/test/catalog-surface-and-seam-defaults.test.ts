@@ -16,6 +16,7 @@ import {
   litellmFamiliesForSession,
   resolveCatalogWirePlan,
 } from '../src/catalog-wire-plan';
+import type { ModelCapabilities } from '../src/model-capabilities-get-context-window';
 afterEach(() => {
   replaceInstalledModelFacts({});
   replaceCatalogProviderBridge({});
@@ -33,7 +34,7 @@ describe('catalog API surface', () => {
   it('resolves from the model row, then its endpoints, then the provider snapshot', () => {
     mergeInstalledModelFacts({
       'r-mode': { mode: 'responses' },
-      'r-flag': { capabilities: { requiresResponsesApi: true } },
+      'r-flag': { capabilities: { requiresResponsesApi: true } as ModelCapabilities },
       'c-mode': { mode: 'chat' },
       'e-chat': { supportedEndpoints: ['/v1/chat/completions'] },
       'e-resp': { supportedEndpoints: ['/v1/responses'] },

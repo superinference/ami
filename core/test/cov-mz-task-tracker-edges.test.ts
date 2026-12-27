@@ -4,7 +4,7 @@ import { taskTrackerTool, resetTaskState, getTaskState } from '../src/tools/task
 import { capOutput, MAX_RESULT_SIZE_CHARS } from '../src/tools/task-tracker-emit-task-updated';
 import type { ToolContext } from '../src/types';
 
-const ctx: ToolContext = { cwd: process.cwd() };
+const ctx: ToolContext = { cwd: process.cwd() } as ToolContext;
 const run = (input: Record<string, unknown>) => taskTrackerTool.execute(input, ctx);
 
 beforeEach(() => resetTaskState());

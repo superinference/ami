@@ -54,13 +54,13 @@ describe('scout – detectCloneRemoteUrl (try/catch + negative caching)', () => 
   });
 
   it('treats an empty origin as a negative (null) result', () => {
-    scoutHooks.execFileSync = (() => '   \n') as typeof scoutHooks.execFileSync;
+    scoutHooks.execFileSync = (() => '   \n') as unknown as typeof scoutHooks.execFileSync;
     assert.equal(detectCloneRemoteUrl('/cache/empty'), null);
   });
 
   it('clearScoutRepoCache(path) forces a fresh probe for that path only', () => {
     let calls = 0;
-    scoutHooks.execFileSync = (() => { calls++; return 'https://github.com/o/r\n'; }) as typeof scoutHooks.execFileSync;
+    scoutHooks.execFileSync = (() => { calls++; return 'https://github.com/o/r\n'; }) as unknown as typeof scoutHooks.execFileSync;
     detectCloneRemoteUrl('/cache/x');
     detectCloneRemoteUrl('/cache/y');
     assert.equal(calls, 2);
@@ -72,7 +72,7 @@ describe('scout – detectCloneRemoteUrl (try/catch + negative caching)', () => 
 
   it('cachedCloneMatches is backed by the cache (single probe across calls)', () => {
     let calls = 0;
-    scoutHooks.execFileSync = (() => { calls++; return 'https://github.com/o/r.git\n'; }) as typeof scoutHooks.execFileSync;
+    scoutHooks.execFileSync = (() => { calls++; return 'https://github.com/o/r.git\n'; }) as unknown as typeof scoutHooks.execFileSync;
     assert.equal(cachedCloneMatches('/cache/m', 'https://github.com/o/r'), true);
     assert.equal(cachedCloneMatches('/cache/m', 'https://github.com/o/OTHER'), false);
     assert.equal(calls, 1, 'match comparisons reuse one cached origin probe');
@@ -104,8 +104,8 @@ describe('scout – cache invalidation on purge/re-clone (end-to-end)', () => {
       if (args[0] === 'clone') { cloned = true; getUrlReturns = 'https://github.com/owner/wanted.git\n'; return ''; }
       return '';
     }) as typeof scoutHooks.execFileSync;
-    scoutHooks.execSync = (() => '' as unknown as Buffer) as typeof scoutHooks.execSync;
-    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as typeof scoutHooks.readFileSync;
+    scoutHooks.execSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.execSync;
+    scoutHooks.readFileSync = (() => '' as unknown as Buffer) as unknown as typeof scoutHooks.readFileSync;
 
     // Pre-populate the cache with the stale origin so we can prove it is cleared.
     assert.equal(detectCloneRemoteUrl(localPath), 'https://github.com/someone/ELSE.git');

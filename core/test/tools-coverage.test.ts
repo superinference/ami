@@ -241,8 +241,8 @@ describe('skillTool — MCP prompt fallback', () => {
 
 describe('skillTool — inline execution', () => {
   it('activates inline skill via _engineAddSystemReminder', async () => {
-    let addedReminder: string | null = null;
-    let activeSkill: string | null = null;
+    let addedReminder = null as string | null;
+    let activeSkill: string | null | undefined = null;
 
     const r = await skillTool.execute(
       { skill: 'inline-skill', args: 'my args' },
@@ -253,7 +253,7 @@ describe('skillTool — inline execution', () => {
           listSkills: () => [],
         } as any,
         _engineAddSystemReminder: (msg: string) => { addedReminder = msg; },
-        _engineSetActiveSkill: (name: string) => { activeSkill = name; },
+        _engineSetActiveSkill: (name: string | undefined) => { activeSkill = name; },
       }),
     );
 
@@ -266,7 +266,7 @@ describe('skillTool — inline execution', () => {
   });
 
   it('activates inline when skill context is undefined (defaults to inline)', async () => {
-    let addedReminder: string | null = null;
+    let addedReminder = null as string | null;
 
     const r = await skillTool.execute(
       { skill: 'default-context' },
@@ -312,10 +312,10 @@ describe('skillTool — agent execution', () => {
           listSkills: () => [],
         } as any,
         _providerConfig: { baseUrl: 'http://test', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'text_delta', text: 'skill ' },
           { type: 'text_delta', text: 'result' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
 
@@ -333,10 +333,10 @@ describe('skillTool — agent execution', () => {
           listSkills: () => [],
         } as any,
         _providerConfig: { baseUrl: 'http://test', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'text_delta', text: 'partial' },
           { type: 'error', error: 'stream error' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
 
@@ -447,9 +447,9 @@ describe('skillTool — agent execution', () => {
           listSkills: () => [],
         } as any,
         _providerConfig: { baseUrl: 'http://test', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'turn_complete' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
 
@@ -487,7 +487,7 @@ describe('skillTool — agent execution', () => {
           listSkills: () => [],
         } as any,
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory([{ type: 'text_delta', text: big }]),
+        _engineFactory: (fakeEngineFactory([{ type: 'text_delta', text: big }])) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(!r.isError);
@@ -509,10 +509,10 @@ describe('skillTool — agent execution', () => {
         } as any,
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
         _emitChild: (e: any) => seen.push(e),
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'tool_use', name: 'bash' } as any,
           { type: 'text_delta', text: 'ok' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(seen.some((e) => e.type === 'tool_use'));
@@ -554,7 +554,7 @@ describe('skillTool — agent execution', () => {
         } as any,
         _providerConfig: { baseUrl: 'http://t', apiKey: 'k', model: 'm' },
         _parentPermissionRules: [{ tool: 'bash', action: 'deny' as const }],
-        _engineFactory: (cfg: any) => { captured = cfg; return fakeEngineFactory([{ type: 'text_delta', text: 'x' }])(cfg); },
+        _engineFactory: ((cfg: any) => { captured = cfg; return fakeEngineFactory([{ type: 'text_delta', text: 'x' }])(cfg); }) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.deepEqual(captured.permissionRules, [{ tool: 'bash', action: 'deny' }]);
@@ -813,9 +813,9 @@ log(String(result));
       ctx({
         cwd: process.cwd(),
         _providerConfig: { baseUrl: 'http://test', apiKey: 'k', model: 'm' },
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'text_delta', text: 'agent output' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(!r.isError, r.output);
@@ -1350,7 +1350,7 @@ describe('taskTool — subagent_type', () => {
     // the engine's system prompt carries the agent identity, and the submitted
     // user message is just the task prompt (no mixing).
     let capturedConfig: any = null;
-    let capturedPrompt: string | null = null;
+    let capturedPrompt = null as string | null;
 
     await taskTool.execute(
       { prompt: 'do the thing', subagent_type: 'sys-agent' },
@@ -1465,7 +1465,7 @@ describe('taskTool — model aliases', () => {
 
 describe('taskTool — fork mode', () => {
   it('fork mode seeds the child with the parent conversation as real messages', async () => {
-    let capturedPrompt: string | null = null;
+    let capturedPrompt = null as string | null;
     let capturedCfg: any = null;
 
     await taskTool.execute(
@@ -1498,7 +1498,7 @@ describe('taskTool — fork mode', () => {
   });
 
   it('fork mode without parent messages leaves initialMessages unset', async () => {
-    let capturedPrompt: string | null = null;
+    let capturedPrompt = null as string | null;
     let capturedCfg: any = null;
 
     await taskTool.execute(
@@ -1534,9 +1534,9 @@ describe('taskTool — preToolUse hook deny', () => {
           executeSubagentStart: async () => {},
           executeSubagentStop: async () => {},
         } as any,
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'text_delta', text: 'should not reach' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(r.isError);
@@ -1553,9 +1553,9 @@ describe('taskTool — preToolUse hook deny', () => {
           executeSubagentStart: async () => {},
           executeSubagentStop: async () => {},
         } as any,
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'text_delta', text: 'allowed result' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
     assert.ok(!r.isError);
@@ -1576,9 +1576,9 @@ describe('taskTool — hook manager integration', () => {
           executeSubagentStart: async () => { startCalled = true; },
           executeSubagentStop: async () => { stopCalled = true; },
         } as any,
-        _engineFactory: fakeEngineFactory([
+        _engineFactory: (fakeEngineFactory([
           { type: 'text_delta', text: 'ok' },
-        ]),
+        ])) as unknown as ToolContext['_engineFactory'],
       }),
     );
 
@@ -1615,7 +1615,7 @@ describe('taskTool — tool_use_start and usage_update events', () => {
       { prompt: 'tool stats test' },
       ctx({
         _providerConfig: { baseUrl: 'http://test', apiKey: 'k', model: 'm' },
-        _engineFactory: (_cfg: any) => ({
+        _engineFactory: ((_cfg: any) => ({
           submit: async function* () {
             yield { type: 'text_delta', text: 'result' };
             yield { type: 'tool_use_start', toolName: 'file_read' };
@@ -1623,7 +1623,7 @@ describe('taskTool — tool_use_start and usage_update events', () => {
             yield { type: 'tool_use_start', toolName: 'bash' };
             yield { type: 'usage_update', stats: { totalTokens: 1500 } };
           },
-        }),
+        })) as unknown as ToolContext['_engineFactory'],
       }),
     );
 
@@ -1715,9 +1715,9 @@ describe('taskTool — background agent error handling', () => {
           cwd: tmpDir,
           processManager: pm,
           _providerConfig: { baseUrl: 'http://test', apiKey: 'k', model: 'm' },
-          _engineFactory: fakeEngineFactory([
+          _engineFactory: (fakeEngineFactory([
             { type: 'text_delta', text: 'result' },
-          ]),
+          ])) as unknown as ToolContext['_engineFactory'],
         }),
       );
 

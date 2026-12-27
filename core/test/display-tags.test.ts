@@ -9,6 +9,7 @@ import { SessionManager } from '../src/session';
 import type { Session } from '../src/session';
 import { generateTitle } from '../src/title-generator';
 import type { ProviderConfig, StreamChunk } from '../src/types';
+import { asSessionId } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // Unit: stripDisplayTags — the three deliberate design choices
@@ -147,7 +148,7 @@ describe('stripInjectedContextTags', () => {
 
 function makeSession(id: string, messages: Session['messages'] = []): Session {
   return {
-    id,
+    id: asSessionId(id),
     messages,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
@@ -196,7 +197,7 @@ function emptyStream(): typeof import('../src/provider').streamChatCompletion {
 }
 
 describe('generateTitle (wired to stripDisplayTags)', () => {
-  const provider: ProviderConfig = { model: 'm', baseUrl: 'http://localhost' };
+  const provider: ProviderConfig = { model: 'm', baseUrl: 'http://localhost' } as ProviderConfig;
 
   it('fallback title derives from the user prose, not the injected block', async () => {
     const title = await generateTitle(

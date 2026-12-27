@@ -39,7 +39,7 @@ describe('blank base-URL environment variables', () => {
   });
 
   it('do not stop the provider module from loading', () => {
-    for (const env of [{ OPENAI_BASE_URL: '' }, { ANTHROPIC_BASE_URL: '' }, { OPENAI_BASE_URL: ' ', ANTHROPIC_BASE_URL: '' }]) {
+    for (const env of [{ OPENAI_BASE_URL: '' }, { ANTHROPIC_BASE_URL: '' }, { OPENAI_BASE_URL: ' ', ANTHROPIC_BASE_URL: '' }] as Array<Record<string, string>>) {
       const r = loadsWith(env);
       assert.ok(r.ok, `${JSON.stringify(env)}: ${r.err.slice(0, 300)}`);
     }

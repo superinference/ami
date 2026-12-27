@@ -10,6 +10,7 @@ import {
   REQUIRED_MCP_MAX_WAIT_MS,
 } from '../src/tools/task';
 import type { ToolContext, ToolDefinition } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 // ---------------------------------------------------------------------------
 // gap U011 (w89): Required-MCP-server readiness poll before spawn, with
@@ -156,7 +157,7 @@ async function runTask(
     cwd: process.cwd(),
     abortSignal: new AbortController().signal,
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-    _engineFactory: (c) => {
+    _engineFactory: (c: EngineConfig) => {
       factoryCalled = true;
       void (c.tools as ToolDefinition[]);
       return { submit: fakeSubmit };

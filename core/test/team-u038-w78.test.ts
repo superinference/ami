@@ -105,7 +105,7 @@ describe('U038 w78 — gated prompt-free team scratchpad dir (parity: coordinato
         sessionId: 'sess-sp',
         abortSignal: new AbortController().signal,
         _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-        _engineFactory: (cfg) => {
+        _engineFactory: (cfg: EngineConfig) => {
           captured = cfg as EngineConfig;
           return { submit: (p: string) => { capturedPrompt = p; return fakeSubmit(); } };
         },
@@ -134,7 +134,7 @@ describe('U038 w78 — gated prompt-free team scratchpad dir (parity: coordinato
         sessionId: 'sess-sp',
         abortSignal: new AbortController().signal,
         _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-        _engineFactory: (cfg) => { captured = cfg as EngineConfig; return { submit: fakeSubmit }; },
+        _engineFactory: (cfg: EngineConfig) => { captured = cfg as EngineConfig; return { submit: fakeSubmit }; },
       } as unknown as ToolContext,
     );
     assert.ok(!r.isError, r.output);

@@ -33,6 +33,14 @@ import {
   type PostToolUseHookResult,
   type UserPromptSubmitHookResult,
 } from '../src/hooks';
+
+/** A HookManager bound to a workspace and session, the way the engine sets one up. */
+function hookManagerAt(cwd: string, sessionId: string): HookManager {
+  const hm = new HookManager();
+  hm.setCwd(cwd);
+  hm.setSessionId(sessionId);
+  return hm;
+}
 const TEMP = path.join(os.tmpdir(), 'ami-cov-w27-hooks');
 const REAL_SPAWN = hookSpawnHooks.spawn;
 const REAL_JOURNAL = hookJournalHooks.journalPathFor;
@@ -108,7 +116,7 @@ function fakeChild(opts: {
 describe('wave27 — hooks DI residual arms', () => {
   it('prompt-cancel path: requestPrompt reject + stdin.destroy throw (empty catch)', async () => {
     const d = mkTmp('hk27-destroy-');
-    const hm = new HookManager({ cwd: d, sessionId: 'w27' });
+    const hm = hookManagerAt(d, 'w27');
     // Valid PromptRequest shape (prompt + message + options) so the line scanner fires.
     const promptLine = JSON.stringify({
       prompt: 'p1',
@@ -116,7 +124,7 @@ describe('wave27 — hooks DI residual arms', () => {
       options: [{ key: 'a', label: 'A' }],
     });
     hookSpawnHooks.spawn = (() =>
-      fakeChild({ destroyThrow: true, promptRequestLine: promptLine })) as typeof hookSpawnHooks.spawn;
+      fakeChild({ destroyThrow: true, promptRequestLine: promptLine })) as unknown as typeof hookSpawnHooks.spawn;
     hm.setPromptRequestHandler(async () => {
       throw new Error('user-cancelled');
     });
@@ -133,7 +141,7 @@ describe('wave27 — hooks DI residual arms', () => {
 
   it('fireAsyncHook early abort when parentSignal already aborted', async () => {
     const d = mkTmp('hk27-async-');
-    const hm = new HookManager({ cwd: d, sessionId: 'w27' });
+    const hm = hookManagerAt(d, 'w27');
     hm.registerConfigEntries(
       [{ event: 'preToolUse', matcher: 'bash', hook: { type: 'command', command: 'true', async: true, timeout: 1 } }],
       d,
@@ -151,7 +159,7 @@ describe('wave27 — hooks DI residual arms', () => {
 
   it('resolveHookTranscriptPath: journalPathFor throw → undefined (no scoped Read)', async () => {
     const d = mkTmp('hk27-journal-');
-    const hm = new HookManager({ cwd: d, sessionId: 'w27-sess' });
+    const hm = hookManagerAt(d, 'w27-sess');
     hm.setSessionId('w27-sess');
     hookJournalHooks.journalPathFor = () => {
       throw new Error('path-traversal');
@@ -179,7 +187,7 @@ describe('wave27 — hooks DI residual arms', () => {
 
   it('discoverPluginHookSources: discoverPlugins throw → categorized catch', () => {
     const d = mkTmp('hk27-discover-');
-    const hm = new HookManager({ cwd: d, sessionId: 'w27' });
+    const hm = hookManagerAt(d, 'w27');
     hookPluginDiscoverHooks.discoverPlugins = () => {
       throw new Error('plugin-scan-failed');
     };
@@ -208,7 +216,7 @@ describe('wave27 — hooks DI residual arms', () => {
     hookFsHooks.statSync = (() => {
       throw new Error('EACCES');
     }) as typeof hookFsHooks.statSync;
-    const hm = new HookManager({ cwd: d, sessionId: 'w27' });
+    const hm = hookManagerAt(d, 'w27');
     const snap = hm.getPluginAffectingSettingsSnapshot(d);
     assert.match(snap, /:0/);
     // Real stat arm still works.
@@ -221,7 +229,7 @@ describe('wave27 — hooks DI residual arms', () => {
     // Command hooks rewrite continue:false → DENY: before tryParseHookJson; a
     // prompt/agent hook returns the raw JSON string, which hits the parse arms.
     const d = mkTmp('hk27-post-');
-    const hm = new HookManager({ cwd: d, sessionId: 'w27' });
+    const hm = hookManagerAt(d, 'w27');
     const payload = JSON.stringify({
       continue: false,
       stopReason: 'halt-now',
@@ -310,7 +318,7 @@ describe('wave27 — hooks DI residual arms', () => {
         ],
       }),
     );
-    const hm = new HookManager({ cwd: d, sessionId: 'w27' });
+    const hm = hookManagerAt(d, 'w27');
     hm.setWorkspaceTrusted(true);
     hm.loadFromFile(d);
 

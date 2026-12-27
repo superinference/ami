@@ -26,7 +26,7 @@ function fakeClonedRepo(): void {
     if (cmd === 'git') { cloned = true; return ''; }
     throw new Error('grep exit 1');
   }) as typeof scoutHooks.execFileSync;
-  scoutHooks.execSync = (() => './a.ts\n') as typeof scoutHooks.execSync;
+  scoutHooks.execSync = (() => './a.ts\n') as unknown as typeof scoutHooks.execSync;
 }
 
 describe('scout tool edge paths', () => {
@@ -50,7 +50,7 @@ describe('scout tool edge paths', () => {
 
   it('a failing grep yields no search section', async () => {
     fakeClonedRepo();
-    const r = await scoutTool.execute({ repo: 'o/r4', query: 'x' }, { cwd: tmp });
+    const r = await scoutTool.execute({ repo: 'o/r4', query: 'x' }, { cwd: tmp } as ToolContext);
     assert.equal(r.isError, undefined);
     assert.doesNotMatch(r.output, /Search results/);
   });
@@ -64,7 +64,7 @@ describe('scout tool edge paths', () => {
       partial = true;
       throw Object.assign(new Error('t'), { code: 'ETIMEDOUT' });
     }) as typeof scoutHooks.execFileSync;
-    const r = await scoutTool.execute({ repo: 'o/r5', timeout_ms: 7 }, { cwd: tmp });
+    const r = await scoutTool.execute({ repo: 'o/r5', timeout_ms: 7 }, { cwd: tmp } as ToolContext);
     assert.equal(r.isError, true);
     assert.match(r.output, /timed out after 7ms.*14/);
   });
@@ -73,10 +73,10 @@ describe('scout tool edge paths', () => {
     scoutHooks.existsSync = (() => false) as typeof scoutHooks.existsSync;
     scoutHooks.mkdirSync = (() => undefined) as typeof scoutHooks.mkdirSync;
     scoutHooks.execFileSync = (() => { throw Object.assign(new Error('k'), { signal: 'SIGTERM' }); }) as typeof scoutHooks.execFileSync;
-    const r1 = await scoutTool.execute({ repo: 'o/r6' }, { cwd: tmp });
+    const r1 = await scoutTool.execute({ repo: 'o/r6' }, { cwd: tmp } as ToolContext);
     assert.match(r1.output, /timed out/);
     scoutHooks.execFileSync = (() => { throw new Error('fatal: https://u:pw@host/x not found'); }) as typeof scoutHooks.execFileSync;
-    const r2 = await scoutTool.execute({ repo: 'https://u:pw@host/x' }, { cwd: tmp });
+    const r2 = await scoutTool.execute({ repo: 'https://u:pw@host/x' }, { cwd: tmp } as ToolContext);
     assert.equal(r2.isError, true);
     assert.doesNotMatch(r2.output, /pw@/);
     assert.match(r2.output, /not found/);

@@ -124,7 +124,7 @@ describe('loadManagedConfig — first-present candidate selection', () => {
       const key = String(p);
       if (key in contentByPath) return contentByPath[key];
       throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
-    }) as typeof fs.readFileSync);
+    }) as unknown as typeof fs.readFileSync);
     // No drop-ins in these scenarios.
     mock.method(fsHooks, 'readdirSync', (() => { throw new Error('no dir'); }) as typeof fs.readdirSync);
   }

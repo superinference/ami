@@ -178,7 +178,8 @@ describe('shouldBackoff', () => {
   it('returns true when retry-after is set', () => {
     const info: RateLimitInfo = {
       retryAfterMs: 5000, remainingRequests: null, remainingTokens: null,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(shouldBackoff(info), true);
   });
@@ -186,7 +187,8 @@ describe('shouldBackoff', () => {
   it('returns true when remaining requests is zero', () => {
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: 0, remainingTokens: null,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(shouldBackoff(info), true);
   });
@@ -194,7 +196,8 @@ describe('shouldBackoff', () => {
   it('returns true when remaining tokens is zero', () => {
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: null, remainingTokens: 0,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(shouldBackoff(info), true);
   });
@@ -202,7 +205,8 @@ describe('shouldBackoff', () => {
   it('returns false for healthy limits', () => {
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: 50, remainingTokens: 10000,
-      resetAt: null, limitRequests: 100, limitTokens: 100000,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: 100, limitTokens: 100000,
     };
     assert.equal(shouldBackoff(info), false);
   });
@@ -210,7 +214,8 @@ describe('shouldBackoff', () => {
   it('returns false when all null', () => {
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: null, remainingTokens: null,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(shouldBackoff(info), false);
   });
@@ -218,7 +223,8 @@ describe('shouldBackoff', () => {
   it('returns true when remaining requests is negative', () => {
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: -1, remainingTokens: null,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(shouldBackoff(info), true);
   });
@@ -228,7 +234,8 @@ describe('suggestedWaitMs', () => {
   it('returns retry-after when set', () => {
     const info: RateLimitInfo = {
       retryAfterMs: 5000, remainingRequests: null, remainingTokens: null,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(suggestedWaitMs(info), 5000);
   });
@@ -236,7 +243,8 @@ describe('suggestedWaitMs', () => {
   it('returns default when no info available', () => {
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: null, remainingTokens: null,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(suggestedWaitMs(info), 1000);
   });
@@ -244,7 +252,8 @@ describe('suggestedWaitMs', () => {
   it('returns custom default when provided', () => {
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: null, remainingTokens: null,
-      resetAt: null, limitRequests: null, limitTokens: null,
+      resetAt: null,
+      resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(suggestedWaitMs(info, 3000), 3000);
   });
@@ -253,7 +262,7 @@ describe('suggestedWaitMs', () => {
     const resetAt = new Date(Date.now() + 15_000);
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: null, remainingTokens: null,
-      resetAt, limitRequests: null, limitTokens: null,
+      resetAt, resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     const wait = suggestedWaitMs(info);
     assert.ok(wait > 13_000 && wait <= 16_000);
@@ -263,7 +272,7 @@ describe('suggestedWaitMs', () => {
     const resetAt = new Date(Date.now() + 60_000);
     const info: RateLimitInfo = {
       retryAfterMs: 2000, remainingRequests: null, remainingTokens: null,
-      resetAt, limitRequests: null, limitTokens: null,
+      resetAt, resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(suggestedWaitMs(info), 2000);
   });
@@ -272,7 +281,7 @@ describe('suggestedWaitMs', () => {
     const resetAt = new Date(Date.now() - 5000);
     const info: RateLimitInfo = {
       retryAfterMs: null, remainingRequests: null, remainingTokens: null,
-      resetAt, limitRequests: null, limitTokens: null,
+      resetAt, resetAtTokens: null, limitRequests: null, limitTokens: null,
     };
     assert.equal(suggestedWaitMs(info), 1000);
   });

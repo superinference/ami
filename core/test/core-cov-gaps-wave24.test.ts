@@ -358,7 +358,7 @@ describe('wave24 — powershell-security residual detect/accept-edits arms', () 
     assert.equal(typeof isPowerShellNeverSuggest('Invoke-Expression'), 'boolean');
     assert.equal(normalizeTypeName('System.String'), 'system.string');
     assert.equal(typeof isClmAllowedType('string'), 'boolean');
-    assert.ok(typeof canonicalizePowerShellCommandName('rm -Force x') === 'string');
+    assert.equal(typeof canonicalizePowerShellCommandName('rm -Force x', false), 'string');
   });
 });
 
@@ -440,7 +440,7 @@ describe('wave24 — file-edit residual history/read/lsp DI arms', () => {
     fileHistoryHooks.track = async () => {
       tracked++;
     };
-    readHooks.readCapped = async () => ({ content: 'const x = 1;\n', truncated: false, size: 12 });
+    readHooks.readCapped = async () => ({ buffer: Buffer.from('const x = 1;\n'), truncated: false });
     lspHooks.getClient = () => null;
     lspHooks.clearDeliveredDiagnostics = () => {};
 

@@ -24,7 +24,7 @@ function addRuleContents(suggestions: PermissionUpdate[]): string[] {
   const out: string[] = [];
   for (const s of suggestions) {
     if (s.type === 'addRules') {
-      for (const r of s.rules) out.push(r.ruleContent);
+      for (const r of s.rules) out.push(r.ruleContent ?? '');
     }
   }
   return out;

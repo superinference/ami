@@ -43,7 +43,6 @@ describe('config parity — Gap 1: unknown top-level keys are surfaced', () => {
       cacheTtl: '5m',
       // @ts-expect-error — deliberate unknown keys (typos / stale)
       modle: 'typo',
-      // @ts-expect-error
       permisionMode: 'typo',
     });
     assert.deepEqual(unknown.sort(), ['modle', 'permisionMode']);

@@ -13,7 +13,7 @@ afterEach(() => { setPlanModeActiveForTest(false); delete process.env.AMI_PLANS_
 
 describe('plan-mode edge paths', () => {
   it('refuses enter from an agent context', async () => {
-    const r = await planModeTool.execute({ action: 'enter' }, { cwd: tmp, agentId: 'a1' });
+    const r = await planModeTool.execute({ action: 'enter' }, { cwd: tmp, agentId: 'a1' } as ToolContext);
     assert.equal(r.isError, true);
     assert.match(r.output, /agent context/);
   });
@@ -21,14 +21,14 @@ describe('plan-mode edge paths', () => {
   it('falls back to the state dir when the configured plans dir cannot be created', async () => {
     fs.writeFileSync(path.join(tmp, 'blocker'), 'x');
     process.env.AMI_PLANS_DIR = 'blocker/sub';
-    const r = await planModeTool.execute({ action: 'enter' }, { cwd: tmp, sessionId: 'sess-fallback' });
+    const r = await planModeTool.execute({ action: 'enter' }, { cwd: tmp, sessionId: 'sess-fallback' } as ToolContext);
     assert.ok(!r.isError);
     assert.doesNotMatch(r.output, /blocker/);
     assert.match(r.output, /plans/);
   });
 
   it('enter without a context uses process.cwd()', async () => {
-    const r = await planModeTool.execute({ action: 'enter' });
+    const r = await planModeTool.execute({ action: 'enter' }, undefined as never);
     assert.match(r.output, /Entered plan mode/);
   });
 
@@ -62,15 +62,16 @@ describe('synthetic-output additionalProperties without properties', () => {
   it('validates every key against additionalProperties', async () => {
     const created = createSyntheticOutputTool({ type: 'object', additionalProperties: { type: 'string' } });
     assert.ok('tool' in created);
-    const bad = await created.tool.execute({ a: 1 }, { cwd: tmp });
+    const bad = await created.tool.execute({ a: 1 }, { cwd: tmp } as ToolContext);
     assert.equal(bad.isError, true);
-    const good = await created.tool.execute({ a: 'x' }, { cwd: tmp });
+    const good = await created.tool.execute({ a: 'x' }, { cwd: tmp } as ToolContext);
     assert.ok(!good.isError);
     assert.equal(createVerificationOutputTool().name.length > 0, true);
   });
 });
 
 import { parseSleepDuration } from '../src/tools/sleep';
+import type { ToolContext } from '../src/types';
 describe('parseSleepDuration overflow', () => {
   it('rejects a digit run that overflows to Infinity', () => {
     assert.equal(parseSleepDuration('9'.repeat(400)), null);

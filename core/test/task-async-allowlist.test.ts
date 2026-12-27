@@ -10,6 +10,7 @@ import {
   ASYNC_AGENT_ALLOWED_TOOLS,
 } from '../src/tools/task';
 import type { ToolContext, ToolDefinition } from '../src/types';
+import type { EngineConfig } from '../src/types';
 
 type Ev = Record<string, unknown>;
 
@@ -50,7 +51,7 @@ async function runTask(
     cwd: tmpCwd,
     abortSignal: new AbortController().signal,
     _providerConfig: { baseUrl: 'http://x', apiKey: 'k', model: 'claude-opus-4-8' },
-    _engineFactory: (c) => {
+    _engineFactory: (c: EngineConfig) => {
       toolNames = (c.tools as ToolDefinition[]).map(t => t.name);
       return { submit: fakeSubmit, shutdown() {} };
     },

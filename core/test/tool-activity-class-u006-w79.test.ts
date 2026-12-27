@@ -210,7 +210,7 @@ describe('taskTool background drain — gap 10 + gap 17 end-to-end', () => {
         ctx({
           cwd: tmpDir,
           _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-          _engineFactory: () => ({ submit: fakeSubmit }),
+          _engineFactory: (() => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
           processManager: pm,
         }),
       );
@@ -239,7 +239,7 @@ describe('taskTool background drain — gap 10 + gap 17 end-to-end', () => {
         ctx({
           cwd: tmpDir,
           _providerConfig: { baseUrl: 'http://localhost', apiKey: 'k', model: 'm' },
-          _engineFactory: () => ({ submit: fakeSubmit }),
+          _engineFactory: (() => ({ submit: fakeSubmit })) as unknown as ToolContext['_engineFactory'],
           processManager: pm,
         }),
       );

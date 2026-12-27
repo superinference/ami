@@ -9,6 +9,7 @@ import {
 } from '../src/model-capabilities';
 import { resolveModel } from '../src/provider';
 import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog';
+import type { ProviderConfig } from '../src/types';
 
 before(() => {
   installBakedCatalogForCoreTests();
@@ -59,7 +60,7 @@ describe('normalizeModelStringForAPI', () => {
     // The marker still sizes the local window (config.model keeps it elsewhere)…
     assert.equal(getContextWindow(`${CLAUDE_TOP}[1m]`), factOf('anthropic', CLAUDE_TOP).contextWindow);
     // …but the id the SDK receives is normalized.
-    const m = resolveModel({ apiKey: 'sk-ant-test', provider: 'anthropic', model: 'claude-opus-5[1m]' });
+    const m = resolveModel({ apiKey: 'sk-ant-test', provider: 'anthropic', model: 'claude-opus-5[1m]' } as ProviderConfig);
     assert.equal((m as { modelId?: string }).modelId, 'claude-opus-5');
   });
 

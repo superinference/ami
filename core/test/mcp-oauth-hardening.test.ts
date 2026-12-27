@@ -181,7 +181,7 @@ describe('McpOAuthSession — resilience', () => {
     assert.ok(store.get());
     t = 200_000;
     // The token endpoint now rejects the refresh as a dead grant.
-    routes['https://as.example/token'] = { status: 400, body: { error: 'invalid_grant' } } as { status: number; body: unknown };
+    (routes as Record<string, unknown>)['https://as.example/token'] = { status: 400, body: { error: 'invalid_grant' } };
     assert.equal(await session.authorizationHeader(), null);
     assert.equal(store.get(), null); // cleared → next 401 drives full re-auth
   });

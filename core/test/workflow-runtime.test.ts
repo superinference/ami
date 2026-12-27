@@ -8,6 +8,7 @@ import {
   detectCpuCount,
   getMaxConcurrent,
 } from '../src/tools/workflow-runtime';
+import type { AgentHandler } from '../src/tools/workflow-runtime-parse-data-literal';
 import { workflowTool } from '../src/tools/workflow';
 import * as fs from 'fs';
 import * as os from 'os';

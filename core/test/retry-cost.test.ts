@@ -8,10 +8,7 @@ after(() => { setTimeout(() => process.exit(0), 200); });
 import { streamChatCompletionWithRetry, retryHooks } from '../src/provider';
 import { CostTracker } from '../src/cost-tracker';
 import type { ProviderConfig, Message, StreamChunk } from '../src/types';
-import {
-  catalogMillionBlendedCost,
-  installBakedCatalogForCoreTests,
-} from './helpers/catalog-pricing';
+import { installBakedCatalogForCoreTests } from './helpers/catalog-pricing';
 
 // ---------------------------------------------------------------------------
 // Helpers
