@@ -1,7 +1,6 @@
 import { execFileSync } from 'child_process';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import * as zlib from 'zlib';
 import { describePrerequisite, recordPrerequisite, ripgrepInstallHint, type PrerequisiteInput } from '../prerequisites';
@@ -13,6 +12,7 @@ import {
   type RipgrepConfig,
   type RipgrepOverride,
 } from './ripgrep-config';
+import { userHomeDir } from '../utils/path';
 
 /**
  * Installs ripgrep for AMI when the machine has none, so search is fast out of the box.
@@ -97,7 +97,7 @@ export const ripgrepInstallHooks: {
   execFileSync,
   platform: () => process.platform,
   arch: () => process.arch,
-  homedir: () => os.homedir(),
+  homedir: () => userHomeDir(),
   now: () => Date.now(),
   assets: () => RIPGREP_ASSETS,
   releaseUrl: RELEASE,

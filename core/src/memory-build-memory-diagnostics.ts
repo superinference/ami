@@ -1,8 +1,7 @@
 // Split from memory.ts (move-only; behavior preserved).
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
-import { abbreviateHome } from './utils/path';
+import { abbreviateHome, userHomeDir } from './utils/path';
 import { formatRelativeTimeAgo } from './utils/format';
 import {
   LOCAL_VARIANTS,
@@ -148,7 +147,7 @@ export function collectInstructionFilePaths(params: CollectInstructionFilePathsP
       if (extra && !isInstructionExcluded(extra, excludes)) found.add(extra);
     }
   }
-  for (const base of [path.join(os.homedir(), '.ami'), path.join(os.homedir(), '.claude')]) {
+  for (const base of [path.join(userHomeDir(), '.ami'), path.join(userHomeDir(), '.claude')]) {
     const g = findInstructionFile(base);
     if (g) found.add(g);
   }

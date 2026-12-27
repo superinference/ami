@@ -2,12 +2,11 @@ import * as fs from 'fs';
 import { projectStateDir, canonicalGitRoot } from './reference-journal';
 import * as fsp from 'fs/promises';
 import * as path from 'path';
-import * as os from 'os';
 import type { SessionFact } from './session-memory';
 import { log as coreLog, logForDiagnosticsNoPII } from './logger';
 import { redactCredentials } from './credential-guard';
 import './analytics';
-import { abbreviateHome, isPathWithin } from './utils/path';
+import { abbreviateHome, isPathWithin, userHomeDir } from './utils/path';
 import {
   formatRelativeTime,
   formatRelativeTimeAgo,
@@ -244,7 +243,7 @@ export class MemoryManager {
     let resolved: string;
     try {
       resolved = atPath.startsWith('~')
-        ? path.join(os.homedir(), atPath.slice(1))
+        ? path.join(userHomeDir(), atPath.slice(1))
         : path.resolve(path.dirname(basePath), atPath);
     } catch { return { kind: 'skip' }; }
     // WORKSPACE CONFINEMENT: resolve symlinks first so a link inside the workspace
@@ -929,7 +928,7 @@ export class MemoryManager {
     // the user-global instruction tier can be independently disabled.
     if (!isMemorySourceEnabled('user')) return '';
     const sections: string[] = [];
-    for (const base of [path.join(os.homedir(), '.ami'), path.join(os.homedir(), '.claude')]) {
+    for (const base of [path.join(userHomeDir(), '.ami'), path.join(userHomeDir(), '.claude')]) {
       const found = this.findInstructionFile(base);
       if (!found) continue;
       try {
@@ -1502,9 +1501,9 @@ ${TWO_STEP_SAVE_GUIDANCE}${driftCaveat}${extraGuidelinesBlock}`);
    */
   enumerateInstructionCandidates(): { scope: 'user' | 'project'; path: string; relativePath: string; exists: boolean }[] {
     const canonical = INSTRUCTION_FILES[0]; // 'CLAUDE.md' — highest-priority creatable entrypoint
-    const userBase = path.join(os.homedir(), '.ami');
+    const userBase = path.join(userHomeDir(), '.ami');
     const existingUser = this.findInstructionFile(userBase)
-      ?? this.findInstructionFile(path.join(os.homedir(), '.claude'));
+      ?? this.findInstructionFile(path.join(userHomeDir(), '.claude'));
     const userPath = existingUser ?? path.join(userBase, canonical);
     const cwd = path.resolve(this.cwd);
     const existingProject = this.findInstructionFile(cwd);

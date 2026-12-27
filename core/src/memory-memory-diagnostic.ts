@@ -1,10 +1,9 @@
 // Split from memory.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { expandConfigDir, isDangerousStorageRoot } from './reference-journal';
 import * as path from 'path';
-import * as os from 'os';
 import { log as coreLog } from './logger';
 import { isEnvTruthy } from './analytics';
-import { abbreviateHome } from './utils/path';
+import { abbreviateHome, userHomeDir } from './utils/path';
 import { resolveConfiguredExternalMemoryImports } from './config';
 
 /**
@@ -372,7 +371,7 @@ export function resolveExternalMemoryImportConsent(
     ? rawRoots.split(/[,:;]+/).map(s => s.trim()).filter(s => s.length > 0)
     : [];
   const roots = [...new Set([...cfg.roots, ...envRoots])].map(r =>
-    r.startsWith('~') ? path.join(os.homedir(), r.slice(1)) : path.resolve(r),
+    r.startsWith('~') ? path.join(userHomeDir(), r.slice(1)) : path.resolve(r),
   );
   return { approved: cfg.approved || approvedByEnv, roots };
 }

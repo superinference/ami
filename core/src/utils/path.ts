@@ -75,7 +75,7 @@ export function expandPath(filePath: string, cwd: string = process.cwd()): strin
 
   // Expand leading ~ to the home directory
   if (resolved === '~' || resolved.startsWith('~/') || resolved.startsWith('~\\')) {
-    resolved = path.join(os.homedir(), resolved.slice(1));
+    resolved = path.join(userHomeDir(), resolved.slice(1));
   }
 
   // On Windows, convert POSIX-style drive paths (e.g. `/c/Users/...` from Git
@@ -259,12 +259,15 @@ export function userHomeDir(env: NodeJS.ProcessEnv = process.env): string {
   return env.HOME || env.USERPROFILE || accountHomeDir();
 }
 
-/** The OS account's home from the password database; os.homedir() would hand back an empty HOME as it is. */
+/** The process's home, else the OS account's from the password database: os.homedir() hands back an empty HOME as
+ *  it is, and only then is the password database consulted. */
 function accountHomeDir(): string {
+  const processHome = os.homedir();
+  if (processHome) return processHome;
   try {
-    return os.userInfo().homedir || os.homedir();
+    return os.userInfo().homedir;
   } catch {
-    return os.homedir(); // no passwd entry for this uid
+    return processHome; // no passwd entry for this uid
   }
 }
 
@@ -277,7 +280,7 @@ function accountHomeDir(): string {
  * [FUNCTIONAL CHANGE] New exported helper — tilde-display abbreviation parity
  * with the reference's path rendering.
  */
-export function abbreviateHome(filePath: string, home: string = os.homedir()): string {
+export function abbreviateHome(filePath: string, home: string = userHomeDir()): string {
   const normalizedHome = stripTrailingSep(path.normalize(home).normalize('NFC'));
   const hadTrailing = /[/\\]$/.test(filePath);
   const normalized = path.normalize(filePath).normalize('NFC');

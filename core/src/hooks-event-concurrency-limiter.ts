@@ -1,10 +1,10 @@
 // Split from hooks.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as fs from 'fs';
 import { plural } from './utils/string';
-import * as os from 'os';
 import { wildcardMatch } from './permissions';
 import { formatHookStoppedContinuation, stopHookInfoLabel } from './hooks-stop-hook-summary';
 import type { StopHookSummary } from './hooks-stop-hook-summary';
+import { userHomeDir } from './utils/path';
 
 export function formatStopHookSummaryMessage(summary: StopHookSummary): string {
   const slow = summary.totalDurationMs >= HOOK_TIMING_DISPLAY_THRESHOLD_MS;
@@ -297,7 +297,7 @@ export function resolveHookCwd(cwd: string): string {
   try {
     if (cwd && fs.statSync(cwd).isDirectory()) return cwd;
   } catch { /* missing / inaccessible — fall back below */ }
-  return os.homedir();
+  return userHomeDir();
 }
 
 /**

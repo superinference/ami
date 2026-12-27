@@ -1,9 +1,9 @@
 // Split from hooks.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import * as path from 'path';
-import * as os from 'os';
 import { sanitizePluginIdSegment } from './plugins';
 import type { HookContext } from './hooks-session-context';
 import { sanitizeHeaderValue } from './hooks-event-concurrency-limiter';
+import { userHomeDir } from './utils/path';
 
 /**
  * Interpolate `$VAR` / `${VAR}` references in HTTP-hook header values from the
@@ -183,7 +183,7 @@ export function substitutePluginData(text: string, dataDir: string | undefined):
 export function resolvePluginDataDir(pluginRoot: string | undefined): string | undefined {
   const id = resolvePluginId(pluginRoot);
   if (!id) return undefined;
-  return path.join(os.homedir(), '.ami', 'plugin-data', id);
+  return path.join(userHomeDir(), '.ami', 'plugin-data', id);
 }
 
 /**

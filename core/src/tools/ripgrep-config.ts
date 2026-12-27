@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { userHomeDir } from '../utils/path';
 
@@ -21,13 +20,13 @@ export const RIPGREP_PATH_ENV = 'AMI_RIPGREP_PATH';
  * Directory AMI keeps tools it installed for itself (`~/.ami/bin`). Nothing here is
  * ever on the user's PATH; search resolves a binary from it only when no `rg` is on PATH.
  */
-export function managedBinDir(homeDir: string = os.homedir()): string {
+export function managedBinDir(homeDir: string = userHomeDir()): string {
   return path.join(homeDir, '.ami', 'bin');
 }
 
 /** Full path of the AMI-managed ripgrep binary (it may not exist yet). */
 export function managedRipgrepPath(
-  homeDir: string = os.homedir(),
+  homeDir: string = userHomeDir(),
   platform: NodeJS.Platform = process.platform,
 ): string {
   return path.join(managedBinDir(homeDir), platform === 'win32' ? 'rg.exe' : 'rg');

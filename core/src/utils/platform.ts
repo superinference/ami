@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import { isWSL } from './env';
 import { findOnPath } from './which';
 import { log } from '../logger';
+import { userHomeDir } from './path';
 
 /**
  * The normalized host-platform classes AMI reasons about. Mirrors the reference's
@@ -240,7 +241,7 @@ export interface SystemDirectories {
 export interface SystemDirectoriesOptions {
   /** Environment to read the XDG / USERPROFILE vars from; defaults to `process.env`. */
   env?: NodeJS.ProcessEnv;
-  /** Home directory; defaults to `os.homedir()`. */
+  /** Home directory; defaults to `userHomeDir()`. */
   homedir?: string;
   /** Pre-resolved platform; defaults to {@link getPlatform}. */
   platform?: Platform;

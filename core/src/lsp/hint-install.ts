@@ -10,11 +10,11 @@
  */
 import { execFileSync, spawn } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { isBinaryInstalled, clearBinaryCache } from '../utils/which';
 import { sanitizeEnvForSubprocess } from '../tools/bash-subprocess-env';
 import { LSP_INSTALL_HINTS, type HintPlatform } from './install-hints';
+import { userHomeDir } from '../utils/path';
 
 /** Package managers an install may run through. */
 export const AUTO_INSTALL_PROGRAMS: readonly string[] = [
@@ -68,7 +68,7 @@ export function planHintInstall(
 
 /** Per-user tool bin dirs a fresh install may land in but a running process lacks on PATH. */
 export function toolBinDirs(
-  home: string = os.homedir(),
+  home: string = userHomeDir(),
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {

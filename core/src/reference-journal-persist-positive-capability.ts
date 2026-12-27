@@ -1,11 +1,11 @@
 // Split from reference-journal.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import * as os from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import { execSync } from 'child_process';
 import { logError } from './logger';
 import { getGlobalConfigPath, updateConfigFile, loadConfigFileChecked } from './config';
+import { userHomeDir } from './utils/path';
 
 /** Compat floor: dashboards below this treat sidechain usage as estimated. Must be semver. */
 export const COMPAT_VERSION = '2.1.307';
@@ -17,7 +17,7 @@ export const COMPAT_VERSION = '2.1.307';
 /**
  * Resolve the user's home directory with the reference-parity precedence (parity:
  * xdg.ts `resolveOptions`): an explicit `homedir` override wins, then the `HOME`
- * env var, then the OS passwd lookup. On POSIX `os.homedir()` reads the passwd
+ * env var, then the OS passwd lookup. On POSIX `userHomeDir()` reads the passwd
  * entry and does NOT reflect a re-exported `$HOME`, so a sandbox / CI / `su`
  * process that redirects HOME would otherwise resolve config/cache/data under
  * the wrong home — preferring `env.HOME` fixes that. `homedir` is an injectable
@@ -27,7 +27,7 @@ export const COMPAT_VERSION = '2.1.307';
 export function resolveHome(env: NodeJS.ProcessEnv = process.env, homedir?: string): string {
   if (homedir) return homedir;
   const h = env.HOME;
-  return h && h.trim() ? h : os.homedir();
+  return h && h.trim() ? h : userHomeDir();
 }
 
 /**

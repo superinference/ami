@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { ToolDefinition, ToolContext, ToolResult } from '../types';
 import { isImagePath } from './file-read';
 import { plural } from './tool-utils';
+import { userHomeDir } from '../utils/path';
 
 /**
  * Model-driven attachment surfacing (agent -> user). Mirrors the reference's
@@ -57,7 +57,7 @@ export type StatFn = (p: string) => { isFile(): boolean; size: number };
  *  free-text normalization the user-input side needs. */
 export function expandAttachmentPath(raw: string, cwd: string): string {
   let s = raw.trim();
-  if (s === '~' || s.startsWith('~/')) s = path.join(os.homedir(), s.slice(1));
+  if (s === '~' || s.startsWith('~/')) s = path.join(userHomeDir(), s.slice(1));
   return path.isAbsolute(s) ? s : path.resolve(cwd, s);
 }
 

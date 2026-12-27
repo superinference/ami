@@ -20,6 +20,7 @@
 
 import { join } from 'node:path';
 import { homedir, platform as osPlatform } from 'node:os';
+import { userHomeDir } from './utils/path';
 
 /**
  * Supported JetBrains IDE identifiers. Matches the reference's `IdeType` JetBrains
@@ -76,7 +77,7 @@ export interface IdeDirectoryContext {
   env: Record<string, string | undefined>;
 }
 
-/** Live runtime context (`os.platform()`, `os.homedir()`, `process.env`). */
+/** Live runtime context (`os.platform()`, `userHomeDir()`, `process.env`). */
 export function defaultIdeDirectoryContext(): IdeDirectoryContext {
   return { platform: osPlatform(), homeDir: homedir(), env: process.env };
 }

@@ -1,10 +1,10 @@
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import './permissions';
 import './skills';
 import { detectConfigEscalationVectors, scanConfigRiskSignalsBySource } from './safe-mode-scan-config-risk-signals';
 import type { ConfigRiskSignals, SafeModeConfig } from './safe-mode-scan-config-risk-signals';
+import { userHomeDir } from './utils/path';
 export { detectConfigEscalationVectors, hasAnyRiskSignal, scanConfigRiskSignals, scanConfigRiskSignalsBySource } from './safe-mode-scan-config-risk-signals';
 export type { ConfigRiskSignals, SafeModeConfig } from './safe-mode-scan-config-risk-signals';
 
@@ -173,7 +173,7 @@ export function scanProjectSettingsForTrust(cwd: string): SafeModeScanResult {
 export function isHomeDirectory(cwd: string): boolean {
   if (!cwd) return false;
   try {
-    return path.resolve(cwd) === os.homedir();
+    return path.resolve(cwd) === userHomeDir();
   } catch {
     return false;
   }

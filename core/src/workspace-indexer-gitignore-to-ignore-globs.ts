@@ -2,8 +2,8 @@
 /* eslint-disable security/detect-unsafe-regex -- Symbol extraction regexes are applied to controlled file content, not user input */
 import * as fs from 'fs';
 import * as path from 'path';
-import * as os from 'os';
 import { SCORE_MATCH, BONUS_CONSECUTIVE, BONUS_FIRST_CHAR, PENALTY_GAP_START, PENALTY_GAP_EXTENSION, boundaryBonus } from './fuzzy-score';
+import { userHomeDir } from './utils/path';
 
 /**
  * Tunable knobs for the chunked async index build (mirrors the reference's
@@ -241,7 +241,7 @@ export const PROJECT_MARKERS = [
 export function findProjectRoot(startDir: string): string | null {
   let dir = path.resolve(startDir);
   const root = path.parse(dir).root;
-  const home = path.resolve(os.homedir());
+  const home = path.resolve(userHomeDir());
   let depth = 0;
   while (dir !== root && depth < 20) {
     for (const marker of PROJECT_MARKERS) {

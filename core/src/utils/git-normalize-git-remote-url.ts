@@ -1,10 +1,10 @@
 // Split from git.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
 import { execSync, spawnSync } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { parseGitConfigValue } from '../git-config-parser';
 import { logForDiagnosticsNoPII } from '../logger';
+import { userHomeDir } from './path';
 
 /** Hard ceiling so a wedged git invocation can never hang a caller. */
 export const GIT_BRANCH_TIMEOUT_MS = 2_000;
@@ -106,7 +106,7 @@ export function isPathGitignored(filePath: string, cwd: string): boolean {
  * ({@link addFileGlobRuleToGitignore}) and the picker's READ path agree on the file.
  */
 export function getGlobalGitignorePath(
-  homeDir: string = os.homedir(),
+  homeDir: string = userHomeDir(),
   xdgConfigHome?: string | undefined,
 ): string {
   // Only fall back to process.env when the caller OMITTED the arg. Passing

@@ -1,9 +1,9 @@
 // Split from shell.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import * as os from 'os';
 import * as path from 'path';
 import { resolveRipgrepConfig, type RipgrepConfig } from '../tools/ripgrep-config';
 import { tmuxIsolationEnabled, commandUsesTmux, prepareBashTmuxOverrides } from './tmux-socket';
 import { resolveTmpBase, shQuote } from './shell-compute-progress-slices';
+import { userHomeDir } from './path';
 
 // ---------------------------------------------------------------------------
 // Shell-environment snapshot (user aliases / functions / options / PATH)
@@ -57,7 +57,7 @@ export function snapshotConfigFile(shellPath: string): string {
     : shellPath.includes('bash')
       ? '.bashrc'
       : '.profile';
-  return path.join(os.homedir(), fileName);
+  return path.join(userHomeDir(), fileName);
 }
 
 /**

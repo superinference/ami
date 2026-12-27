@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { ToolDefinition, ToolContext, ToolResult } from '../types';
 import { fuzzyFindAndReplace, findClosestLines, NOOP_EDIT_ERROR } from './fuzzy-match';
@@ -21,6 +20,7 @@ import './file-read-limits';
 import { EDIT_DIFF_MAX_BYTES, MAX_EDIT_FILE_SIZE, buildEditMetadata, buildGitDiff, checkEditSizeLimit, firstChangedLine, isTeamMemoryTarget, recheckStaleBeforeWrite, requireReadBeforeEdit, staleFileChangeOutput, validateJsonEdit } from './file-edit-edit-modes';
 import type { SequentialEdit } from './file-edit-edit-modes';
 import { buildFileEditDescription, disclaimSymlinkTarget, verifyWriteTarget } from './file-edit-verify-write-target';
+import { userHomeDir } from '../utils/path';
 export { EDIT_MODES } from './file-edit-edit-modes';
 export type { EditMode } from './file-edit-edit-modes';
 export { buildFileEditDescription, disclaimSymlinkTarget, verifyWriteTarget } from './file-edit-verify-write-target';
@@ -760,7 +760,7 @@ export const fileEditTool: ToolDefinition = {
     // directory under cwd while the permission allowlist was evaluated against
     // <home>/notes.txt — a bypass. Parity: the reference's expandPath-before-write.
     if (filePath === '~' || filePath.startsWith('~/') || filePath.startsWith('~\\')) {
-      filePath = path.join(os.homedir(), filePath.slice(1));
+      filePath = path.join(userHomeDir(), filePath.slice(1));
     }
 
     if (filePath.startsWith('\\\\') || filePath.startsWith('//')) {

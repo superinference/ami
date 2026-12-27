@@ -1,7 +1,7 @@
-import * as os from 'node:os';
 import { capitalize } from './utils/string';
 import { LEADING_BOUNDARY, REDACT_PLACEHOLDER, SECRET_RULES } from './credential-guard-redact-placeholder';
 import type { CompiledRule } from './credential-guard-redact-placeholder';
+import { userHomeDir } from './utils/path';
 export { REDACT_PLACEHOLDER } from './credential-guard-redact-placeholder';
 
 const COMPILED_RULES: CompiledRule[] = SECRET_RULES.map(r => ({
@@ -272,7 +272,7 @@ export function findCredentials(text: string): CredentialMatch[] {
 export interface RedactPathsOptions {
   /** Current working directory to normalize to `[CWD]` (default `process.cwd()`). */
   cwd?: string;
-  /** Home directory to normalize to `[HOME]` (default `os.homedir()`). */
+  /** Home directory to normalize to `[HOME]` (default `userHomeDir()`). */
   home?: string;
   /**
    * Also replace network URLs (`http(s)://`, `ws(s)://`, `ftp://`) with the
@@ -305,7 +305,7 @@ const NETWORK_URL_RE = /\b(?:https?|wss?|ftp):\/\/[^\s<>"'`)\]}]{0,4096}[^\s<>"'
 export function redactPaths(text: string, options: RedactPathsOptions = {}): string {
   if (!text) return text;
   const cwd = options.cwd ?? process.cwd();
-  const home = options.home ?? os.homedir();
+  const home = options.home ?? userHomeDir();
   let result = text;
   if (cwd && cwd !== '/') result = result.split(cwd).join('[CWD]');
   if (home && home !== '/') result = result.split(home).join('[HOME]');

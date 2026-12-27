@@ -11,6 +11,7 @@ import { GIT_BASH_PATH_ENV, GIT_DEFAULT_LOCATIONS, POWERSHELL_PATH_ENV, POWERSHE
 import type { ShellType } from './shell-build-ripgrep-shell-integration';
 import { DESCENDANT_WALK_TIMEOUT_MS, PS_TABLE_CMD, destroyStreams } from './shell-exec-command-options';
 import type { ExecCommandOptions, ExecCommandResult } from './shell-exec-command-options';
+import { userHomeDir } from './path';
 export { DEFAULT_TIMEOUT_ENV, DEFAULT_TIMEOUT_MS, INTERACTIVE_SHELL_TYPES, SLOW_EXEC_THRESHOLD_ENV, SPAWN_FAILURE_EXIT_CODE, computeProgressSlices, formatShellPrefixCommand, getShellType, quoteWindowsShellArg, resolveDefaultTimeoutMs, resolveTmpBase, rewriteWindowsNullRedirect } from './shell-compute-progress-slices';
 export type { ExecFileNoThrowOptions, ExecFileNoThrowResult, InteractiveShellType, SlowCommandInfo } from './shell-compute-progress-slices';
 export { DEFAULT_SHELL_TYPE, SHELL_SNAPSHOT_ENV, SHELL_TYPES, buildPowerShellArgs, buildRipgrepShellIntegration, describeGitBashResolutionError, getEnvironmentOverrides, resolveDefaultShell, withPowerShellExitCode } from './shell-build-ripgrep-shell-integration';
@@ -774,7 +775,7 @@ export function execCommand(
     let effectiveCwd = cwd;
     if (!shellHooks.existsSync(effectiveCwd)) {
       let fallback: string | null = null;
-      for (const candidate of [process.cwd(), os.homedir()]) {
+      for (const candidate of [process.cwd(), userHomeDir()]) {
         if (shellHooks.existsSync(candidate)) { fallback = candidate; break; }
       }
       if (fallback === null) {

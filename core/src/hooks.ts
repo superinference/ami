@@ -2,7 +2,6 @@ import * as fs from 'fs';
 import 'crypto';
 import './utils/string';
 import * as path from 'path';
-import * as os from 'os';
 
 export { hookFsHooks, hookPluginDiscoverHooks } from './hooks-injectable-seams';
 import type { Message } from './types';
@@ -79,6 +78,7 @@ import {
   reloadPluginHooksIfChangedForManager,
   type HookManagerPluginReloadHost,
 } from './hooks-hook-manager-plugin-reload';
+import { userHomeDir } from './utils/path';
 
 export { HOOK_CONFIG_TYPES, HOOK_EVENTS, SAMPLING_ORIGINS, SENSITIVE_ENV_PATTERNS, SESSION_END_REASONS, SESSION_START_SOURCES, SETUP_TRIGGERS, hasPendingToolCalls, hookJournalHooks, isSessionEndReason, isSessionStartSource, isSetupTrigger, sanitizeHookEnv, sanitizeHookOutput } from './hooks-session-context';
 export type { CompactContext, HookConfigType, HookContext, HookDecision, HookEvent, HookFn, PostToolUseContext, PostToolUseHookFn, PostToolUseHookResult, PreSamplingContext, PreSamplingHookFn, PreToolUseContext, PreToolUseHookFn, SamplingOrigin, SessionContext, SessionEndReason, SessionStartSource, SetupTrigger, SubagentContext } from './hooks-session-context';
@@ -997,7 +997,7 @@ export class HookManager extends EventEmitter {
       return;
     }
     const filePath = path.join(cwd, '.ami', 'hooks.json');
-    const userHooksPath = path.join(os.homedir(), '.ami', 'hooks.json');
+    const userHooksPath = path.join(userHomeDir(), '.ami', 'hooks.json');
 
     // Each source carries a provenance `kind` (hook-protection.ts HookSourceKind)
     // that the managed-only policy filter consults. `managed` = admin/policy
@@ -1028,7 +1028,7 @@ export class HookManager extends EventEmitter {
       // committed project settings — the three-layer user < project < local
       // precedence (updateConfig three-layer settings precedence).
       { path: path.join(cwd, '.claude', 'settings.local.json'), source: 'project', kind: 'project' },
-      { path: path.join(os.homedir(), '.claude', 'settings.json'), source: 'user', kind: 'user' },
+      { path: path.join(userHomeDir(), '.claude', 'settings.json'), source: 'user', kind: 'user' },
     );
 
     // Plugin bundles contribute hooks.json (project-scoped ones gated by trust).

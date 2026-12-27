@@ -276,7 +276,7 @@ export function defaultDesktopImportEnv(): DesktopImportEnv {
     platform: process.platform,
     isWsl: detectWsl(),
     env: process.env,
-    homedir: os.homedir(),
+    homedir: userHomeDir(),
     exists: (p) => fs.existsSync(p),
     readdir: (p) => fs.readdirSync(p),
   };

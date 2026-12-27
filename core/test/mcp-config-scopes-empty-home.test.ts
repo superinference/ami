@@ -37,7 +37,7 @@ describe('userHomeDir', () => {
   it('prefers HOME, then USERPROFILE, then the OS account, and treats an empty HOME as unset', () => {
     assert.equal(userHomeDir({ HOME: '/zeta/h', USERPROFILE: '/zeta/p' }), '/zeta/h');
     assert.equal(userHomeDir({ HOME: '', USERPROFILE: '/zeta/p' }), '/zeta/p');
-    assert.equal(userHomeDir({}), os.userInfo().homedir);
+    assert.equal(userHomeDir({}), os.homedir(), 'an env without HOME falls back to the process home');
     assert.ok(path.isAbsolute(userHomeDir({ HOME: '' })));
   });
 });
