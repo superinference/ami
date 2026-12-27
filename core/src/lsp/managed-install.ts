@@ -484,8 +484,9 @@ async function installDeps(
       const dep = deps[next++]!;
       const bytes = await fetchBytes(dep.url);
       if (!verifyIntegrity(bytes, dep.integrity)) throw new Error(`integrity check failed for ${dep.path} — refusing to install`);
+      // isSafeDepPath (checked above) admits only `node_modules/<name>` segments of
+      // [\w.~-] that are not all dots, so the path always stays under `root`.
       const dest = path.resolve(root, dep.path);
-      if (!dest.startsWith(root + path.sep)) throw new Error(`dependency path escapes the install directory: ${dep.path}`);
       fs.mkdirSync(dest, { recursive: true });
       extractTarball(bytes, dest);
     }

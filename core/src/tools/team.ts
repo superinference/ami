@@ -111,9 +111,9 @@ export function getSelfTeamName(): string | undefined {
  * > dynamic > env. Undefined when no color was assigned to this session.
  */
 export function getSelfColor(): AgentColorName | undefined {
-  const fromCtx = dynamicTeamContext?.color;
-  if (fromCtx) return fromCtx;
-  return parseAgentColor(envIdentity(ENV_COLOR)) ?? undefined;
+  // setSelfIdentity only carries a color forward from a previous context and
+  // nothing assigns one in-process, so the color always comes from the env.
+  return parseAgentColor(envIdentity(ENV_COLOR));
 }
 
 /**

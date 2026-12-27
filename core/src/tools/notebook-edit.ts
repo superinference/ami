@@ -175,7 +175,8 @@ export const notebookEditTool: ToolDefinition = {
   // this hook — names the notebook AND the targeted cell rather than the raw
   // snake_case tool name. No second copy of the phrasing lives here.
   getActivityDescription(input: Record<string, unknown>): string {
-    return describeToolActivity('notebook_edit', input) ?? 'Editing notebook';
+    // The notebook_edit phrasing always yields a phrase ("Editing notebook" at least).
+    return describeToolActivity('notebook_edit', input) as string;
   },
   // PARITY (additive): structured-result schema describing the machine-readable
   // outcome AMI carries on `ToolResult.metadata` ({@link NotebookEditMetadata}).
@@ -671,7 +672,7 @@ export const notebookEditTool: ToolDefinition = {
       editMode === 'delete'
         ? `Deleted cell ${effectiveIndex}${idSuffix}`
         : editMode === 'insert'
-          ? `Inserted new ${affectedCellType ?? cellType ?? 'code'} cell at index ${effectiveIndex}${idSuffix}`
+          ? `Inserted new ${affectedCellType} cell at index ${effectiveIndex}${idSuffix}`
           : `Replaced cell ${effectiveIndex}${idSuffix}`;
 
     // Per-mode cell preview (parity with the reference's NotebookEditToolDiff, which

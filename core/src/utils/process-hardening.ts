@@ -300,7 +300,7 @@ function hardenCoreDumpFilter(deps: ProcessHardeningDeps = {}): CoreDumpHardenin
  * before startup hooks run, so it must not apply hardening as a side effect).
  */
 export function describeProcessHardening(
-  deps: Pick<ProcessHardeningDeps, 'platform' | 'env'> = {},
+  deps: Pick<ProcessHardeningDeps, 'platform' | 'env' | 'prctl'> = {},
 ): {
   method: 'coredump-filter';
   disableEnv: string;
@@ -330,7 +330,7 @@ export function describeProcessHardening(
   const env = deps.env ?? process.env;
   const supported = platform === 'linux';
   const disabled = processHardeningDisabled(env);
-  const ffiAvailable = loadLibcPrctl() !== null;
+  const ffiAvailable = (deps.prctl === undefined ? loadLibcPrctl() : deps.prctl) !== null;
   const ptraceActive = supported && ffiAvailable && !disabled;
   return {
     method: 'coredump-filter',

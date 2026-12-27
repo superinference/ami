@@ -358,7 +358,8 @@ interface BackgroundDrainParams {
   subEngine: { submit(prompt: string): AsyncIterable<import('../types').EngineEvent>; shutdown?: () => void };
   /** Prompt to submit when no pre-started `iterator` is supplied (explicit
    *  run_in_background path — kept so submit() runs INSIDE the drain's try/catch, so a
-   *  synchronous submit() throw is written to the output file rather than escaping). */
+   *  synchronous submit() throw is written to the output file rather than escaping).
+   *  Always set when `iterator` is omitted. */
   effectivePrompt?: string;
   /** A pre-started async iterator of the sub-engine's event stream (auto-background
    *  handoff). When omitted, the drain starts one from {@link effectivePrompt}. */
@@ -377,9 +378,8 @@ interface BackgroundDrainParams {
   /** The sub-agent's tool definitions, used to resolve each tool call's
    *  human-readable activity phrase (`getActivityDescription`) and input-aware
    *  read/search/list classification (`isSearchOrReadCommand`) for the live
-   *  progressSummary. Omitted in bare/test contexts (falls back to the shared
-   *  name/input phrasing). */
-  tools?: readonly ToolDefinition[];
+   *  progressSummary. Both spawn paths always pass it. */
+  tools: readonly ToolDefinition[];
   /** Unlink the parent→child abort cascade when the background run finishes, so a
    *  completed background agent does not leak its parent-abort listener. */
   unlinkParentAbort?: () => void;
@@ -449,9 +449,9 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
   // Resolve each tool call's human-readable activity phrase from the sub-agent's own
   // tool definitions (`getActivityDescription`), falling back to the shared
   // name+input phrasing when a tool does not define the hook.
-  const describeActivity = createActivityDescriptionResolver(p.tools ?? []);
+  const describeActivity = createActivityDescriptionResolver(p.tools);
   const findTool = (name: string): ToolDefinition | undefined =>
-    p.tools?.find((t) => t.name === name || t.aliases?.includes(name));
+    p.tools.find((t) => t.name === name || t.aliases?.includes(name));
   // The text of the agent's most recent text-bearing assistant turn — the CLEAN
   // final answer written to the `.result` sidecar on completion (parity: the reference's
   // TaskOutputTool preferring the in-memory final answer over the raw transcript).
@@ -461,7 +461,7 @@ async function runBackgroundAgentDrain(p: BackgroundDrainParams): Promise<void> 
     // Start the stream INSIDE the try (explicit-background path) so a synchronous
     // submit() throw is captured and written to the output file, not left to reject
     // out of this detached drain. The auto-background path passes a live iterator.
-    const iterator = p.iterator ?? subEngine.submit(p.effectivePrompt ?? '')[Symbol.asyncIterator]();
+    const iterator = p.iterator ?? subEngine.submit(p.effectivePrompt!)[Symbol.asyncIterator]();
     while (true) {
       const { value: event, done } = await (pending ?? iterator.next());
       pending = null;

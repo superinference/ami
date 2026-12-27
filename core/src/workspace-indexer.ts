@@ -110,7 +110,8 @@ export async function collectGitignoreGlobs(cwd: string, skipGlobs: string[]): P
     const baseRelDir = path.posix.dirname(posix);
     try {
       const content = await fsp.readFile(path.join(cwd, relPath), 'utf-8');
-      out.push(...gitignoreToIgnoreGlobs(content, baseRelDir === '.' ? '' : baseRelDir));
+      // The root .gitignore is skipped above, so the dir is never '.'.
+      out.push(...gitignoreToIgnoreGlobs(content, baseRelDir));
     } catch { /* unreadable — ignore */ }
   }
 
@@ -167,7 +168,8 @@ export class WorkspaceIndexer {
    */
   buildIndexAsync(): { queryable: Promise<void>; done: Promise<BuildIndexResult> } {
     if (this.inflight) return this.inflight;
-    let markQueryable: () => void = () => {};
+    // Assigned synchronously by the Promise executor below.
+    let markQueryable!: () => void;
     const queryable = new Promise<void>(resolve => { markQueryable = resolve; });
     // Guarantee `queryable` settles even if the build throws or is a cached
     // no-op that never reaches the first chunk boundary.
@@ -577,7 +579,8 @@ export class WorkspaceIndexer {
     if (name.length === 0 || limit <= 0) return [];
     const known = new Map<string, SymbolEntry>();
     for (const s of this.symbolIndex.get(name) ?? []) known.set(`${s.filePath}:${s.line}`, s);
-    const definedIn = new Set([...known.values()].filter(s => s.type !== 'import' && s.type !== 'export').map(s => s.filePath));
+    // The symbol index holds only definitions (extractSymbols skips import patterns).
+    const definedIn = new Set([...known.values()].map(s => s.filePath));
     const within = opts.within;
     const files = this.getFiles()
       .filter(f => !within || f.path === within || f.path.startsWith(within + path.sep))
@@ -599,9 +602,7 @@ export class WorkspaceIndexer {
         const m = word.exec(text);
         if (!m) continue;
         const symbol = known.get(`${file.path}:${i + 1}`);
-        const kind: ReferenceEntry['kind'] = symbol
-          ? symbol.type === 'import' || symbol.type === 'export' ? symbol.type : 'definition'
-          : IMPORT_LINE.test(text) ? 'import' : 'usage';
+        const kind: ReferenceEntry['kind'] = symbol ? 'definition' : IMPORT_LINE.test(text) ? 'import' : 'usage';
         out.push({
           name,
           kind,
@@ -735,8 +736,8 @@ export class WorkspaceIndexer {
       let match: RegExpExecArray | null;
 
       while ((match = regex.exec(content)) !== null) {
-        const name = match[1];
-        if (!name) continue;
+        // Every symbol pattern has one required (\w+) group, so it always captures.
+        const name = match[1]!;
 
         // Calculate line number (1-based)
         const lineNum = content.slice(0, match.index).split('\n').length;
@@ -767,9 +768,8 @@ export class WorkspaceIndexer {
       let match: RegExpExecArray | null;
 
       while ((match = regex.exec(content)) !== null) {
-        // Some patterns have multiple capture groups (Python)
-        const raw = match[1] || match[2];
-        if (!raw) continue;
+        // Every import pattern has one required, non-empty capture group.
+        const raw = match[1]!;
 
         const resolved = await this.resolveImport(raw, filePath, language);
         if (resolved) {

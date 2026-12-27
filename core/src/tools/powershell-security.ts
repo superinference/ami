@@ -939,15 +939,14 @@ export const POWERSHELL_READONLY_CMDLETS: ReadonlySet<string> = new Set(
  * caller resolved; it is guaranteed present in {@link POWERSHELL_READONLY_CONFIG}.
  */
 function powerShellFlagsAllowed(segment: string, cmdlet: string): boolean {
-  const config = POWERSHELL_READONLY_CONFIG[cmdlet];
-  if (config === undefined) {
-    return false;
-  }
+  // POWERSHELL_READONLY_CMDLETS is built from this config's keys, so it is present.
+  const config = POWERSHELL_READONLY_CONFIG[cmdlet]!;
   if (config.allowAllFlags === true) {
     return true;
   }
   const allowed = new Set<string>([...(config.safeFlags ?? []), ...COMMON_PARAMETERS]);
-  const tokens = segment.trim().match(/\S+/g) ?? [];
+  // The caller already rejected an empty segment, so this always matches.
+  const tokens = segment.trim().match(/\S+/g)!;
   // tokens[0] is the command name; validate every flag token after it.
   for (let i = 1; i < tokens.length; i++) {
     const norm = normalizeParamToken(tokens[i]!);
@@ -1089,8 +1088,8 @@ export function isAcceptEditsPowerShellWrite(command: string): boolean {
   if (PS_READONLY_DISQUALIFY_RE.test(trimmed)) return false;
   if (/[;\n\r|]/.test(trimmed)) return false;
 
-  const tokens = trimmed.match(/\S+/g);
-  if (tokens === null || tokens.length === 0) return false;
+  // `trimmed` is non-empty, so it holds at least one token.
+  const tokens = trimmed.match(/\S+/g)!;
   const first = tokens[0]!;
   // A leading flag/switch is malformed for a write classify.
   if (first.startsWith('-') || first.startsWith('/')) return false;

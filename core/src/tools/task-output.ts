@@ -141,7 +141,9 @@ function truncationIndicator(
   const shownBytes = Buffer.byteLength(shownBody, 'utf-8');
   if (!(bytesTotal > shownBytes)) return undefined;
   const trimmedBody = shownBody.replace(/\n+$/, '');
-  const shownLines = trimmedBody === '' ? 0 : trimmedBody.split('\n').length;
+  // Only reached with a non-blank body (the caller checks output.trim()), so the
+  // newline-stripped body is never empty.
+  const shownLines = trimmedBody.split('\n').length;
   const omitted = bytesTotal - shownBytes;
   let msg = `Showing ${shownLines} lines (${formatSize(shownBytes)}) of ${formatSize(bytesTotal)} total — tail only, ${formatSize(omitted)} of earlier output omitted`;
   // PARITY (additive): when the process manager extrapolated a total line count

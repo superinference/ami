@@ -53,11 +53,12 @@ export const WINDOWS_MAX_COMMAND_LENGTH = Math.max(
   0,
   Math.floor((CMD_B64_BUDGET * 3) / 4) - SAFETY_MARGIN,
 );
+/** The command-length cap for `platform`, in UTF-8 bytes. */
+export function maxCommandLengthFor(platform: NodeJS.Platform): number {
+  return platform === 'win32' ? WINDOWS_MAX_COMMAND_LENGTH : UNIX_MAX_COMMAND_LENGTH;
+}
 /** Unit: UTF-8 BYTES (see note above). Platform-gated. */
-export const MAX_COMMAND_LENGTH =
-  process.platform === 'win32'
-    ? WINDOWS_MAX_COMMAND_LENGTH
-    : UNIX_MAX_COMMAND_LENGTH;
+export const MAX_COMMAND_LENGTH = maxCommandLengthFor(process.platform);
 
 // Error IDs representing transient process failures — evicted from the cache so
 // subsequent calls retry. Deterministic failures (CommandTooLong, syntax errors

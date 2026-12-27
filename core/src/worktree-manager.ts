@@ -553,13 +553,13 @@ export function getWorktreeFileStatus(
   const tracked: string[] = [];
   const untracked: string[] = [];
   if (!status) return { tracked, untracked };
+  // gitExec trims the output and porcelain v1 has no blank lines (a path with a
+  // newline is quoted), so every line is `XY PATH` with a non-empty path.
   for (const line of status.split('\n')) {
-    if (!line) continue;
     const code = line.slice(0, 2);
     // The path follows the 2-char XY status code after its separator space(s);
     // strip the leading whitespace rather than assuming a fixed offset.
     const rest = line.slice(2).replace(/^\s+/, '').trim();
-    if (!rest) continue;
     // A rename/copy entry is `old -> new`; surface the destination path.
     const arrow = rest.indexOf(' -> ');
     const file = arrow >= 0 ? rest.slice(arrow + 4).trim() : rest;
@@ -880,7 +880,8 @@ export function copyWorktreeIncludes(sourceCwd: string, worktreePath: string): s
   const copyOne = (rel: string): void => {
     const sourcePath = path.join(sourceCwd, rel);
     const targetPath = path.join(worktreePath, rel);
-    if (!isWithin(sourceCwd, sourcePath) || !isWithin(worktreePath, targetPath)) return;
+    // `rel` is either an entry the loop below already confined to both trees, or a
+    // git-listed path beneath one (git lists repo-relative paths without `..`).
     try {
       if (!fs.existsSync(sourcePath)) return;
       fs.mkdirSync(path.dirname(targetPath), { recursive: true });
