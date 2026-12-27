@@ -418,9 +418,10 @@ export function parseImageToolOutput(output: string): ImageContent[] | null {
 }
 
 /** Kind of tool output that carried extracted images (drives the engine's note).
- *  `notebook`/`pdf` are file reads; `mcp` is an MCP tool result whose image content
- *  blocks are forwarded as first-class multimodal content (see mcp-tool.ts). */
-export const FILE_IMAGES_KINDS = ['notebook', 'pdf', 'mcp'] as const;
+ *  `notebook`/`pdf`/`video` are file reads (a video's are frames, with their times);
+ *  `mcp` is an MCP tool result whose image content blocks are forwarded as
+ *  first-class multimodal content (see mcp-tool.ts). */
+export const FILE_IMAGES_KINDS = ['notebook', 'pdf', 'mcp', 'video'] as const;
 
 export type FileImagesKind = (typeof FILE_IMAGES_KINDS)[number];
 
@@ -428,8 +429,9 @@ export type FileImagesKind = (typeof FILE_IMAGES_KINDS)[number];
  * Build a file_read output that carries extracted images (notebook cell outputs,
  * rendered PDF pages) alongside the text. The engine renders `text` as the tool
  * result and queues `images` as multimodal blocks. Single canonical shape so each
- * image-bearing reader (notebook, PDF) reuses the same protocol.
+ * image-bearing reader (notebook, PDF, video) reuses the same protocol. A video's
+ * frames carry `frameTimes`, the second each was taken at.
  */
-export function buildFileImagesOutput(kind: FileImagesKind, text: string, images: ImageContent[]): string {
-  return JSON.stringify({ type: 'file_images', kind, text, images });
+export function buildFileImagesOutput(kind: FileImagesKind, text: string, images: ImageContent[], extra: { frameTimes?: number[] } = {}): string {
+  return JSON.stringify({ type: 'file_images', kind, text, images, ...(extra.frameTimes ? { frameTimes: extra.frameTimes } : {}) });
 }

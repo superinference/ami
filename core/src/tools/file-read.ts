@@ -18,6 +18,7 @@ import { readFileInRange, FileTooLargeError, FAST_PATH_MAX_SIZE } from './read-f
 import { log } from '../logger';
 import { KNOWN_BINARY_EXTENSIONS, VIDEO_EXTENSIONS, isBinaryByExtension, checkBinaryContent } from '../utils/binary';
 import { prepareFfmpeg } from './ffmpeg-install';
+import { extractVideoFrames, formatVideoTime } from './video-frames';
 import { findMediaTool, quoteForShell, type MediaTool } from '../utils/media-tools';
 /**
  * Hard OOM backstop for a FULL (un-ranged) text read, even when `allow_large`
@@ -840,9 +841,23 @@ export const fileReadTool: ToolDefinition = {
     if (KNOWN_BINARY_EXTENSIONS.has(ext)) {
       const binary = `[Binary file: ${ext} — ${path.basename(resolved)}. Use bash to inspect binary files.]`;
       if (!VIDEO_EXTENSIONS.has(ext)) return { output: binary };
-      // The agent looks at a video through frames, so make sure ffmpeg is there (AMI installs its own).
+      // The agent looks at a video through frames, so make sure ffmpeg is there (AMI installs its own),
+      // and take a few spread across it.
       const ff = await prepareFfmpeg();
-      return { output: binary + videoFramesHint(resolved, ff.tool) + (ff.note ? ` (${ff.note}.)` : '') };
+      const note = ff.note ? ` (${ff.note}.)` : '';
+      if (ff.tool.path) {
+        const { duration, frames } = await extractVideoFrames(resolved, ff.tool.path);
+        if (frames.length > 0) {
+          context.filesRead?.add(resolved);
+          const length = duration === null ? 'length unknown' : `${formatVideoTime(duration)} long`;
+          const text = `[Video: ${path.basename(resolved)}, ${length}. ${frames.length} frame${frames.length === 1 ? '' : 's'} at `
+            + `${frames.map((f) => formatVideoTime(f.time)).join(', ')}, in order.]${note}`
+            + ` For other moments or more frames, extract them with bash, for example`
+            + ` \`${ff.tool.command} -ss 2.5 -i ${quoteForShell(resolved)} -frames:v 1 frame.png\`, and read them with file_read.`;
+          return { output: buildFileImagesOutput('video', text, frames.map((f) => f.image), { frameTimes: frames.map((f) => f.time) }) };
+        }
+      }
+      return { output: binary + videoFramesHint(resolved, ff.tool) + note };
     }
 
     // BOM sniff: UTF-16 / UTF-8-BOM files contain null bytes that would trip the

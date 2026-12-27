@@ -11,7 +11,7 @@ import type { FileImagesKind } from './file-read-detect-image-format-from-buffer
  * text, and the image blocks. Returns null for any other output. Mirrors the reference's
  * notebook/PDF image-output extraction.
  */
-export function parseFileImagesOutput(output: string): { kind: FileImagesKind; text: string; images: ImageContent[] } | null {
+export function parseFileImagesOutput(output: string): { kind: FileImagesKind; text: string; images: ImageContent[]; frameTimes?: number[] } | null {
   if (typeof output !== 'string') return null;
   const t = output.trimStart();
   if (!t.startsWith('{') || !t.includes('"type":"file_images"')) return null;
@@ -26,7 +26,12 @@ export function parseFileImagesOutput(output: string): { kind: FileImagesKind; t
         && (i as ImageContent).source.type === 'base64'
         && typeof (i as ImageContent).source.media_type === 'string'
         && typeof (i as ImageContent).source.data === 'string');
-      if (images.length > 0) return { kind: parsed.kind, text: parsed.text, images };
+      if (images.length === 0) return null;
+      // Frame times count only when there is one, a number, for every image kept.
+      const times = parsed.frameTimes;
+      const frameTimes = Array.isArray(times) && times.length === images.length && images.length === parsed.images.length
+        && times.every((t: unknown) => typeof t === 'number' && Number.isFinite(t)) ? times as number[] : undefined;
+      return { kind: parsed.kind, text: parsed.text, images, ...(frameTimes ? { frameTimes } : {}) };
     }
   } catch {}
   return null;
