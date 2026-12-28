@@ -5,7 +5,8 @@ import { findOnPath } from './which';
  * of a video, ImageMagick converts and transforms images. Found by a PATH lookup that runs nothing
  * (PATHEXT on Windows), with the command a person would run to install each on this OS.
  */
-export type MediaToolId = 'ffmpeg' | 'imagemagick';
+export const MEDIA_TOOL_IDS = ['ffmpeg', 'imagemagick'] as const;
+export type MediaToolId = typeof MEDIA_TOOL_IDS[number];
 
 export interface MediaTool {
   id: MediaToolId;
