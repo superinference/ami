@@ -356,7 +356,10 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     return createVertexAnthropic({
       project,
       location,
-      ...(vertexCacheFetch ? { fetch: vertexCacheFetch } : {}),
+      // The cache splitter consumes the system prompt's separator; without it, strip it.
+      ...(isEnvTruthy(process.env.AMI_VERTEX_PROMPT_CACHE)
+        ? { fetch: vertexCacheFetch }
+        : { fetch: withDynamicBoundaryStrip(vertexCacheFetch) }),
     } as Parameters<typeof createVertexAnthropic>[0])(model);
   }
 
@@ -392,7 +395,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     return createAnthropic({
       apiKey,
       baseURL: baseUrl || undefined,
-      fetch: nativeFetch,
+      fetch: withDynamicBoundaryStrip(nativeFetch),
       ...(nativeBetas.length > 0 ? { headers: { 'anthropic-beta': nativeBetas.join(',') } } : {}),
     })(model);
   }
@@ -401,7 +404,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   if (provider === 'google' || provider === 'google-vertex' || byMaker('google', []) ||
       isFirstPartyBaseUrl(baseUrl, ['generativelanguage.googleapis.com']) ||
       baseUrl.includes('aiplatform.googleapis.com')) {
-    return createGoogleGenerativeAI({ apiKey, baseURL: baseUrl || undefined })(model);
+    return createGoogleGenerativeAI({ apiKey, baseURL: baseUrl || undefined, fetch: withDynamicBoundaryStrip(headerFetch ?? proxyFetch) })(model);
   }
 
   // Azure OpenAI uses the OpenAI SDK with azure-specific baseURL

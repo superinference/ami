@@ -34,7 +34,7 @@ import { CANONICAL_MODEL_EQUIVALENTS, ENV_KEYS, KEY_PREFIXES, PROVIDER_BASE_URLS
 import type { CanonicalModelConfig, ProviderDescriptor, ProviderName } from './provider-interactive-auth-status';
 import { REQUEST_ID_HEADER, appendRequestIdToError, deepMergeRecords, dumpPromptsEnabled, getPromptDumpDir, openAIPromptCacheBody, resolveBedrockGateway, resolveExtraBodyFromEnv, withEagerToolStreaming, withExtraBody, withExtraHeaders, withGzipCompression } from './provider-with-eager-tool-streaming';
 import type { PromptDumpDeps } from './provider-with-eager-tool-streaming';
-import { CONTEXT_MANAGEMENT_BETA, EXTENDED_CACHE_TTL_BETA, INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, PROMPT_CACHING_SCOPE_BETA, STRUCTURED_OUTPUTS_BETA, TOKEN_EFFICIENT_TOOLS_BETA, buildMetadataProviderOptions, experimentalBetasDisabled, fineGrainedToolStreamingEnabled, getExtraAnthropicBetas, mergeProviderOptionFragments, modelSupportsStructuredOutputs, resolveMetadataUserIdValue, structuredOutputsEnabled, supportsInterleavedThinking } from './provider-inject-anthropic-cache-control';
+import { anthropicSystemBlocks, CONTEXT_MANAGEMENT_BETA, EXTENDED_CACHE_TTL_BETA, INTERLEAVED_THINKING_BETA, ONE_MILLION_CONTEXT_BETA, PROMPT_CACHING_SCOPE_BETA, STRUCTURED_OUTPUTS_BETA, TOKEN_EFFICIENT_TOOLS_BETA, buildMetadataProviderOptions, experimentalBetasDisabled, fineGrainedToolStreamingEnabled, getExtraAnthropicBetas, mergeProviderOptionFragments, modelSupportsStructuredOutputs, resolveMetadataUserIdValue, structuredOutputsEnabled, supportsInterleavedThinking } from './provider-inject-anthropic-cache-control';
 import { buildAnthropicContextManagement, buildProxyConnectOptions, proxyTransportHooks, recordNetworkTrustDiagnostics, withAnthropicBetaHeader } from './provider-record-network-trust-diagnostics';
 import type { CountTokensRequest } from './provider-record-network-trust-diagnostics';
 import { REDACTED_THINKING_PLACEHOLDER, convertMessages, convertToolsForSDK, extractCacheCreationSplit, extractCacheCreationTokens, extractCachedPromptTokens, extractReasoningTokens, extractRedactedThinkingData, getVertexRegionForModel, hoistSystemPrompt, markLastToolCacheControl, withDynamicBoundaryStrip } from './provider-convert-messages';
@@ -416,26 +416,20 @@ export async function* streamChatCompletion(
 
   // Anthropic prompt caching. Mark the stable prefix so the provider does not
   // re-prefill it every turn. Anthropic allows 4 cache_control markers; we spend
-  // them as tools(1) + first-message(1, which caches system+tools before it) +
-  // last-two-messages(2). The system prompt stays in the top-level instructions
-  // string (this SDK/vertex path rejects a role:'system' message in `messages`),
-  // and the breakpoint on the first message caches everything before it including
-  // the system+tools blocks. cache_control uses the AI-SDK
-  // providerOptions.anthropic.cacheControl shape.
+  // them as tools(1) + the unchanging part of the system prompt(1) +
+  // last-two-messages(2). The system prompt goes in `instructions` as blocks (the
+  // SDK rejects a role:'system' message in `messages`). cache_control uses the
+  // AI-SDK providerOptions.anthropic.cacheControl shape.
   const cacheControl = buildAnthropicCacheControl(config.cacheTtl);
   let toolsForModel = sdkTools;
   if (useSdkCacheMarkers) {
     const breakpointIndices = new Set<number>();
-    if (systemPrompt && coreMessages.length > 0) breakpointIndices.add(0);
     // Emit the TTL/scope-aware breakpoint (`cacheControl`) at each conversation
-    // breakpoint index, then apply the per-index breakpoint value below. The
-    // system-prompt breakpoint (index 0) is not produced by the helper, so it
-    // falls back to the same `cacheControl`.
+    // breakpoint index, then apply the per-index breakpoint value below.
     const convPoints = buildConversationCachePoints(coreMessages, promptCachingEnabled, cacheControl);
     for (const idx of Object.keys(convPoints)) breakpointIndices.add(Number(idx));
     for (const idx of breakpointIndices) {
-      // Every index is in range: 0 only when the list is non-empty, the rest come
-      // from buildConversationCachePoints, which returns positions of the list.
+      // Every index is in range: buildConversationCachePoints returns positions of the list.
       const msg = coreMessages[idx] as Record<string, unknown>;
       const content = msg.content;
       if (Array.isArray(content)) {
@@ -445,7 +439,7 @@ export async function* streamChatCompletion(
       } else if (typeof content === 'string' && content.trim() === '') {
         continue;
       }
-      const breakpoint = convPoints[idx] ?? cacheControl;
+      const breakpoint = convPoints[idx];
       msg.providerOptions = {
         ...((msg.providerOptions as Record<string, unknown>) || {}),
         anthropic: {
@@ -546,7 +540,10 @@ export async function* streamChatCompletion(
 
     const result = streamTextFn({
       model,
-      instructions: systemPrompt,
+      // Vertex splits its own raw body (withVertexAnthropicCache), so it takes the string.
+      instructions: systemPrompt && isAnthropic && !isVertexAnthropic
+        ? anthropicSystemBlocks(systemPrompt, useSdkCacheMarkers ? cacheControl : undefined)
+        : systemPrompt,
       messages: coreMessages,
       tools: toolsForModel,
       ...toolChoiceOpt,

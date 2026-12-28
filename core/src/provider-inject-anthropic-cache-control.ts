@@ -118,6 +118,23 @@ export function mergeProviderOptionFragments(
 // cannot import from common (IP split), so the sentinel is duplicated here.
 export const SYSTEM_PROMPT_DYNAMIC_BOUNDARY = '\n\n---DYNAMIC_CONTEXT---\n\n';
 
+/** A cache marker as the SDK takes it. */
+type AnthropicCacheControl = { type: 'ephemeral'; ttl?: string; scope?: string };
+
+/**
+ * The system prompt as Anthropic system blocks: the unchanging part, marked for caching
+ * when `cacheControl` is given, then the changing part. The separator is not sent.
+ */
+export function anthropicSystemBlocks(system: string, cacheControl?: AnthropicCacheControl): Array<{ role: 'system'; content: string; providerOptions?: { anthropic: { cacheControl: AnthropicCacheControl } } }> {
+  const at = system.indexOf(SYSTEM_PROMPT_DYNAMIC_BOUNDARY);
+  const stable = at < 0 ? system : system.slice(0, at);
+  const changing = at < 0 ? '' : system.slice(at + SYSTEM_PROMPT_DYNAMIC_BOUNDARY.length);
+  return [
+    { role: 'system', content: stable, ...(cacheControl ? { providerOptions: { anthropic: { cacheControl } } } : {}) },
+    ...(changing ? [{ role: 'system' as const, content: changing }] : []),
+  ];
+}
+
 export function injectAnthropicCacheControl(bodyText: string, cacheControl: Record<string, unknown>): string {
   let body: any; // eslint-disable-line @typescript-eslint/no-explicit-any
   try { body = JSON.parse(bodyText); } catch { return bodyText; }
