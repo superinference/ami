@@ -16,6 +16,9 @@ import {
 } from '../src/tools/file-read';
 import { getFileCache } from '../src/file-cache';
 import type { ToolContext } from '../src/types';
+import { inflateSync } from 'node:zlib';
+import { BMP_FIXTURES } from './helpers/bmp-fixtures';
+import { decodeBmp } from '../src/bmp-decode';
 
 let tmpDir: string;
 
@@ -103,7 +106,28 @@ describe('encodeImageFile – BMP transcoded to PNG', () => {
     }
   });
 
-  it('leaves BMP bytes when sharp is unavailable', async () => {
+  it('decodes a BMP itself and sends a PNG when sharp is unavailable', async () => {
+    const original = imageHooks.loadSharp;
+    imageHooks.loadSharp = () => { throw new Error('no sharp'); };
+    try {
+      for (const [name, f] of Object.entries(BMP_FIXTURES)) {
+        const p = path.join(tmpDir, `${name}.bmp`);
+        fs.writeFileSync(p, Buffer.from(f.bmp, 'base64'));
+        const { media_type, data } = await encodeImageFile(p);
+        assert.equal(media_type, 'image/png', name);
+        const png = Buffer.from(data, 'base64');
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [7, 5], name);
+        const idat = png.subarray(png.indexOf('IDAT', 0, 'latin1') + 4, png.indexOf('IEND', 0, 'latin1') - 8);
+        const rows = inflateSync(idat);
+        const rgba = Buffer.concat(Array.from({ length: 5 }, (_, y) => rows.subarray(y * 29 + 1, (y + 1) * 29)));
+        assert.equal(rgba.toString('hex'), Buffer.from(decodeBmp(Buffer.from(f.bmp, 'base64')).rgba).toString('hex'), name);
+      }
+    } finally {
+      imageHooks.loadSharp = original;
+    }
+  });
+
+  it('keeps a BMP it cannot decode as it is when sharp is unavailable', async () => {
     const p = path.join(tmpDir, 'clip.bmp');
     fs.writeFileSync(p, BMP);
     const original = imageHooks.loadSharp;

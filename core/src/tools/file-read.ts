@@ -1,4 +1,6 @@
 import * as fs from 'fs';
+import { decodeBmp } from '../bmp-decode';
+import { encodePng } from '../png-encode';
 import * as path from 'path';
 import * as os from 'os';
 import 'child_process';
@@ -319,8 +321,8 @@ export async function encodeImageFile(
   const sniffed = detectImageFormatFromBuffer(imageBuffer);
   let mediaType = sniffed || MEDIA_TYPES[ext] || 'application/octet-stream';
   let buffer = imageBuffer;
-  // Providers reject BMP — transcode it to PNG (lossless, preserves alpha) when
-  // sharp is available before the generic compression pass. Mirrors the reference's
+  // Providers reject BMP — transcode it to PNG (lossless, preserves alpha) before the
+  // generic compression pass, with sharp when it is installed and our own decoder otherwise. Mirrors the reference's
   // WSL2/Windows clipboard BMP handling; left untouched when sharp is unavailable.
   if (mediaType === 'image/bmp') {
     try {
@@ -328,9 +330,14 @@ export async function encodeImageFile(
       buffer = await sharp(imageBuffer).png().toBuffer();
       mediaType = 'image/png';
     } catch (err) {
-      // sharp unavailable — leave the BMP bytes; the size guard below surfaces them.
-      // Warn so an operator sees that BMP→PNG transcode degraded (providers reject BMP).
-      log('file-read', `BMP transcode unavailable (sharp failed: ${err instanceof Error ? err.message : String(err)}); leaving raw BMP bytes`, undefined, 'warn');
+      // No image library: decode the BMP ourselves and write a PNG, which is also far smaller
+      // than the uncompressed bitmap. Only a BMP our decoder refuses keeps its raw bytes.
+      try {
+        buffer = encodePng(decodeBmp(imageBuffer));
+        mediaType = 'image/png';
+      } catch (decodeErr) {
+        log('file-read', `BMP transcode unavailable (sharp failed: ${err instanceof Error ? err.message : String(err)}; ${decodeErr instanceof Error ? decodeErr.message : String(decodeErr)}); leaving raw BMP bytes`, undefined, 'warn');
+      }
     }
   }
   // compressImageBuffer turns every processor failure into either the raw bytes
