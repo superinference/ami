@@ -1969,7 +1969,7 @@ export const taskTool: ToolDefinition = {
           ...(agentName ? { agentName } : {}),
           prompt,
         });
-        context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName);
+        context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName, resolvedTeam?.description);
       }
 
       // Construct the sub-engine with a bounded retry. A background spawn registers
@@ -2291,7 +2291,7 @@ export const taskTool: ToolDefinition = {
             ...(agentName ? { agentName } : {}),
             prompt,
           });
-          context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName);
+          context.processManager.flowManager?.trackSpawn(taskId, label, resolvedTeamName, resolvedTeam?.description);
         }
         runBackgroundAgentDrain({
           context, subEngine, iterator, firstPending: pendingNext, taskId, outputPath, label,

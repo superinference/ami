@@ -17,6 +17,8 @@ export interface FlowInfo {
   kind: AgentGroupKind;
   /** The team whose agents this group holds, when it is a team's. */
   team?: string;
+  /** What the team is for, as team_create described it. */
+  about?: string;
   status: 'active' | 'completed' | 'partial' | 'failed';
   createdAt: number;
   /** Wall-clock time the flow reached a terminal status (completed/partial/failed).
@@ -73,12 +75,15 @@ export class FlowManager {
    * the team, however far apart they were spawned; any other agent joins the flow of the spawn burst it belongs to,
    * named after its own label.
    */
-  trackSpawn(agentId: string, label: string, team?: string): string {
+  trackSpawn(agentId: string, label: string, team?: string, about?: string): string {
     const flowId = team
       ? this.getOrCreateActiveFlow(`team ${team}`, FlowManager.TEAM_WINDOW_MS, `team:${team}`, 'team')
       : this.getOrCreateActiveFlow(label);
     const flow = this.flows.get(flowId);
-    if (flow && team) flow.team = team;
+    if (flow && team) {
+      flow.team = team;
+      if (about?.trim()) flow.about = about.trim();
+    }
     this.addAgent(flowId, agentId);
     return flowId;
   }
