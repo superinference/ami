@@ -25,6 +25,7 @@ import { isGatewayRejection, findErrorCode, connectionErrorDiagnostic, isAbort, 
 import { maybeThrowFault } from './fault-injection';
 import './ca-certs';
 import { AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
+import { bedrockMessagesRoute } from './bedrock-messages';
 export { AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
 import { log, logError, recordDiagnostic } from './logger';
 import './tools/tool-utils';
@@ -319,7 +320,8 @@ export async function* streamChatCompletion(
   const isAnthropic = (!config.provider && isAnthropicMakerModel(modelId)) ||
     isFirstPartyBaseUrl(config.baseUrl, ['anthropic.com']) ||
     config.provider === 'anthropic' ||
-    config.provider === 'anthropic-vertex';
+    config.provider === 'anthropic-vertex' ||
+    bedrockMessagesRoute(config, modelId) !== null;
   // On vertex, cache_control is injected into the RAW request body by
   // withVertexAnthropicCache (the SDK path double-counts otherwise — Anthropic
   // caps cache_control at 4 blocks). So SDK-level markers apply to NATIVE

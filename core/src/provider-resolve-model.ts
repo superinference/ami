@@ -45,6 +45,7 @@ import {
 } from './provider-record-network-trust-diagnostics';
 import { getVertexRegionForModel, withDynamicBoundaryStrip } from './provider-convert-messages';
 import { buildAnthropicCacheControl, resolvePromptCacheStrategy, withVertexAnthropicCache } from './provider-build-thinking-options';
+import { bedrockMessagesRoute } from './bedrock-messages';
 import { getPromptCachingEnabled } from './provider-transform-strip-excess-media-items';
 import { stripOpenRouterPrefix } from './openrouter-prefix';
 import {
@@ -434,6 +435,10 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     // STS env triple. Mirrors the reference's isValidAwsStsOutput boundary check.
     if (!(process.env[AWS_BEARER_TOKEN_BEDROCK_ENV] ?? '').trim()) {
       assertValidStsEnvCredentials(process.env);
+    }
+    const messages = bedrockMessagesRoute(config, model);
+    if (messages) {
+      return createAnthropic({ apiKey: resolveBedrockGateway(config).apiKey, baseURL: messages.baseURL, fetch })(messages.modelId);
     }
     const bedrockModel = resolveBedrockModelId(model, getBedrockInferenceProfiles());
     // Bedrock rejects `anthropic-beta` HEADERS, so route the model's allowed betas

@@ -171,14 +171,16 @@ describe('resolveBedrockGateway', () => {
       process.env[AWS_BEARER_TOKEN_BEDROCK_ENV] = 'bearer-token-123';
       const config: ProviderConfig = {
         provider: 'amazon-bedrock',
-        model: 'anthropic.claude-sonnet-4-6',
+        model: 'openai.gpt-oss-120b',
         apiKey: '',
         baseUrl: '',
       };
       const model = resolveModel(config);
       // Bedrock routes through the OpenAI-compatible SDK.
       assert.ok(String(model.provider).includes('openai'), `provider was ${model.provider}`);
-      assert.equal(model.modelId, 'anthropic.claude-sonnet-4-6');
+      assert.equal(model.modelId, 'openai.gpt-oss-120b');
+      // Claude is not served there: it goes to the Messages API.
+      assert.match(String(resolveModel({ ...config, model: 'anthropic.claude-sonnet-4-6' }).provider), /anthropic/);
     } finally {
       if (saved === undefined) delete process.env[AWS_BEARER_TOKEN_BEDROCK_ENV];
       else process.env[AWS_BEARER_TOKEN_BEDROCK_ENV] = saved;

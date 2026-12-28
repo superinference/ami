@@ -31,9 +31,10 @@ export const AWS_BEARER_TOKEN_BEDROCK_ENV = 'AWS_BEARER_TOKEN_BEDROCK';
 
 /**
  * Env var overriding the Bedrock gateway endpoint (a custom / proxy gateway).
- * When unset, the region-derived `bedrock-runtime.<region>.amazonaws.com` endpoint
- * is used instead. Mirrors the reference's `ANTHROPIC_BEDROCK_BASE_URL`
- * (utils/model/bedrock.ts) — the single declaration consumed by provider-config.
+ * When unset, Claude goes to the region's Messages endpoint and other models to the
+ * `bedrock-runtime.<region>.amazonaws.com` endpoint. Mirrors the reference's
+ * `ANTHROPIC_BEDROCK_BASE_URL` (utils/model/bedrock.ts) — the single declaration
+ * consumed by provider-config.
  */
 export const ANTHROPIC_BEDROCK_BASE_URL_ENV = 'ANTHROPIC_BEDROCK_BASE_URL';
 
@@ -212,7 +213,7 @@ export const BEDROCK_AUTH_AFFORDANCES: readonly BedrockAuthAffordance[] = [
     env: ANTHROPIC_BEDROCK_BASE_URL_ENV,
     affects: 'endpoint',
     description:
-      'Override the Bedrock gateway endpoint (custom / proxy gateway); otherwise the bedrock-runtime endpoint of the region is used.',
+      'Override the Bedrock gateway endpoint; one ending in /anthropic is spoken to with the Messages API. Otherwise Claude uses the region\'s bedrock-mantle Messages endpoint and other models bedrock-runtime.',
   },
   {
     env: 'AWS_REGION',
