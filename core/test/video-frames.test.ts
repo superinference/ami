@@ -71,6 +71,24 @@ describe('extractVideoFrames', () => {
     assert.deepEqual(r.frames[1]!.image, { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpeg(3).toString('base64') } });
   });
 
+  it('costs six frames for a video of any length, seeking to each one before the input is opened', async () => {
+    // 100,000 frames at 30 fps. `-ss` before `-i` jumps to the time; after it, ffmpeg would decode everything before it.
+    const calls: string[][] = [];
+    mock.method(videoFrameHooks, 'run', async (_cmd: string, args: string[]) => {
+      calls.push(args);
+      if (!args.includes('-frames:v')) return { code: 1, stdout: Buffer.alloc(0), stderr: '  Duration: 00:55:33.33, start' };
+      return { code: 0, stdout: jpeg(calls.length), stderr: '' };
+    });
+    const r = await extractVideoFrames('/v/long.mp4', '/opt/ff');
+    assert.equal(r.frames.length, 6);
+    assert.equal(calls.length, 7, 'one probe and six single-frame grabs');
+    for (const args of calls.slice(1)) {
+      assert.ok(args.indexOf('-ss') < args.indexOf('-i'), `seek before input: ${args.join(' ')}`);
+      assert.equal(args[args.indexOf('-frames:v') + 1], '1');
+    }
+    assert.deepEqual(r.frames.map((f) => Math.round(f.time)), [278, 833, 1389, 1944, 2500, 3056], 'spread over the whole video');
+  });
+
   it('leaves out frames ffmpeg failed on or did not write as a JPEG', async () => {
     const outs = [
       { code: 0, stdout: jpeg(1), stderr: '' },
