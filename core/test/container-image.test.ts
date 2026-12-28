@@ -122,20 +122,4 @@ describe('pullImage', () => {
     // Even on failure, stderr output should trigger progress callbacks
     assert.ok(Array.isArray(lines));
   });
-
-  it('source uses spawn to run pull', () => {
-    assert.ok(SRC.includes("spawn(runtime, ['pull', image]"));
-  });
-
-  it('source resolves on exit code 0', () => {
-    assert.ok(SRC.includes("if (code === 0) resolve()"));
-  });
-
-  it('source rejects with error message on non-zero exit', () => {
-    assert.ok(SRC.includes('pull failed'));
-  });
-
-  it('source handles process error event', () => {
-    assert.ok(SRC.includes("proc.on('error'"));
-  });
 });

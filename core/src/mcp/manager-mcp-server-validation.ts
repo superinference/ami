@@ -130,6 +130,7 @@ export function validateMcpServerConfigShape(cfg: unknown): string[] {
   for (const key of ['pluginRoot', 'pluginDataDir', 'ideName'] as const) {
     if (c[key] !== undefined && typeof c[key] !== 'string') issues.push(`\`${key}\` must be a string`);
   }
+  if (c.containerConfig !== undefined) issues.push(...containerConfigIssues(c.containerConfig));
   if (c.transport !== undefined && !SUPPORTED_MCP_TRANSPORTS.has(String(c.transport))) {
     issues.push(`unsupported transport "${String(c.transport)}" (expected stdio, sse, http, ws, wss, sse-ide, ws-ide, or sdk)`);
   }
@@ -150,6 +151,21 @@ export function validateMcpServerConfigShape(cfg: unknown): string[] {
         issues.push('`oauth.callbackPort` must be a positive integer (1..65535)');
       }
     }
+  }
+  return issues;
+}
+
+function containerConfigIssues(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return ['`containerConfig` must be an object'];
+  const c = value as Record<string, unknown>;
+  const issues: string[] = [];
+  if (typeof c.image !== 'string' || !c.image) issues.push('`containerConfig.image` must be a non-empty string');
+  if (c.build !== undefined && (typeof c.build !== 'string' || !c.build)) issues.push('`containerConfig.build` must be a directory path');
+  if (c.workspace !== undefined && (typeof c.workspace !== 'string' || !c.workspace.startsWith('/'))) {
+    issues.push('`containerConfig.workspace` must be an absolute path in the container');
+  }
+  if (c.extraArgs !== undefined && (!Array.isArray(c.extraArgs) || c.extraArgs.some((a) => typeof a !== 'string'))) {
+    issues.push('`containerConfig.extraArgs` must be an array of strings');
   }
   return issues;
 }

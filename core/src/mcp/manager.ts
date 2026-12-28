@@ -35,7 +35,7 @@ import {
   shouldAutoConnectIde,
   validateMcpServerConfigShape,
 } from './manager-mcp-server-validation';
-import { resolveRuntime, buildContainerArgs, isImageAvailable, pullImage } from './container';
+import { resolveRuntime, buildContainerArgs, isImageAvailable, pullImage, buildImage, containerImageRef, containerRunContext, type ContainerConfig } from './container';
 import { logMcpError as logMcpServerError, logMcpDebug as logMcpServerDebug, getMcpServerLogPath, type McpLogSinkOptions } from './log-sink';
 import { MCP_SCOPE_ORDER, getConfiguredOAuthCallbackPort, getMcpConnectionBatchSize, getMcpMaxDescriptionLength, getMcpRemoteConnectionBatchSize, handshakeError, isAuthRequiredError, isValidCallbackPort, mcpScopeLabel, resolveMcpOAuthRedirect, runBoundedPool } from './manager-resolve-disabled-mcp-servers';
 import type { CompiledMcpPolicy, McpConfigDiagnostic, McpConfigError, McpPolicyEntry, McpPolicyTarget, McpServerScope } from './manager-resolve-disabled-mcp-servers';
@@ -251,6 +251,8 @@ export class McpManager extends EventEmitter {
   _resolveRuntime: typeof resolveRuntime = resolveRuntime;
   _isImageAvailable: typeof isImageAvailable = isImageAvailable;
   _pullImage: typeof pullImage = pullImage;
+  _buildImage: typeof buildImage = buildImage;
+  _containerRunContext: typeof containerRunContext = containerRunContext;
   /** MCP client factory seam (see {@link McpClientFactory}). */
   _createClient: McpClientFactory = (options) => new McpClient(options);
   /**
@@ -577,6 +579,39 @@ export class McpManager extends EventEmitter {
     return matchMcpPolicy(this._deniedPolicy, name, config);
   }
 
+  private projectDir(): string {
+    return this.rootPaths[0] ?? process.cwd();
+  }
+
+  /** A container config with a relative build directory resolved against the project. */
+  private containerSpec(config: ContainerConfig): ContainerConfig {
+    return config.build ? { ...config, build: path.resolve(this.projectDir(), config.build) } : config;
+  }
+
+  /** Pull, or build, a container server's image when it is not there yet. */
+  private async ensureContainerImage(
+    name: string,
+    config: McpServerConfig,
+    opts: { signal?: AbortSignal; onProgress?: (line: string) => void },
+  ): Promise<void> {
+    const spec = this.containerSpec(config.containerConfig!);
+    const runtime = this._resolveRuntime(spec.runtime);
+    if (!runtime) {
+      // A config that also names a command falls back to it.
+      if (config.command) return;
+      throw new Error(`MCP server '${name}' runs in a container: install docker or podman`);
+    }
+    const image = containerImageRef(spec);
+    if (this._isImageAvailable(runtime, image)) return;
+    const step = spec.build ? 'building' : 'pulling';
+    coreLog('mcp', `${step} image for ${name}: ${image}`);
+    opts.onProgress?.(`${step} image ${image}`);
+    const options = { signal: opts.signal };
+    if (spec.build) await this._buildImage(runtime, image, spec.build, opts.onProgress, options);
+    else await this._pullImage(runtime, image, opts.onProgress, options);
+    coreLog('mcp', `image ready for ${name}`);
+  }
+
   addServer(name: string, config: McpServerConfig): void {
     if (this.isServerDenied(name, config)) {
       throw new Error(`MCP server "${name}" is blocked by the denied-servers list`);
@@ -595,8 +630,9 @@ export class McpManager extends EventEmitter {
     if (config.containerConfig) {
       const runtime = this._resolveRuntime(config.containerConfig.runtime);
       if (runtime) {
+        const spec = this.containerSpec(config.containerConfig);
         resolvedCommand = runtime;
-        resolvedArgs = buildContainerArgs(config.containerConfig);
+        resolvedArgs = buildContainerArgs(spec, this._containerRunContext(runtime, spec, this.projectDir()));
         coreLog('mcp', `container MCP for '${name}': ${runtime} ${resolvedArgs.join(' ')}`);
       } else {
         coreLog('mcp', `no container runtime found for '${name}'`);
@@ -670,7 +706,7 @@ export class McpManager extends EventEmitter {
     if (config.containerConfig) {
       const runtime = this._resolveRuntime(config.containerConfig.runtime);
       if (runtime) {
-        imageAvailable = this._isImageAvailable(runtime, config.containerConfig.image);
+        imageAvailable = this._isImageAvailable(runtime, containerImageRef(this.containerSpec(config.containerConfig)));
       }
     }
     const info: PendingServerInfo = { name, config, state: 'pending', imageAvailable, needsApproval: opts?.needsApproval };
@@ -1000,7 +1036,7 @@ export class McpManager extends EventEmitter {
     await this.ensureConnected(name);
   }
 
-  async ensureConnected(name: string): Promise<void> {
+  async ensureConnected(name: string, opts: { signal?: AbortSignal; onProgress?: (line: string) => void } = {}): Promise<void> {
     if (this.clients.has(name)) {
       const client = this.clients.get(name)!;
       if (client.state === 'ready') return;
@@ -1027,14 +1063,7 @@ export class McpManager extends EventEmitter {
     coreLog('mcp', `on-demand connecting MCP server: ${name}`);
 
     try {
-      if (pending.config.containerConfig) {
-        const runtime = this._resolveRuntime(pending.config.containerConfig.runtime);
-        if (runtime && !this._isImageAvailable(runtime, pending.config.containerConfig.image)) {
-          coreLog('mcp', `pulling image for ${name}: ${pending.config.containerConfig.image}`);
-          await this._pullImage(runtime, pending.config.containerConfig.image);
-          coreLog('mcp', `image pulled for ${name}`);
-        }
-      }
+      if (pending.config.containerConfig) await this.ensureContainerImage(name, pending.config, opts);
       this.pendingServers.delete(name);
       this.addServer(name, pending.config);
       await this.connectServer(name);
@@ -1614,6 +1643,8 @@ export class McpManager extends EventEmitter {
 
     const config = this.configs.get(name);
     const transport = this.effectiveTransport(config);
+    // `run` pulls a missing image by itself, but cannot build one.
+    if (config?.containerConfig?.build) await this.ensureContainerImage(name, config, {});
 
     await connectMcpClientTransport(
       name,

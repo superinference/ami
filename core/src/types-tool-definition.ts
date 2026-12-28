@@ -313,6 +313,9 @@ export interface ToolDefinition {
   isConcurrencySafe?: boolean | ((input: Record<string, unknown>) => boolean);
   /** True for tools originating from MCP servers — used for auto-deferral when schema tokens exceed the context budget. */
   isMcp?: boolean;
+  /** The tool bounds its own run time, so the executor adds no time limit.
+   *  Cancelling still applies. */
+  ownsTimeout?: boolean;
   /** Whether the tool's effects reach OUTSIDE the local environment / are
    *  non-deterministic (a remote fetch, a web search, a message send, an
    *  external-API MCP tool) — the uniform SSRF/egress-surface marker. Distinct from

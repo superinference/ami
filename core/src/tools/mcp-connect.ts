@@ -12,17 +12,25 @@ export function isAuthRequiredError(message: string): boolean {
  * genuine connection failure via identity (never leaks into user-facing text). */
 const MCP_CONNECT_ABORTED = Symbol('mcp-connect-aborted');
 
-export function createMcpConnectTool(serverName: string, description: string): ToolDefinition {
+/**
+ * `guidance` is how to use the server's tools. It comes back with a successful
+ * connect, so the model has it from the moment the tools exist: a system prompt
+ * changed mid-turn is only sent from the next turn on.
+ */
+export function createMcpConnectTool(serverName: string, description: string, guidance?: string): ToolDefinition {
   const normalizedServer = normalizeMcpNameSegment(serverName);
 
   return {
     name: `mcp__${normalizedServer}__connect`,
-    description: `Connect to MCP server '${serverName}': ${description}. This starts the server (pulling the container image if needed) and discovers available tools.`,
+    description: `Connect to MCP server '${serverName}': ${description}. This starts the server (pulling or building its container image if needed) and discovers available tools.`,
     inputSchema: {
       type: 'object',
       properties: {},
     } as ToolDefinition['inputSchema'],
     isReadOnly: true,
+    // Pulling, building and the handshake each have their own limit, and a first
+    // image build takes far longer than the one for an ordinary tool.
+    ownsTimeout: true,
     async execute(_input: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
       const mcpManager = context._mcpManager;
       if (!mcpManager) return { output: 'Error: MCP not initialized', isError: true };
@@ -49,7 +57,8 @@ export function createMcpConnectTool(serverName: string, description: string): T
       // reported after the abort listener is removed.
       let failure: string;
       try {
-        await Promise.race([mcpManager.ensureConnected(serverName), abortPromise]);
+        const onProgress = (line: string) => context.onStatus?.(`Preparing ${serverName}: ${line.slice(0, 100)}`);
+        await Promise.race([mcpManager.ensureConnected(serverName, { signal: abortSignal, onProgress }), abortPromise]);
         const tools = mcpManager.getToolsForServer(serverName);
         const toolNames = tools.map((t: { name: string }) => t.name);
         if (tools.length === 0) {
@@ -59,7 +68,8 @@ export function createMcpConnectTool(serverName: string, description: string): T
           };
         }
         return {
-          output: `Connected to MCP server '${serverName}'. ${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} available: ${toolNames.join(', ')}`,
+          output: `Connected to MCP server '${serverName}'. ${tools.length} ${tools.length === 1 ? 'tool' : 'tools'} available: ${toolNames.join(', ')}`
+            + (guidance ? `\n\n${guidance}` : ''),
           metadata: { status: 'connected', toolCount: tools.length },
         };
       } catch (err) {

@@ -7,7 +7,8 @@ import type { McpServerConfig } from './manager-mcp-server-config';
 
 /**
  * Expand `${ENV}` references and plugin substitution tokens in a server config's
- * command/args/url/env fields. Collects unset env var names into `missingOut` when
+ * command/args/url/env fields and
+ * container build directory. Collects unset env var names into `missingOut` when
  * provided. Injects `CLAUDE_PLUGIN_ROOT` / `CLAUDE_PLUGIN_DATA` for stdio plugin
  * servers without running those paths through env expansion (reference parity).
  */
@@ -37,6 +38,9 @@ export function expandMcpServerConfigEnv(
   }
   if (result.url) {
     result.url = expand(result.url);
+  }
+  if (result.containerConfig?.build) {
+    result.containerConfig = { ...result.containerConfig, build: expand(result.containerConfig.build) };
   }
   if (result.env) {
     const expanded: Record<string, string> = {};
