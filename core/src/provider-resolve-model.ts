@@ -44,7 +44,8 @@ import {
   recordNetworkTrustDiagnostics, requestUrl, withAnthropicBetaHeader,
 } from './provider-record-network-trust-diagnostics';
 import { getVertexRegionForModel, withDynamicBoundaryStrip } from './provider-convert-messages';
-import { withVertexAnthropicCache } from './provider-build-thinking-options';
+import { buildAnthropicCacheControl, resolvePromptCacheStrategy, withVertexAnthropicCache } from './provider-build-thinking-options';
+import { getPromptCachingEnabled } from './provider-transform-strip-excess-media-items';
 import { stripOpenRouterPrefix } from './openrouter-prefix';
 import {
   endpointAcceptsClientRequestId, buildRequestIdHeader, withRequestIdDebugTrace,
@@ -302,7 +303,16 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   const injectRequestId = endpointAcceptsClientRequestId(provider);
   const headersWithRequestId = { ...(config.extraHeaders ?? {}), ...buildRequestIdHeader(config.extraHeaders, injectRequestId) };
   const headerFetch = withExtraHeaders(headersWithRequestId, proxyFetch);
-  const bodyFetch = withExtraBody(openAIPromptCacheBody(config.extraBody, config.promptCacheKey, provider, baseUrl), headerFetch ?? proxyFetch);
+  // OpenRouter caches a Claude conversation only when asked (other makers' models
+  // cache by themselves): one top-level marker, which it moves forward each turn.
+  const askOpenRouterToCache = (provider === 'openrouter' || baseUrl.includes('openrouter.ai'))
+    && isAnthropicMakerModel(model) && getPromptCachingEnabled(model)
+    && !config.skipCacheWrite && resolvePromptCacheStrategy() !== 'none';
+  const { type, ttl } = buildAnthropicCacheControl(config.cacheTtl);
+  const cachingBody = askOpenRouterToCache
+    ? { cache_control: { type, ...(ttl ? { ttl } : {}) }, ...config.extraBody }
+    : config.extraBody;
+  const bodyFetch = withExtraBody(openAIPromptCacheBody(cachingBody, config.promptCacheKey, provider, baseUrl), headerFetch ?? proxyFetch);
   const composedFetch = bodyFetch ?? headerFetch ?? ((proxyActive || dumpActive) ? proxyFetch : undefined);
   // L22: on the anthropic-vertex path the boundary is consumed by the cache
   // splitter; everywhere else strip it so the model never sees the sentinel.
