@@ -44,7 +44,8 @@ import { DEFAULT_REQUEST_TIMEOUT_MS, OVERLOADED_ERROR_STATUS, STREAM_STALL_THRES
 import type { QuerySource } from './provider-generate-text-to-stream-adapter';
 import { isFirstPartyBaseUrl, resolveClientRequestId } from './provider-fetch-instrumentation';
 import { resolveModel } from './provider-resolve-model';
-export { CANONICAL_MODEL_EQUIVALENTS, extractRetryAfterSeconds, getAWSRegion, idleInteractiveAuthStatus } from './provider-interactive-auth-status';
+export { CANONICAL_MODEL_EQUIVALENTS, extractRetryAfterSeconds, idleInteractiveAuthStatus } from './provider-interactive-auth-status';
+export { getAWSRegion } from './bedrock';
 export type { CanonicalModelConfig, InteractiveAuthStatus, ProviderDescriptor } from './provider-interactive-auth-status';
 export { EXTRA_BODY_ENV_VARS, EXTRA_METADATA_ENV_VARS, METADATA_USER_ID_ENV_VARS, REQUEST_ID_HEADER, appendRequestIdToError, deepMergeRecords, dumpPromptsEnabled, getPromptDumpDir, isPlainRecord, normalizeToolChoice, openAIPromptCacheBody, resolveBedrockGateway, resolveExtraBodyFromEnv, resolveExtraMetadata, resolveMetadataUserId, withEagerToolStreaming, withExtraBody, withExtraHeaders, withGzipCompression } from './provider-with-eager-tool-streaming';
 export type { PromptDumpDeps } from './provider-with-eager-tool-streaming';

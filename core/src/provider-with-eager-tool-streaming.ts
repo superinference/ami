@@ -6,7 +6,7 @@ import { AWS_BEARER_TOKEN_BEDROCK_ENV } from './bedrock';
 import { readAwsIniCredentials } from './utils/aws';
 import { log } from './logger';
 import type { ProviderConfig } from './types';
-import { getAWSRegion } from './provider-interactive-auth-status';
+import { getAWSRegion } from './bedrock';
 
 /**
  * Validate an UNTRUSTED `tool_choice` value (e.g. from an API request body) into

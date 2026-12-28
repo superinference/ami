@@ -2,8 +2,7 @@
  * Amazon Bedrock serves Claude through the Anthropic Messages API on its
  * `bedrock-mantle` endpoint; its OpenAI-compatible APIs do not serve it at all.
  */
-import { getAWSRegion } from './provider-interactive-auth-status';
-import { extractModelIdFromArn } from './bedrock';
+import { extractModelIdFromArn, getAWSRegion } from './bedrock';
 import { isAnthropicMakerModel } from './catalog-model-maker';
 import type { ProviderConfig } from './types';
 

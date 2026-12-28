@@ -369,14 +369,3 @@ export async function readHuggingFaceFile(url: string, headers: Record<string, s
 export function isVertexAIConfigured(): boolean {
   return !!(isEnvTruthy(process.env.CLAUDE_CODE_USE_VERTEX) || process.env.ANTHROPIC_VERTEX_PROJECT_ID);
 }
-
-/**
- * AWS region-resolution waterfall: `AWS_REGION` → `AWS_DEFAULT_REGION` →
- * `'us-east-1'`. Mirrors the reference's `getAWSRegion()` (utils/envUtils.ts) and
- * the Anthropic Bedrock SDK's region behavior, so a Bedrock user relying on the
- * standard `AWS_DEFAULT_REGION` env (and the `us-east-1` default) resolves to the
- * right region instead of getting no region at all.
- */
-export function getAWSRegion(env: NodeJS.ProcessEnv = process.env): string {
-  return env.AWS_REGION || env.AWS_DEFAULT_REGION || 'us-east-1';
-}
