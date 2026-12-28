@@ -319,26 +319,6 @@ export function buildUserEntry(a: UserEntryArgs): UserEntry {
   return entry;
 }
 
-/** What a subagent's transcript lines do not say about it, kept in a file beside it. */
-export interface SubagentMeta {
-  agentType?: string;
-  teamName?: string;
-}
-
-export function subagentMetaPath(journalPath: string): string {
-  return journalPath.replace(/\.jsonl$/, '.meta.json');
-}
-
-/** Write the file beside a subagent's transcript (best-effort). */
-export function writeSubagentMeta(journalPath: string, meta: SubagentMeta): void {
-  try {
-    // Creates the folder, owner-only, when the transcript has not been written yet.
-    atomicWriteFileSync(subagentMetaPath(journalPath), ndjsonSafeStringify(meta));
-  } catch {
-    /* telemetry must not break the turn */
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Crash-safe append
 // ---------------------------------------------------------------------------

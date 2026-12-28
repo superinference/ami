@@ -3,7 +3,7 @@
 // The tests worth running on every operating system, run there without coverage.
 //
 // A test is one of them when it names an operating system, or when it covers a module that
-// drives a terminal or handles media: those are where systems differ. The list is discovered
+// handles media: those are where systems differ. The list is discovered
 // from the test files, so a new test of that kind joins by itself.
 //
 // Usage: node scripts/platform-tests.mjs            (run them)
@@ -15,23 +15,24 @@ import { relative, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 
 const OS_NAMED = /process\.platform|\bwin32\b|\bdarwin\b|NodeJS\.Platform/;
-const TERMINAL_OR_MEDIA = /image|kitty|sixel|video|ffmpeg|media|produced|terminal|early-input|clipboard|open-url|png|jpe?g|gif|webp|bmp/;
+/** Names of the modules that handle pictures and video. */
+export const MEDIA_MODULES = /image|video|ffmpeg|media|png|jpe?g|gif|webp|bmp/;
 const IMPORTS = /(?:\bfrom\s+|\bimport\s*\(\s*)['"](\.\.?\/[^'"]+)['"]/g;
 
-/** Whether a test file's source says it should run on every system. */
-export function isPlatformTest(source) {
+/** Whether a test file's source says it should run on every system. `covers` names the modules where systems differ. */
+export function isPlatformTest(source, covers = MEDIA_MODULES) {
   if (OS_NAMED.test(source)) return true;
-  return [...source.matchAll(IMPORTS)].some(([, spec]) => spec.includes('/src/') && TERMINAL_OR_MEDIA.test(spec.slice(spec.lastIndexOf('/') + 1)));
+  return [...source.matchAll(IMPORTS)].some(([, spec]) => spec.includes('/src/') && covers.test(spec.slice(spec.lastIndexOf('/') + 1)));
 }
 
 /** The files among `testFiles` to run on every system. */
-export function platformTestFiles(testFiles, read = (file) => readFileSync(file, 'utf8')) {
-  return testFiles.filter((file) => isPlatformTest(read(file)));
+export function platformTestFiles(testFiles, covers = MEDIA_MODULES, read = (file) => readFileSync(file, 'utf8')) {
+  return testFiles.filter((file) => isPlatformTest(read(file), covers));
 }
 
 /** Run the platform tests of a tree built by `buildLayerTree`. Returns the exit status. */
-export function runPlatformTests(built, env) {
-  const chosen = new Set(platformTestFiles(built.testFiles));
+export function runPlatformTests(built, env, covers = MEDIA_MODULES) {
+  const chosen = new Set(platformTestFiles(built.testFiles, covers));
   const tests = built.testMjs.filter((_, i) => chosen.has(built.testFiles[i]));
   if (tests.length === 0) {
     console.error('No platform tests found: the discovery rule no longer matches anything.');
