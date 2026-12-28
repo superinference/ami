@@ -239,6 +239,9 @@ export function discoverPluginsDetailed(dir: string): { bundles: PluginBundle[];
   const bundles: PluginBundle[] = [];
   const failures: PluginLoadFailure[] = [];
   for (const entry of entries) {
+    // A manifest directory holds a plugin.json, which the root-level layout would
+    // otherwise take for a plugin of its own.
+    if (entry === '.ami-plugin' || entry === '.claude-plugin') continue;
     const root = path.join(dir, entry);
     let isDir = false;
     try {
