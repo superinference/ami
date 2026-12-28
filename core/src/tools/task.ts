@@ -202,10 +202,10 @@ export type { SystemPromptMode };
  */
 export const SUBAGENT_MODEL_OPTIONS: readonly SubagentModelOption[] = [
   { value: '', label: 'Inherit from parent (default)', description: 'Omit `model` to run the agent on the SAME model as the main conversation — the right default for most delegations.' },
-  { value: INHERIT_MODEL_SENTINEL, label: 'Inherit (explicit)', description: 'The explicit "inherit" sentinel: identical to omitting the field — run on the parent conversation\'s model.' },
-  { value: 'opus', label: 'Opus (most capable)', description: 'Deepest reasoning for genuinely hard implementation/analysis; slowest and most expensive — reserve it.' },
-  { value: 'sonnet', label: 'Sonnet (balanced)', description: 'Balanced capability and speed for everyday coding, edits, and investigation.' },
-  { value: 'haiku', label: 'Haiku (fastest)', description: 'Fast and cheap for read-only exploration and simple lookups where top-tier reasoning is unnecessary.' },
+  { value: INHERIT_MODEL_SENTINEL, label: 'Inherit (explicit)', description: 'Same as omitting.' },
+  { value: 'opus', label: 'Opus (most capable)', description: 'Hardest work; slowest and dearest.' },
+  { value: 'sonnet', label: 'Sonnet (balanced)', description: 'Everyday coding.' },
+  { value: 'haiku', label: 'Haiku (fastest)', description: 'Simple lookups.' },
 ] as const;
 
 /**
@@ -221,9 +221,9 @@ export function buildSubagentModelParamDescription(
     .filter(o => o.value !== '')
     .map(o => `"${o.value}" — ${o.description}`)
     .join(' ');
-  return 'Model override for this agent. Omit to INHERIT the parent conversation\'s model (the default). ' +
-    `Curated tiers: ${tiers} ` +
-    'Any full model name or provider alias ("gpt-4o", "gemini-pro", a pinned "claude-…" id) is also accepted verbatim.';
+  return 'Model for this agent; omit to INHERIT the parent\'s. ' +
+    `Tiers: ${tiers} ` +
+    'A full model name or alias ("gpt-4o") is also accepted.';
 }
 
 /**
@@ -238,37 +238,37 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   mode: {
     type: 'string',
-    description: 'Agent mode. "explore" gives read-only tools only (state the desired thoroughness in the prompt or via the thoroughness field: "quick", "medium", or "very thorough"). "general" gives all tools including nested task (up to max depth). "fork" clones parent conversation context. "coordinator" gives orchestration-only tools (spawn agents, send_message, structured_output) with NO file/shell access — a pure delegation lead.',
+    description: 'Tool tier. "explore": read-only (see thoroughness). "general": all tools, including nested task up to the depth limit. "fork": a copy of this conversation. "coordinator": only spawn and message agents, no file or shell access.',
     enum: [...BUILT_IN_SPAWN_MODES],
   },
   permission_mode: {
     type: 'string',
-    description: 'Permission mode for the spawned agent. Leave it out to give the agent the session\'s own stance (an auto-allow or yolo session passes that on). Setting it can only NARROW the agent, never widen it past the session: "acceptEdits" lets edits through but asks before every other command, "plan" blocks changes. Set it only to restrict an agent. Distinct from "mode", which selects the tool tier.',
+    description: 'Leave it out to give the agent the session\'s own stance. It can only NARROW the agent below the session: "acceptEdits" lets edits through but asks before every other command, "plan" blocks changes.',
     enum: [...PERMISSION_MODES],
   },
   isolation: {
     type: 'string',
     enum: ['worktree'],
-    description: 'Run the agent in an isolated git worktree. Mutually exclusive with "cwd" (the worktree is created from the base cwd) — pass one or the other, not both.',
+    description: 'Run in a new git worktree made from the base cwd. Mutually exclusive with "cwd".',
   },
   subagent_type: {
     type: 'string',
-    description: 'Name of an agent definition to use (from .ami/agents/). Overrides mode, tools, and system prompt.',
+    description: 'Agent definition to use (from .ami/agents/). Overrides mode, tools and system prompt.',
   },
   allowed_agent_types: {
     type: 'array',
     items: { type: 'string' },
-    description: 'Restrict which subagent_type values this call may spawn. When set, a subagent_type outside this list is rejected (an empty list forbids every named agent type). Omit for no restriction.',
+    description: 'subagent_type values this call may spawn; others are rejected (empty list: none). Omit for no restriction.',
   },
   allowed_tools: {
     type: 'array',
     items: { type: 'string' },
-    description: 'Scope this one agent to exactly these tools (inline, without a named subagent_type). The resolved tool set is intersected with this list. Entries may be bare names ("bash", "file_read"), aliases ("Bash", "Read"), or patterned specs ("Bash(git:*)"). Omit for the full tool set for the chosen mode.',
+    description: 'Give this agent only these tools, by name, alias or pattern ("bash", "Read", "Bash(git:*)"). Omit for all tools of its mode.',
   },
   auto_approve_tools: {
     type: 'array',
     items: { type: 'string' },
-    description: 'Pre-approve (auto-run WITHOUT a permission prompt) exactly these tools for this one agent — distinct from "allowed_tools", which governs which tools EXIST. A listed tool is auto-allowed; every unlisted tool still exists but is prompted/denied per the resolved permission_mode. Entries may be bare names ("bash", "file_read"), aliases ("Bash", "Read"), or patterned specs ("Bash(git:*)") to scope the approval to matching args. A matching deny rule still wins and destructive/arbitrary-code commands still prompt.',
+    description: 'Tools, in the same forms as allowed_tools, this agent may run without a permission prompt. Other tools stay available under permission_mode; deny rules and destructive-command prompts still apply.',
   },
   model: {
     type: 'string',
@@ -276,45 +276,45 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   system_prompt: {
     type: 'string',
-    description: 'Inline system prompt for this one spawn, decoupled from any on-disk agent definition. By default it REPLACES the agent\'s base system prompt; use system_prompt_mode:"append" to layer it on top of the base stance instead.',
+    description: 'System prompt for this spawn only; see system_prompt_mode.',
   },
   system_prompt_mode: {
     type: 'string',
     enum: [...SYSTEM_PROMPT_MODES],
-    description: 'How system_prompt is applied: "replace"/"default" fully replaces the agent\'s base system prompt; "append" appends it to the base (explore/general/named-agent only — fork has no replaceable base). Ignored when system_prompt is absent.',
+    description: '"replace" (default) swaps the agent\'s base system prompt for system_prompt; "append" adds to it (not for fork).',
   },
   thoroughness: {
     type: 'string',
     enum: [...EXPLORE_THOROUGHNESS_LEVELS],
-    description: 'Explore-mode search depth dial: "quick" for a single-pass lookup, "medium" for moderate exploration, "very thorough" for a comprehensive multi-location/naming-convention sweep. Only affects mode:"explore".',
+    description: 'How widely an explore agent searches.',
   },
   cwd: {
     type: 'string',
-    description: 'Override working directory for the agent. Must be an absolute path. Mutually exclusive with isolation:"worktree".',
+    description: 'Absolute working directory for the agent. Mutually exclusive with isolation:"worktree".',
   },
   worktree_path: {
     type: 'string',
-    description: 'Point the agent at an EXISTING git worktree (absolute path) instead of creating a fresh one. Use to continue work in a worktree you already created. Mutually exclusive with isolation:"worktree" and cwd. The worktree is NOT auto-removed when the agent finishes (you own its lifecycle).',
+    description: 'Absolute path of an existing git worktree to work in; it is not removed afterwards. Not with isolation or cwd.',
   },
   allow_permission_prompts: {
     type: 'boolean',
-    description: 'Whether this agent may show interactive permission prompts for tools outside its granted scope. Default (false) auto-DENIES such calls so a detached or team run never blocks on a prompt no one will answer; set true to route unlisted-tool calls to the interactive "ask" handler. An explicit permission_mode overrides this.',
+    description: 'Ask the user about calls outside the agent\'s permissions instead of denying them (default false). An explicit permission_mode overrides this.',
   },
   share_abort_controller: {
     type: 'boolean',
-    description: 'Whether a parent-turn abort (ESC / interrupt) cascades to this agent. Default (true) links the child to the parent so interrupting the parent also stops the child — AMI\'s safe default that never orphans a detached agent. Set false to give the child an INDEPENDENT abort controller (parity: the reference\'s SubagentContextOverrides.shareAbortController=false) so a long-lived background delegation keeps running after the spawning turn is interrupted; you then stop it explicitly with task_kill.',
+    description: 'Interrupting this turn also stops the agent (default true). false lets it keep running; stop it with task_kill.',
   },
   plan_mode_required: {
     type: 'boolean',
-    description: 'Require this agent to PLAN before implementing: run it read-only (explore + return an implementation plan; edits/writes/mutating bash are denied) so you can review the plan before any code is written. Overrides the resolved permission mode down to "plan" (a stricter deny-all is kept). Defaults to the AMI_SUBAGENT_PLAN_REQUIRED / CLAUDE_CODE_PLAN_MODE_REQUIRED env knob when omitted.',
+    description: 'Run read-only and return a plan for review before any change.',
   },
   agent_id: {
     type: 'string',
-    description: 'Optional STABLE machine id for this agent, distinct from the display "name". When set, the agent runs (and is later resumed/collected) under exactly this id instead of a random one, so you can address it predictably without first reading back a generated id — and the display name may diverge from it (rename the name freely; the agent_id stays the resume/output key). Must be 1-64 chars of letters, digits, ".", "_", or "-" (no path separators or ".."), and unique among running agents. Ignored on resume (the resumed agent keeps its original id).',
+    description: 'Stable id to run, resume and collect the agent by, instead of a random one. 1-64 of letters, digits, ".", "_", "-"; unique among running agents. Ignored on resume.',
   },
   name: {
     type: 'string',
-    description: 'Name for the agent (addressable via send_message). Must be unique.',
+    description: 'Unique name, addressable with send_message.',
   },
   description: {
     type: 'string',
@@ -322,11 +322,11 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   run_in_background: {
     type: 'boolean',
-    description: 'When true, runs the agent in the background and returns a task_id immediately instead of waiting for completion.',
+    description: 'Return a task_id at once instead of waiting.',
   },
   resume: {
     type: 'string',
-    description: 'Resume a previously stopped agent by task ID or name. The prompt is sent as a follow-up message to the existing agent context.',
+    description: 'Id or name of a stopped agent to continue; prompt is sent as its next message.',
   },
   effort: {
     type: 'string',
@@ -335,20 +335,20 @@ const TASK_TOOL_PROPERTIES: Record<string, JsonSchemaProperty> = {
   },
   max_turns: {
     type: 'number',
-    description: 'Maximum number of agentic turns (API round-trips) for this agent before it stops. Caps a mode-only general/explore/fork agent that has no named agent definition to set one. Must be a positive integer.',
+    description: 'Most API round-trips the agent may take.',
   },
   max_output_tokens: {
     type: 'number',
-    description: 'Cap the agent\'s per-request output tokens (sizes the model\'s max_tokens). Useful for bounded delegations — a short summary or a terse report — where a full-length response would waste tokens. Must be a positive integer; omit to inherit the parent\'s output budget.',
+    description: 'Output token cap per request, for short reports. Omit to inherit.',
   },
   color: {
     type: 'string',
-    description: 'Display color for this agent\'s badge/row in the live roster so parallel agents are visually distinguishable. Overrides a named subagent_type\'s own color. Omit to let the UI derive a stable color from the agent name.',
+    description: 'Badge color in the agent list.',
     enum: [...AGENT_COLORS],
   },
   team_name: {
     type: 'string',
-    description: 'Join this spawned agent to a named team (created by team_create) as a member — it is registered in that team\'s roster and tagged with the team so the lead can address and track it. The team must already exist. Requires `name` (an unnamed agent cannot be an addressable agent). Omit to join the currently-active team, if any.',
+    description: 'Existing team to join (default: the active team, if any). Requires name.',
   },
 };
 

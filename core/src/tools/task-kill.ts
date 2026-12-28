@@ -128,44 +128,23 @@ export const taskKillTool: ToolDefinition = {
       },
       cleanup: {
         type: 'boolean',
-        description:
-          'When true, reap the task after stopping it: remove it from the task list and ' +
-          'delete its output file. Defaults to false (the stopped task stays listed as "killed").',
+        description: 'Also remove the task from the list and delete its output file.',
       },
       interrupt: {
         type: 'boolean',
-        description:
-          'When true, SOFT-interrupt a running AGENT instead of killing it: ' +
-          'stop its current turn (abort the in-flight work) but keep the agent ALIVE so ' +
-          "you can steer it with a follow-up send_message, rather than destroying it and " +
-          'losing its context. Only valid for a running agent (a plain shell/monitor has ' +
-          'no turn to interrupt). Defaults to false (a full kill).',
+        description: 'Running agents only: abort the current turn but keep the agent, to steer it with send_message.',
       },
       graceful: {
         type: 'boolean',
-        description:
-          'When true, request a COOPERATIVE graceful shutdown of a running background ' +
-          'AGENT instead of a hard kill: the agent finishes its CURRENT turn and then ' +
-          'stops, so its in-flight work is never truncated mid-thought. The tool waits ' +
-          '(event-driven, bounded) for the agent to go idle before reporting. Only valid ' +
-          'for a running agent; mutually exclusive with interrupt. Defaults to false.',
+        description: 'Running agents only: let the current turn finish, then stop. Not with interrupt.',
       },
       retry: {
         type: 'boolean',
-        description:
-          'When true, RETRY a single wedged WORKFLOW AGENT instead of killing it: ' +
-          'abandon its stuck attempt and re-run just that agent, WITHOUT aborting the ' +
-          'whole workflow. Use this to recover one hung agent in a still-running ' +
-          'workflow rather than tearing down every agent. Only valid for a running ' +
-          'workflow agent; mutually exclusive with interrupt/graceful/skip. Defaults to false.',
+        description: 'Running workflow agents only: re-run this one stuck agent without stopping the workflow. Not with interrupt, graceful or skip.',
       },
       skip: {
         type: 'boolean',
-        description:
-          'When true, SKIP a single wedged WORKFLOW AGENT instead of killing it: ' +
-          'settle just that agent immediately (as skipped) so the workflow continues ' +
-          'with the remaining agents, WITHOUT aborting the whole run. Only valid for a ' +
-          'running workflow agent; mutually exclusive with interrupt/graceful/retry. Defaults to false.',
+        description: 'Running workflow agents only: mark this one agent skipped and let the workflow continue. Not with interrupt, graceful or retry.',
       },
       // PARITY (additive): bulk prune-idle (the reference TeamsDialog 'p' handler) —
       // stop EVERY idle teammate at once to reclaim concurrency slots held by agents
@@ -173,13 +152,7 @@ export const taskKillTool: ToolDefinition = {
       // not required (the target is "all idle agents", not one task).
       prune_idle: {
         type: 'boolean',
-        description:
-          'When true, BULK-STOP every idle AGENT (agents that finished ' +
-          'their turn and are awaiting the next message) in one call, leaving busy ' +
-          'agents and background shells/monitors untouched. Use this to reclaim ' +
-          'concurrency slots from quiet agents. When set, task_id is ignored and ' +
-          'not required. Mutually exclusive with the per-agent actions ' +
-          '(interrupt/graceful/retry/skip). Defaults to false.',
+        description: 'Stop every idle agent, leaving busy agents and shells; task_id is ignored. Not with interrupt, graceful, retry or skip.',
       },
     },
     // task_id is required for a single-task stop but NOT for a `prune_idle` bulk stop;
@@ -204,7 +177,7 @@ export const taskKillTool: ToolDefinition = {
           'retried | retry_unsupported | skipped | skip_unsupported.',
       },
       taskId: { type: 'string', description: 'The task ID the stop targeted, when known.' },
-      taskType: { type: 'string', description: "'agent' or 'bash' when the manager classifies it (parity: the reference's task_type)." },
+      taskType: { type: 'string', description: "'agent' or 'bash' when the manager classifies it." },
       kind: { type: 'string', description: "Full task-kind discriminator ('bash' | 'monitor' | 'agent') when the manager exposes it." },
       command: { type: 'string', description: 'The FULL (untruncated) command/description of the stopped task.' },
       status: { type: 'string', description: 'Terminal status of the task (e.g. completed/failed/killed) when it was not running.' },
