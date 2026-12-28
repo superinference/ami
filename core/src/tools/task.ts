@@ -1699,6 +1699,7 @@ export const taskTool: ToolDefinition = {
       // a custom agent collapses to `agent:custom` in the helper so its name never leaks.
       agentType: subagentType || mode,
       agentIsBuiltIn: subagentIsBuiltIn,
+      ...(resolvedTeamName ? { teamName: resolvedTeamName } : {}),
       // Thinking is DISABLED by default for non-fork subagents to control
       // output-token cost across a fleet of delegations (mirrors the reference's runAgent,
       // which sets thinkingConfig {type:'disabled'} for regular sub-agents and only

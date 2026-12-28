@@ -594,6 +594,9 @@ export interface EngineConfig {
    *  one). Non-built-in collapses the provenance tag to `agent:custom` so a custom agent
    *  name never leaks into analytics. */
   agentIsBuiltIn?: boolean;
+  /** The team a spawned agent works for, recorded beside its transcript so its spend
+   *  can be counted to the team. Absent on the main thread and outside a team. */
+  teamName?: string;
   /** Maximum USD budget for the session. If set, the engine stops when total cost exceeds this amount. */
   maxBudgetUsd?: number;
   /** Wall-clock session limit in milliseconds. If set, the engine stops when elapsed time exceeds this. */

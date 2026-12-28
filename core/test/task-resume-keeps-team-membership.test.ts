@@ -38,6 +38,8 @@ describe('task: resuming a teammate', () => {
         (cfg.permissionRules ?? []).filter((r) => r.tool === '*' && r.action === 'allow' && /\.ami\/teams\/crew\/memory\/\*\*$/.test(r.pattern ?? ''));
       assert.ok(scratchpad(configs[0]!).length > 0, 'the first run has the scratchpad grant');
       assert.ok(scratchpad(configs[1]!).length > 0, 'the resumed run has it too');
+      // Both runs record the team beside their transcript, so their spend is counted to it.
+      assert.deepEqual(configs.map((c) => c.teamName), ['crew', 'crew']);
       // Its prompt tells it to message the team, so it must keep the tool to do that, as the first run had.
       const toolNames = (cfg: EngineConfig): string[] => ((cfg.tools ?? []) as Array<{ name: string }>).map((tt) => tt.name);
       assert.ok(toolNames(configs[0]!).includes('send_message'), 'the first run can message its team');
