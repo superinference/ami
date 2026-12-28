@@ -80,3 +80,36 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=8192
         run: node scripts/coverage-esm.mjs core --shard ${{ matrix.shard }}/12
+
+  # What can come out differently on macOS and Windows: every test that names an operating
+  # system or covers terminal or media code (discovered, see core/scripts/platform-tests.mjs)
+  # and the real ffmpeg install. Linux runs all of these in `coverage`.
+  platforms:
+    name: Platform tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: ./core
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Platform tests
+        run: node scripts/platform-tests.mjs
+
+      - name: Managed ffmpeg install and video frames (real download)
+        if: ${{ !cancelled() }}
+        run: node --import tsx --test test/media-platform-smoke.ts

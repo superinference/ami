@@ -13,9 +13,24 @@
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, readdirSync, rmSync, existsSync, mkdirSync, symlinkSync } from 'fs';
 import { join, relative, dirname, resolve as resolvePath } from 'path';
+import { fileURLToPath } from 'url';
 
 // Package root (the dir holding src/, test/, node_modules/, package.json).
-export const ROOT = new URL('..', import.meta.url).pathname.replace(/\/$/, '');
+export const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/[\\/]$/, '');
+
+/** Windows lets anyone make a junction; a directory symlink needs extra rights there. */
+const DIRECTORY_LINK = process.platform === 'win32' ? 'junction' : 'dir';
+
+/** A file's name, from a path written with either separator. */
+export const baseName = (file) => file.split(/[\\/]/).pop();
+
+/**
+ * The lines every compiled file starts with: `require`, and `__filename`/`__dirname` as they
+ * were for the source, outside the build folder.
+ */
+export const sourceFileBanner = (buildDirName) =>
+  "const __filename=__fu(import.meta.url).replace(/([\\\\/])" + buildDirName.replace(/\./g, '\\.') + "[\\\\/]/,'$1');";
+
 
 // Single layer. `base` is the build root; `srcDirs` are compiled for coverage;
 // `testDir` supplies the test entry points; `coverageInclude` scopes the report.
@@ -68,7 +83,7 @@ export async function buildLayerTree(layerName, opts = {}) {
   const includeIncompatible = opts.includeIncompatible ?? false;
   const allTestTs = walk(join(layer.base, layer.testDir), isCompilable);
   const allTestFiles = allTestTs.filter(
-    (f) => layer.testFilter(f.split('/').pop()) && (includeIncompatible || !incompatible.has(f.split('/').pop())));
+    (f) => layer.testFilter(baseName(f)) && (includeIncompatible || !incompatible.has(baseName(f))));
   const testFiles = shardTotal > 0
     ? allTestFiles.filter((_, i) => (i % shardTotal) + 1 === shardIdx)
     : allTestFiles;
@@ -87,7 +102,7 @@ export async function buildLayerTree(layerName, opts = {}) {
       js:
         "import{createRequire as __cr}from'module';import{fileURLToPath as __fu}from'url';import{dirname as __dn}from'path';" +
         "const require=__cr(import.meta.url);" +
-        `const __filename=__fu(import.meta.url).replace('/${BUILD_DIRNAME}/','/');` +
+        sourceFileBanner(BUILD_DIRNAME) +
         "const __dirname=__dn(__filename);",
     },
     logLevel: 'error',
@@ -124,7 +139,7 @@ export async function buildLayerTree(layerName, opts = {}) {
     const linkNm = join(outRoot, 'node_modules');
     if (existsSync(realNm) && !existsSync(linkNm)) {
       mkdirSync(dirname(linkNm), { recursive: true });
-      symlinkSync(realNm, linkNm, 'dir');
+      symlinkSync(realNm, linkNm, DIRECTORY_LINK);
     }
   }
 
@@ -132,7 +147,7 @@ export async function buildLayerTree(layerName, opts = {}) {
   const catalogLink = join(outRoot, 'test/fixture-catalog');
   if (existsSync(catalogData) && !existsSync(catalogLink)) {
     mkdirSync(dirname(catalogLink), { recursive: true });
-    symlinkSync(catalogData, catalogLink, 'dir');
+    symlinkSync(catalogData, catalogLink, DIRECTORY_LINK);
   }
 
   const testMjs = testFiles.map(
