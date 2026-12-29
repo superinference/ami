@@ -6,6 +6,7 @@
 
 import { countCharInString } from '../utils/string';
 import { validateBoundedIntEnvVar } from '../config';
+import { findJsonDocument, saveWhole } from '../tool-json';
 
 // [parity] Expanded runner set so compaction kicks in for the JS/TS, Python,
 // Go, Rust, Elixir, Swift and Dart ecosystems the reference recognizes — not just
@@ -212,9 +213,27 @@ function formatJsonSuite(lines: string[]): string {
   return [summary, ...body].join('\n');
 }
 
-/** Drop passing tests. Keep the failing test text. Never return the suite JSON. */
-export function compactTestLog(output: string): string {
+/** One JSON test event, as `go test -json` writes them. */
+const JSON_EVENT_RE = /\{[^\n]*"Action"\s*:\s*"/;
+
+/**
+ * Drop passing tests. Keep the failing test text.
+ *
+ * A JSON document that is not a log of test events is a report, and stays as it is. A JSON event log is
+ * summarized only when the whole log can be kept: it is saved in `saveDir` and the summary names the file.
+ * Without `saveDir` the caller still holds the source, as when the log is a file being read.
+ */
+export function compactTestLog(output: string, saveDir?: string): string {
   if (!output || output.includes('Showing failing output only')) return output;
+  const events = JSON_EVENT_RE.test(output);
+  if (!events && findJsonDocument(output)) return output;
+  const summary = summarizeLog(output);
+  if (!events || saveDir === undefined || summary === output) return summary;
+  const saved = saveWhole(saveDir, 'test-log', output, 'txt');
+  return saved ? `${summary}\nThe whole JSON test log is saved at ${saved}` : output;
+}
+
+function summarizeLog(output: string): string {
   const lines = expandSuiteLines(output);
   const jsonEvents = lines.filter((l) => actionName(l) !== null);
   if (jsonEvents.length >= 8) return capSuite(formatJsonSuite(lines));

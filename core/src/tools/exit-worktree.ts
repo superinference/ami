@@ -1,3 +1,4 @@
+import { cutText } from '../tool-json';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ToolDefinition, ToolResult } from '../types';
@@ -62,7 +63,7 @@ function pluralize(n: number, noun: string): string {
  * over-cap arm without constructing a 100k-char live worktree status dump.
  */
 export function capExitWorktreeResult(text: string): string {
-  return text.length > MAX_RESULT_CHARS ? text.slice(0, MAX_RESULT_CHARS) + '\n[... truncated ...]' : text;
+  return cutText(text, MAX_RESULT_CHARS, '\n[... truncated ...]');
 }
 
 function cap(text: string): string {

@@ -163,11 +163,10 @@ export function validateSchemaShape(schema: unknown, path = 'schema'): string | 
 }
 
 /**
- * Serialize a structured-output payload with line-terminator-safe stringify and
- * enforce the hard {@link MAX_RESULT_SIZE_CHARS} boundary. Shared by the generic
- * `structured_output` tool and every schema-bound variant produced by
- * {@link createSyntheticOutputTool} so the size cap / NDJSON safety live in ONE
- * place.
+ * Serialize a structured-output payload with line-terminator-safe stringify.
+ * Shared by the generic `structured_output` tool and every schema-bound variant
+ * produced by {@link createSyntheticOutputTool}. The document is returned whole:
+ * one over {@link MAX_RESULT_SIZE_CHARS} is saved and referenced by the executor.
  */
 export function serializeStructuredOutput(data: unknown): ToolResult {
   let serialized: string;
@@ -178,14 +177,6 @@ export function serializeStructuredOutput(data: unknown): ToolResult {
   }
   if (serialized === undefined) {
     return { output: 'Error: data is not serializable to JSON.', isError: true };
-  }
-  if (serialized.length > MAX_RESULT_SIZE_CHARS) {
-    return {
-      output:
-        serialized.slice(0, MAX_RESULT_SIZE_CHARS) +
-        `\n\n[... structured output truncated at ${MAX_RESULT_SIZE_CHARS} chars (was ${serialized.length}) ...]`,
-      isError: true,
-    };
   }
   return { output: serialized };
 }

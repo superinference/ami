@@ -1,3 +1,4 @@
+import { mustStayWhole } from '../tool-json';
 import * as fs from 'fs';
 import { ToolDefinition, ToolResult, ToolContext } from '../types';
 import { coerceBool, coerceNumber } from '../utils/coerce';
@@ -104,7 +105,7 @@ export function getAgentOutputTaskId(filePath: unknown): string | null {
  */
 function capBody(body: string): string {
   const cap = maxOutputChars();
-  if (body.length <= cap) return body;
+  if (body.length <= cap || mustStayWhole(body)) return body;
   return `... [output truncated to the last ${cap} chars]\n` + body.slice(body.length - cap);
 }
 

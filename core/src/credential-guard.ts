@@ -107,7 +107,7 @@ const UNCONDITIONAL_SECRET_KEY =
 // bare `api_key=placeholder` is often not a secret) so only the unambiguous
 // `x-api-key` HEADER form bypasses the entropy gate. Group 1 = header name, 2 =
 // separator (incl. opening quote), 3 = value (stops at a quote/delimiter).
-const HEADER_SECRET_RE = /(?<![A-Za-z0-9_-])(x-api-key)(["']?\s*[:=]\s*["']?)([^"',\s)}\]]+)/gi;
+const HEADER_SECRET_RE = /(?<![A-Za-z0-9_-])(x-api-key)(["']?\s*[:=]\s*["']?)([^"'\\,\s)}\]]+)/gi;
 
 // Credentials embedded in a URL's userinfo (`scheme://user:password@host`). The
 // `user:password` segment is a credential regardless of entropy and is not caught

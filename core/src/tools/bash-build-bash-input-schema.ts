@@ -1,4 +1,5 @@
 // Split from bash.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { projectStateDir } from '../reference-journal';
 import { ToolInputSchema } from '../types';
 import { compactTestLog, isTestRunnerCommand, looksLikeSuiteLog } from './test-log';
 import { findOnPath } from '../utils/which';
@@ -377,6 +378,7 @@ export function presentCommandOutput(
   command: string,
   stdout: string,
   stderr: string,
+  cwd: string,
 ): { stdout: string; stderr: string; headless: BashHeadlessFold } {
   // Headless terminal fold FIRST: collapse `\r` progress-bar overwrites, cursor-
   // addressed redraws and curses alt-screen frames into the final rendered screen
@@ -391,9 +393,10 @@ export function presentCommandOutput(
   // Strip only whole leading/trailing empty lines (a trailing newline from most
   // commands, or a leading blank from a banner) while preserving interior blank
   // lines and indentation, so the model sees clean output without losing layout.
+  const saveDir = projectStateDir(cwd, 'tool-results');
   return {
-    stdout: stripEmptyLines(foldOut ? compactTestLog(headless.stdout) : headless.stdout),
-    stderr: stripEmptyLines(foldErr ? compactTestLog(headless.stderr) : headless.stderr),
+    stdout: stripEmptyLines(foldOut ? compactTestLog(headless.stdout, saveDir) : headless.stdout),
+    stderr: stripEmptyLines(foldErr ? compactTestLog(headless.stderr, saveDir) : headless.stderr),
     headless,
   };
 }

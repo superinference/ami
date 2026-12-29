@@ -84,7 +84,7 @@ describe('U088 — maxResultSizeChars is a declared knob that drives the spill c
         { server: 's', uri: 'u' },
         ctx({ cwd: tmp, _mcpManager: (context as ToolContext)._mcpManager }),
       );
-      assert.match(res.output, /persisted to/);
+      assert.match(res.output, /Nothing was cut: all of it is saved at /);
     } finally {
       readMcpResourceTool.maxResultSizeChars = orig;
       fs.rmSync(tmp, { recursive: true, force: true });

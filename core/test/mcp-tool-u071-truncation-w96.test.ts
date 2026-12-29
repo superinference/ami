@@ -140,7 +140,7 @@ describe('createMcpTool execute — token-aware truncation', () => {
 
   it('still truncates a result that genuinely exceeds the token budget (per-result hint)', async () => {
     // Non-content object with a tiny maxResultSizeChars hint → tiny token budget.
-    const mgr = new MockManager(async () => ({ _meta: { maxResultSizeChars: 10 }, blob: 'y'.repeat(500) }));
+    const mgr = new MockManager(async () => ({ _meta: { maxResultSizeChars: 10 }, content: [{ type: 'text', text: 'y'.repeat(500) }] }));
     const tool = createMcpTool('srv', 'tl', 'desc', {});
     const res = await tool.execute!({}, makeContext(mgr));
     assert.equal((res.metadata as any).mcpTruncated, true);

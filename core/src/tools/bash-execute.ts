@@ -489,7 +489,7 @@ const result = await execCommandWithForkRetry(effectiveCommand, {
 
 // Fold before any return. A failing suite is an error result, and the
 // engine stores error output without the normal length cap.
-const presented = presentCommandOutput(command, result.stdout, result.stderr);
+const presented = presentCommandOutput(command, result.stdout, result.stderr, context.cwd);
 
 if (result.exitCode === null && !presented.stdout && presented.stderr === 'Aborted') {
   return { output: 'Command aborted.', isError: true };
@@ -579,7 +579,7 @@ let spillStdout = presented.stdout;
 if (result.fullOutputPath) {
   try {
     const rawFull = _bashHooks.readFileSync(result.fullOutputPath, 'utf8');
-    spillStdout = presentCommandOutput(command, rawFull, '').stdout;
+    spillStdout = presentCommandOutput(command, rawFull, '', context.cwd).stdout;
   } catch { /* fall back to the in-memory preview */ }
   try { _bashHooks.unlinkSync(result.fullOutputPath); } catch { /* already gone */ }
 }

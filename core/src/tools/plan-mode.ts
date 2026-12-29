@@ -1,3 +1,4 @@
+import { cutText } from '../tool-json';
 import * as fs from 'fs';
 import { projectStateDir } from '../reference-journal';
 import * as path from 'path';
@@ -364,7 +365,7 @@ export const planModeTool: ToolDefinition = {
       _lastPlan = planContent;
       let echoed = planContent;
       if (echoed.length > PLAN_MAX_RESULT_CHARS) {
-        echoed = echoed.slice(0, PLAN_MAX_RESULT_CHARS) + '\n[... plan truncated ...]';
+        echoed = cutText(echoed, PLAN_MAX_RESULT_CHARS, '\n[... plan truncated ...]');
       }
       return {
         output:

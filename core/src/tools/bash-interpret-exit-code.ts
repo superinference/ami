@@ -1,4 +1,5 @@
 // Split from bash.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { mustStayWhole } from '../tool-json';
 
 export const ERROR_HINTS: Array<{ pattern: RegExp; hint: string }> = [
   { pattern: /ENOSPC|No space left on device/i, hint: 'Disk is full. Free up space in the working directory or /tmp. Check usage with `df -h` and find large files with `du -sh * | sort -rh | head`.' },
@@ -135,7 +136,7 @@ export function formatDuration(ms: number): string {
 }
 
 export function truncateBashText(text: string, maxLength: number): string {
-  if (text.length <= maxLength) {
+  if (text.length <= maxLength || mustStayWhole(text)) {
     return text;
   }
   let half = Math.floor((maxLength - 100) / 2);

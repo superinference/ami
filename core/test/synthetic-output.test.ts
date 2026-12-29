@@ -92,11 +92,11 @@ describe('syntheticOutputTool', () => {
   });
 
   describe('result-size cap', () => {
-    it('truncates and flags output larger than the cap', async () => {
+    it('returns a large document whole, never cut', async () => {
       const big = 'x'.repeat(MAX_RESULT_SIZE_CHARS + 100);
       const result = await syntheticOutputTool.execute!({ data: { big } }, {} as any);
-      assert.equal(result.isError, true);
-      assert.match(result.output, /truncated at/);
+      assert.equal(result.isError, undefined);
+      assert.deepEqual(JSON.parse(result.output), { big });
     });
   });
 
@@ -180,14 +180,14 @@ describe('syntheticOutputTool', () => {
       assert.match(result.output, /data\.extra is not an allowed property/);
     });
 
-    it('enforces the result-size cap on the schema-bound variant', async () => {
+    it('returns a large document whole from the schema-bound variant', async () => {
       const strSchema = { type: 'object', properties: { big: { type: 'string' } } };
       const created = createSyntheticOutputTool(strSchema);
       assert.ok('tool' in created);
       if (!('tool' in created)) return;
       const result = await created.tool.execute({ big: 'x'.repeat(MAX_RESULT_SIZE_CHARS + 100) }, {} as any);
-      assert.equal(result.isError, true);
-      assert.match(result.output, /truncated at/);
+      assert.equal(result.isError, undefined);
+      assert.equal((JSON.parse(result.output) as { big: string }).big.length, MAX_RESULT_SIZE_CHARS + 100);
     });
 
     it('returns {error} with a diagnostic when the supplied schema is itself malformed', () => {

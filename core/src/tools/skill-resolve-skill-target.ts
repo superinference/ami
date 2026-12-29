@@ -1,4 +1,5 @@
 // Split from skill.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { cutText } from '../tool-json';
 import { dirname } from 'node:path';
 import { type SkillDefinition, type SkillManagerLike, SAFE_SKILL_PROPERTIES } from '../skills';
 import { normalizeToolName, wildcardMatch } from '../permissions';
@@ -208,6 +209,5 @@ export function skillActivationByline(
 export const SKILL_MAX_RESULT_CHARS = 100_000;
 
 export function capSkillOutput(text: string): string {
-  if (text.length <= SKILL_MAX_RESULT_CHARS) return text;
-  return text.slice(0, SKILL_MAX_RESULT_CHARS) + '\n[... skill output truncated ...]';
+  return cutText(text, SKILL_MAX_RESULT_CHARS, '\n[... skill output truncated ...]');
 }

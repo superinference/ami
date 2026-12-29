@@ -1,3 +1,4 @@
+import { mustStayWhole } from './tool-json';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
@@ -452,7 +453,8 @@ export class SessionManager {
         const ref: SessionBlobRef = { __siSessionBlob: sha, preview, length: full.length };
         return { ...msg, content: ref as unknown as string };
       } catch {
-        return { ...msg, content: preview + '\n... (truncated)' };
+        // JSON is never cut: without its blob it stays in the session whole.
+        return mustStayWhole(full) ? msg : { ...msg, content: preview + '\n... (truncated)' };
       }
     }
     return msg;

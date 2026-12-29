@@ -370,8 +370,8 @@ describe('readMcpResourceTool', () => {
         { server: 's', uri: 'u' },
         ctx({ cwd: tmp, _mcpManager: (context as ToolContext)._mcpManager }),
       );
-      assert.ok(res.output.length < big.length, 'output should be truncated');
-      assert.match(res.output, /persisted to/);
+      assert.ok(res.output.length < big.length, 'a reference in place of the data');
+      assert.match(res.output, /Nothing was cut: all of it is saved at /);
       const spillDir = projectStateDir(tmp, 'tool-results');
       assert.ok(fs.readdirSync(spillDir).length >= 1, 'a spill file should exist');
     } finally {

@@ -3,7 +3,6 @@ import * as assert from 'node:assert/strict';
 
 import {
   stripUnavailableToolReferences,
-  UNAVAILABLE_TOOL_REFERENCE_PLACEHOLDER,
   type UnavailableToolReferenceDiagnostics,
 } from '../src/provider-transform';
 import { streamChatCompletion } from '../src/provider';
@@ -28,112 +27,63 @@ const toolResult = (id: string, content = 'ok'): Message => ({
   content,
 });
 
+const contentOf = (m: Message) => String(m.content);
+
 describe('stripUnavailableToolReferences — unit', () => {
-  it('drops a tool_call referencing an unavailable tool AND its paired result', () => {
-    const msgs: Message[] = [
-      { role: 'user', content: 'go' },
-      asmCall('c1', 'ghost_mcp_tool'),
-      toolResult('c1', 'ghost output'),
-    ];
+  it('writes a call to an unavailable tool and its result as text, so neither is lost', () => {
+    const msgs: Message[] = [{ role: 'user', content: 'go' }, asmCall('c1', 'ghost_mcp_tool'), toolResult('c1', 'ghost output')];
     const out = stripUnavailableToolReferences(msgs, new Set(['bash']));
-    // The assistant turn had only the ghost call + no text -> becomes placeholder.
-    assert.equal(out.length, 2);
-    const asst = out[1];
-    assert.equal(asst.role, 'assistant');
-    assert.equal((asst as { tool_calls?: unknown }).tool_calls, undefined);
-    assert.equal((asst as { content: string }).content, UNAVAILABLE_TOOL_REFERENCE_PLACEHOLDER);
-    assert.ok(!out.some(m => m.role === 'tool'), 'orphaned ghost result dropped');
+    assert.deepEqual(out.map(m => m.role), ['user', 'assistant', 'user']);
+    assert.equal((out[1] as { tool_calls?: unknown }).tool_calls, undefined);
+    assert.equal(contentOf(out[1]!), '[I called ghost_mcp_tool with {}]');
+    assert.equal(contentOf(out[2]!), '[Result of ghost_mcp_tool]\nghost output');
   });
 
-  it('keeps available tool_calls/results while dropping unavailable ones in one turn', () => {
+  it('keeps available calls in place, with their results directly after the assistant turn', () => {
     const msgs: Message[] = [
-      { role: 'user', content: 'go' },
       {
         role: 'assistant',
         content: null,
         tool_calls: [
-          { id: 'c1', type: 'function', function: { name: 'bash', arguments: '{}' } },
-          { id: 'c2', type: 'function', function: { name: 'ghost', arguments: '{}' } },
+          { id: 'c1', type: 'function', function: { name: 'ghost', arguments: '{"a":1}' } },
+          { id: 'c2', type: 'function', function: { name: 'bash', arguments: '{}' } },
         ],
       },
-      toolResult('c1', 'bash out'),
-      toolResult('c2', 'ghost out'),
+      toolResult('c1', 'ghost out'),
+      toolResult('c2', 'bash out'),
+      { role: 'user', content: 'next' },
     ];
     const out = stripUnavailableToolReferences(msgs, new Set(['bash']));
-    const asst = out.find(m => m.role === 'assistant') as { tool_calls: Array<{ id: string }> };
-    assert.equal(asst.tool_calls.length, 1);
-    assert.equal(asst.tool_calls[0].id, 'c1');
-    const results = out.filter(m => m.role === 'tool') as Array<{ tool_call_id: string }>;
-    assert.deepEqual(results.map(r => r.tool_call_id), ['c1']);
+    assert.deepEqual(out.map(m => [m.role, contentOf(m)]), [
+      ['assistant', '[I called ghost with {"a":1}]'],
+      ['tool', 'bash out'],
+      ['user', '[Result of ghost]\nghost out'],
+      ['user', 'next'],
+    ]);
+    assert.deepEqual((out[0] as { tool_calls: Array<{ id: string }> }).tool_calls.map(c => c.id), ['c2']);
   });
 
-  it('preserves the assistant text content when only its tool_calls are stripped', () => {
+  it('keeps the assistant text before the line for the call', () => {
     const msgs: Message[] = [
-      {
-        role: 'assistant',
-        content: 'here is my plan',
-        tool_calls: [{ id: 'c1', type: 'function', function: { name: 'ghost', arguments: '{}' } }],
-      },
+      { role: 'assistant', content: 'here is my plan', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'ghost', arguments: '{}' } }] },
       toolResult('c1'),
     ];
     const out = stripUnavailableToolReferences(msgs, new Set(['bash']));
-    const asst = out[0] as { content: string; tool_calls?: unknown };
-    assert.equal(asst.content, 'here is my plan');
-    assert.equal(asst.tool_calls, undefined);
+    assert.equal(contentOf(out[0]!), 'here is my plan\n[I called ghost with {}]');
   });
 
   it('returns the SAME reference (no-op) when every referenced tool is available', () => {
-    const msgs: Message[] = [
-      { role: 'user', content: 'go' },
-      asmCall('c1', 'bash'),
-      toolResult('c1'),
-    ];
-    const out = stripUnavailableToolReferences(msgs, new Set(['bash', 'grep']));
-    assert.strictEqual(out, msgs);
+    const msgs: Message[] = [{ role: 'user', content: 'go' }, asmCall('c1', 'bash'), toolResult('c1')];
+    assert.strictEqual(stripUnavailableToolReferences(msgs, new Set(['bash', 'grep'])), msgs);
   });
 
-  it('accepts an array (not only a Set) for availableToolNames', () => {
-    const msgs: Message[] = [asmCall('c1', 'ghost')];
-    const out = stripUnavailableToolReferences(msgs, ['bash']);
-    assert.equal((out[0] as { content: string }).content, UNAVAILABLE_TOOL_REFERENCE_PLACEHOLDER);
-  });
-
-  it('honors a custom placeholder', () => {
-    const msgs: Message[] = [asmCall('c1', 'ghost')];
-    const out = stripUnavailableToolReferences(msgs, new Set(['bash']), { placeholder: 'X' });
-    assert.equal((out[0] as { content: string }).content, 'X');
-  });
-
-  it('fires onStrip with accurate diagnostics only when something was removed', () => {
+  it('fires onStrip with accurate diagnostics only when something was rewritten', () => {
     const seen: UnavailableToolReferenceDiagnostics[] = [];
     const onStrip = (d: UnavailableToolReferenceDiagnostics) => seen.push(d);
-
-    // No-op: onStrip must NOT fire.
     stripUnavailableToolReferences([asmCall('c1', 'bash'), toolResult('c1')], ['bash'], { onStrip });
     assert.equal(seen.length, 0);
-
-    // One ghost call + result + an emptied turn -> fire once with exact counts.
-    stripUnavailableToolReferences(
-      [asmCall('c1', 'ghost'), toolResult('c1'), asmCall('c2', 'ghost2'), toolResult('c2')],
-      ['bash'],
-      { onStrip },
-    );
-    assert.equal(seen.length, 1);
-    assert.equal(seen[0].toolCallsDropped, 2);
-    assert.equal(seen[0].toolResultsDropped, 2);
-    assert.equal(seen[0].placeholdersInserted, 2);
-    assert.deepEqual(seen[0].droppedToolNames.sort(), ['ghost', 'ghost2']);
-  });
-
-  it('drops an orphaned unavailable tool_result even with no matching tool_call', () => {
-    // Result whose call was already compacted away but still references a ghost tool id.
-    const msgs: Message[] = [
-      asmCall('c1', 'ghost'),
-      toolResult('c1'),
-      toolResult('c1', 'dup'),
-    ];
-    const out = stripUnavailableToolReferences(msgs, ['bash']);
-    assert.ok(!out.some(m => m.role === 'tool'));
+    stripUnavailableToolReferences([asmCall('c1', 'ghost'), toolResult('c1'), asmCall('c2', 'ghost2'), toolResult('c2')], ['bash'], { onStrip });
+    assert.deepEqual(seen, [{ toolCallsDropped: 2, toolResultsDropped: 2, droppedToolNames: ['ghost', 'ghost2'] }]);
   });
 });
 
@@ -169,7 +119,7 @@ describe('U119/w108 integration: stale-tool references never reach the provider'
     return captured;
   }
 
-  it('strips a disconnected-MCP tool_call + result before dispatch', async () => {
+  it('sends a disconnected-MCP tool call and its result as text, never as a tool part', async () => {
     const messages: Message[] = [
       { role: 'user', content: 'use the mcp tool' },
       {
@@ -180,13 +130,15 @@ describe('U119/w108 integration: stale-tool references never reach the provider'
           { id: 'c2', type: 'function', function: { name: 'bash', arguments: '{}' } },
         ],
       },
-      toolResult('c1', 'secret mcp payload'),
+      toolResult('c1', 'gone mcp payload'),
       toolResult('c2', 'bash ok'),
     ];
     const cfg = await capture(messages, [tool('bash')]);
-    const serialized = JSON.stringify(cfg.messages);
-    assert.ok(!serialized.includes('mcp__gone__fetch'), 'ghost tool name must not reach provider');
-    assert.ok(!serialized.includes('secret mcp payload'), 'ghost result must not reach provider');
+    const sent = cfg.messages as Array<{ role: string; content: string | Array<{ type: string; toolName?: string }> }>;
+    const toolParts = sent.flatMap(m => (Array.isArray(m.content) ? m.content.filter(p => p.type.startsWith('tool-')) : []));
+    assert.deepEqual(toolParts.map(p => p.toolName), ['bash', 'bash'], 'only the offered tool is referred to as a tool');
+    const serialized = JSON.stringify(sent);
+    assert.ok(serialized.includes('gone mcp payload'), 'the model still reads what the call returned');
     assert.ok(serialized.includes('bash ok'), 'available tool result preserved');
   });
 

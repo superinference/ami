@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, before, after } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
@@ -391,7 +392,7 @@ describe('createMcpTool.execute result shaping', () => {
   });
 
   it('marks truncation metadata when the result exceeds maxResultSizeChars', async () => {
-    const mgr = new MockManager(async () => ({ _meta: { maxResultSizeChars: 10 }, blob: 'y'.repeat(500) }));
+    const mgr = new MockManager(async () => ({ _meta: { maxResultSizeChars: 10 }, content: [{ type: 'text', text: 'y'.repeat(500) }] }));
     const tool = createMcpTool('srv', 'tl', 'desc', {});
     const res = await tool.execute({}, makeContext(mgr));
     assert.equal((res.metadata as any).mcpTruncated, true);
@@ -413,16 +414,16 @@ describe('createMcpTool.execute result shaping', () => {
     assert.ok(parsed!.text.length > 0);
   });
 
-  it('spills a large structured result with a JSON format banner + sequential-read protocol', async () => {
+  it('spills a large structured result whole, naming the file that holds it', async () => {
     const big = { rows: Array.from({ length: 20000 }, (_, i) => ({ i, v: `value-${i}` })) };
     const mgr = new MockManager(async () => ({ structuredContent: big }));
     const tool = createMcpTool('srv', 'tl', 'desc', {});
     const res = await tool.execute({}, makeContext(mgr));
-    assert.ok(res.output.includes('<persisted-output>'), 'persisted-output sentinel present');
-    assert.ok(res.output.includes('Format: JSON'), 'JSON format surfaced to the model');
-    assert.ok(res.output.includes('sequential chunks until 100%'), 'sequential-read protocol surfaced');
-    assert.ok(res.output.includes('jq'), 'jq querying guidance surfaced');
-    assert.ok(res.output.includes('persisted to'), 'spill path surfaced');
+    assert.match(res.output, /^\[JSON result of \d+ characters/);
+    assert.ok(res.output.includes('jq') && res.output.includes('offset and limit'), 'how to read it');
+    const saved = res.output.match(/all of it is saved at (.+)$/m)![1]!;
+    assert.deepEqual(JSON.parse(readFileSync(saved, 'utf8')), big);
+    assert.ok(!res.output.includes('value-7'), 'none of the data in place of the document');
   });
 
   it('spills a large plain-string result with a Plain text format banner', async () => {

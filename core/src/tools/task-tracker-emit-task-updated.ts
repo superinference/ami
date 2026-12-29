@@ -1,4 +1,5 @@
 // Split from task-tracker.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { cutText } from '../tool-json';
 import { ToolContext } from '../types';
 import type { TaskUpdateAction } from '../types-engine-event';
 import { FileLockOptions } from '../utils/file-lock';
@@ -191,9 +192,7 @@ export const STATUS_ICONS: Record<string, string> = {
 
 /** Clamp tool output to the per-call size cap with an explicit truncation marker. */
 export function capOutput(output: string): string {
-  if (output.length <= MAX_RESULT_SIZE_CHARS) return output;
-  const kept = output.slice(0, MAX_RESULT_SIZE_CHARS);
-  return `${kept}\n... [output truncated at ${MAX_RESULT_SIZE_CHARS} chars]`;
+  return cutText(output, MAX_RESULT_SIZE_CHARS, `\n... [output truncated at ${MAX_RESULT_SIZE_CHARS} chars]`);
 }
 
 /**

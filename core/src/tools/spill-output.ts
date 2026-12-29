@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { carriesPictures, findJsonDocument, saveJson, type SavedJson } from '../tool-json';
 import { createHash } from 'crypto';
 import { projectStateDir } from '../reference-journal';
 import { validateBoundedIntEnvVar } from '../config';
@@ -233,7 +234,15 @@ export interface SpillResult {
 export function spillToolTextWithMeta(cwd: string, prefix: string, text: string, limit: number, opts?: SpillOptions): SpillResult {
   // Non-finite limit = hard opt-out (self-bounded tools must never be spilled and
   // re-read circularly). Finite-and-under-limit output is returned unchanged.
-  if (!Number.isFinite(limit) || text.length <= limit) return { text };
+  if (!Number.isFinite(limit) || text.length <= limit || carriesPictures(text)) return { text };
+  // JSON is never cut: it is saved whole and described. One that cannot be saved is shown whole.
+  if (findJsonDocument(text)) {
+    let saved: SavedJson | null = null;
+    try {
+      saved = saveJson(projectStateDir(cwd || process.cwd(), 'tool-results'), prefix || 'tool', text);
+    } catch { /* no place to save it */ }
+    return saved ? { text: saved.notice, outputFilePath: saved.path, outputFileSize: saved.bytes } : { text };
+  }
 
   let spillFile: string | null = null;
   let errCode: string | undefined;

@@ -124,7 +124,9 @@ export function isSessionBlobRef(v: unknown): v is SessionBlobRef {
  * fallback logic — §0b.6).
  */
 export function applyRehydratedBlob(msg: Message, stored: SessionBlobRef, bytes: string | null): Message {
-  const content = bytes !== null ? bytes : stored.preview + '\n... (truncated; blob unavailable)';
+  const content = bytes ?? (/^\s*[{[]/.test(stored.preview)
+    ? `[JSON result of ${stored.length} characters; its saved copy is unavailable]`
+    : stored.preview + '\n... (truncated; blob unavailable)');
   return { ...msg, content: content as unknown as string };
 }
 

@@ -57,7 +57,7 @@ describe('token-budget default output cap', () => {
 
   it('still honors an explicit server maxResultSizeChars hint over the token default', async () => {
     process.env.MAX_MCP_OUTPUT_TOKENS = '100000'; // huge token budget
-    const mgr = new MockManager(async () => ({ _meta: { maxResultSizeChars: 10 }, blob: 'z'.repeat(500) }));
+    const mgr = new MockManager(async () => ({ _meta: { maxResultSizeChars: 10 }, content: [{ type: 'text', text: 'z'.repeat(500) }] }));
     const tool = createMcpTool('srv', 'tl', 'desc', {});
     const res = await tool.execute({}, makeContext(mgr));
     assert.equal((res.metadata as any)?.mcpTruncated, true, 'explicit hint wins and truncates');

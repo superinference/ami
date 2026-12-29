@@ -1,3 +1,4 @@
+import { findJsonDocument } from '../tool-json';
 import * as fs from 'fs';
 import { projectStateDir } from '../reference-journal';
 import * as path from 'path';
@@ -447,6 +448,15 @@ export const webFetchTool: ToolDefinition = {
         }
       }
 
+      // A JSON body that was not read to its end is refused: part of a document is not the document.
+      if (truncated && (/json/i.test(contentType) || /^\s*(\{\s*"|\[\s*[[{"])/.test(body))) {
+        return {
+          output: `Error: the JSON response is larger than ${formatSize(MAX_HTTP_BODY_BYTES)} and is not returned in part. `
+            + 'Download it to a file (for example curl -o data.json <url>) and query the file with jq.',
+          isError: true,
+        };
+      }
+
       // Convert HTML to markdown, leave other content types as-is
       let content: string;
       if (contentType.includes('text/html')) {
@@ -471,7 +481,9 @@ export const webFetchTool: ToolDefinition = {
       }
 
       const totalLength = content.length;
-      if (textOffset > 0) {
+      // A JSON document is never paged by offset: it is shown whole or saved whole.
+      const isDocument = findJsonDocument(content) !== null;
+      if (textOffset > 0 && !isDocument) {
         if (textOffset >= totalLength) {
           return { output: `No content at offset ${textOffset} (total length: ${totalLength} characters).` };
         }
@@ -480,7 +492,7 @@ export const webFetchTool: ToolDefinition = {
       content = spillToolText(context.cwd, 'web-fetch', content, outputMaxChars);
       const endOffset = textOffset + Math.min(content.length, outputMaxChars);
       const unread = totalLength - endOffset;
-      if (unread > 0) {
+      if (unread > 0 && !isDocument) {
         content += `\n\n[${unread.toLocaleString()} characters unread. Use offset=${endOffset} to continue reading.]`;
       }
       if (truncated) {

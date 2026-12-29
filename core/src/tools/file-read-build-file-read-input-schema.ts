@@ -1,59 +1,13 @@
 // Split from file-read.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
-import { ToolDefinition, ToolResult, ImageContent } from '../types';
+import { ToolDefinition, ToolResult } from '../types';
 import { sliceToReadTokenBudget, fileReadTokenBudgetMessage } from '../token-estimator';
 import { getFileReadPromptFlags, type FileReadPromptFlags, type LineNumberStyle } from './file-read-limits';
 import { readFileRange, tailFile } from './read-file-range';
-import { FILE_IMAGES_KINDS, isPDFSupported, optionalDepInstallCommand } from './file-read-detect-image-format-from-buffer';
-import type { FileImagesKind } from './file-read-detect-image-format-from-buffer';
+import { isPDFSupported, optionalDepInstallCommand } from './file-read-detect-image-format-from-buffer';
+import { parseFileImagesOutput, parseImageToolMetadata } from './picture-envelope';
+export { parseFileImagesOutput, parseImageToolMetadata };
 
-/**
- * Parse a file_read output that carries extracted images, returning the kind, the
- * text, and the image blocks. Returns null for any other output. Mirrors the reference's
- * notebook/PDF image-output extraction.
- */
-export function parseFileImagesOutput(output: string): { kind: FileImagesKind; text: string; images: ImageContent[]; frameTimes?: number[] } | null {
-  if (typeof output !== 'string') return null;
-  const t = output.trimStart();
-  if (!t.startsWith('{') || !t.includes('"type":"file_images"')) return null;
-  try {
-    const parsed = JSON.parse(output);
-    if (parsed && parsed.type === 'file_images' && (FILE_IMAGES_KINDS as readonly string[]).includes(parsed.kind)
-        && typeof parsed.text === 'string' && Array.isArray(parsed.images)) {
-      const images = (parsed.images as unknown[]).filter((i): i is ImageContent =>
-        !!i && typeof i === 'object'
-        && (i as ImageContent).type === 'image'
-        && !!(i as ImageContent).source
-        && (i as ImageContent).source.type === 'base64'
-        && typeof (i as ImageContent).source.media_type === 'string'
-        && typeof (i as ImageContent).source.data === 'string');
-      if (images.length === 0) return null;
-      // Frame times count only when there is one, a number, for every image kept.
-      const times = parsed.frameTimes;
-      const frameTimes = Array.isArray(times) && times.length === images.length && images.length === parsed.images.length
-        && times.every((t: unknown) => typeof t === 'number' && Number.isFinite(t)) ? times as number[] : undefined;
-      return { kind: parsed.kind, text: parsed.text, images, ...(frameTimes ? { frameTimes } : {}) };
-    }
-  } catch {}
-  return null;
-}
 
-/**
- * Extract the coordinate-mapping metadata note from a file_read image output, if
- * present, so the engine can surface it to the model alongside the image block.
- * Returns null for non-image outputs or images with no metadata.
- */
-export function parseImageToolMetadata(output: string): string | null {
-  if (typeof output !== 'string') return null;
-  const t = output.trimStart();
-  if (!t.startsWith('{') || !t.includes('"metadata"')) return null;
-  try {
-    const parsed = JSON.parse(output);
-    if (parsed && parsed.type === 'image' && typeof parsed.metadata === 'string') {
-      return parsed.metadata;
-    }
-  } catch {}
-  return null;
-}
 
 /**
  * Actionable stub returned when a FULL re-read hits the unchanged-file cache.

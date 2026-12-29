@@ -228,7 +228,10 @@ describe('bashTool – output truncation', () => {
         { command: `go test -json ./... >/dev/null 2>&1; cat ${payload}` },
         ctx({ cwd: dir }),
       );
-      assert.equal(fs.existsSync(projectStateDir(dir, 'tool-results')), false);
+      const saved = result.output.match(/The whole JSON test log is saved at (.+)$/m)![1]!;
+      assert.equal(path.dirname(saved), projectStateDir(dir, 'tool-results'));
+      assert.equal(fs.readFileSync(saved, 'utf8').trim(), lines.join('\n'));
+      assert.deepEqual(fs.readdirSync(dir), ['suite.jsonl'], 'nothing written into the project');
       assert.equal(result.output.includes('TestOk0'), false);
       assert.match(result.output, /TestBLPModel/);
       assert.equal(result.output.includes('chars persisted'), false);
@@ -261,7 +264,8 @@ describe('bashTool – output truncation', () => {
       assert.equal(result.output.includes('"Action":"pass"'), false);
       assert.match(result.output, /TestBLPModel/);
       assert.ok(result.output.length < 20_000, `output length ${result.output.length}`);
-      assert.equal(fs.existsSync(projectStateDir(dir, 'tool-results')), false);
+      const saved = result.output.match(/The whole JSON test log is saved at (.+)$/m)![1]!;
+      assert.equal(fs.readFileSync(saved, 'utf8').trim(), lines.join('\n'));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

@@ -297,61 +297,34 @@ export function filterOrphanedThinkingOnlyMessages(messages: Message[]): Message
   return messages.filter(m => !isThinkingOnly(m));
 }
 
-/** Placeholder substituted into an assistant turn that was emptied by stripping every
- *  one of its tool_calls (a turn that had NO text, only now-unavailable tool_calls).
- *  Parity: the reference's '[Tool references removed - tools no longer available]'. */
-export const UNAVAILABLE_TOOL_REFERENCE_PLACEHOLDER =
-  '[Tool references removed - tools no longer available]';
-
-/** Diagnostics describing what {@link stripUnavailableToolReferences} removed, so the
- *  drop is observable (logged/emitted) instead of silent. Parity: the reference's
- *  `logForDebugging('Filtering out tool_reference for unavailable tool: …')`. */
+/** What {@link stripUnavailableToolReferences} rewrote, so the change is observable instead of silent. */
 export interface UnavailableToolReferenceDiagnostics {
-  /** Assistant tool_calls removed because their tool name was not available. */
+  /** Assistant tool_calls written as text because their tool name is not available. */
   toolCallsDropped: number;
-  /** tool_result messages removed because they answered a dropped tool_call. */
+  /** Tool results written as text because they answered such a call. */
   toolResultsDropped: number;
-  /** Assistant turns whose content was replaced by the placeholder (all tool_calls
-   *  stripped and no surviving text). */
-  placeholdersInserted: number;
-  /** Distinct tool names that were stripped, for the diagnostic payload. */
+  /** Distinct tool names, for the diagnostic payload. */
   droppedToolNames: string[];
 }
 
 /** Options for {@link stripUnavailableToolReferences}. */
 export interface StripUnavailableToolReferencesOptions {
-  /** Content substituted when an assistant turn is emptied by the strip. Defaults to
-   *  {@link UNAVAILABLE_TOOL_REFERENCE_PLACEHOLDER}. */
-  placeholder?: string;
-  /** Observability hook invoked with {@link UnavailableToolReferenceDiagnostics} when
-   *  (and only when) the transform actually removed something. Parity: the reference logs the
-   *  drop; AMI surfaces it so a disconnected-MCP / removed-plugin tool reference is
-   *  traceable instead of silently repaired. */
+  /** Invoked with {@link UnavailableToolReferenceDiagnostics} when (and only when) something was rewritten. */
   onStrip?: (diagnostics: UnavailableToolReferenceDiagnostics) => void;
 }
 
 /**
- * Strip references to tools that are NOT in the request's available tool set.
+ * Write as text every call to a tool that is NOT in the request's available tool set, and its result.
  *
- * Between turns a tool can vanish — an MCP server disconnects, a plugin is removed, a
- * tier changes — leaving a transcript whose assistant `tool_calls` (and their matching
- * `tool_result` messages) point at a tool name the provider no longer knows. Anthropic
- * rejects such a request ("tool_use/tool_result refers to a tool not in the request")
- * and the session wedges. {@link healOrphanedToolCalls} only reconciles id-pairing; it
- * never checks the referenced tool NAME against what is actually available, so a
- * stale-tool reference slips straight through to the provider.
+ * A transcript can point at a tool name this request does not offer: the model named a tool that does not
+ * exist or was not loaded, an MCP server disconnected, a plugin was removed, the tier changed. A provider
+ * may reject a tool_use/tool_result pair for a tool it was not given. The pair must not just disappear:
+ * the model would not learn what its call returned, or why it failed, and would make it again.
  *
- * This transform closes that gap by taking the live {@link ToolDefinition} name set and:
- *  - dropping every assistant `tool_call` whose `function.name` is absent from it;
- *  - dropping the matching `tool_result` message (by `tool_call_id`);
- *  - when an assistant turn is emptied (all tool_calls stripped AND no text content),
- *    substituting a placeholder text block so the turn stays non-empty/valid.
- *
- * Order-preserving; returns the SAME reference when nothing references an unavailable
- * tool (fast no-op). Mirrors the reference's `stripUnavailableToolReferencesFromUserMessage`,
- * adapted to AMI's role-based {@link Message} shape (tool name lives on the assistant
- * `tool_call`, not on the `tool_result`). Run BEFORE {@link healOrphanedToolCalls} so the
- * heal pass sees a transcript already free of stale-tool references.
+ * So the call becomes a line of the assistant turn's text, and the result a user message placed after the
+ * turn's remaining tool results (which must follow the assistant message directly). Order-preserving;
+ * returns the SAME reference when nothing references an unavailable tool. Run BEFORE
+ * {@link healOrphanedToolCalls} so the heal pass sees only real pairs.
  */
 export function stripUnavailableToolReferences(
   messages: Message[],
@@ -362,58 +335,49 @@ export function stripUnavailableToolReferences(
     availableToolNames instanceof Set
       ? availableToolNames
       : new Set<string>(availableToolNames);
-  const placeholder = options.placeholder ?? UNAVAILABLE_TOOL_REFERENCE_PLACEHOLDER;
 
-  // First pass: identify the tool_call ids that reference an unavailable tool, so the
-  // second pass can drop both the call and its paired result.
-  const unavailableCallIds = new Set<string>();
-  const droppedToolNames = new Set<string>();
+  const unavailable = new Map<string, string>();
   for (const msg of messages) {
     if (msg.role === 'assistant' && msg.tool_calls) {
       for (const tc of msg.tool_calls) {
-        if (!available.has(tc.function.name)) {
-          unavailableCallIds.add(tc.id);
-          droppedToolNames.add(tc.function.name);
-        }
+        if (!available.has(tc.function.name)) unavailable.set(tc.id, tc.function.name);
       }
     }
   }
-  if (unavailableCallIds.size === 0) return messages;
+  if (unavailable.size === 0) return messages;
 
   let toolCallsDropped = 0;
   let toolResultsDropped = 0;
-  let placeholdersInserted = 0;
   const result: Message[] = [];
+  let asText: Message[] = [];
+  const flush = () => {
+    result.push(...asText);
+    asText = [];
+  };
   for (const msg of messages) {
-    // Drop a tool_result that answered a now-unavailable tool_call.
-    if (msg.role === 'tool' && unavailableCallIds.has(msg.tool_call_id)) {
-      toolResultsDropped++;
+    if (msg.role === 'tool') {
+      const name = unavailable.get(msg.tool_call_id);
+      if (name === undefined) result.push(msg);
+      else {
+        toolResultsDropped++;
+        asText.push({ role: 'user', content: `[Result of ${name}]\n${String(msg.content)}` });
+      }
       continue;
     }
-    if (msg.role === 'assistant' && msg.tool_calls) {
-      const kept = msg.tool_calls.filter(tc => !unavailableCallIds.has(tc.id));
-      if (kept.length !== msg.tool_calls.length) {
-        toolCallsDropped += msg.tool_calls.length - kept.length;
-        const hasText = typeof msg.content === 'string' && msg.content.trim() !== '';
-        if (kept.length === 0 && !hasText) {
-          // Turn emptied entirely → substitute the placeholder text so the provider
-          // does not reject an empty assistant turn. Parity: the reference's placeholder block.
-          result.push({ ...msg, content: placeholder, tool_calls: undefined });
-          placeholdersInserted++;
-        } else {
-          result.push({ ...msg, tool_calls: kept.length > 0 ? kept : undefined });
-        }
-        continue;
-      }
+    flush();
+    const gone = msg.role === 'assistant' ? msg.tool_calls?.filter(tc => unavailable.has(tc.id)) : undefined;
+    if (msg.role !== 'assistant' || !gone?.length) {
+      result.push(msg);
+      continue;
     }
-    result.push(msg);
+    toolCallsDropped += gone.length;
+    const kept = msg.tool_calls!.filter(tc => !unavailable.has(tc.id));
+    const lines = gone.map(tc => `[I called ${tc.function.name} with ${tc.function.arguments}]`);
+    const text = typeof msg.content === 'string' && msg.content.trim() !== '' ? [msg.content] : [];
+    result.push({ ...msg, content: [...text, ...lines].join('\n'), tool_calls: kept.length > 0 ? kept : undefined });
   }
+  flush();
 
-  options.onStrip?.({
-    toolCallsDropped,
-    toolResultsDropped,
-    placeholdersInserted,
-    droppedToolNames: [...droppedToolNames],
-  });
+  options.onStrip?.({ toolCallsDropped, toolResultsDropped, droppedToolNames: [...new Set(unavailable.values())] });
   return result;
 }

@@ -2567,7 +2567,7 @@ describe('readMcpResourceTool — coverage', () => {
     assert.equal(inner.key, 'value');
   });
 
-  it('truncates large results', async () => {
+  it('saves a large result whole instead of cutting it', async () => {
     const bigString = 'y'.repeat(200_000);
     const r = await readMcpResourceTool.execute(
       { server: 'srv', uri: 'big' },
@@ -2579,9 +2579,9 @@ describe('readMcpResourceTool — coverage', () => {
       }),
     );
     assert.ok(!r.isError);
-    assert.ok(r.output.includes('persisted to'));
-    assert.ok(r.output.includes('y'.repeat(1000)));
-    assert.ok(r.output.length < 200_000);
+    const saved = r.output.match(/all of it is saved at (.+)$/m)![1]!;
+    assert.ok(fs.readFileSync(saved, 'utf8').includes(bigString));
+    assert.ok(r.output.length < 2_000);
   });
 
   it('handles readResource error', async () => {

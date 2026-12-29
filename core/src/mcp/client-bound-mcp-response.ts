@@ -1,3 +1,4 @@
+import { mustStayWhole } from '../tool-json';
 // Extracted from client.ts
 
 export const DEFAULT_MCP_MAX_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -20,7 +21,7 @@ export function boundMcpResponse(
   maxBytes: number = DEFAULT_MCP_MAX_RESPONSE_BYTES,
 ): { content: string; truncated: boolean; originalBytes: number } {
   const originalBytes = Buffer.byteLength(content, 'utf-8');
-  if (originalBytes <= maxBytes) {
+  if (originalBytes <= maxBytes || mustStayWhole(content)) {
     return { content, truncated: false, originalBytes };
   }
   const buf = Buffer.from(content, 'utf-8');

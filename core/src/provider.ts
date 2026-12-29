@@ -342,14 +342,10 @@ export async function* streamChatCompletion(
   // injecting synthetic placeholders; otherwise the repair is applied and, when it
   // actually mutated the transcript, a diagnostic event is recorded so the root cause of
   // a corrupted transcript is traceable (parity: the reference's tengu_tool_result_pairing_repaired).
-  // Defend against stale/removed-tool references before pairing repair: an MCP server
-  // may have disconnected, a plugin tool removed, or the tier changed since the turn
-  // that issued a tool_call, leaving a transcript that points at a tool name no longer
-  // in THIS request's tool set. Anthropic rejects such references, so strip the
-  // orphaned tool_call (and its paired tool_result) and emit a diagnostic. Only runs
-  // when the request actually carries tools — a deliberately tool-less request keeps
-  // its historical tool turns untouched. Parity: the reference's
-  // stripUnavailableToolReferencesFromUserMessage.
+  // A transcript can point at a tool this request does not offer (a server that disconnected, a removed
+  // plugin, a changed tier, a name that never existed). Such a call and its result are sent as text, which
+  // every provider accepts and the model still reads. A deliberately tool-less request keeps its turns as
+  // they are.
   const prunedForTools =
     tools.length > 0
       ? stripUnavailableToolReferences(nonSystemMessages, new Set(tools.map(t => t.name)), {
@@ -357,7 +353,6 @@ export async function* streamChatCompletion(
             recordDiagnostic('warn', 'unavailable_tool_references_stripped', {
               toolCallsDropped: diag.toolCallsDropped,
               toolResultsDropped: diag.toolResultsDropped,
-              placeholdersInserted: diag.placeholdersInserted,
               droppedToolNames: diag.droppedToolNames,
             });
           },
