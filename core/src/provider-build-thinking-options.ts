@@ -4,6 +4,7 @@ import type { ToolSet, ToolCallRepairFunction } from 'ai';
 import { getModelCapabilities, resolveThinkingBudget, resolveMaxEffortLevel, modelAlwaysOnThinking } from './model-capabilities';
 import { lookupInstalledModelFact } from './model-facts';
 import { estimateTokens } from './utils/tokens';
+import { estimateContentTokens } from './token-estimator';
 import { sleep } from './utils/sleep';
 import { isEnvTruthy } from './analytics';
 import type { ProviderConfig, Message, ToolDefinition, ThinkingConfig } from './types';
@@ -231,12 +232,15 @@ export function promptTokensForFit(
   tools: ToolDefinition[],
 ): number {
   let text = systemPrompt ?? '';
+  // Content blocks are estimated by kind: a picture costs a few thousand tokens, not the length of its base64.
+  let blocks = 0;
   for (const msg of messages) {
-    text += typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content ?? '');
+    if (typeof msg.content === 'string') text += msg.content;
+    else blocks += estimateContentTokens(msg.content);
     if (msg.role === 'assistant' && msg.tool_calls) text += JSON.stringify(msg.tool_calls);
   }
   if (tools.length > 0) text += JSON.stringify(tools);
-  return estimateTokens(text);
+  return estimateTokens(text) + blocks;
 }
 
 /**
