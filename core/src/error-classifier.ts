@@ -297,8 +297,16 @@ export function classifyError(error: string | Error | unknown): ClassifiedError 
     return { category: 'ssl_error', message, retryable: false, shouldCompact: false, shouldFallback: false };
   }
 
+  // An HTTP/2 stream the server closed. ENHANCE_YOUR_CALM asks the client to slow down, so it waits longer.
+  if (lower.includes('enhance_your_calm')) {
+    return { category: 'network_error', message: errorString, retryable: true, shouldCompact: false, shouldFallback: false, suggestedDelay: 20000 };
+  }
+
   // Network error — retryable after a delay
   if (
+    lower.includes('nghttp2_') ||
+    lower.includes('err_http2') ||
+    lower.includes('cannot connect to api') ||
     lower.includes('econnrefused') ||
     lower.includes('etimedout') ||
     lower.includes('econnreset') ||
