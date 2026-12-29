@@ -1,6 +1,7 @@
 import type { Message } from './types';
 // Single source of truth for the ~4-chars/token heuristic (dedup: audit #16). Re-export
 // it here too so existing importers of estimateTokens from this module keep working.
+import { parseFileImagesOutput, parseImageToolOutput } from './tools/picture-envelope';
 import { estimateTokens, estimateTokensForFileType, charsPerTokenForFileType } from './utils/tokens';
 export { estimateTokens, estimateTokensForFileType, charsPerTokenForFileType } from './utils/tokens';
 
@@ -199,6 +200,15 @@ export function estimateBlockTokens(block: unknown): number {
     default:
       return estimateTextTokens(JSON.stringify(block));
   }
+}
+
+/** Estimate tokens for a tool's output: a picture result costs its pictures, not the length of their base64. */
+export function estimateToolOutputTokens(output: string): number {
+  const single = parseImageToolOutput(output);
+  if (single) return estimateContentTokens(single);
+  const bundle = parseFileImagesOutput(output);
+  if (bundle) return estimateTextTokens(bundle.text) + estimateContentTokens(bundle.images);
+  return estimateTextTokens(output);
 }
 
 /** Estimate tokens for a message `content` field: a string, an array of blocks, or nullish. */
