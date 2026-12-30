@@ -177,10 +177,12 @@ describe('buildImage', () => {
   });
 });
 
-// Linux must have Docker. The hosted macOS and Windows runners cannot run it.
+// Linux must have Docker. The hosted macOS runners have none, and Windows ones run only Windows containers.
 const noRuntimeHere = process.platform !== 'linux' && !hasDocker() && 'no container runtime on this system';
 function hasDocker(): boolean {
-  try { execFileSync('docker', ['version'], { stdio: 'ignore' }); return true; } catch { return false; }
+  try {
+    return execFileSync('docker', ['version', '--format', '{{.Server.Os}}'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'linux';
+  } catch { return false; }
 }
 
 describe('with a real container runtime', () => {

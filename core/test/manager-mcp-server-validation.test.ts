@@ -85,7 +85,7 @@ describe('desktop config import', () => {
     assert.equal(resolveDesktopMcpConfigPath(denv({})), null);
     const prof = '/mnt/c/Users/me/AppData/Roaming/Claude/claude_desktop_config.json';
     assert.equal(resolveDesktopMcpConfigPath(denv({ isWsl: true, env: { USERPROFILE: 'C:\\Users\\me' }, exists: (p) => p === prof })), prof);
-    const other = path.join('/mnt/c/Users', 'bob', 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json');
+    const other = path.posix.join('/mnt/c/Users', 'bob', 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json');
     assert.equal(resolveDesktopMcpConfigPath(denv({
       isWsl: true, env: { USERPROFILE: 'C:\\Users\\me' }, readdir: () => ['Public', 'bob'], exists: (p) => p === other,
     })), other);

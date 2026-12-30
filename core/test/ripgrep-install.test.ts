@@ -30,6 +30,9 @@ function sha(bytes: Buffer): string {
   return crypto.createHash('sha256').update(bytes).digest('hex');
 }
 
+// Named in full on Windows (the system's tar.exe).
+const isTar = (cmd: string): boolean => /(^|[\\/])tar(\.exe)?$/i.test(cmd);
+
 describe('ripgrep auto-install', () => {
   let home: string;
   let emptyPathDir: string;
@@ -57,7 +60,7 @@ describe('ripgrep auto-install', () => {
       },
       // The fake "tar" drops an `rg` into the extraction directory; `--version` answers as ripgrep.
       execFileSync: ((cmd: string, args: string[]) => {
-        if (cmd === 'tar') {
+        if (isTar(cmd)) {
           const out = args[args.indexOf('-C') + 1];
           fs.mkdirSync(path.join(out, 'pkg'), { recursive: true });
           fs.writeFileSync(path.join(out, 'pkg', 'rg'), '#!/bin/sh\necho ripgrep 14.1.1\n');
@@ -175,7 +178,7 @@ describe('ripgrep auto-install', () => {
 
   it('rejects a binary that does not identify as ripgrep', { skip: process.platform === 'win32' && 'the fake rg is a POSIX script' }, async () => {
     ripgrepInstallHooks.execFileSync = ((cmd: string, args: string[]) => {
-      if (cmd === 'tar') {
+      if (isTar(cmd)) {
         const out = args[args.indexOf('-C') + 1];
         fs.writeFileSync(path.join(out, 'rg'), 'x');
         return '';
@@ -222,7 +225,7 @@ describe('ripgrep auto-install', () => {
     ripgrepInstallHooks.fetch = async () => ({ ok: true, status: 200, arrayBuffer: async () => zip.buffer.slice(zip.byteOffset, zip.byteOffset + zip.byteLength) as ArrayBuffer });
     let extracted = '';
     ripgrepInstallHooks.execFileSync = ((cmd: string, args: string[]) => {
-      if (cmd === 'tar') {
+      if (isTar(cmd)) {
         extracted = fs.readFileSync(args[args.indexOf('-xf') + 1]!, 'utf-8');
         const out = args[args.indexOf('-C') + 1]!;
         fs.mkdirSync(path.join(out, 'ripgrep'), { recursive: true });
