@@ -3,7 +3,7 @@ import { startingModel } from './model-facts';
 import type { ProviderConfig } from './types';
 import { toApiProviderClass } from './model-capabilities';
 import { resolveBedrockModelId, getBedrockInferenceProfiles, getBedrockRegionPrefix } from './bedrock';
-import { detectProvider } from './model-registry-detect-provider';
+import { LEGACY_MODEL_REMAP_OPT_OUT_ENV, detectProvider } from './model-registry-detect-provider';
 
 export { replaceModelAliases, modelFamilyAliases, modelAliases, modelAliasFamily, cheapestAliasTarget, aliasTarget, modelShortKeys, normalizeAlias, isModelAlias, isModelShortKey, isModelFamilyAlias, resolveModelAlias } from './model-aliases';
 export type { AliasExtra, ModelAlias } from './model-aliases';
@@ -39,7 +39,7 @@ export const MODEL_ENV_TOGGLES = [
     description: 'AMI-convention alias of CLAUDE_CODE_USE_FOUNDRY; either selects the azure-openai (Foundry) provider.',
   },
   {
-    env: 'CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP',
+    env: LEGACY_MODEL_REMAP_OPT_OUT_ENV,
     affects: 'model-remap',
     description: 'Keep a retired model as configured instead of replacing it with its successor: no settings change at startup and no "did you mean" suggestion from /model.',
   },

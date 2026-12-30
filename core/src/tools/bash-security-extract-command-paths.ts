@@ -1,4 +1,6 @@
 // Split from bash-security.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import * as path from 'path';
+import { READABLE_SYSTEM_DIRECTORIES, SECRET_SYSTEM_READ_PATTERNS } from '../system-read-paths';
 import { getOutputRedirections } from './bash-parser';
 import { extractJqPaths, extractSedPaths, extractTrPaths, isCredentialPath, looksLikePath, protectedPathComparands } from './bash-security-get-glob-base-directory';
 import { isSystemDirPath } from './bash-security-extract-input-redirection-paths';
@@ -411,8 +413,29 @@ function onlyBenignRedirects(command: string): boolean {
   return seen;
 }
 
+/**
+ * The files a plain `cp` only reads: a single command copying named files. Those under a readable
+ * system folder that are not secrets are as free to copy as to `cat`. Anything else (another
+ * command chained on, a recursive or linking copy, a glob, `-t`, an expansion) reads nothing here,
+ * so every word keeps counting as a write target.
+ */
+function copiedReadableSources(command: string): Set<string> {
+  const words = command.trim().split(/[ \t]+/);
+  if (words[0] !== 'cp' || /[;&|<>`$(){}*?\[\]\\'"\n]/.test(command)) return new Set();
+  const flags = words.slice(1).filter((w) => w.startsWith('-'));
+  if (!flags.every((f) => /^-[fipnuv]+$/.test(f))) return new Set();
+  const sources = words.slice(1).filter((w) => !w.startsWith('-')).slice(0, -1);
+  return new Set(sources.filter((source) => {
+    const plain = path.posix.normalize(source);
+    return !source.endsWith('/')
+      && READABLE_SYSTEM_DIRECTORIES.some((dir) => plain.startsWith(`${dir}/`))
+      && !SECRET_SYSTEM_READ_PATTERNS.some((re) => re.test(plain.toLowerCase()));
+  }));
+}
+
 export function commandTargetsSystemDir(command: string): boolean {
-  const targets = collectWriteTargets(command);
+  const read = copiedReadableSources(command);
+  const targets = collectWriteTargets(command).filter((t) => !read.has(t));
   return targets.some(t => !BENIGN_DEVICE_PATH.test(t) && isSystemDirPath(t));
 }
 
