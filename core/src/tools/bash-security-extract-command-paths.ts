@@ -208,12 +208,43 @@ export function extractOptionValuePaths(cmd: string, args: string[]): string[] {
   return paths;
 }
 
+function isRemoteAddress(word: string): boolean {
+  const quote = word[0] === '"' || word[0] === "'" ? word[0] : '';
+  if (quote && !word.endsWith(quote)) return false;
+  const address = word.slice(quote.length);
+  const scheme = ['http://', 'https://', 'ftp://', 'ftps://'].find((prefix) => address.startsWith(prefix));
+  return scheme !== undefined && /^[A-Za-z0-9[]/.test(address.slice(scheme.length));
+}
+
+/**
+ * The command without the web addresses `curl`/`wget` were given: `/etc/passwd` in
+ * `http://host/x/../etc/passwd` names a file on that server, not one here. Only a plain
+ * fetch counts, with a host in the address; `file:` addresses, uploads (`@path`),
+ * redirect targets and anything beside a command substitution are left to be checked.
+ */
+function withoutFetchedAddresses(command: string): string {
+  if (/`|\$\(|<\(/.test(command)) return command;
+  return command.split(/(&&|\|\||[;|&\n])/).map((segment) => {
+    const words = segment.trim().split(/\s+/);
+    while (words.length && (/^\w+=/.test(words[0]!) || words[0] === 'env')) words.shift();
+    const verb = words[0]?.split('/').pop();
+    if (verb !== 'curl' && verb !== 'wget') return segment;
+    // The split keeps the spacing, so what is left reads as before.
+    const parts = segment.split(/(\s+)/);
+    return parts.map((part, at) => {
+      const before = parts.slice(0, at).join('').trimEnd();
+      return !/[<>]$/.test(before) && isRemoteAddress(part) ? '' : part;
+    }).join('');
+  }).join('');
+}
+
 /**
  * True if any path token in the command points at a known credential/secret
  * file. Used to ensure even read-only commands (cat/head/less/…) touching
  * secrets are never auto-classified 'safe' — they must prompt.
  */
-export function commandTargetsCredentialPath(command: string): boolean {
+export function commandTargetsCredentialPath(full: string): boolean {
+  const command = withoutFetchedAddresses(full);
   try {
     for (const p of extractCommandPaths(command)) {
       if (isCredentialPath(p)) return true;
