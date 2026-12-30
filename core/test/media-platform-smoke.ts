@@ -8,12 +8,14 @@
  */
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ensureManagedFfmpeg, resetFfmpegInstallState } from '../src/tools/ffmpeg-install';
 import { extractVideoFrames } from '../src/tools/video-frames';
+import { removeTree } from './remove-tree';
 
 let home: string;
 const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
@@ -29,7 +31,7 @@ after(() => {
   for (const [key, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[key]; else process.env[key] = value;
   }
-  fs.rmSync(home, { recursive: true, force: true });
+  removeTree(home);
 });
 
 describe(`media on ${process.platform}-${process.arch}`, () => {
@@ -47,5 +49,17 @@ describe(`media on ${process.platform}-${process.arch}`, () => {
       const bytes = Buffer.from(frame.image.source.type === 'base64' ? frame.image.source.data : '', 'base64');
       assert.deepEqual([...bytes.subarray(0, 2)], [0xff, 0xd8], 'each frame is a JPEG');
     }
+  });
+
+  // What the cleanup above meets when ffmpeg.exe has only just run from the folder.
+  it('removes a folder whose program is still exiting', { skip: process.platform !== 'win32' }, async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'media-locked-'));
+    const exe = path.join(dir, 'node.exe');
+    fs.copyFileSync(process.execPath, exe);
+    const child = spawn(exe, ['-e', 'setTimeout(() => {}, 1500)'], { stdio: 'ignore' });
+    await once(child, 'spawn');
+    assert.throws(() => fs.rmSync(dir, { recursive: true, force: true }), { code: 'EPERM' });
+    removeTree(dir);
+    assert.equal(fs.existsSync(dir), false);
   });
 });
