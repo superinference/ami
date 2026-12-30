@@ -49,6 +49,8 @@ export interface McpServerConfig {
    */
   ideName?: string;
   containerConfig?: ContainerConfig;
+  /** Set for a server that drives Chrome, when Chrome cannot start its sandbox here (chromium-sandbox.ts). */
+  noSandboxEnv?: Record<string, string>;
   /**
    * User-entered config values for a plugin/bundle-declared server, keyed by the
    * field name the plugin's `userConfig` schema declares. Referenced from the

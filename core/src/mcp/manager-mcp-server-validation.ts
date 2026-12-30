@@ -131,6 +131,7 @@ export function validateMcpServerConfigShape(cfg: unknown): string[] {
     if (c[key] !== undefined && typeof c[key] !== 'string') issues.push(`\`${key}\` must be a string`);
   }
   if (c.containerConfig !== undefined) issues.push(...containerConfigIssues(c.containerConfig));
+  if (c.noSandboxEnv !== undefined && !isStringRecord(c.noSandboxEnv)) issues.push('`noSandboxEnv` must map variable names to strings');
   if (c.transport !== undefined && !SUPPORTED_MCP_TRANSPORTS.has(String(c.transport))) {
     issues.push(`unsupported transport "${String(c.transport)}" (expected stdio, sse, http, ws, wss, sse-ide, ws-ide, or sdk)`);
   }
@@ -153,6 +154,10 @@ export function validateMcpServerConfigShape(cfg: unknown): string[] {
     }
   }
   return issues;
+}
+
+function isStringRecord(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.values(value).every((v) => typeof v === 'string');
 }
 
 function containerConfigIssues(value: unknown): string[] {

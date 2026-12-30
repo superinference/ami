@@ -50,6 +50,7 @@ import { expandMcpServerConfigEnv } from './manager-mcp-expand-config-env';
 import { planMcpConfigReload } from './manager-mcp-reload-config-diff';
 import { buildMcpOAuthProvider, mcpOAuthTokenFilePath } from './manager-mcp-build-oauth-provider';
 import { connectMcpClientTransport } from './manager-mcp-connect-transport';
+import { applyNoSandboxEnv, checkChromiumSandbox } from './chromium-sandbox';
 import { wireMcpClientEvents } from './manager-mcp-wire-client-events';
 import { loadMcpServerEntries as loadMcpServerEntriesImpl } from './manager-mcp-load-server-entries';
 import { deriveMcpToolAnnotationHints } from './manager-mcp-tool-annotation-hints';
@@ -249,6 +250,9 @@ export class McpManager extends EventEmitter {
   // tests so the auto-pull decision path can be driven deterministically without a
   // real docker/podman. Production behavior is identical to calling the imports.
   _resolveRuntime: typeof resolveRuntime = resolveRuntime;
+  _checkSandbox: typeof checkChromiumSandbox = checkChromiumSandbox;
+  /** The environment each client was given, completed just before it connects. */
+  private readonly _clientEnvs = new Map<string, Record<string, string>>();
   _isImageAvailable: typeof isImageAvailable = isImageAvailable;
   _pullImage: typeof pullImage = pullImage;
   _buildImage: typeof buildImage = buildImage;
@@ -657,6 +661,7 @@ export class McpManager extends EventEmitter {
     // a session that discovers the auth server on 401, drives consent, and manages
     // tokens. The interactive consent leg comes from the manager-level authorizer.
     const oauth = this.buildOAuthProvider(name, config);
+    this._clientEnvs.set(name, enrichedEnv);
 
     const client = this._createClient({
       command: resolvedCommand,
@@ -1645,6 +1650,8 @@ export class McpManager extends EventEmitter {
     const transport = this.effectiveTransport(config);
     // `run` pulls a missing image by itself, but cannot build one.
     if (config?.containerConfig?.build) await this.ensureContainerImage(name, config, {});
+    const env = this._clientEnvs.get(name);
+    if (config?.noSandboxEnv && env) await applyNoSandboxEnv(name, env, config.noSandboxEnv, () => this._checkSandbox());
 
     await connectMcpClientTransport(
       name,
