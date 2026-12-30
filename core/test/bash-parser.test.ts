@@ -4,7 +4,7 @@ import { parseBashAST as parseBashASTRaw, PARSE_ABORTED, extractCommands, type C
 
 /** Parse without a budget: these inputs never hit the abort path, so assert that and narrow it away. */
 function parseBashAST(input: string): CommandNode | null {
-  const ast = parseBashASTRaw(input);
+  const ast = parseBashASTRaw(input, { timeoutMs: Infinity });
   assert.notEqual(ast, PARSE_ABORTED, `parse of ${JSON.stringify(input).slice(0, 80)} must not abort`);
   return ast as CommandNode | null;
 }

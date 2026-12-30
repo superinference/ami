@@ -702,3 +702,5 @@ export { resetRepositoryCaches } from './detect-repository';
 export { resetApiRequestCache } from './logger-capture-api-request';
 export { updateGithubRepoPathMapping } from './github-repo-path-mapping';
 export { MEDIA_TOOL_IDS } from './utils/media-tools';
+export { SANDBOX_CHECKS } from './mcp/chromium-sandbox';
+export type { SandboxCheck } from './mcp/chromium-sandbox';

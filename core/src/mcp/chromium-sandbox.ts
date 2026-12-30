@@ -10,7 +10,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { recordPrerequisite } from '../prerequisites';
 
-export type SandboxCheck = 'works' | 'blocked' | 'unknown';
+export const SANDBOX_CHECKS = ['works', 'blocked', 'unknown'] as const;
+export type SandboxCheck = (typeof SANDBOX_CHECKS)[number];
 
 const CHROME_NAMES = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
 

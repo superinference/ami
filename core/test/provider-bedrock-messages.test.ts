@@ -8,7 +8,7 @@ const realFetch = globalThis.fetch;
 
 async function send(extra: Partial<ProviderConfig> = {}): Promise<{ url: string; key: string | null; body: Record<string, any> }> {
   let seen = { url: '', key: null as string | null, body: {} as Record<string, any> };
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const request = new Request(input, init);
     if (request.method === 'POST') {
       let bytes = Buffer.from(await request.arrayBuffer());
