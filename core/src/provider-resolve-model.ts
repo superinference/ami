@@ -233,6 +233,28 @@ export function withFreshConnection(
   }) as typeof globalThis.fetch;
 }
 
+let http1AgentPromise: Promise<unknown> | undefined;
+
+/**
+ * Wrap a fetch so direct model requests use HTTP/1.1, one connection per request in flight. Node's
+ * own fetch prefers HTTP/2, and there several large requests (a turn and its side requests, each
+ * carrying pictures) share one session whose memory they fill: Node then fails some of them with
+ * NGHTTP2_ENHANCE_YOUR_CALM. No-op passthrough when undici is unavailable or the caller set a dispatcher.
+ */
+export function withHttp1(
+  baseFetch: typeof globalThis.fetch,
+): typeof globalThis.fetch {
+  return (async (input: any, init?: any) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    const callerDispatcher = init && typeof init === 'object' ? (init as { dispatcher?: unknown }).dispatcher : undefined;
+    if (!callerDispatcher) {
+      http1AgentPromise ??= loadUndiciAgentCtor().then(Ctor => (Ctor ? new Ctor({ allowH2: false }) : null));
+      const agent = await http1AgentPromise;
+      if (agent) return baseFetch(input, { ...init, dispatcher: agent } as RequestInit);
+    }
+    return baseFetch(input, init);
+  }) as typeof globalThis.fetch;
+}
+
 export { ignoreBlankBaseUrlEnv };
 
 export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
@@ -286,6 +308,10 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // the composedFetch fallback preserves it.
   if (config.forceFreshConnection && !proxyActive) {
     proxyFetch = withFreshConnection(globalThis.fetch);
+    proxyActive = true;
+  }
+  if (!proxyActive) {
+    proxyFetch = withHttp1((input, init) => globalThis.fetch(input, init));
     proxyActive = true;
   }
   // Transport-boundary prompt/response capture (AMI_DUMP_PROMPTS). Composed over
