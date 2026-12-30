@@ -177,6 +177,12 @@ describe('buildImage', () => {
   });
 });
 
+// Linux must have Docker. The hosted macOS and Windows runners cannot run it.
+const noRuntimeHere = process.platform !== 'linux' && !hasDocker() && 'no container runtime on this system';
+function hasDocker(): boolean {
+  try { execFileSync('docker', ['version'], { stdio: 'ignore' }); return true; } catch { return false; }
+}
+
 describe('with a real container runtime', () => {
   const dir = buildDir('real', { Dockerfile: 'FROM alpine:3\nCOPY greet /greet\nENTRYPOINT ["sh", "/greet"]\n', greet: 'echo made-in-the-container > note.txt\n' });
   const config = { image: 'ami-test-mcp-build', build: dir, workspace: '/work', extraArgs: ['--network', 'none'] };
@@ -186,7 +192,7 @@ describe('with a real container runtime', () => {
     try { execFileSync('docker', ['rmi', '-f', containerImageRef(config)], { stdio: 'ignore' }); } catch { /* never built */ }
   });
 
-  it('builds the image, and what runs in it lands in the project as this user', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, async () => {
+  it('builds the image, and what runs in it lands in the project as this user', { skip: noRuntimeHere }, async () => {
     const image = containerImageRef(config);
     assert.equal(isImageAvailable('docker', image), false);
     await buildImage('docker', image, dir);

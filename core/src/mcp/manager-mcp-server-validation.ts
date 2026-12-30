@@ -219,7 +219,7 @@ export function resolveDesktopMcpConfigPath(e: DesktopImportEnv = defaultDesktop
     try { names = e.readdir('/mnt/c/Users'); } catch { names = []; }
     for (const user of names) {
       if (WSL_NON_USER_DIRS.has(user)) continue;
-      const candidate = path.join('/mnt/c/Users', user, 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json');
+      const candidate = path.posix.join('/mnt/c/Users', user, 'AppData', 'Roaming', 'Claude', 'claude_desktop_config.json');
       if (e.exists(candidate)) return candidate;
     }
   }

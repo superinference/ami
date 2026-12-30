@@ -51,7 +51,7 @@ describe('ripgrep install cleanup failures', () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  it('still installs when the marker and the work dir cannot be removed', { skip: process.getuid?.() === 0 }, async () => {
+  it('still installs when the marker and the work dir cannot be removed', { skip: (process.platform === 'win32' && 'the fake rg is a POSIX script') || (process.getuid?.() === 0) }, async () => {
     const marker = path.join(managedBinDir(home), '.rg-install-failed');
     fs.mkdirSync(marker, { recursive: true });
     fs.writeFileSync(path.join(marker, 'keep'), 'x');

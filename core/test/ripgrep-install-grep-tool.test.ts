@@ -81,7 +81,7 @@ describe('grep/glob tools install and use ripgrep when the machine has none', ()
     fs.rmSync(project, { recursive: true, force: true });
   });
 
-  it('the first search installs ripgrep into ~/.ami/bin and its output comes from that binary', async () => {
+  it('the first search installs ripgrep into ~/.ami/bin and its output comes from that binary', { skip: process.platform === 'win32' && 'the fake rg is a POSIX script' }, async () => {
     const result = await grepTool.execute({ pattern: 'hello' }, ctx());
     assert.ok(!result.isError, result.output);
     assert.match(result.output, /decoy\.txt/, 'the managed rg ran (an in-process walk would list hello.ts)');
@@ -95,7 +95,7 @@ describe('grep/glob tools install and use ripgrep when the machine has none', ()
     assert.equal(downloads, 1);
   });
 
-  it('glob installs ripgrep on its own when its ripgrep route is on, and grep then reuses that install', async () => {
+  it('glob installs ripgrep on its own when its ripgrep route is on, and grep then reuses that install', { skip: process.platform === 'win32' && 'the fake rg is a POSIX script' }, async () => {
     process.env[GLOB_RIPGREP_ENV] = '1';
     await globTool.execute({ pattern: '*.ts' }, ctx());
     assert.equal(downloads, 1, 'glob triggered the install');

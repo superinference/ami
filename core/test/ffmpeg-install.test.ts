@@ -66,7 +66,7 @@ describe('managed ffmpeg', () => {
     assert.equal(path.basename(managedFfmpegPath(home, 'darwin')), 'ffmpeg');
   });
 
-  it('installs ffmpeg when the machine has none, then tells the agent to use it', async () => {
+  it('installs ffmpeg when the machine has none, then tells the agent to use it', { skip: process.platform === 'win32' && 'the fake binary is a POSIX script; the real download runs in media-platform-smoke' }, async () => {
     const urls = serve(tarball('ffmpeg'));
     const r = await prepareFfmpeg(noPath);
     assert.equal(r.tool.path, managedFfmpegPath(home, 'linux'));
@@ -82,7 +82,7 @@ describe('managed ffmpeg', () => {
     assert.equal(urls.length, 1);
   });
 
-  it('extracts ffmpeg.exe on Windows', async () => {
+  it('extracts ffmpeg.exe on Windows', { skip: process.platform === 'win32' && 'the fake binary is a POSIX script; the real download runs in media-platform-smoke' }, async () => {
     ffmpegInstallHooks.platform = () => 'win32';
     const bytes = tarball('ffmpeg.exe');
     ffmpegInstallHooks.assets = () => ({ 'win32-x64': { pkg: 'win32-x64', version: '1', sha256: sha(bytes) } });
@@ -118,7 +118,7 @@ describe('managed ffmpeg', () => {
     assert.equal(urls.length, 2);
   });
 
-  it('reports an HTTP failure, an empty download, a missing binary and a binary that is not ffmpeg', async () => {
+  it('reports an HTTP failure, an empty download, a missing binary and a binary that is not ffmpeg', { skip: process.platform === 'win32' && 'the fake binary is a POSIX script; the real download runs in media-platform-smoke' }, async () => {
     const cases: Array<[() => void, RegExp]> = [
       [() => serve(tarball('ffmpeg'), {}, 503), /HTTP 503/],
       [() => serve(Buffer.alloc(0)), /unexpected archive size 0/],
@@ -173,7 +173,7 @@ describe('managed ffmpeg', () => {
 });
 
 describe('file_read on a video installs ffmpeg first', () => {
-  it('points the agent at the ffmpeg AMI installed', async () => {
+  it('points the agent at the ffmpeg AMI installed', { skip: process.platform === 'win32' && 'the fake binary is a POSIX script; the real download runs in media-platform-smoke' }, async () => {
     serve(tarball('ffmpeg'));
     const clip = path.join(dir, 'clip.mp4');
     fs.writeFileSync(clip, Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]));
@@ -206,7 +206,7 @@ describe('managed ffmpeg: the host seams and odd states', () => {
     assert.deepEqual([...new Uint8Array(await res.arrayBuffer())], [1, 2, 3]);
   });
 
-  it('a failure marker that is not a time does not block the install', async () => {
+  it('a failure marker that is not a time does not block the install', { skip: process.platform === 'win32' && 'the fake binary is a POSIX script; the real download runs in media-platform-smoke' }, async () => {
     const urls = serve(tarball('ffmpeg'));
     fs.mkdirSync(path.join(home, '.ami', 'bin'), { recursive: true });
     fs.writeFileSync(path.join(home, '.ami', 'bin', '.ffmpeg-install-failed'), 'garbage');

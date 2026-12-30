@@ -74,8 +74,9 @@ describe('python language server starts with the project venv', () => {
 
 describe('pythonVenvEnv / isPythonServer', () => {
   it('finds a plain venv/ dir and handles an empty PATH', () => {
-    assert.deepEqual(pythonVenvEnv(withPlainVenv, {}, 'linux'), {
-      VIRTUAL_ENV: path.join(withPlainVenv, 'venv'), PATH: path.join(withPlainVenv, 'venv', 'bin'),
+    const plain = path.join(root, 'p'); fs.mkdirSync(plain); makeVenv(plain, 'venv', 'bin', 'python');
+    assert.deepEqual(pythonVenvEnv(plain, {}, 'linux'), {
+      VIRTUAL_ENV: path.join(plain, 'venv'), PATH: path.join(plain, 'venv', 'bin'),
     });
   });
   it('uses Scripts/python.exe and the Path key on Windows', () => {
@@ -83,7 +84,8 @@ describe('pythonVenvEnv / isPythonServer', () => {
     const bin = path.join(dir, '.venv', 'Scripts');
     assert.deepEqual(pythonVenvEnv(dir, { Path: 'C:\\x' }, 'win32'), { VIRTUAL_ENV: path.join(dir, '.venv'), Path: `${bin};C:\\x` });
     assert.deepEqual(pythonVenvEnv(dir, {}, 'win32'), { VIRTUAL_ENV: path.join(dir, '.venv'), Path: bin });
-    assert.equal(pythonVenvEnv(withVenv, {}, 'win32'), undefined);
+    const posix = path.join(root, 'x'); fs.mkdirSync(posix); makeVenv(posix, '.venv', 'bin', 'python');
+    assert.equal(pythonVenvEnv(posix, {}, 'win32'), undefined);
   });
   it('recognises python servers by name or file mapping', () => {
     assert.equal(isPythonServer('python', undefined), true);

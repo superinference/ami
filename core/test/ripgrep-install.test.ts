@@ -173,7 +173,7 @@ describe('ripgrep auto-install', () => {
     assert.equal(prepared.config.command, 'rg', 'falls back to the system name; search keeps working');
   });
 
-  it('rejects a binary that does not identify as ripgrep', async () => {
+  it('rejects a binary that does not identify as ripgrep', { skip: process.platform === 'win32' && 'the fake rg is a POSIX script' }, async () => {
     ripgrepInstallHooks.execFileSync = ((cmd: string, args: string[]) => {
       if (cmd === 'tar') {
         const out = args[args.indexOf('-C') + 1];
