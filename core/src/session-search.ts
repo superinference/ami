@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { projectStateDir } from './reference-journal';
+import { projectStateDir, canonicalGitRoot } from './reference-journal';
 import './session';
 import { MAX_MESSAGES_TO_SCAN, MAX_RANKING_CANDIDATES, MAX_RANKING_MESSAGES_TO_SCAN, MAX_RANKING_TRANSCRIPT_CHARS, MAX_SESSIONS_TO_SEARCH, MAX_SNIPPET_CHARS, MAX_SUBSEQUENCE_SCAN_CHARS, SUBSEQUENCE_MAX_QUERY_LEN, SUBSEQUENCE_SCORE, isSubsequence, matchSnippet, prSearchText, recencyMs } from './session-search-match-snippet';
 import type { SearchOrdering, SearchResult, SearchScanOptions, SearchTrace } from './session-search-match-snippet';
@@ -103,7 +103,7 @@ export function searchSessions(
     maxMessages = MAX_MESSAGES_TO_SCAN,
     trace,
   } = options;
-  const sessionsDir = projectStateDir(cwd, 'sessions');
+  const sessionsDir = projectStateDir(canonicalGitRoot(cwd), 'sessions');
   if (!fs.existsSync(sessionsDir)) {
     trace?.({ query, scanned: 0, matched: 0, hits: 0, limit, ordering, results: 0 });
     return [];
@@ -352,7 +352,7 @@ function recentSessionResults(
   maxSessions: number = MAX_SESSIONS_TO_SEARCH,
 ): SearchResult[] {
   // The only caller asks for at least one filler (candidates under-fill the limit).
-  const sessionsDir = projectStateDir(cwd, 'sessions');
+  const sessionsDir = projectStateDir(canonicalGitRoot(cwd), 'sessions');
   if (!fs.existsSync(sessionsDir)) return [];
   const out: SearchResult[] = [];
   for (const file of sessionFilesByRecency(sessionsDir, maxSessions)) {

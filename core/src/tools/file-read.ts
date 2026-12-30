@@ -7,7 +7,7 @@ import 'child_process';
 import 'module';
 import { ToolDefinition, ToolContext, ToolResult, ImageContent } from '../types';
 import { getFileCache } from '../file-cache';
-import { resolveFilePath, detectEncoding, decodeBuffer, ENCODING_PROBE_BYTES, isBlockedPath, validateFilePath, normalizePathForComparison, isWithinWorkspaceRoots } from './tool-utils';
+import { resolveFilePath, detectEncoding, decodeBuffer, ENCODING_PROBE_BYTES, isBlockedPath, validateFilePath, normalizePathForComparison, isRealPathWithinRoots } from './tool-utils';
 import { isCredentialPath } from './bash-security';
 import { spillToolText } from './spill-output';
 import { compactTestLog, looksLikeSuiteLog } from './test-log';
@@ -500,7 +500,7 @@ export const fileReadTool: ToolDefinition = {
         // normalizePathForComparison.
         // Same roots as resolveFilePath: the cwd plus the read roots the permission layer granted for this call (a
         // cwd-only test refused /etc/os-release -> /usr/lib/os-release after the read had been granted).
-        if (!isWithinWorkspaceRoots(realTarget, context.cwd, context.allowedReadRoots)) {
+        if (!isRealPathWithinRoots(realTarget, context.cwd, context.allowedReadRoots)) {
           return { output: `Error: Symlink resolves outside the workspace: ${realTarget}`, isError: true };
         }
         // PARITY (symlink read transparency): a read that silently follows a

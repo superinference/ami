@@ -5,7 +5,7 @@ import type { ToolResult } from '../types';
 import { expandPath } from '../utils/path';
 import { isSpecialFileStat } from '../path-safety';
 import { getErrnoCode } from '../utils/errno';
-import { _toolUtilsHooks, isSensitivePath, isUNCPath, isWithinWorkspaceRoots, outsideWorkspaceError, resolveDeepestExistingAncestor, resolveSearchPath, validateRequiredString } from './tool-utils-resolve-deepest-existing-ancestor';
+import { _toolUtilsHooks, isRealPathWithinRoots, isSensitivePath, isUNCPath, isWithinWorkspaceRoots, outsideWorkspaceError, resolveDeepestExistingAncestor, resolveSearchPath, validateRequiredString } from './tool-utils-resolve-deepest-existing-ancestor';
 
 export function resolveFilePath(
   filePath: string,
@@ -44,7 +44,7 @@ export function resolveFilePath(
   } catch { /* target does not exist yet — governed by the ancestor walk below */ }
   try {
     const real = fs.realpathSync(resolved);
-    if (!isWithinWorkspaceRoots(real, cwd, allowedRoots)) {
+    if (!isRealPathWithinRoots(real, cwd, allowedRoots)) {
       return { resolved, error: { output: `Error: path "${filePath}" resolves outside the workspace via symlink.`, isError: true } };
     }
     // Special-file guard on the SYMLINK TARGET. The lstat pre-guard above only
@@ -84,7 +84,7 @@ export function resolveFilePath(
     if (landing.kind === 'unverifiable') {
       return { resolved, error: { output: `Error: cannot verify containment of "${filePath}" (${landing.code}) — refused.`, isError: true } };
     }
-    if (!isWithinWorkspaceRoots(landing.path, cwd, allowedRoots)) {
+    if (!isRealPathWithinRoots(landing.path, cwd, allowedRoots)) {
       return { resolved, error: { output: `Error: path "${filePath}" resolves outside the workspace via symlink.`, isError: true } };
     }
   }

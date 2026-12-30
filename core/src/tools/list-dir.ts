@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { ToolDefinition, ToolContext, ToolResult } from '../types';
-import { isWithinWorkspaceRoots, isUNCPath } from './tool-utils';
+import { isRealPathWithinRoots, isWithinWorkspaceRoots, isUNCPath } from './tool-utils';
 import { suggestSimilarPaths } from './path-suggest';
 import { matchesReadIgnore } from './read-ignore';
 
@@ -69,7 +69,7 @@ export const listDirTool: ToolDefinition = {
     // cwd and every granted root is rejected (a pure prefix check would miss it).
     try {
       const real = fs.realpathSync(abs);
-      if (!isWithinWorkspaceRoots(real, context.cwd, context.allowedReadRoots)) {
+      if (!isRealPathWithinRoots(real, context.cwd, context.allowedReadRoots)) {
         return { output: `Error: path "${dirPath}" resolves outside the workspace via symlink.`, isError: true };
       }
     } catch {

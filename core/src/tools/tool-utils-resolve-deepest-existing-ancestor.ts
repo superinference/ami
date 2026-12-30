@@ -142,6 +142,15 @@ export function isWithinWorkspaceRoots(
   return false;
 }
 
+/**
+ * Containment for a path whose symlinks are already resolved: the roots are resolved too. A
+ * project reached through a symlink (macOS `/tmp` and `/var` are links) otherwise has every one
+ * of its own files judged outside it.
+ */
+export function isRealPathWithinRoots(real: string, cwd: string, allowedRoots: readonly string[] = []): boolean {
+  return isWithinWorkspaceRoots(real, realpathOrResolve(cwd), allowedRoots.map(realpathOrResolve));
+}
+
 /** realpath a path for symlink-aware containment; falls back to the normalized path when it
  *  does not exist yet (so not-yet-created targets still get a logical check). */
 export function realpathOrResolve(p: string): string {

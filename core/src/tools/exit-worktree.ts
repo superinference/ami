@@ -1,5 +1,6 @@
 import { cutText } from '../tool-json';
 import * as fs from 'fs';
+import { realpathOrResolve } from './tool-utils-resolve-deepest-existing-ancestor';
 import * as path from 'path';
 import { ToolDefinition, ToolResult } from '../types';
 import { countWorktreeChanges, getWorktreeFileStatus, gitExec, killTmuxSession, stashToCleanState } from '../worktree-manager';
@@ -206,7 +207,7 @@ export const exitWorktreeTool: ToolDefinition = {
     // Session-identity scope guard: if a session exists and points at a DIFFERENT
     // worktree, refuse to touch this (foreign) one.
     const existing = getCurrentWorktreeSession();
-    if (existing?.worktreePath && path.resolve(existing.worktreePath).normalize('NFC') !== path.resolve(worktreePath).normalize('NFC')) {
+    if (existing?.worktreePath && realpathOrResolve(existing.worktreePath).normalize('NFC') !== realpathOrResolve(worktreePath).normalize('NFC')) {
       return {
         output: `No-op: this worktree was not created by the active session. Active session owns ${existing.worktreePath}. No filesystem changes made.`,
         isError: false,
