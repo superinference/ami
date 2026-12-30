@@ -9,6 +9,8 @@ import { installBakedCatalogForCoreTests } from './helpers/install-baked-catalog
 process.env.DOCKER_CONFIG ??= join(homedir(), '.docker');
 const home = mkdtempSync(join(tmpdir(), 'ami-core-home-'));
 process.env.HOME = home;
+// Windows finds the home directory through USERPROFILE.
+if (process.platform === 'win32') process.env.USERPROFILE = home;
 process.on('exit', () => {
   try { rmSync(home, { recursive: true, force: true }); } catch { /* left for the OS to clear */ }
 });

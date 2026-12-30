@@ -140,7 +140,7 @@ describe('cross-shell: findPowerShell / getCachedPowerShellPath', () => {
   });
 
   it('rejects a pwsh planted in the current working directory (cwd-shadow guard)', () => {
-    mock.method(shellHooks, 'platform', () => 'linux');
+    mock.method(shellHooks, 'platform', () => (process.platform === 'win32' ? 'win32' : 'linux'));
     const planted = path.join(process.cwd(), 'pwsh');
     mockWhich({ pwsh: planted }); // powershell absent → overall null
     assert.equal(findPowerShell(), null);

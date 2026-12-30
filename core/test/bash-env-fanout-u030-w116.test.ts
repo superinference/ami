@@ -151,7 +151,7 @@ describe('U030 w116: proxy fan-out — end-to-end through the bash tool', () => 
     return { cwd: process.cwd(), abortSignal: new AbortController().signal, sessionId: 'proxy-e2e' };
   }
 
-  it('a parent-only UPPER-case HTTPS_PROXY reaches a child curl via lower-case https_proxy', async () => {
+  it('a parent-only UPPER-case HTTPS_PROXY reaches a child curl via lower-case https_proxy', { skip: process.platform === 'win32' && 'Windows variable names ignore case, so there is no second spelling' }, async () => {
     // RED on revert: without applyProxyFanout in scrubEnv, a spawned tool that
     // reads the lower-case variant (curl) sees an empty value and bypasses the relay.
     setEnv('HTTPS_PROXY', 'http://relay.example:8080');
@@ -161,7 +161,7 @@ describe('U030 w116: proxy fan-out — end-to-end through the bash tool', () => 
     assert.match(r.output, /lower=http:\/\/relay\.example:8080/);
   });
 
-  it('a parent-only lower-case http_proxy reaches a child that reads upper-case HTTP_PROXY', async () => {
+  it('a parent-only lower-case http_proxy reaches a child that reads upper-case HTTP_PROXY', { skip: process.platform === 'win32' && 'Windows variable names ignore case, so there is no second spelling' }, async () => {
     setEnv('http_proxy', 'http://relay.example:3128');
     delete process.env.HTTP_PROXY;
     const r = await bashTool.execute({ command: 'echo "upper=$HTTP_PROXY"' }, ctx());

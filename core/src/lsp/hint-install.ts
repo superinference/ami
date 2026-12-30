@@ -98,11 +98,15 @@ export function extendPathWithToolBins(env: NodeJS.ProcessEnv = process.env, dir
 
 export type HintRunner = (argv: string[], timeoutMs: number) => Promise<{ code: number | null; output: string }>;
 
+/** Windows runs `npm` and other scripts only through a shell; a program named `.exe` is started directly, arguments intact. */
+export function needsShell(program: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' && !/\.exe$/i.test(program);
+}
+
 const defaultRunner: HintRunner = (argv, timeoutMs) => new Promise((resolve) => {
   let output = '';
-  const win = process.platform === 'win32';
   const child = spawn(argv[0]!, argv.slice(1), {
-    stdio: ['ignore', 'pipe', 'pipe'], shell: win, windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe'], shell: needsShell(argv[0]!), windowsHide: true,
     env: sanitizeEnvForSubprocess({ ...process.env }),
   });
   const keep = (b: Buffer): void => { output = (output + b.toString()).slice(-OUTPUT_TAIL_BYTES); };

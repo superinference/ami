@@ -6,7 +6,7 @@ import {
   looksLikePrompt,
   readOutputFileNoFollow,
   readOutputTailBytes,
-  secureReadFlags,
+  openOutputForRead, secureReadFlags,
 } from './process-manager-background-process';
 import { fsHooks, pmLogHooks } from './process-manager-build-completion-summary';
 import type { InternalProcess } from './process-manager-killed-task-event';
@@ -275,7 +275,7 @@ export function readIncrementalTaskOutputTail(
       readStart = size - maxBytes;
       bytesOmitted = readStart - start;
     }
-    const fd = fs.openSync(outputPath, secureReadFlags());
+    const fd = openOutputForRead(outputPath);
     let output = '';
     try {
       const length = size - readStart;

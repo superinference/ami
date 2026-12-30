@@ -1,4 +1,5 @@
 import { execFileSync } from 'child_process';
+import { systemTar } from '../utils/system-tar';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -149,7 +150,7 @@ async function install(): Promise<EnsureFfmpegResult> {
     const archive = path.join(work, 'ffmpeg.tar');
     fs.writeFileSync(archive, zlib.gunzipSync(bytes), { mode: 0o600 });
     const name = platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
-    h.execFileSync('tar', ['-xf', archive, '-C', work, `package/${name}`], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 60_000 });
+    h.execFileSync(systemTar(), ['-xf', archive, '-C', work, `package/${name}`], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 60_000 });
     // tar fails on a package without this member, so the binary is there when it returns.
     const found = path.join(work, 'package', name);
     fs.chmodSync(found, 0o755);

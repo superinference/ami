@@ -128,14 +128,14 @@ describe('maybePosixToWindows', () => {
     assert.equal(maybePosixToWindows('/usr/local/bin', 'win32'), '/usr/local/bin');
   });
 
-  it('defaults platform to the current process (no conversion on this POSIX host)', () => {
+  it('defaults platform to the current process (no conversion on this POSIX host)', { skip: process.platform === 'win32' && 'the default differs on Windows' }, () => {
     // On the CI/dev host (non-Windows) this is a no-op; proves the default arg.
     assert.equal(maybePosixToWindows('/c/Users/x'), '/c/Users/x');
   });
 });
 
 describe('expandPath — Windows POSIX drive wiring', () => {
-  it('converts /c/Users/foo to native form when run on win32 (via maybePosixToWindows)', () => {
+  it('converts /c/Users/foo to native form when run on win32 (via maybePosixToWindows)', { skip: process.platform === 'win32' && 'the default differs on Windows' }, () => {
     // Direct wiring proof: expandPath delegates to maybePosixToWindows, which is
     // platform-gated. We assert the converter the wiring calls produces native
     // form, and that expandPath is a no-op for the same input on this POSIX host.

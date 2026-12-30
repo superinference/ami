@@ -116,7 +116,7 @@ describe('containerRunContext', () => {
     assert.equal(ctx.disableLabels, true);
   });
 
-  it('asks docker and podman each in their own way', () => {
+  it('asks docker and podman each in their own way', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, () => {
     const rootful = fakeRuntime('docker', `echo '["name=seccomp,profile=builtin"]'`);
     const rootless = fakeRuntime('docker', `echo '["name=rootless"]'`);
     const podman = fakeRuntime('podman', 'echo true');
@@ -135,7 +135,7 @@ describe('containerRunContext', () => {
 });
 
 describe('buildImage', () => {
-  it('builds the directory under the tag and streams the output', async () => {
+  it('builds the directory under the tag and streams the output', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, async () => {
     const rt = fakeRuntime('docker', 'echo step-one; echo step-two >&2');
     const seen: string[] = [];
     await buildImage(rt.bin, 'img:1', tmp, (line) => seen.push(line));
@@ -143,18 +143,18 @@ describe('buildImage', () => {
     assert.deepEqual(seen.sort(), ['step-one', 'step-two']);
   });
 
-  it('says why a build failed, whichever stream said it', async () => {
+  it('says why a build failed, whichever stream said it', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, async () => {
     const rt = fakeRuntime('docker', 'echo "Step 2/3 : RUN false"; echo "returned a non-zero code: 1" >&2; exit 1');
     await assert.rejects(buildImage(rt.bin, 'img:1', tmp),
       (err: Error) => /build failed \(exit 1\)/.test(err.message) && /RUN false/.test(err.message) && /non-zero code/.test(err.message));
   });
 
-  it('gives up after its time limit', async () => {
+  it('gives up after its time limit', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, async () => {
     const rt = fakeRuntime('docker', 'exec sleep 30');
     await assert.rejects(buildImage(rt.bin, 'img:1', tmp, undefined, { timeoutMs: 200 }), /build timed out after 200ms/);
   });
 
-  it('takes its time limit from the environment', async () => {
+  it('takes its time limit from the environment', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, async () => {
     const rt = fakeRuntime('docker', 'exec sleep 30');
     process.env.AMI_CONTAINER_BUILD_TIMEOUT_MS = '150';
     try {
@@ -164,7 +164,7 @@ describe('buildImage', () => {
     }
   });
 
-  it('stops when cancelled, before or during the build', async () => {
+  it('stops when cancelled, before or during the build', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, async () => {
     const rt = fakeRuntime('docker', 'exec sleep 30');
     const before = new AbortController();
     before.abort();
@@ -186,7 +186,7 @@ describe('with a real container runtime', () => {
     try { execFileSync('docker', ['rmi', '-f', containerImageRef(config)], { stdio: 'ignore' }); } catch { /* never built */ }
   });
 
-  it('builds the image, and what runs in it lands in the project as this user', async () => {
+  it('builds the image, and what runs in it lands in the project as this user', { skip: process.platform === 'win32' && 'the fake runtime is a POSIX script and Windows has no uid' }, async () => {
     const image = containerImageRef(config);
     assert.equal(isImageAvailable('docker', image), false);
     await buildImage('docker', image, dir);

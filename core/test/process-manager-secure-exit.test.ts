@@ -88,7 +88,7 @@ describe('process-manager — external signal termination', () => {
   let pm: ProcessManager;
   afterEach(async () => { await cleanupPm(pm); if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true }); });
 
-  it('an EXTERNAL SIGTERM yields status=killed and exitCode=143', async () => {
+  it('an EXTERNAL SIGTERM yields status=killed and exitCode=143', { skip: process.platform === 'win32' && 'Windows has no POSIX signals' }, async () => {
     tmpDir = makeTmpDir();
     pm = new ProcessManager(tmpDir);
     const id = pm.spawn('sleep 60', { cwd: tmpDir });
@@ -121,7 +121,7 @@ describe('process-manager — exit-not-close grandchild escape', () => {
     if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it('finalizes promptly even when a grandchild inherits the stdio fds', async () => {
+  it('finalizes promptly even when a grandchild inherits the stdio fds', { skip: process.platform === 'win32' && 'Windows has no POSIX signals' }, async () => {
     tmpDir = makeTmpDir();
     pm = new ProcessManager(tmpDir);
     // The shell backgrounds `sleep 8` (inherits stdout/stderr) then exits. Under

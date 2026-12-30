@@ -115,7 +115,7 @@ describe('memory wave12 — bestEffortChmod catch', () => {
 });
 
 describe('session-environment wave12 — non-ENOENT + ordering', () => {
-  it('covers hook path nulls, env-file non-ENOENT, unreadable fragment, cache hit', async () => {
+  it('covers hook path nulls, env-file non-ENOENT, unreadable fragment, cache hit', { skip: process.platform === 'win32' && 'session env files are not supported on Windows' }, async () => {
     const home = mkTmp('se-w12-');
     const env = { AMI_HOME: home, HOME: home } as NodeJS.ProcessEnv;
 

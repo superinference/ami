@@ -52,10 +52,18 @@ export function secureReadFlags(): number | string {
   return fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW;
 }
 
+/** Open a task-output file for reading; never through a link. Windows has no O_NOFOLLOW, so the link is checked for. */
+export function openOutputForRead(outputPath: string): number {
+  if (osHooks.platform() === 'win32' && fs.lstatSync(outputPath).isSymbolicLink()) {
+    throw Object.assign(new Error(`ELOOP: task output is a link: ${outputPath}`), { code: 'ELOOP' });
+  }
+  return fs.openSync(outputPath, secureReadFlags());
+}
+
 /** Read a task-output file with O_NOFOLLOW so a planted symlink can't redirect
  *  the read to an arbitrary host file. Returns '' if the file is absent. */
 export function readOutputFileNoFollow(outputPath: string): string {
-  const fd = fs.openSync(outputPath, secureReadFlags());
+  const fd = openOutputForRead(outputPath);
   try {
     return fs.readFileSync(fd, 'utf-8');
   } finally {
@@ -79,7 +87,7 @@ export function readOutputTailBytes(
   const size = fs.statSync(outputPath).size;
   const start = size > maxBytes ? size - maxBytes : 0;
   const length = size - start;
-  const fd = fs.openSync(outputPath, secureReadFlags());
+  const fd = openOutputForRead(outputPath);
   try {
     if (length <= 0) {
       return { content: '', bytesTotal: size, bytesRead: 0, bytesOmitted: start };

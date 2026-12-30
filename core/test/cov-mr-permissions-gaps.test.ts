@@ -65,7 +65,7 @@ describe('decision reasons', () => {
 });
 
 describe('ask rules', () => {
-  it('skips an ask rule whose parameter pattern does not match and checks file forms', async () => {
+  it('skips an ask rule whose parameter pattern does not match and checks file forms', { skip: process.platform === 'win32' && 'POSIX path rules' }, async () => {
     const pm = new PermissionManager('bypassPermissions');
     pm.addRule({ tool: 'file_read', action: 'ask', paramPattern: { file_path: '*.secret' } } as never);
     pm.addRule({ tool: 'list_dir', action: 'ask', pattern: '/nowhere/**' } as never);

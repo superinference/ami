@@ -21,7 +21,7 @@ after(() => {
 });
 
 describe('transcript load edges', () => {
-  it('an unopenable transcript loads as empty', { skip: process.getuid?.() === 0 }, () => {
+  it('an unopenable transcript loads as empty', { skip: (process.platform === 'win32' && 'Windows ignores file permissions') || (process.getuid?.() === 0) }, () => {
     const p = path.join(root, 'locked.jsonl');
     fs.writeFileSync(p, '{"role":"user","content":"hi"}\n');
     fs.chmodSync(p, 0o000);

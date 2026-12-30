@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import { describe, it } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { LSP_INSTALL_HINTS } from '../src/lsp/install-hints';
@@ -61,6 +62,6 @@ describe('extendPathWithToolBins', () => {
   it('appends only existing, missing dirs', () => {
     const env: NodeJS.ProcessEnv = { PATH: '/usr/bin' };
     extendPathWithToolBins(env, ['/usr/bin', '/definitely/not/here', process.cwd()]);
-    assert.equal(env.PATH, `/usr/bin:${process.cwd()}`);
+    assert.equal(env.PATH, `/usr/bin${path.delimiter}${process.cwd()}`);
   });
 });

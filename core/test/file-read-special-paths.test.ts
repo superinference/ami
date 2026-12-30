@@ -21,7 +21,7 @@ describe('file_read special paths', () => {
     assert.match(res.output, /outside the workspace directory/);
   });
 
-  it('refuses a process file descriptor as a sensitive system path', async () => {
+  it('refuses a process file descriptor as a sensitive system path', { skip: process.platform === 'win32' && 'there is no /proc' }, async () => {
     const res = await read('/proc/1234/fd/1');
     assert.equal(res.isError, true);
     assert.match(res.output, /blocked — sensitive system path/);

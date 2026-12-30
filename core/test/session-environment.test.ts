@@ -254,7 +254,7 @@ describe('session-environment — end-to-end through bash tool', () => {
     return { cwd: process.cwd(), abortSignal: new AbortController().signal, sessionId };
   }
 
-  it('prepends CLAUDE_ENV_FILE exports so a var survives into a bash command', async () => {
+  it('prepends CLAUDE_ENV_FILE exports so a var survives into a bash command', { skip: process.platform === 'win32' && 'session env files are not supported on Windows' }, async () => {
     const envFile = path.join(tmp, 'activate.sh');
     fs.writeFileSync(envFile, 'export MYVAR=hello-from-parent\n');
     setEnv('CLAUDE_ENV_FILE', envFile);
@@ -269,7 +269,7 @@ describe('session-environment — end-to-end through bash tool', () => {
     assert.match(r2.output, /again=hello-from-parent/);
   });
 
-  it('folds a per-hook env fragment into subsequent bash commands', async () => {
+  it('folds a per-hook env fragment into subsequent bash commands', { skip: process.platform === 'win32' && 'session env files are not supported on Windows' }, async () => {
     const dir = sessionEnvDirPath('e2e-2');
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'sessionstart-hook-0.sh'), 'export HOOKVAR=from-hook\n');

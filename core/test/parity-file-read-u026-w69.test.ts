@@ -145,7 +145,7 @@ describe('U026-w69: NFC-normalizing path comparison', () => {
     assert.equal(normalizePathForComparison(nfc), '/repo/café/file.ts');
   });
 
-  it('is a no-op for plain ASCII paths (regression)', () => {
+  it('is a no-op for plain ASCII paths (regression)', { skip: process.platform === 'win32' && 'POSIX separators' }, () => {
     _pathCompareHooks.platform = 'linux';
     assert.equal(normalizePathForComparison('/Foo/../Foo/Bar.TS'), '/Foo/Bar.TS');
   });

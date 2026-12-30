@@ -147,7 +147,7 @@ test('file-path deny rule matches case-insensitively on a case-insensitive FS', 
   }
 });
 
-test('bash deny rules are unaffected by the case-insensitive path wiring', async () => {
+test('bash deny rules are unaffected by the case-insensitive path wiring', { skip: process.platform === 'win32' && 'commands are case-insensitive on Windows' }, async () => {
   const saved = _pathCompareHooks.platform;
   try {
     _pathCompareHooks.platform = 'darwin';

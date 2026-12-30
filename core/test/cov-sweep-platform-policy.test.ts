@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 /**
  * Default-seam arms of the platform helpers (real logger / real PATH resolver)
  * and the macOS plist path list when the OS user cannot be resolved.
@@ -16,7 +17,7 @@ describe('platform default seams', () => {
 
   it('falls back to default directories for an unknown platform through the default logger', () => {
     const d = getSystemDirectories({ platform: 'unknown', homedir: '/h', env: {} });
-    assert.equal(d.DESKTOP, '/h/Desktop');
+    assert.equal(d.DESKTOP, path.join('/h', 'Desktop'));
   });
 
   it('resolves npm with the default PATH resolver inside WSL', () => {

@@ -136,7 +136,7 @@ describe('image helpers', () => {
     assert.equal(parseImageToolOutput(42 as unknown as string), null);
     assert.equal(detectImageFormatFromBase64('!!!!'), null);
   });
-  it('getAlternateScreenshotPath swaps the space in the file name only', () => {
+  it('getAlternateScreenshotPath swaps the space in the file name only', { skip: process.platform === 'win32' && 'POSIX paths and permissions' }, () => {
     const dir = '/x/Shot at 1.02 PM.png';
     const p = `${dir}/Screenshot at 1.02.03 PM.png`;
     assert.equal(getAlternateScreenshotPath(p), `${dir}/Screenshot at 1.02.03 PM.png`);
@@ -315,7 +315,7 @@ describe('file_read tail, memory and suite-log arms', () => {
 });
 
 describe('file_read filesRead bookkeeping and remaining arms', () => {
-  it('records reads on the notebook, range, tail, suite-log and multi-page render paths', async () => {
+  it('records reads on the notebook, range, tail, suite-log and multi-page render paths', { skip: process.platform === 'win32' && 'POSIX paths and permissions' }, async () => {
     const filesRead = new Set<string>();
     const nb = path.join(tmpDir, 'n.ipynb');
     fs.writeFileSync(nb, JSON.stringify({ cells: [{ cell_type: 'code', source: ['print(1)'], outputs: [] }] }));

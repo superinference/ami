@@ -101,7 +101,7 @@ describe('ripgrep auto-install', () => {
     assert.equal(ripgrepAssetFor('linux', 'x64')?.file, 'rg-fake.tar.gz', 'defaults to the installer\'s own asset table (the hook)');
   });
 
-  it('does not treat a shell function named rg as an installed ripgrep', () => {
+  it('does not treat a shell function named rg as an installed ripgrep', { skip: process.platform === 'win32' && 'needs a POSIX shell and mode bits' }, () => {
     // `type rg` shows a function on the developer machine; no executable exists on PATH.
     assert.equal(isOnPath('rg', env), false);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rg-bin-'));
@@ -117,7 +117,7 @@ describe('ripgrep auto-install', () => {
     }
   });
 
-  it('installs into ~/.ami/bin when there is no rg, then search resolves it', async () => {
+  it('installs into ~/.ami/bin when there is no rg, then search resolves it', { skip: process.platform === 'win32' && 'needs a POSIX shell and mode bits' }, async () => {
     assert.deepEqual(resolveRipgrepConfig(env), { mode: 'system', command: 'rg' });
     const prepared = await prepareRipgrep(env);
     const target = managedRipgrepPath(home, 'linux');

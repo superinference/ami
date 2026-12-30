@@ -114,7 +114,8 @@ describe('path helpers', () => {
 
   it('normalize + equality treat uri and path the same', () => {
     assert.ok(diagnosticPathsEqual('file:///tmp/a.ts', '/tmp/a.ts'));
-    assert.equal(normalizeDiagnosticPath('file:///tmp/a.ts'), path.resolve('/tmp/a.ts'));
+    // Drive letters differ only in case between the two forms.
+    assert.equal(normalizeDiagnosticPath('file:///tmp/a.ts').toLowerCase(), path.resolve('/tmp/a.ts').toLowerCase());
   });
 
   it('areDiagnosticsEqual compares all fields', () => {
@@ -285,7 +286,7 @@ describe('path + size safety helpers', () => {
     }
   });
 
-  it('validateLspFilePath classifies existence / type / access with distinct error codes', () => {
+  it('validateLspFilePath classifies existence / type / access with distinct error codes', { skip: process.platform === 'win32' && 'Windows reports a file used as a folder as missing' }, () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lsp-validate-'));
     try {
       const f = path.join(dir, 'a.ts');

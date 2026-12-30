@@ -129,7 +129,7 @@ describe('execCommand – resolves on shell exit when close is blocked', () => {
 // ---------------------------------------------------------------------------
 
 describe('killTree – POSIX full process-tree kill on abort', () => {
-  it('kills every descendant pid in the tree (not just the group), sparing unrelated pids', async () => {
+  it('kills every descendant pid in the tree (not just the group), sparing unrelated pids', { skip: process.platform === 'win32' && 'simulates Linux process groups' }, async () => {
     const fake = new FakeProc();
     fake.pid = 1000;
     mock.method(shellHooks, 'platform', () => 'linux' as NodeJS.Platform);
@@ -156,7 +156,7 @@ describe('killTree – POSIX full process-tree kill on abort', () => {
     assert.ok(!killed.includes(9999), 'unrelated pid untouched');
   });
 
-  it('falls back to the process group when the process table cannot be read', async () => {
+  it('falls back to the process group when the process table cannot be read', { skip: process.platform === 'win32' && 'simulates Linux process groups' }, async () => {
     const fake = new FakeProc();
     fake.pid = 2000;
     mock.method(shellHooks, 'platform', () => 'linux' as NodeJS.Platform);

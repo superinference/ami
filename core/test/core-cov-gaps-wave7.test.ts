@@ -66,7 +66,7 @@ function ctx(partial: Partial<ToolContext> = {}): ToolContext {
 // mcp-output — every ternary arm
 // ---------------------------------------------------------------------------
 describe('mcp-output wave7 — ternary exhaustiveness', () => {
-  it('covers mime present/absent, empty cwd, Error and non-Error catch', () => {
+  it('covers mime present/absent, empty cwd, Error and non-Error catch', { skip: process.platform === 'win32' && 'uses the /tmp folder' }, () => {
     const d = mkTmp('mcp-blob-');
     const ok = persistBinaryContent(d, Buffer.from('pdf-bytes'), 'application/pdf');
     assert.ok('filepath' in ok);
@@ -117,7 +117,7 @@ describe('worktree tools wave7 — default hooks + cwd throw', () => {
     }
   });
 
-  it('exit_worktree keep tolerates process.cwd() throwing', async () => {
+  it('exit_worktree keep tolerates process.cwd() throwing', { skip: process.platform === 'win32' && 'uses the /tmp folder' }, async () => {
     mock.method(process, 'cwd', () => {
       throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
     });
@@ -130,7 +130,7 @@ describe('worktree tools wave7 — default hooks + cwd throw', () => {
     assert.ok(typeof r.output === 'string');
   });
 
-  it('enter_worktree already-exists + invalid slug arms', async () => {
+  it('enter_worktree already-exists + invalid slug arms', { skip: process.platform === 'win32' && 'uses the /tmp folder' }, async () => {
     const d = mkTmp('ew-exist-');
     fs.mkdirSync(path.join(d, '.ami', 'worktrees', 'taken'), { recursive: true });
     // Need a git repo for later paths; init quickly.
@@ -295,7 +295,7 @@ describe('command-spec + session-env wave7', () => {
     assert.equal(await loadFigSpec('!!!'), null);
   });
 
-  it('session-env win32 short-circuit + clearCwdEnvFiles', async () => {
+  it('session-env win32 short-circuit + clearCwdEnvFiles', { skip: process.platform === 'win32' && 'uses the /tmp folder' }, async () => {
     _sessionEnvHooks.platform = 'win32';
     invalidateSessionEnvCache();
     const s = await getSessionEnvironmentScript('s-win');

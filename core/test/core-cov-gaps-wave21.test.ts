@@ -1094,7 +1094,7 @@ describe('wave21 — computer-use residual branches', () => {
 // reference-journal
 // ---------------------------------------------------------------------------
 describe('wave21 — reference-journal residual arms', () => {
-  it('path resolve catch-ish + persist fail + canonicalize NFC + migrations', async () => {
+  it('path resolve catch-ish + persist fail + canonicalize NFC + migrations', { skip: process.platform === 'win32' && 'PATH is split on ":" here' }, async () => {
     assert.equal(isDirOnPath('/usr/bin', { PATH: '/usr/bin:/bin' }), true);
     assert.equal(isDirOnPath('/nope', { PATH: '' }), false);
 

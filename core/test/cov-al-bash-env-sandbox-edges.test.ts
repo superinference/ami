@@ -34,7 +34,7 @@ it('python shim: a temp base that cannot be written yields no shim', () => {
 
 it('an active skill with an empty PATH puts only the skill dirs on PATH', () => {
   const env = buildSubprocessEnv({ cwd: root, skillEnv: { AMI_SKILL_DIR: '/skills/x', PATH: '' } } as unknown as ToolContext);
-  assert.equal(env.PATH, ['/skills/x/scripts', '/skills/x'].join(path.delimiter));
+  assert.equal(env.PATH, [path.join('/skills/x', 'scripts'), '/skills/x'].join(path.delimiter));
 });
 
 it('pathIsWithin: the filesystem root as parent is never matched', () => {

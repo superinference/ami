@@ -296,7 +296,7 @@ describe('fileEditTool — emits the reason-aware "re-read" message (E2E through
 describe('normalizePathForComparison — platform-aware canonicalization', () => {
   afterEach(() => { _pathCompareHooks.platform = process.platform; });
 
-  it('preserves case on a case-SENSITIVE filesystem (linux)', () => {
+  it('preserves case on a case-SENSITIVE filesystem (linux)', { skip: process.platform === 'win32' && 'POSIX separators' }, () => {
     _pathCompareHooks.platform = 'linux';
     assert.equal(isCaseInsensitiveFs(), false);
     assert.equal(normalizePathForComparison('/Foo/../Foo/Bar.TS'), '/Foo/Bar.TS');

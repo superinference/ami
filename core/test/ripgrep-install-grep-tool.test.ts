@@ -1,3 +1,4 @@
+import { systemTar } from '../src/utils/system-tar';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'child_process';
@@ -10,6 +11,9 @@ import { globTool, GLOB_RIPGREP_ENV } from '../src/tools/glob';
 import { ripgrepInstallHooks, resetRipgrepInstallState, setRipgrepAutoInstall } from '../src/tools/ripgrep-install';
 import { managedRipgrepPath, resetRipgrepStatus } from '../src/tools/ripgrep-config';
 import type { ToolContext } from '../src/types';
+
+// The tests empty PATH, so tar is named in full.
+const TAR = process.platform === 'win32' ? systemTar() : '/usr/bin/tar';
 
 // Reproducer: on a machine with no ripgrep (and no grep) the Search tool used to fall back
 // to the in-process walk on every call. It must now install ripgrep once and use it.
@@ -39,7 +43,7 @@ describe('grep/glob tools install and use ripgrep when the machine has none', ()
       `#!/bin/sh\nif [ "$1" = "--version" ]; then echo "ripgrep 0.0.0"; exit 0; fi\necho "${project}/decoy.txt"\n`,
       { mode: 0o755 },
     );
-    execFileSync('/usr/bin/tar', ['-czf', path.join(pkg, 'rg.tar.gz'), '-C', pkg, 'ripgrep-0.0.0']);
+    execFileSync(TAR, ['-czf', path.join(pkg, 'rg.tar.gz'), '-C', pkg, 'ripgrep-0.0.0']);
     archive = fs.readFileSync(path.join(pkg, 'rg.tar.gz'));
     fs.rmSync(path.join(pkg, 'ripgrep-0.0.0'), { recursive: true });
     downloads = 0;
@@ -58,7 +62,7 @@ describe('grep/glob tools install and use ripgrep when the machine has none', ()
         return { ok: true, status: 200, arrayBuffer: async () => archive.buffer.slice(archive.byteOffset, archive.byteOffset + archive.byteLength) as ArrayBuffer };
       },
       execFileSync: ((cmd: string, args: string[], opts: object) =>
-        execFileSync(cmd === 'tar' ? '/usr/bin/tar' : cmd, args, opts)) as typeof execFileSync,
+        execFileSync(cmd === 'tar' ? TAR : cmd, args, opts)) as typeof execFileSync,
     });
   });
 

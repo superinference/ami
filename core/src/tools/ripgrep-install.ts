@@ -1,4 +1,5 @@
 import { execFileSync } from 'child_process';
+import { systemTar } from '../utils/system-tar';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -221,7 +222,7 @@ async function install(): Promise<EnsureRipgrepResult> {
     const out = path.join(work, 'out');
     fs.mkdirSync(out);
     // `tar` ships with Linux, macOS and Windows 10+ (bsdtar reads .zip too).
-    h.execFileSync('tar', ['-xf', archive, '-C', out], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 30_000 });
+    h.execFileSync(systemTar(), ['-xf', archive, '-C', out], { stdio: ['ignore', 'ignore', 'pipe'], timeout: 30_000 });
     const found = findFile(out, platform === 'win32' ? 'rg.exe' : 'rg');
     if (!found) throw new Error('archive did not contain the ripgrep binary');
     fs.chmodSync(found, 0o755);

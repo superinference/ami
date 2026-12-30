@@ -131,7 +131,7 @@ describe('wrapWithSandbox — non-linux platform path', () => {
 });
 
 describe('wrapWithSandbox — linux with unshare available', () => {
-  it('routes to the unshare wrapper when unshare is available', () => {
+  it('routes to the unshare wrapper when unshare is available', { skip: process.platform === 'win32' && 'unshare is a Linux sandbox' }, () => {
     withPlatform('linux', () => {
       withUnshareAvailable(() => {
         const wrapped = wrapWithSandbox('curl https://example.com', '/tmp');
@@ -146,7 +146,7 @@ describe('wrapWithSandbox — linux with unshare available', () => {
 });
 
 describe('isUnshareAvailable — detection + caching', () => {
-  it('caches a positive detection so repeated calls agree', () => {
+  it('caches a positive detection so repeated calls agree', { skip: process.platform === 'win32' && 'unshare is a Linux sandbox' }, () => {
     withPlatform('linux', () => {
       withUnshareAvailable(() => {
         // First call runs detection (fake unshare exits 0 -> available).
@@ -180,7 +180,7 @@ describe('isUnshareAvailable — detection + caching', () => {
 });
 
 describe('getSandboxStatus — platform/unshare matrix', () => {
-  it('reports method=unshare on linux when unshare is available', () => {
+  it('reports method=unshare on linux when unshare is available', { skip: process.platform === 'win32' && 'unshare is a Linux sandbox' }, () => {
     withPlatform('linux', () => {
       withUnshareAvailable(() => {
         const status = getSandboxStatus();
@@ -207,7 +207,7 @@ describe('getSandboxStatus — platform/unshare matrix', () => {
 });
 
 describe('validateSandboxEnabled — fail-closed matrix', () => {
-  it('is valid on linux when unshare is available', () => {
+  it('is valid on linux when unshare is available', { skip: process.platform === 'win32' && 'unshare is a Linux sandbox' }, () => {
     withPlatform('linux', () => {
       withUnshareAvailable(() => {
         const result = validateSandboxEnabled();

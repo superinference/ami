@@ -20,12 +20,12 @@ import { npmGlobalModuleDirs } from '../src/lsp/native-typescript';
 import { stripTrailingSep } from '../src/utils/path';
 
 describe('abbreviateHome trailing separators', () => {
-  it('keeps a trailing separator on home itself and on a nested path', () => {
+  it('keeps a trailing separator on home itself and on a nested path', { skip: process.platform === 'win32' && 'POSIX separators' }, () => {
     assert.equal(abbreviateHome('/h/', '/h'), '~' + path.sep);
     assert.equal(abbreviateHome('/h/x/', '/h'), '~/x/');
     assert.equal(abbreviateHome('/h/x', '/h'), '~/x');
   });
-  it('treats a root home as a prefix that already ends with a separator', () => {
+  it('treats a root home as a prefix that already ends with a separator', { skip: process.platform === 'win32' && 'POSIX separators' }, () => {
     assert.equal(abbreviateHome('/x', '/'), '~/x');
     assert.equal(abbreviateHome('/', '/'), '~');
   });
@@ -141,7 +141,7 @@ describe('journal usage + git root', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mr-bare-'));
     try {
       execFileSync('git', ['init', '--bare', '-q', dir], { stdio: 'ignore' });
-      assert.equal(resolveGitRootUncached(dir), fs.realpathSync(dir));
+      assert.equal(fs.realpathSync.native(resolveGitRootUncached(dir)!), fs.realpathSync.native(dir));
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

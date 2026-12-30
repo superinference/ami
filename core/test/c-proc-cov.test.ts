@@ -50,7 +50,7 @@ describe('process-manager — Windows spawn/kill branches (osHooks seam)', () =>
     return pm;
   }
 
-  it('spawn uses the cmd/[/c] shell form when the platform reports win32', async () => {
+  it('spawn uses the cmd/[/c] shell form when the platform reports win32', { skip: process.platform === 'win32' && 'simulates Windows from another system; cmd exists here' }, async () => {
     const pm = mk();
     const real = osHooks.platform;
     let id: string;

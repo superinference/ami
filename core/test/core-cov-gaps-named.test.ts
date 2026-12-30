@@ -289,14 +289,14 @@ describe('treeify gap closure', () => {
 // scratchpad — empty-after-strip + default process.env + trailing-sep normalize
 // ---------------------------------------------------------------------------
 describe('scratchpad gap closure', () => {
-  it('resolveScratchpadDir collapses a root-only path that strips to empty back to abs', () => {
+  it('resolveScratchpadDir collapses a root-only path that strips to empty back to abs', { skip: process.platform === 'win32' && 'POSIX root paths' }, () => {
     // On POSIX path.resolve('/') === '/'; replace trailing seps → '' → || abs keeps '/'.
     const got = resolveScratchpadDir({ [SCRATCHPAD_DIR_ENV]: '/' });
     assert.equal(got, '/');
     assert.equal(isScratchpadPath('/', { [SCRATCHPAD_DIR_ENV]: '/' }), true);
   });
 
-  it('isScratchpadPath normalizes a trailing-sep candidate against the dir', () => {
+  it('isScratchpadPath normalizes a trailing-sep candidate against the dir', { skip: process.platform === 'win32' && 'POSIX root paths' }, () => {
     const env = { [SCRATCHPAD_DIR_ENV]: '/tmp/scratchpad-cov' };
     assert.equal(isScratchpadPath('/tmp/scratchpad-cov/', env), true);
   });

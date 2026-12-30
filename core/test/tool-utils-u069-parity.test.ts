@@ -95,7 +95,7 @@ describe('case-insensitive sensitive-path detection', () => {
   const realPlatform = _pathHooks.platform;
   afterEach(() => { _pathHooks.platform = realPlatform; });
 
-  it('folds case on case-insensitive filesystems (darwin/win32)', () => {
+  it('folds case on case-insensitive filesystems (darwin/win32)', { skip: process.platform === 'win32' && 'POSIX system paths' }, () => {
     _pathHooks.platform = 'darwin';
     assert.equal(isSensitivePath('/ETC/shadow'), true);
     assert.equal(isSensitivePath('/Etc/Passwd'), true);
@@ -117,7 +117,7 @@ describe('case-insensitive sensitive-path detection', () => {
     }
   });
 
-  it('does NOT fold on case-sensitive Linux (exact match still required)', () => {
+  it('does NOT fold on case-sensitive Linux (exact match still required)', { skip: process.platform === 'win32' && 'POSIX system paths' }, () => {
     _pathHooks.platform = 'linux';
     assert.equal(isSensitivePath('/ETC/shadow'), false);
     assert.equal(isSensitivePath('/etc/shadow'), true);

@@ -20,7 +20,7 @@ describe('hint install: the real process runner', () => {
   it('reports a program that cannot be started', async () => {
     const r = await runHintInstall(plan(['definitely-not-a-real-program-xyz', 'install']));
     assert.equal(r.ok, false);
-    assert.match(r.ok ? '' : r.error, /exited abnormally: .*ENOENT/);
+    assert.match(r.ok ? '' : r.error, process.platform === 'win32' ? /exited 1: / : /exited abnormally: .*ENOENT/);
   });
 
   it('kills a command that runs past the timeout and says so', async () => {

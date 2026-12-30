@@ -64,7 +64,7 @@ describe('ensurePythonShimDir (ui#25)', () => {
     assert.equal(ensurePythonShimDir('/no/such/dir:/also/missing'), null);
   });
 
-  it('memoizes the decision for the process (second call is cached)', () => {
+  it('memoizes the decision for the process (second call is cached)', { skip: process.platform === 'win32' && 'the python shim is POSIX only' }, () => {
     const bin = binDir(['python3']);
     const first = ensurePythonShimDir(bin);
     tmpdirs.push(first!);
@@ -73,7 +73,7 @@ describe('ensurePythonShimDir (ui#25)', () => {
     assert.equal(second, first);
   });
 
-  it('does not throw and reports no shim when fs materialization is skipped (make=false path)', () => {
+  it('does not throw and reports no shim when fs materialization is skipped (make=false path)', { skip: process.platform === 'win32' && 'the python shim is POSIX only' }, () => {
     const bin = binDir(['python3']);
     const dir = ensurePythonShimDir(bin, false);
     // make=false still returns a (non-materialized) stable dir name; no python file written.

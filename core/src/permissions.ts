@@ -19,7 +19,7 @@ import { evaluateToolCeiling, type ToolCapabilityCeiling } from './tools/scoped-
 import { isReadOnlyBashCommand } from './tools/bash-cache';
 import { isScratchpadPath } from './scratchpad';
 import { TESTING_PERMISSION_TOOL_NAME } from './tools/testing-permission';
-import { isCaseInsensitiveFs } from './tools/tool-utils';
+import { _pathCompareHooks, isCaseInsensitiveFs } from './tools/tool-utils';
 import { log as logDebug } from './logger';
 import {
   SpeculativeClassifierCache,
@@ -2831,6 +2831,10 @@ export class PermissionManager {
     try {
       for (const hop of getPathsForPermissionCheck(expandPath(fp, process.cwd()))) forms.add(hop);
     } catch { /* resolution failure (e.g. a non-existent write target) — literal only */ }
+    forms.add(fp);
+    // Windows: a rule is written with `/`, the resolved path has `\` and a drive letter. Match both
+    // spellings, or the rule never applies.
+    if (_pathCompareHooks.platform === 'win32') for (const form of [...forms]) forms.add(form.replace(/\\/g, '/'));
     return [...forms];
   }
 

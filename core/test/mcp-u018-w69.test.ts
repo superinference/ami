@@ -112,7 +112,7 @@ describe('resolveDesktopMcpConfigPath', () => {
 
   it('resolves the macOS Application Support path', () => {
     const p = resolveDesktopMcpConfigPath(base({ platform: 'darwin', homedir: '/Users/me' }));
-    assert.equal(p, '/Users/me/Library/Application Support/Claude/claude_desktop_config.json');
+    assert.equal(p, path.join('/Users/me', 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'));
   });
 
   it('resolves the WSL USERPROFILE path when it exists (drive-letter stripped)', () => {

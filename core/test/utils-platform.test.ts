@@ -63,7 +63,7 @@ describe('getPlatform — typed Platform enum incl. wsl + unknown', () => {
     const expected: Record<string, Platform | undefined> = { darwin: 'macos', win32: 'windows' };
     const p = getPlatform();
     if (process.platform === 'darwin') assert.equal(p, expected.darwin);
-    else if (process.platform === 'win32') assert.equal(p, expected.windows);
+    else if (process.platform === 'win32') assert.equal(p, expected.win32);
     else if (process.platform === 'linux') assert.ok(p === 'linux' || p === 'wsl');
   });
 });

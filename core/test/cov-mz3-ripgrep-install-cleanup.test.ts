@@ -62,7 +62,7 @@ describe('ripgrep install cleanup failures', () => {
     assert.ok(fs.existsSync(marker));
   });
 
-  it('fails cleanly when no work dir can be created in the bin dir', { skip: process.getuid?.() === 0 }, async () => {
+  it('fails cleanly when no work dir can be created in the bin dir', { skip: (process.platform === 'win32' && 'Windows ignores folder permissions') || (process.getuid?.() === 0) }, async () => {
     fs.mkdirSync(managedBinDir(home), { recursive: true });
     fs.chmodSync(managedBinDir(home), 0o500);
     const r = await ensureManagedRipgrep();

@@ -12,7 +12,9 @@ let withVenv: string;
 let withPlainVenv: string;
 let without: string;
 
-function makeVenv(dir: string, name: string, bin = 'bin', exe = 'python'): string {
+const BIN = process.platform === 'win32' ? 'Scripts' : 'bin';
+
+function makeVenv(dir: string, name: string, bin = BIN, exe = process.platform === 'win32' ? 'python.exe' : 'python'): string {
   const venv = path.join(dir, name);
   fs.mkdirSync(path.join(venv, bin), { recursive: true });
   fs.writeFileSync(path.join(venv, 'pyvenv.cfg'), 'home = /usr/bin\n');
@@ -51,7 +53,7 @@ describe('python language server starts with the project venv', () => {
     const env = await spawnEnv(withVenv);
     assert.ok(env);
     assert.equal(env.VIRTUAL_ENV, path.join(withVenv, '.venv'));
-    assert.ok(env.PATH?.startsWith(path.join(withVenv, '.venv', 'bin')));
+    assert.ok(env.PATH?.startsWith(path.join(withVenv, '.venv', BIN)));
   });
 
   it('does not set a venv when the project has none', async () => {

@@ -1,3 +1,4 @@
+import { systemTar } from '../src/utils/system-tar';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as crypto from 'node:crypto';
@@ -21,7 +22,7 @@ function tarball(name: string, banner = 'ffmpeg version 9.9-test'): Buffer {
   fs.mkdirSync(path.join(src, 'package'));
   fs.writeFileSync(path.join(src, 'package', name), `#!/bin/sh\necho "${banner}"\n`, { mode: 0o755 });
   const out = path.join(dir, `${path.basename(src)}.tgz`);
-  execFileSync('tar', ['-czf', out, '-C', src, 'package']);
+  execFileSync(systemTar(), ['-czf', out, '-C', src, 'package']);
   return fs.readFileSync(out);
 }
 const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');

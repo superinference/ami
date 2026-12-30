@@ -12,7 +12,7 @@ describe('isOnPath edge cases', () => {
   beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rg-path-edge-')); resetRipgrepStatus(); });
   afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); resetRipgrepStatus(); });
 
-  it('skips empty PATH entries, directories and files that are not executable', () => {
+  it('skips empty PATH entries, directories and files that are not executable', { skip: process.platform === 'win32' && 'Windows decides what runs by extension, not mode bits' }, () => {
     fs.mkdirSync(path.join(dir, 'asdir', 'rg'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'rg'), '#!/bin/sh\n', { mode: 0o644 });
     const env = { PATH: `::${path.join(dir, 'asdir')}:${dir}` };
@@ -33,7 +33,7 @@ describe('isOnPath edge cases', () => {
     assert.equal(isOnPath('rg', {}, 'linux'), false);
   });
 
-  it('caches by PATH value until reset', () => {
+  it('caches by PATH value until reset', { skip: process.platform === 'win32' && 'Windows decides what runs by extension, not mode bits' }, () => {
     const env = { PATH: dir };
     assert.equal(isOnPath('rg', env, 'linux'), false);
     fs.writeFileSync(path.join(dir, 'rg'), '', { mode: 0o755 });

@@ -54,19 +54,21 @@ function seedFs(
   contentByPath: Record<string, string>,
   dirEntries: Record<string, string[]> = {},
 ): void {
+  // The code builds paths with the host's separator; the tables below are written with "/".
+  const slashes = (p: unknown): string => String(p).replace(/\\/g, '/');
   mock.method(execHooks, 'existsSync', (() => false) as typeof fs.existsSync);
-  mock.method(fsHooks, 'existsSync', ((p: fs.PathLike) => present.has(String(p))) as typeof fs.existsSync);
+  mock.method(fsHooks, 'existsSync', ((p: fs.PathLike) => present.has(slashes(p))) as typeof fs.existsSync);
   mock.method(fsHooks, 'lstatSync', (() => ({
     isSymbolicLink: () => false,
     mode: 0o600,
   })) as unknown as typeof fs.lstatSync);
   mock.method(fsHooks, 'readFileSync', ((p: fs.PathOrFileDescriptor) => {
-    const key = String(p);
+    const key = slashes(p);
     if (key in contentByPath) return contentByPath[key];
     throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
   }) as unknown as typeof fs.readFileSync);
   mock.method(fsHooks, 'readdirSync', ((p: fs.PathLike) => {
-    const key = String(p);
+    const key = slashes(p);
     if (key in dirEntries) return dirEntries[key] as unknown as fs.Dirent[];
     throw Object.assign(new Error('ENOTDIR'), { code: 'ENOTDIR' });
   }) as unknown as typeof fs.readdirSync);

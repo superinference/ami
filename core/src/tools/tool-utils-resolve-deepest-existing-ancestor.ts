@@ -157,6 +157,11 @@ export function realpathOrResolve(p: string): string {
   try { return fs.realpathSync(path.resolve(p)); } catch { return path.resolve(p); }
 }
 
+/** {@link realpathOrResolve} through the OS itself, which also expands Windows short names (\`RUNNER~1\`), as git does. */
+export function nativeRealpathOrResolve(p: string): string {
+  try { return fs.realpathSync.native(path.resolve(p)); } catch { return path.resolve(p); }
+}
+
 /**
  * Resolve a search path relative to cwd.
  * If inputPath is provided, resolves it absolutely; otherwise returns cwd.

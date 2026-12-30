@@ -70,7 +70,7 @@ describe('whichSync', () => {
     assert.equal(whichSync('definitely-not-here-xyz'), null);
   });
 
-  it('ignores a non-executable (no x-bit) file on POSIX', () => {
+  it('ignores a non-executable (no x-bit) file on POSIX', { skip: process.platform === 'win32' && 'POSIX lookup rules' }, () => {
     makeExe('plainfile', 0o644);
     process.env.PATH = dir;
     assert.equal(whichSync('plainfile'), null);
@@ -97,7 +97,7 @@ describe('whichSync', () => {
     assert.equal(whichSync('withgap'), exe);
   });
 
-  it('falls back to the POSIX `command -v` subprocess when the fast path misses', () => {
+  it('falls back to the POSIX `command -v` subprocess when the fast path misses', { skip: process.platform === 'win32' && 'POSIX lookup rules' }, () => {
     // A POSIX shell builtin (`:`) is not a file on PATH, so the fast path misses
     // and only the subprocess fallback can resolve it.
     assert.equal(whichSync(':'), ':');

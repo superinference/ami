@@ -266,7 +266,7 @@ describe('installManagedLsp: binary servers', () => {
     assert.equal(r.ok, true);
     const file = path.join(managedInstallDir(spec, root), 'fakebin');
     assert.deepEqual(fs.readFileSync(file), exe);
-    assert.ok(fs.statSync(file).mode & 0o100, 'owner can execute it');
+    if (process.platform !== 'win32') assert.ok(fs.statSync(file).mode & 0o100, 'owner can execute it');
     assert.deepEqual(managedLaunch(spec, root, undefined, 'linux'), { command: file, args: ['server'] });
   });
 

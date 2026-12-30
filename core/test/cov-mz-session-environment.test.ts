@@ -45,7 +45,7 @@ describe('session-environment edges', () => {
     await assert.doesNotReject(clearCwdEnvFiles('s2', env));
   });
 
-  it('script assembly tolerates unreadable fragments and a non-directory env dir', async () => {
+  it('script assembly tolerates unreadable fragments and a non-directory env dir', { skip: process.platform === 'win32' && 'needs session env files and /proc' }, async () => {
     const env = home();
     const dir = sessionEnvDirPath('s3', env);
     fs.mkdirSync(path.join(dir, 'setup-hook-0.sh'), { recursive: true }); // EISDIR on read
@@ -128,7 +128,7 @@ describe('session diff tracker + session line parsers', () => {
     assert.equal(t.a.agentContribution, 5);
     assert.equal(t.a.mtime, 2);
   });
-  it('getProcessCommand returns null for a pid that does not exist', () => {
+  it('getProcessCommand returns null for a pid that does not exist', { skip: process.platform === 'win32' && 'needs session env files and /proc' }, () => {
     assert.equal(getProcessCommand(2 ** 22 + 12345), null);
     assert.equal(getProcessCommand(1), null);
     assert.ok((getProcessCommand(process.pid) ?? '').length > 0);

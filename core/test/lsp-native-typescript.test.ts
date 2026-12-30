@@ -50,7 +50,7 @@ process.stdin.on('data', (c) => {
 `;
 
 describe('resolveNativeTypescriptLaunch', () => {
-  it('returns the native binary with --lsp --stdio for a TS7 workspace (searches parent dirs)', () => {
+  it('returns the native binary with --lsp --stdio for a TS7 workspace (searches parent dirs)', { skip: process.platform === 'win32' && 'the fake server is a POSIX script' }, () => {
     const ws = workspace({ tsserver: false, native: true });
     const sub = path.join(ws, 'a', 'b'); fs.mkdirSync(sub, { recursive: true });
     const r = resolveNativeTypescriptLaunch(sub);
@@ -75,7 +75,7 @@ describe('resolveNativeTypescriptLaunch', () => {
 });
 
 describe('typescript LSP in a TS7 workspace (real spawn)', () => {
-  it('initializes the native server instead of failing', async () => {
+  it('initializes the native server instead of failing', { skip: process.platform === 'win32' && 'the fake server is a POSIX script' }, async () => {
     const ws = workspace({ tsserver: false, native: true });
     const client = new LSPClient();
     try {

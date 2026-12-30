@@ -28,7 +28,7 @@ function blankProbe(): string[] {
 }
 
 describe('whichSync blank probe output', () => {
-  it('returns null when `command -v` succeeds with no output', () => {
+  it('returns null when `command -v` succeeds with no output', { skip: process.platform === 'win32' && 'the POSIX probe' }, () => {
     const seen = blankProbe();
     assert.equal(whichSync('sweep3-no-such-tool'), null);
     assert.deepEqual(seen, ['sh']);

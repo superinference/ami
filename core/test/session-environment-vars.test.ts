@@ -29,7 +29,7 @@ describe('getSessionEnvironmentVars', () => {
     assert.deepEqual(await getSessionEnvironmentVars(sid, env), {});
   });
 
-  it('parses export / bare / quoted assignments and ignores other lines', async () => {
+  it('parses export / bare / quoted assignments and ignores other lines', { skip: process.platform === 'win32' && 'session env files are not supported on Windows' }, async () => {
     const envFile = path.join(dir, 'activate.sh');
     fs.writeFileSync(envFile, [
       '# a comment',
@@ -48,7 +48,7 @@ describe('getSessionEnvironmentVars', () => {
     });
   });
 
-  it('a later hook fragment wins over the env file on a repeated name', async () => {
+  it('a later hook fragment wins over the env file on a repeated name', { skip: process.platform === 'win32' && 'session env files are not supported on Windows' }, async () => {
     const envFile = path.join(dir, 'activate.sh');
     fs.writeFileSync(envFile, 'export A=1\nexport B=fromfile');
     const sessionDir = sessionEnvDirPath(sid, env);

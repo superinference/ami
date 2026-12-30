@@ -130,7 +130,7 @@ describe('shell.ts — streaming via injected child process', () => {
 });
 
 describe('shell.ts — timeout + killTree (unix / windows / fallbacks)', () => {
-  it('timeout kills the unix process group via shellHooks.kill', async () => {
+  it('timeout kills the unix process group via shellHooks.kill', { skip: process.platform === 'win32' && 'Linux process groups and shells' }, async () => {
     const fake = new FakeProc();
     installFakeSpawn(fake);
     const kills = spyKill();
@@ -237,7 +237,7 @@ describe('shell.ts — stall detection (mock timers drive looksLikePrompt)', () 
     return p;
   }
 
-  it('kills a child whose last line looks like an interactive prompt', async () => {
+  it('kills a child whose last line looks like an interactive prompt', { skip: process.platform === 'win32' && 'Linux process groups and shells' }, async () => {
     const r = await runStall('Password: ', 1000, 5000);
     assert.equal(r.exitCode, null);
     assert.ok(r.stderr.includes('Stall detected'));

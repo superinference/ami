@@ -103,7 +103,7 @@ test('win32: allow does NOT strip a module prefix, so a differently-scoped allow
   });
 });
 
-test('posix: alias cross-resolution does NOT fire (a Linux `rm`/`echo` is never a PowerShell cmdlet)', async () => {
+test('posix: alias cross-resolution does NOT fire (a Linux `rm`/`echo` is never a PowerShell cmdlet)', { skip: process.platform === 'win32' && 'checks the behavior off Windows' }, async () => {
   // On a non-win32 platform (the CI host), an allow rule for a PowerShell cmdlet
   // must NOT auto-allow a POSIX alias — that would fail OPEN.
   assert.notEqual(process.platform, 'win32');

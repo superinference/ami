@@ -101,7 +101,7 @@ describe('checkSandboxDependencies — two-tier errors/warnings (the reference p
     });
   });
 
-  it('distinguishes "present but user namespaces disabled" from not-installed', () => {
+  it('distinguishes "present but user namespaces disabled" from not-installed', { skip: process.platform === 'win32' && 'unshare is a Linux sandbox' }, () => {
     withPlatform('linux', () => {
       withBrokenUnshare(() => {
         const r = checkSandboxDependencies();
