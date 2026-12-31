@@ -2,6 +2,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { isWithin } from './worktree-manager-parse-pr-reference';
+import { linkDirectory } from './utils/path';
 
 /** Extract a Node errno string (e.g. 'EACCES') from a thrown fs error, or ''. */
 export function errnoCodeOf(err: unknown): string {
@@ -32,7 +33,7 @@ export function symlinkLargeDirectories(sourceCwd: string, worktreePath: string,
     if (!isWithin(sourceCwd, source) || !isWithin(worktreePath, target)) continue;
     try {
       if (fs.existsSync(source) && !fs.existsSync(target)) {
-        fs.symlinkSync(source, target, 'dir');
+        linkDirectory(source, target);
       }
     } catch (err: unknown) {
       const code = errnoCodeOf(err);

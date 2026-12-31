@@ -174,6 +174,20 @@ export function leavesFolder(folder: string, target: string, p: typeof path.posi
 }
 
 /**
+ * Link `link` to the directory `target` (absolute). On Windows a directory
+ * symlink needs administrator rights or Developer Mode and a junction needs
+ * neither; only a network share, which a junction cannot point at, takes a
+ * symlink. Other systems ignore the type.
+ */
+export function linkDirectory(
+  target: string,
+  link: string,
+  symlink: (target: string, link: string, type: 'dir' | 'junction') => void = fs.symlinkSync,
+): void {
+  symlink(target, link, target.startsWith('\\\\') ? 'dir' : 'junction');
+}
+
+/**
  * Strip a single trailing path separator (POSIX `/` or Windows `\`) from a
  * path, but never strip the separator off a filesystem root (`/`, `C:\`).
  * Used to normalize boundary comparisons so a caller-supplied `cwd` of
