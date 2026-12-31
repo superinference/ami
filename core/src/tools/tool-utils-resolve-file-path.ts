@@ -2,7 +2,7 @@
 import * as path from 'path';
 import * as fs from 'fs';
 import type { ToolResult } from '../types';
-import { expandPath } from '../utils/path';
+import { expandPath, leavesFolder } from '../utils/path';
 import { isSpecialFileStat } from '../path-safety';
 import { getErrnoCode } from '../utils/errno';
 import { _toolUtilsHooks, isRealPathWithinRoots, isSensitivePath, isUNCPath, isWithinWorkspaceRoots, outsideWorkspaceError, resolveDeepestExistingAncestor, resolveSearchPath, validateRequiredString } from './tool-utils-resolve-deepest-existing-ancestor';
@@ -155,7 +155,7 @@ export function describeSymlinkTarget(
       return null;
     }
   }
-  const isOutsideCwd = path.relative(cwd, resolvedPath).startsWith('..');
+  const isOutsideCwd = leavesFolder(cwd, resolvedPath, _toolUtilsHooks.path);
   const message = isOutsideCwd
     ? `This will modify ${resolvedPath} (outside working directory) via a symlink`
     : `Symlink target: ${resolvedPath}`;

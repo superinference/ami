@@ -164,6 +164,16 @@ export function validatePathExpansionSafety(filePath: string): string | null {
 // ---------------------------------------------------------------------------
 
 /**
+ * Whether `target` lies outside `folder`, comparing the two paths as written. On
+ * Windows a target on another drive has no relative path: `relative` returns it
+ * whole, which is outside too.
+ */
+export function leavesFolder(folder: string, target: string, p: typeof path.posix = path): boolean {
+  const rel = p.relative(folder, target);
+  return p.isAbsolute(rel) || rel.split(p.sep)[0] === '..';
+}
+
+/**
  * Strip a single trailing path separator (POSIX `/` or Windows `\`) from a
  * path, but never strip the separator off a filesystem root (`/`, `C:\`).
  * Used to normalize boundary comparisons so a caller-supplied `cwd` of

@@ -19,10 +19,13 @@ export const _toolUtilsHooks: {
   existsSync: (p: string) => boolean;
   realpathSync: (p: string) => string;
   readlinkSync: (p: string) => string;
+  /** The path rules in use: a test sets another system's, for drives. */
+  path: typeof path.posix;
 } = {
   existsSync: (p) => fs.existsSync(p),
   realpathSync: (p) => fs.realpathSync(p),
   readlinkSync: (p) => fs.readlinkSync(p),
+  path,
 };
 
 // ---------------------------------------------------------------------------
