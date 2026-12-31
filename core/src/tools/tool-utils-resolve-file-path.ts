@@ -20,15 +20,24 @@ export function resolveFilePath(
   if (isUNCPath(filePath)) {
     return { resolved: filePath, error: { output: `Error: UNC paths are not allowed (potential NTLM credential leak): ${filePath}`, isError: true } };
   }
-  const resolved = path.isAbsolute(filePath)
+  let resolved = path.isAbsolute(filePath)
     ? filePath
     : path.resolve(cwd, filePath);
   if (isSensitivePath(resolved)) {
     return { resolved, error: { output: `Error: access to "${filePath}" is blocked — sensitive system path.`, isError: true } };
   }
-  // Logical (pre-symlink) containment: cwd OR a permission-granted root.
+  // Containment: cwd OR a permission-granted root. A workspace file may be spelled through a symlinked folder
+  // (every macOS temporary folder is), so a spelling outside is judged by where it lands, and that landing is
+  // the path handed back: what is opened is what was checked.
   if (!isWithinWorkspaceRoots(resolved, cwd, allowedRoots)) {
-    return { resolved, error: outsideWorkspaceError(filePath, cwd, allowedRoots, operation) };
+    const landing = resolveDeepestExistingAncestor(resolved);
+    if (landing.kind !== 'resolved' || !isRealPathWithinRoots(landing.path, cwd, allowedRoots)) {
+      return { resolved, error: outsideWorkspaceError(filePath, cwd, allowedRoots, operation) };
+    }
+    resolved = landing.path;
+    if (isSensitivePath(resolved)) {
+      return { resolved, error: { output: `Error: access to "${filePath}" is blocked — sensitive system path.`, isError: true } };
+    }
   }
   // Special-file (FIFO/socket/char/block device) guard — BEFORE realpathSync,
   // which can block INDEFINITELY on a FIFO waiting for a writer (a DoS a crafted
