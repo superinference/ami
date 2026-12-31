@@ -268,7 +268,9 @@ export class ProcessManager extends EventEmitter {
 
     const isWindows = osHooks.platform() === 'win32';
     const shell = isWindows ? 'cmd' : 'bash';
-    const shellArgs = isWindows ? ['/c', command] : ['-c', command];
+    // cmd.exe does not read the backslash-escaped quotes Node writes into an argument,
+    // so on Windows the command line is passed as typed (what `shell: true` does).
+    const shellArgs = isWindows ? ['/d', '/s', '/c', `"${command}"`] : ['-c', command];
 
     // Open the output file FIRST with fail-closed secure flags: if a symlink/file
     // was planted at outputPath the open throws (O_EXCL) before any child is
@@ -298,6 +300,7 @@ export class ProcessManager extends EventEmitter {
         cwd: resolvedCwd.cwd,
         stdio: fileMode ? ['ignore', fd, fd] : ['ignore', 'pipe', 'pipe'],
         detached: !isWindows,
+        ...(isWindows ? { windowsVerbatimArguments: true } : {}),
         ...(opts.env ? { env: opts.env } : {}),
       });
     } catch (err) {
