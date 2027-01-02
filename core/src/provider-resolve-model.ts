@@ -258,6 +258,11 @@ export function withHttp1(
 
 export { ignoreBlankBaseUrlEnv };
 
+/** The base URL only when the user chose one: undefined for none, or the provider's own. */
+function userBaseUrlFor(provider: string, baseUrl: string | undefined): string | undefined {
+  return baseUrl && baseUrl !== PROVIDER_BASE_URLS[provider as ProviderName] ? baseUrl : undefined;
+}
+
 export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // Env-var extra-body override (AMI_EXTRA_BODY / CLAUDE_CODE_EXTRA_BODY): deep-merge
   // the deploy-time JSON into config.extraBody BEFORE withExtraBody is composed, so it
@@ -391,9 +396,15 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     const vertexCacheFetch = isEnvTruthy(process.env.AMI_VERTEX_PROMPT_CACHE)
       ? withVertexAnthropicCache(vertexBase, config.cacheTtl)
       : (hasVertexBetas ? vertexBase : (headerFetch ?? (proxyActive ? proxyFetch : undefined)));
+    // A base URL the user set (a gateway) is the API root; the resource path goes under it.
+    // A Claude model reached through another provider keeps that provider's URL out of this.
+    const vertexRoot = provider === 'anthropic-vertex' ? userBaseUrlFor(provider, baseUrl) : undefined;
     return createVertexAnthropic({
       project,
       location,
+      ...(vertexRoot
+        ? { baseURL: `${vertexRoot.replace(/\/+$/, '')}/projects/${project}/locations/${location}/publishers/anthropic/models` }
+        : {}),
       // The cache splitter consumes the system prompt's separator; without it, strip it.
       ...(isEnvTruthy(process.env.AMI_VERTEX_PROMPT_CACHE)
         ? { fetch: vertexCacheFetch }
@@ -486,7 +497,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // Only pass baseURL when the user explicitly provided a custom one;
   // skip the default from PROVIDER_BASE_URLS (the native SDK knows its own URL).
   const defaultUrl = PROVIDER_BASE_URLS[provider as ProviderName];
-  const userBaseUrl = (baseUrl && baseUrl !== defaultUrl) ? baseUrl : undefined;
+  const userBaseUrl = userBaseUrlFor(provider, baseUrl);
   if (provider === 'xai') {
     return createXai({ apiKey, baseURL: userBaseUrl, fetch })(model);
   }
