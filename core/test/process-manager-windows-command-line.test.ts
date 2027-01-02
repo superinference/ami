@@ -6,36 +6,50 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { ProcessManager, spawnHooks, osHooks } from '../src/process-manager';
 
-const realSpawn = spawnHooks.spawn;
-const realPlatform = osHooks.platform;
+const real = { spawn: spawnHooks.spawn, ...osHooks };
 
 afterEach(() => {
-  spawnHooks.spawn = realSpawn;
-  osHooks.platform = realPlatform;
+  spawnHooks.spawn = real.spawn;
+  osHooks.platform = real.platform;
+  osHooks.gitBash = real.gitBash;
 });
 
-/** What a background command is started with on `platform`. */
-function startedWith(platform: NodeJS.Platform, command: string) {
+const GIT_BASH = 'C:\\Program Files\\Git\\bin\\bash.exe';
+
+/** What a background command is started with on `platform`, and the task it made. */
+function started(platform: NodeJS.Platform, command: string, gitBash: string | null = GIT_BASH) {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-cmdline-'));
-  let seen: { shell: string; args: string[]; verbatim: unknown } | undefined;
+  let seen: { shell: string; args: string[] } | undefined;
   osHooks.platform = () => platform;
-  spawnHooks.spawn = (shell, args, options) => {
-    seen = { shell, args, verbatim: options.windowsVerbatimArguments };
-    const proc = Object.assign(new EventEmitter(), { pid: 4242, stdout: new EventEmitter(), stderr: new EventEmitter(), unref() {}, kill: () => true });
-    return proc as never;
+  osHooks.gitBash = () => gitBash;
+  spawnHooks.spawn = (shell, args) => {
+    seen = { shell, args };
+    return Object.assign(new EventEmitter(), { pid: 4242, stdout: new EventEmitter(), stderr: new EventEmitter(), unref() {}, kill: () => true }) as never;
   };
-  new ProcessManager(cwd).spawn(command, { cwd });
-  return seen!;
+  const pm = new ProcessManager(cwd);
+  const id = pm.spawn(command, { cwd });
+  return { seen, task: pm.get(id)!, output: () => pm.getOutput(id)!.output };
 }
 
 const QUOTED = 'node -e "console.log(\'a b\')"';
 
 describe('ProcessManager: the command line of a background command', () => {
-  it('reaches cmd.exe as typed, so its double quotes survive', () => {
-    assert.deepEqual(startedWith('win32', QUOTED), { shell: 'cmd', args: ['/d', '/s', '/c', `"${QUOTED}"`], verbatim: true });
+  it('runs through Git Bash on Windows, like a foreground command, never cmd', () => {
+    assert.deepEqual(started('win32', QUOTED).seen, { shell: GIT_BASH, args: ['-c', QUOTED] });
+  });
+
+  it('repairs a Windows null redirect, which bash would write to a file', () => {
+    assert.deepEqual(started('win32', 'x 2>nul').seen?.args, ['-c', 'x 2>/dev/null']);
+  });
+
+  it('fails with what to install when Windows has no Git Bash', () => {
+    const { seen, task, output } = started('win32', QUOTED, null);
+    assert.equal(seen, undefined, 'nothing is started');
+    assert.equal(task.status, 'failed');
+    assert.match(output(), /git/i);
   });
 
   it('is one argument to bash elsewhere', () => {
-    assert.deepEqual(startedWith('linux', QUOTED), { shell: 'bash', args: ['-c', QUOTED], verbatim: undefined });
+    assert.deepEqual(started('linux', QUOTED).seen, { shell: 'bash', args: ['-c', QUOTED] });
   });
 });

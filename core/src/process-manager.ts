@@ -11,7 +11,7 @@ import { EventEmitter } from 'events';
 import { FlowManager } from './flow-manager';
 import { toWorkflowRunView, type WorkflowRunView } from './process-manager-workflow-runs';
 import { summarizeAgentActivity, type AgentActivity } from './process-manager-agent-activity';
-import { killTree } from './utils/shell';
+import { describeGitBashResolutionError, killTree, rewriteWindowsNullRedirect } from './utils/shell';
 import { isSafeSegment } from './skill-catalog';
 import { MAX_BACKGROUND_PROCESSES, MAX_COMPLETED_BUFFER, OUTPUT_FLUSH_MS, SPAWN_FAILURE_EXIT_CODE, STALL_CHECK_INTERVAL_MS, STALL_THRESHOLD_MS, TASK_ATTENTION_STATES, buildCompletionSummary, classifyExitStatus, computeElapsedMs, formatByteCap, formatStoppedByUserNotification, fsHooks, generateTaskId, osHooks, pmLogHooks, pmTraceHooks, procHooks, resolveExitCode, resolveSpawnCwd, spawnHooks } from './process-manager-build-completion-summary';
 import type { PmLifecyclePhase, TaskKind, TaskStatus } from './process-manager-build-completion-summary';
@@ -256,21 +256,19 @@ export class ProcessManager extends EventEmitter {
     // known-good root; if THAT is also gone, short-circuit to 'failed' with a clear
     // message instead of letting child_process.spawn surface a bare async ENOENT.
     const resolvedCwd = resolveSpawnCwd(opts.cwd, this.rootCwd);
-    if (resolvedCwd.error) {
+    // A background command is bash, like a foreground one: on Windows that is Git Bash, never `cmd`.
+    const isWindows = osHooks.platform() === 'win32';
+    const shell = isWindows ? osHooks.gitBash() : 'bash';
+    const cannotStart = resolvedCwd.error ?? (shell ? undefined : describeGitBashResolutionError().trim());
+    if (cannotStart || !shell) {
       const outputPath = path.join(this.tasksDir, `${taskId}.output`);
       try {
         const fd0 = fs.openSync(outputPath, secureWriteFlags());
-        try { fs.writeSync(fd0, Buffer.from(`[${resolvedCwd.error}]\n`)); } finally { fs.closeSync(fd0); }
+        try { fs.writeSync(fd0, Buffer.from(`[${cannotStart}]\n`)); } finally { fs.closeSync(fd0); }
       } catch { /* best-effort diagnostic */ }
-      return this.createTerminalStub(taskId, { command, description, status: 'failed', exitCode: null, kind: opts.kind, agentId: opts.agentId, toolUseId: opts.toolUseId, outputPath, error: resolvedCwd.error });
+      return this.createTerminalStub(taskId, { command, description, status: 'failed', exitCode: null, kind: opts.kind, agentId: opts.agentId, toolUseId: opts.toolUseId, outputPath, error: cannotStart });
     }
     const outputPath = path.join(this.tasksDir, `${taskId}.output`);
-
-    const isWindows = osHooks.platform() === 'win32';
-    const shell = isWindows ? 'cmd' : 'bash';
-    // cmd.exe does not read the backslash-escaped quotes Node writes into an argument,
-    // so on Windows the command line is passed as typed (what `shell: true` does).
-    const shellArgs = isWindows ? ['/d', '/s', '/c', `"${command}"`] : ['-c', command];
 
     // Open the output file FIRST with fail-closed secure flags: if a symlink/file
     // was planted at outputPath the open throws (O_EXCL) before any child is
@@ -296,11 +294,11 @@ export class ProcessManager extends EventEmitter {
     const fileMode = opts.fileMode === true;
     let proc: child_process.ChildProcess;
     try {
-      proc = spawnHooks.spawn(shell, shellArgs, {
+      proc = spawnHooks.spawn(shell, ['-c', rewriteWindowsNullRedirect(command)], {
         cwd: resolvedCwd.cwd,
         stdio: fileMode ? ['ignore', fd, fd] : ['ignore', 'pipe', 'pipe'],
         detached: !isWindows,
-        ...(isWindows ? { windowsVerbatimArguments: true } : {}),
+        windowsHide: true,
         ...(opts.env ? { env: opts.env } : {}),
       });
     } catch (err) {

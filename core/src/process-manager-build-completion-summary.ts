@@ -1,4 +1,5 @@
 // Split from process-manager.ts by scripts/split-module.mjs (move-only; verified by scripts/verify-split.mjs).
+import { getCachedGitBashPath } from './utils/shell';
 import * as child_process from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -46,10 +47,13 @@ export const MAX_BACKGROUND_PROCESSES = 20;
 export const MAX_COMPLETED_BUFFER = 1000;
 
 /**
- * DI seam for platform detection. Defaults to the real `os.platform()`; tests
- * override it to drive the Windows-only spawn/kill branches on non-Windows CI.
+ * DI seam for the platform and the Windows shell. Defaults to `os.platform()` and the discovered Git Bash; tests
+ * override them to drive the Windows-only spawn/kill branches on non-Windows CI.
  */
-export const osHooks: { platform: () => NodeJS.Platform } = { platform: () => os.platform() };
+export const osHooks: { platform: () => NodeJS.Platform; gitBash: () => string | null } = {
+  platform: () => os.platform(),
+  gitBash: () => getCachedGitBashPath(),
+};
 
 export function isProcessAlive(pid: number): boolean {
   try {
