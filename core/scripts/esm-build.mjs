@@ -10,7 +10,7 @@
 // reach, capping measured branch coverage well below the real source. Compiling
 // to native ESM removes those helpers so branch coverage reflects the true source.
 // ===========================================================================
-import { build, stop } from 'esbuild';
+import { compileFiles } from './compile-batches.mjs';
 import { readFileSync, writeFileSync, readdirSync, rmSync, existsSync, mkdirSync, symlinkSync } from 'fs';
 import { join, relative, dirname, resolve as resolvePath } from 'path';
 import { fileURLToPath } from 'url';
@@ -56,22 +56,6 @@ export function walk(dir, filter, acc = []) {
 }
 
 const isCompilable = (n) => (n.endsWith('.ts') || n.endsWith('.tsx')) && !n.endsWith('.d.ts');
-
-/**
- * How many files one esbuild call compiles. It links each entry point against
- * everything else in the same call, so its memory grows with the square of that
- * number: a few thousand files in one call take gigabytes and run a Windows CI
- * machine out of memory.
- */
-export const COMPILE_BATCH = 200;
-
-/** Compiles `entryPoints` in batches, then ends the esbuild process so none of its memory outlives the build. */
-export async function compileFiles(entryPoints, options, compile = build) {
-  for (let i = 0; i < entryPoints.length; i += COMPILE_BATCH) {
-    await compile({ ...options, entryPoints: entryPoints.slice(i, i + COMPILE_BATCH) });
-  }
-  await stop();
-}
 
 /**
  * Compile the layer's src + tests to native ESM and return everything callers

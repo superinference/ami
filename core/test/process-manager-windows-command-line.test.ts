@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ProcessManager, spawnHooks, osHooks } from '../src/process-manager';
+import { getCachedGitBashPath } from '../src/utils/shell';
 
 const real = { spawn: spawnHooks.spawn, ...osHooks };
 
@@ -32,6 +33,12 @@ function started(platform: NodeJS.Platform, command: string, gitBash: string | n
 }
 
 const QUOTED = 'node -e "console.log(\'a b\')"';
+
+describe('the Windows shell seam', () => {
+  it('is the discovered Git Bash unless a test replaces it', () => {
+    assert.equal(real.gitBash(), getCachedGitBashPath());
+  });
+});
 
 describe('ProcessManager: the command line of a background command', () => {
   it('runs through Git Bash on Windows, like a foreground command, never cmd', () => {
