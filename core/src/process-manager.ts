@@ -644,6 +644,8 @@ export class ProcessManager extends EventEmitter {
    * partial result, always surfaces — matching the reference's bash-vs-agent split.
    */
   kill(taskId: string, opts: { suppressCompletion?: boolean; reason?: string; deferRegistrySync?: boolean } = {}): boolean {
+    const owner = this.nestedOwner(taskId);
+    if (owner) return owner.kill(taskId, opts);
     const entry = this.processes.get(taskId);
     if (!entry || entry.status !== 'running') return false;
 
@@ -1065,7 +1067,7 @@ export class ProcessManager extends EventEmitter {
     totalLinesEstimate?: number;
   } | null {
     const entry = this.processes.get(taskId);
-    if (!entry) return null;
+    if (!entry) return this.nestedOwner(taskId)?.getOutput(taskId, tailLines, filter, maxReadBytes) ?? null;
 
     const read = readFormattedTaskOutput({
       outputPath: entry.outputPath,
@@ -1108,7 +1110,7 @@ export class ProcessManager extends EventEmitter {
 
   get(taskId: string): BackgroundProcess | null {
     const entry = this.processes.get(taskId);
-    if (!entry) return null;
+    if (!entry) return this.nestedOwner(taskId)?.get(taskId) ?? null;
     const { proc, outputFd, bytesWritten, _pausedAt, _stallNotified, _lastGrowthAt, _abortSignal, _retryFn, _skipFn, _stderrTail, _maxOutputBytes, _fileMode, _adoptPoll, _onIdleCallbacks, _lastSyncedMessagesLength, _lastReportedOutputOffset, ...rest } = entry;
     return rest;
   }
@@ -1158,6 +1160,8 @@ export class ProcessManager extends EventEmitter {
    * introspection event. Returns true when the interrupt was delivered.
    */
   interruptAgentTurn(taskId: string): boolean {
+    const owner = this.nestedOwner(taskId);
+    if (owner) return owner.interruptAgentTurn(taskId);
     const entry = this.processes.get(taskId);
     if (!entry || entry.status !== 'running' || entry.kind !== 'agent') return false;
     try { entry.proc.kill(); } catch { /* abort already fired */ }
@@ -1235,7 +1239,25 @@ export class ProcessManager extends EventEmitter {
       .filter((e) => e.kind === 'agent' && !this._foregroundAgents.has(e.taskId))
       .map((e) => this.backgroundAgentView(e));
     const foreground = [...this._foregroundAgents.values()].map((r) => this.foregroundAgentView(r));
-    return [...background, ...foreground].sort((a, b) => a.startTime - b.startTime);
+    const nested = [...this._agentManagers].flatMap((manager) => manager.listAgents());
+    return [...background, ...foreground, ...nested].sort((a, b) => a.startTime - b.startTime);
+  }
+
+  /** The managers of this session's agents: what an agent starts is tracked there, and listed here too. */
+  private readonly _agentManagers = new Set<ProcessManager>();
+
+  adoptAgentsOf(child: ProcessManager): void {
+    this._agentManagers.add(child);
+    child._listedByLead = true;
+  }
+
+  /** Whether another manager lists this one's agents. */
+  private _listedByLead = false;
+
+  /** The manager below this one that tracks `taskId`, when this one does not itself. */
+  private nestedOwner(taskId: string): ProcessManager | undefined {
+    if (this.processes.has(taskId) || this._foregroundAgents.has(taskId)) return undefined;
+    return [...this._agentManagers].find((manager) => manager.getAgent(taskId) !== undefined);
   }
 
   /** Every background workflow run, oldest first: a group of agents with a phase and a count, beside the agent list. */
@@ -1269,7 +1291,8 @@ export class ProcessManager extends EventEmitter {
     const rec = this._foregroundAgents.get(taskId);
     if (rec) return this.foregroundAgentView(rec);
     const entry = this.processes.get(taskId);
-    return entry && entry.kind === 'agent' ? this.backgroundAgentView(entry) : undefined;
+    if (entry) return entry.kind === 'agent' ? this.backgroundAgentView(entry) : undefined;
+    return this.nestedOwner(taskId)?.getAgent(taskId);
   }
 
   private foregroundAgentView(r: ForegroundRecord): AgentView {
@@ -1316,7 +1339,7 @@ export class ProcessManager extends EventEmitter {
    * killed in place or only dismissed once terminal.
    */
   hasForegroundAbort(taskId: string): boolean {
-    return this._foregroundAborts.has(taskId);
+    return this._foregroundAborts.has(taskId) || (this.nestedOwner(taskId)?.hasForegroundAbort(taskId) ?? false);
   }
 
   /**
@@ -1330,7 +1353,7 @@ export class ProcessManager extends EventEmitter {
    */
   abortForeground(taskId: string): boolean {
     const abortFn = this._foregroundAborts.get(taskId);
-    if (!abortFn) return false;
+    if (!abortFn) return this.nestedOwner(taskId)?.abortForeground(taskId) ?? false;
     this._foregroundAborts.delete(taskId);
     this.finishForegroundAgent(taskId, 'killed');
     this.traceLifecycle('kill', taskId, { foreground: true });
@@ -2215,7 +2238,10 @@ export class ProcessManager extends EventEmitter {
     // abort tears those subagents down at session end; the callbacks must not outlive
     // the manager.
     this._foregroundAborts.clear();
-    this._foregroundAgents.clear();
+    // An agent's manager keeps what finished once the agent ends: the lead still lists it from there.
+    for (const record of [...this._foregroundAgents.values()]) {
+      if (!this._listedByLead || record.status === 'running') this._foregroundAgents.delete(record.id);
+    }
     this.removeAllListeners();
   }
 }
