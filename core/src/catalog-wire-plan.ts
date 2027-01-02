@@ -28,13 +28,12 @@ export const NATIVE_SDK_AMI_SLUGS = new Set<ProviderName>([
   'anthropic', 'anthropic-vertex', 'google', 'google-vertex',
   'xai', 'mistral', 'cohere', 'deepseek', 'groq',
   'togetherai', 'fireworks', 'alibaba', 'deepinfra', 'cerebras',
-  'huggingface',
 ]);
 
 /** AMI slugs routed through createOpenAI (OpenAI-compatible wire). */
 export const OPENAI_COMPAT_AMI_SLUGS = new Set<ProviderName>([
   'openai', 'perplexity', 'openrouter', 'ollama', 'luma', 'nvidia', 'ai-gateway',
-  'azure-openai', 'azure-foundry', 'amazon-bedrock',
+  'azure-openai', 'azure-foundry', 'amazon-bedrock', 'huggingface',
 ]);
 
 /** Hosted vendors whose keys and endpoints are OpenAI-shaped, so a model they alone publish can name the session's provider. */

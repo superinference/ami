@@ -42,7 +42,7 @@ describe('describeProviders', () => {
     const byId = new Map(providers.map(p => [p.id, p]));
     for (const id of [
       'xai', 'mistral', 'cohere', 'deepseek', 'groq', 'togetherai',
-      'fireworks', 'alibaba', 'deepinfra', 'cerebras', 'huggingface',
+      'fireworks', 'alibaba', 'deepinfra', 'cerebras', 
       'google', 'anthropic',
     ]) {
       assert.equal(byId.get(id)!.nativeSdk, true, `${id} should be native`);

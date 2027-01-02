@@ -16,7 +16,6 @@ import { createFireworks } from '@ai-sdk/fireworks';
 import { createAlibaba } from '@ai-sdk/alibaba';
 import { createDeepInfra } from '@ai-sdk/deepinfra';
 import { createCerebras } from '@ai-sdk/cerebras';
-import { createHuggingFace } from '@ai-sdk/huggingface';
 import { isEnvTruthy } from './analytics';
 import { log } from './logger';
 import { getMTLSConfig, getTLSConnectOptions, describeCATrustStore } from './utils/mtls';
@@ -519,7 +518,9 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
     return createCerebras({ apiKey, baseURL: userBaseUrl, fetch })(model);
   }
   if (provider === 'huggingface') {
-    return createHuggingFace({ apiKey, baseURL: userBaseUrl, fetch })(model);
+    // Chat completions: the dedicated client drops tool calls and their results from
+    // the history, so a model would never learn what its tools returned.
+    return createOpenAI({ name: 'huggingface', apiKey, baseURL: userBaseUrl ?? defaultUrl, fetch }).chat(model);
   }
 
   // Remaining OpenAI-compatible providers (openai, openrouter, nvidia, perplexity, ollama, luma, ai-gateway)
