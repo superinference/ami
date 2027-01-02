@@ -128,4 +128,12 @@ export const MANAGED_NPM_CLOSURES: Record<string, { version: string; url: string
       { path: 'node_modules/vscode-languageserver-types', url: 'https://registry.npmjs.org/vscode-languageserver-types/-/vscode-languageserver-types-3.17.3.tgz', integrity: 'sha512-SYU4z1dL0PyIMd4Vj8YOqFvHu7Hz/enbWtpfnVbJHU4Nd1YNYx8u0ennumc6h48GQNeOLxmwySmnADouT/AuZA==' },
     ],
   },
+  'typescript-language-server': {
+    version: '6.1.0',
+    url: 'https://registry.npmjs.org/typescript-language-server/-/typescript-language-server-6.1.0.tgz',
+    integrity: 'sha512-/O/dr2CbvDS1W9jKJcBQxk4WagUQ97oBb8k/eq9cOslsbtAuC2BDPpkcULxE2SEZiPIJvVNLeNjLZe9hQl1zCQ==',
+    deps: [
+      { path: 'node_modules/typescript', url: 'https://registry.npmjs.org/typescript/-/typescript-5.9.3.tgz', integrity: 'sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==' },
+    ],
+  },
 };

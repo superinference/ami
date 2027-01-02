@@ -356,6 +356,13 @@ export class LSPClient implements DiagnosticSource {
       // precedence over the generic command when the workspace requires it.
       const workspaceLaunch = config.resolveLaunch?.(config.workspaceFolder ?? cwd);
       if (workspaceLaunch) { resolvedCommand = workspaceLaunch.command; spawnArgs = workspaceLaunch.args; }
+      // `npx --no-install <server>` resolves whenever npx does, so the managed install below would never be
+      // reached: use it when neither the workspace nor PATH has the server npx would run.
+      const viaNpx = !workspaceLaunch && resolvedCommand ? npxServerName(resolvedCommand, spawnArgs) : undefined;
+      if (viaNpx && !this._isBinaryInstalled(viaNpx) && !workspaceHasBin(config.workspaceFolder ?? cwd, viaNpx)) {
+        const managed = this._managedLaunch(language);
+        if (managed) { resolvedCommand = managed.command; spawnArgs = managed.args; }
+      }
       if (!resolvedCommand) {
         // Not on PATH: fall back to an AMI-managed install (installed with the user's
         // consent from the pinned catalog), run with this process's own Node.
@@ -1597,6 +1604,20 @@ export function getLSPClient(): LSPClient {
  */
 export function peekLSPClient(): LSPClient | null {
   return _lspClient;
+}
+
+/** The server an `npx --no-install` launch would run, else undefined. */
+function npxServerName(command: string, args: readonly string[]): string | undefined {
+  const base = path.basename(command).toLowerCase().replace(/\.cmd$/, '');
+  return base === 'npx' && args.includes('--no-install') ? args.find((arg) => !arg.startsWith('-')) : undefined;
+}
+
+/** Whether `name` is installed in `node_modules/.bin` of `dir` or of a folder above it. */
+function workspaceHasBin(dir: string, name: string): boolean {
+  for (let at = path.resolve(dir); ; at = path.dirname(at)) {
+    if (fs.existsSync(path.join(at, 'node_modules', '.bin', name))) return true;
+    if (path.dirname(at) === at) return false;
+  }
 }
 
 /** True when `command` is npx run with --no-install and its stderr says the package is not there. */

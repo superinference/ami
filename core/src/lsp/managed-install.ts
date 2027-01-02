@@ -124,6 +124,10 @@ export const MANAGED_LSP_CATALOG: readonly ManagedLspSpec[] = [
     entry: 'langserver.index.js',
     args: ['--stdio'],
   },
+  // TypeScript 5 is pinned beside the server for a workspace that brings none of its own.
+  fromClosure('typescript-language-server', {
+    language: 'typescript', displayName: 'TypeScript Language Server', entry: 'lib/cli.mjs', args: ['--stdio'],
+  }),
   fromClosure('yaml-language-server', {
     language: 'yaml', displayName: 'YAML Language Server', entry: 'bin/yaml-language-server', args: ['--stdio'],
   }),
