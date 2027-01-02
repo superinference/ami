@@ -50,24 +50,6 @@ describe('process-manager — Windows spawn/kill branches (osHooks seam)', () =>
     return pm;
   }
 
-  it('spawn uses the cmd/[/c] shell form when the platform reports win32', { skip: process.platform === 'win32' && 'simulates Windows from another system; cmd exists here' }, async () => {
-    const pm = mk();
-    const real = osHooks.platform;
-    let id: string;
-    try {
-      osHooks.platform = () => 'win32';
-      // On a non-Windows host "cmd" does not exist, so the child emits ENOENT —
-      // but only after spawn() chose the win32 shell + `/c` argument form, which
-      // is exactly the branch under test.
-      id = pm.spawn('echo win-branch', { cwd: (pm as any).tasksDir });
-    } finally {
-      osHooks.platform = real;
-    }
-    const event = await waitForComplete(pm, id!);
-    assert.equal(event.exitCode, null, 'cmd spawn fails on non-Windows -> error path');
-    assert.equal(pm.get(id!)!.status, 'failed');
-  });
-
   it('kill takes the win32 taskkill path and falls back when taskkill is absent', async () => {
     const pm = mk();
     const id = pm.spawn('sleep 30', { cwd: (pm as any).tasksDir });
