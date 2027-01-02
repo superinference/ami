@@ -2211,8 +2211,10 @@ export const taskTool: ToolDefinition = {
         // Stamp a live cumulative usage snapshot (tokens / tool-uses / elapsed) onto
         // the relayed progress so the roster shows running spend + wall-clock as it
         // happens, not just at the terminal subagent_result (parity: task_progress usage).
-        const relayed = attachSubagentUsage(
-          mapChildToSubagentEvent(event, taskId, relayDepth),
+        const mapped = mapChildToSubagentEvent(event, taskId, relayDepth);
+        // An event about an agent this one started keeps its own usage figures.
+        const relayed = mapped === event ? mapped : attachSubagentUsage(
+          mapped,
           { totalTokens, toolUses: toolUseCount, durationMs: Date.now() - startedAt },
         );
         if (relayed) context._emitChild?.(relayed);

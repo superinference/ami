@@ -142,6 +142,11 @@ export function mapChildToSubagentEvent(
   depth: number,
 ): EngineEvent | null {
   switch (child.type) {
+    // What the child relays about its own agents goes up as it is: it already names its node and depth.
+    case 'subagent_start':
+    case 'subagent_progress':
+    case 'subagent_result':
+      return child;
     case 'text_delta':
       // PARITY: drop whitespace-only deltas (blank roster flicker) but relay the
       // text with internal spacing preserved, bounded so a run-away child can't
