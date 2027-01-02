@@ -138,13 +138,19 @@ describe('validateAskUserQuestionInput', () => {
     assert.equal(res, null);
   });
 
-  it('ignores non-string questions/labels for uniqueness (no false dup)', () => {
+  it('ignores missing labels for uniqueness (no false dup)', () => {
     const res = validateAskUserQuestionInput({
       questions: [
-        { options: okOptions },
-        { options: okOptions },
+        { question: 'one', options: [{}, {}] },
+        { question: 'two', options: okOptions },
       ],
     });
     assert.equal(res, null);
+  });
+
+  it('rejects a question with no text, before anything else about it', () => {
+    for (const input of [{}, { question: '   ' }, { questions: [{ options: okOptions }] }, { questions: [{ question: 7 }] }]) {
+      assert.match(String(validateAskUserQuestionInput(input as never)), /non-empty "question"/);
+    }
   });
 });

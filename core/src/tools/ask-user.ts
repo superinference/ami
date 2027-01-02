@@ -323,6 +323,14 @@ export function validateAskUserQuestionInput(input: AskUserQuestionInputLike): s
     return `Provide ${ASK_USER_MIN_QUESTIONS}-${ASK_USER_MAX_QUESTIONS} questions (got ${qList.length}).`;
   }
 
+  // A call with no question text must go back to the model: there is nothing to ask.
+  for (const q of qList) {
+    const asked = q.question ?? input.question;
+    if (typeof asked !== 'string' || !asked.trim()) {
+      return 'Error: every question needs a non-empty "question". Pass questions: [{ "question": "...", "options": [...] }].';
+    }
+  }
+
   for (const q of qList) {
     if (
       Array.isArray(q.options) &&

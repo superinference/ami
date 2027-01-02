@@ -9,8 +9,9 @@ test('result cap comes from the tool definition', () => {
 });
 
 test('option-count and header errors name an unnamed question as empty', () => {
-  assert.match(String(validateAskUserQuestionInput({ questions: [{ options: [{ label: 'a' }] }] } as never)), /Question "" must have/);
-  assert.match(String(validateAskUserQuestionInput({ questions: [{ header: 'x'.repeat(20), options: opts }] } as never)), /Question "" header/);
+  // The top-level question stands in for a listed one that has none of its own.
+  assert.match(String(validateAskUserQuestionInput({ question: 'top', questions: [{ options: [{ label: 'a' }] }] } as never)), /Question "" must have/);
+  assert.match(String(validateAskUserQuestionInput({ question: 'top', questions: [{ header: 'x'.repeat(20), options: opts }] } as never)), /Question "" header/);
 });
 
 test('multiSelect with previews on options only is rejected; html preview without options is fine', () => {
