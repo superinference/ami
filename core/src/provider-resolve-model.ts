@@ -49,8 +49,7 @@ import { getPromptCachingEnabled } from './provider-transform-strip-excess-media
 import { stripOpenRouterPrefix } from './openrouter-prefix';
 import {
   endpointAcceptsClientRequestId, buildRequestIdHeader, withRequestIdDebugTrace,
-  withPromptDump, isFirstPartyBaseUrl,
-} from './provider-fetch-instrumentation';
+  withPromptDump, isFirstPartyBaseUrl, withStreamEndWitness } from './provider-fetch-instrumentation';
 import { resolveModelForProvider } from './provider';
 
 
@@ -263,7 +262,7 @@ function userBaseUrlFor(provider: string, baseUrl: string | undefined): string |
   return baseUrl && baseUrl !== PROVIDER_BASE_URLS[provider as ProviderName] ? baseUrl : undefined;
 }
 
-export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
+export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[], onStreamEnd?: () => void) {
   // Env-var extra-body override (AMI_EXTRA_BODY / CLAUDE_CODE_EXTRA_BODY): deep-merge
   // the deploy-time JSON into config.extraBody BEFORE withExtraBody is composed, so it
   // rides every OpenAI-compatible request. Explicit config.extraBody (CLI flag / config
@@ -327,6 +326,7 @@ export function resolveModel(config: ProviderConfig, tools?: ToolDefinition[]) {
   // fallback below stay unaffected in the common case.
   const dumpActive = dumpPromptsEnabled();
   proxyFetch = withPromptDump(proxyFetch, { sessionId: config.promptCacheKey });
+  if (onStreamEnd) proxyFetch = withStreamEndWitness(proxyFetch, onStreamEnd);
   // L6: attach a client-generated request-id header for log correlation /
   // traceability, unless the caller already set one. Additive — merged into the
   // same extra-header fetch wrapper so it rides every outgoing API request. Gated

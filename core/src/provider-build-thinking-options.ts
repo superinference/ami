@@ -427,6 +427,9 @@ export function isEmptyStreamError(errorText: string | undefined): boolean {
   return errorText === EMPTY_STREAM_ERROR;
 }
 
+/** A stream that stopped after some output, before the model said it had finished. */
+export const CUT_OFF_STREAM_ERROR = 'The reply was cut off: the connection closed before the model finished';
+
 export const MAX_RETRIES = 5;
 
 export const BASE_DELAY_MS = 1000;

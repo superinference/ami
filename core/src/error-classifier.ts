@@ -319,6 +319,7 @@ export function classifyError(error: string | Error | unknown): ClassifiedError 
     lower.includes('network') ||
     lower.includes('fetch failed') ||
     lower.includes('socket hang up') ||
+    lower.includes('reply was cut off') ||
     lower.includes('dns')
   ) {
     return { category: 'network_error', message: errorString, retryable: true, shouldCompact: false, shouldFallback: false, suggestedDelay: 5000 };

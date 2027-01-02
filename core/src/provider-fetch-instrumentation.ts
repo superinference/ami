@@ -313,3 +313,23 @@ export const NETWORK_ENV_FLAGS: ReadonlyArray<{ flag: string; affects: string; d
     description: 'Node.js options (on the command line or in NODE_OPTIONS) that make proxied and mTLS connections also trust the operating system\'s certificate store, besides the bundled certificates',
   },
 ];
+
+/** Calls `onEnd` when a response body carries the `[DONE]` that closes an OpenAI-style stream. */
+export function withStreamEndWitness(inner: typeof fetch, onEnd: () => void): typeof fetch {
+  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const res = await inner(input, init);
+    if (!res.ok || !res.body) return res;
+    const decoder = new TextDecoder();
+    let tail = '';
+    const watch = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        const text = tail + decoder.decode(chunk, { stream: true });
+        if (/(^|\n)data: ?\[DONE\]/.test(text)) onEnd();
+        // Enough to join a marker split across two chunks.
+        tail = text.slice(-16);
+        controller.enqueue(chunk);
+      },
+    });
+    return new Response(res.body.pipeThrough(watch), res);
+  }) as typeof fetch;
+}

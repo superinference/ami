@@ -39,7 +39,7 @@ import { anthropicSystemBlocks, CONTEXT_MANAGEMENT_BETA, EXTENDED_CACHE_TTL_BETA
 import { buildAnthropicContextManagement, buildProxyConnectOptions, proxyTransportHooks, recordNetworkTrustDiagnostics, withAnthropicBetaHeader } from './provider-record-network-trust-diagnostics';
 import type { CountTokensRequest } from './provider-record-network-trust-diagnostics';
 import { REDACTED_THINKING_PLACEHOLDER, convertMessages, convertToolsForSDK, extractCacheCreationSplit, extractCacheCreationTokens, extractCachedPromptTokens, extractReasoningTokens, extractRedactedThinkingData, getVertexRegionForModel, hoistSystemPrompt, markLastToolCacheControl, withDynamicBoundaryStrip } from './provider-convert-messages';
-import { BASE_DELAY_MS, EMPTY_STREAM_ERROR, MAX_RETRIES, RETRY_HEARTBEAT_INTERVAL_MS, buildAnthropicCacheControl, buildThinkingOptions, isEmptyStreamError, promptTokensForFit, resolveCacheTtl, resolvePromptCacheScope, resolvePromptCacheStrategy, sleepWithRetryHeartbeat, withVertexAnthropicCache } from './provider-build-thinking-options';
+import { BASE_DELAY_MS, CUT_OFF_STREAM_ERROR, EMPTY_STREAM_ERROR, MAX_RETRIES, RETRY_HEARTBEAT_INTERVAL_MS, buildAnthropicCacheControl, buildThinkingOptions, isEmptyStreamError, promptTokensForFit, resolveCacheTtl, resolvePromptCacheScope, resolvePromptCacheStrategy, sleepWithRetryHeartbeat, withVertexAnthropicCache } from './provider-build-thinking-options';
 import { DEFAULT_REQUEST_TIMEOUT_MS, OVERLOADED_ERROR_STATUS, STREAM_STALL_THRESHOLD_MS, adjustParamsForNonStreaming, buildMockRateLimitChunk, envApiTimeoutMs, envStreamIdleTimeoutMs, extractStatusCode, formatSslError, formatTimeoutError, generateTextToStreamAdapter, identifyGateway, isOverloadedError, isSslError, isStaleConnectionError, nonStreamingFallbackEnabled, parseMaxTokensContextOverflowError, recoverMaxTokensFromContextOverflow, sanitizeErrorMessage } from './provider-generate-text-to-stream-adapter';
 import type { QuerySource } from './provider-generate-text-to-stream-adapter';
 import { isFirstPartyBaseUrl, resolveClientRequestId } from './provider-fetch-instrumentation';
@@ -307,7 +307,8 @@ export async function* streamChatCompletion(
   // stream-part switch (tool-call / finish-step / error / reasoning) and the
   // generator's catch (abort / MissingToolResults / API errors) deterministically.
   const streamTextFn = options?.streamTextImpl ?? streamText;
-  const model = resolveModel(config, tools);
+  let sawStreamEnd = false;
+  const model = resolveModel(config, tools, () => { sawStreamEnd = true; });
   const inferred = inferProviderFromKeyAndUrl(config.apiKey, config.baseUrl)
     || inferProviderFromEnv();
   const modelId = config.model || inferred?.defaultModel || startingModel('openai');
@@ -574,6 +575,7 @@ export async function* streamChatCompletion(
     // reasoning). Drives empty-stream detection after the loop: a stream that
     // ends with neither output nor a finish-step/error is degenerate.
     let producedOutput = false;
+    let sawToolCall = false;
 
     const stream = result.stream;
     for await (const part of stream) {
@@ -588,6 +590,7 @@ export async function* streamChatCompletion(
           // We emit a single tool_call_delta with the full payload so
           // engine.ts's accumulator can build the final ToolCallContent.
           producedOutput = true;
+          sawToolCall = true;
           const thoughtSignature = toolCallThoughtSignature(part);
           yield {
             type: 'tool_call_delta',
@@ -605,10 +608,23 @@ export async function* streamChatCompletion(
         }
 
         case 'finish-step': {
+          // The SDK says `interrupted` when a stream stops without a finish reason. A
+          // server that closed it properly only left the reason out; otherwise the
+          // reply is partial, unless a complete tool call lets the turn go on.
+          let finishReason: string = part.finishReason;
+          if (finishReason === 'interrupted' && !abortSignal.aborted) {
+            // Nothing at all arrived: the empty-stream error below has it retried.
+            if (!producedOutput && !sawStreamEnd) break;
+            if (producedOutput && sawStreamEnd) finishReason = 'stop';
+            else if (producedOutput && !sawToolCall) {
+              yield { type: 'error', error: CUT_OFF_STREAM_ERROR };
+              return;
+            }
+          }
           const cacheSplit = extractCacheCreationSplit(part);
           yield {
             type: 'done',
-            finishReason: part.finishReason,
+            finishReason,
             usage: {
               promptTokens: part.usage.inputTokens ?? 0,
               completionTokens: part.usage.outputTokens ?? 0,
@@ -1116,7 +1132,7 @@ export async function* streamChatCompletionWithRetry(
           : (bodyOverloaded || emptyStream || (statusCode !== null && RETRYABLE_STATUS_CODES.has(statusCode)));
         if (retryAllowed && attempt < maxRetries) {
           if (maxTotalWait > 0 && (Date.now() - retryStart) >= maxTotalWait) {
-            yield withRequestId(chunk);
+            yield withRequestId({ ...chunk, retriesExhausted: true });
             return;
           }
 
@@ -1208,7 +1224,8 @@ export async function* streamChatCompletionWithRetry(
           if (recovered) return;
         }
 
-        yield withRequestId(chunk);
+        const spent = retryAllowed && attempt > 0 && attempt >= maxRetries;
+        yield withRequestId(spent ? { ...chunk, retriesExhausted: true } : chunk);
         return;
       }
 
@@ -1256,6 +1273,9 @@ export async function* streamChatCompletionWithRetry(
         // to open a fresh connection with keep-alive disabled.
         staleConnection = isStaleConnectionError(err);
       } else {
+        if (!contentStarted && attempt > 0 && attempt >= maxRetries && isNetworkError(err)) {
+          (err as { retriesExhausted?: boolean }).retriesExhausted = true;
+        }
         throw err;
       }
     } finally {
@@ -1340,5 +1360,5 @@ export async function* streamChatCompletionWithRetry(
     }
   }
 
-  yield withRequestId({ type: 'error', error: `Max retries (${maxRetries}) exceeded` });
+  yield withRequestId({ type: 'error', error: `Max retries (${maxRetries}) exceeded`, retriesExhausted: maxRetries > 0 });
 }

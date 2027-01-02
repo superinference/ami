@@ -187,6 +187,9 @@ export interface StreamChunk {
   retryAfter?: number;
   /** Response headers from the API call (available on 'done' and 'error' chunks). */
   responseHeaders?: Record<string, string>;
+  /** On an error chunk: the request was already retried as often as allowed, so a
+   *  caller with a retry loop of its own must not send it again. */
+  retriesExhausted?: boolean;
 }
 
 /** Per-request API service tier the model call ran under (parity: the reference's usage
