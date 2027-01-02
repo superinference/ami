@@ -27,6 +27,7 @@ import {
 import { shellHooks } from '../src/utils/shell';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 let tmpProject: string;
 
@@ -209,7 +210,7 @@ describe('bashTool container-mode E2E — SandboxPolicy carve-outs thread into t
       const server = net.createServer();
       server.listen(sockPath, async () => {
         try {
-          mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+          fakeDockerDaemon(); // docker available
           let captured = '';
           mock.method(_bashHooks, 'execCommand', async (command: string) => {
             captured = command;

@@ -54,13 +54,58 @@ let _dockerProbedAt = 0;
  * shelling out to a possibly-hung `docker version`.
  */
 export function getDockerAvailability(opts: DockerProbeOptions = {}): DockerAvailability {
+  const settled = settledAvailability(opts);
+  if (settled) return settled;
+  try {
+    shellHooks.execSync('docker version --format "{{.Server.Version}}"', {
+      stdio: 'pipe',
+      timeout: probeTimeout(opts),
+    });
+    return recordAvailable();
+  } catch (e) {
+    return recordUnavailable(e);
+  }
+}
+
+/**
+ * {@link getDockerAvailability} without blocking the event loop, for callers that
+ * run while the app is interactive: timers, keys and redraws go on while the
+ * daemon answers. Both share one cache.
+ */
+export async function probeDockerAvailability(opts: DockerProbeOptions = {}): Promise<DockerAvailability> {
+  const settled = settledAvailability(opts);
+  if (settled) return settled;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      shellHooks.execFile(
+        'docker',
+        ['version', '--format', '{{.Server.Version}}'],
+        { timeout: probeTimeout(opts), ...(opts.signal ? { signal: opts.signal } : {}) },
+        (err) => (err ? reject(err) : resolve()),
+      );
+    });
+    return recordAvailable();
+  } catch (e) {
+    if ((e as { name?: string }).name === 'AbortError') return ABORTED;
+    return recordUnavailable(e);
+  }
+}
+
+const ABORTED: DockerAvailability = { available: false, cause: 'aborted', detail: 'probe aborted before completion' };
+
+function probeTimeout(opts: DockerProbeOptions): number {
+  return opts.timeoutMs && opts.timeoutMs > 0 ? opts.timeoutMs : DOCKER_PROBE_TIMEOUT_MS;
+}
+
+/** The answer that needs no probe, or `null` when the daemon has to be asked. */
+function settledAvailability(opts: DockerProbeOptions): DockerAvailability | null {
   // A reachable daemon is stable — cache the positive result for the session.
   if (_dockerAvailable === true) return { available: true };
-  // Honor a cancellation before the (synchronous, uninterruptible) probe runs, so
+  // Honor a cancellation before a probe starts, so
   // a user abort during a hung daemon socket is respected instead of blocking for
   // the full timeout. This does not poison the cache — the next call re-probes.
   if (opts.signal?.aborted) {
-    return { available: false, cause: 'aborted', detail: 'probe aborted before completion' };
+    return ABORTED;
   }
   // Trust a negative result only within the TTL window; past it, re-probe so a
   // recovered daemon/CLI is picked up instead of staying wedged off.
@@ -70,27 +115,27 @@ export function getDockerAvailability(opts: DockerProbeOptions = {}): DockerAvai
   ) {
     return { available: false, cause: _dockerCause, detail: _dockerDetail };
   }
-  try {
-    shellHooks.execSync('docker version --format "{{.Server.Version}}"', {
-      stdio: 'pipe',
-      timeout: opts.timeoutMs && opts.timeoutMs > 0 ? opts.timeoutMs : DOCKER_PROBE_TIMEOUT_MS,
-    });
-    _dockerAvailable = true;
-    _dockerCause = undefined;
-    _dockerDetail = undefined;
-    // Record the POSITIVE detection in the shared global config (asymmetric cache —
-    // never a negative) so a diagnostic / startup path can learn this machine has a
-    // reachable daemon without re-probing. Runs at most once per process (the
-    // `_dockerAvailable === true` fast-path above short-circuits every later call).
-    persistPositiveCapability('dockerAvailable', true);
-    return { available: true };
-  } catch (e) {
-    _dockerAvailable = false;
-    _dockerProbedAt = _dockerProbeHooks.now();
-    _dockerCause = classifyDockerError(e);
-    _dockerDetail = String((e as { message?: string } | null)?.message ?? e).slice(0, 400);
-    return { available: false, cause: _dockerCause, detail: _dockerDetail };
-  }
+  return null;
+}
+
+function recordAvailable(): DockerAvailability {
+  _dockerAvailable = true;
+  _dockerCause = undefined;
+  _dockerDetail = undefined;
+  // Record the POSITIVE detection in the shared global config (asymmetric cache —
+  // never a negative) so a diagnostic / startup path can learn this machine has a
+  // reachable daemon without re-probing. Runs at most once per process (the
+  // `_dockerAvailable === true` fast-path above short-circuits every later call).
+  persistPositiveCapability('dockerAvailable', true);
+  return { available: true };
+}
+
+function recordUnavailable(e: unknown): DockerAvailability {
+  _dockerAvailable = false;
+  _dockerProbedAt = _dockerProbeHooks.now();
+  _dockerCause = classifyDockerError(e);
+  _dockerDetail = String((e as { message?: string } | null)?.message ?? e).slice(0, 400);
+  return { available: false, cause: _dockerCause, detail: _dockerDetail };
 }
 
 /**
@@ -127,6 +172,15 @@ export function getSandboxUnavailableReason(policy?: SandboxPolicy): string | nu
     return `sandbox.mode is 'container' but ${describeDockerUnavailable(availability)}. ${tail}`;
   }
   return null;
+}
+
+/** {@link getSandboxUnavailableReason}, asking the daemon without blocking the event loop. */
+export async function getSandboxUnavailableReasonAsync(policy?: SandboxPolicy): Promise<string | null> {
+  if (policy?.mode !== 'container') return null;
+  const platforms = policy.enabledPlatforms;
+  // An excluded platform is answered without the daemon; otherwise fill the shared cache first.
+  if (!platforms?.length || platforms.includes(process.platform)) await probeDockerAvailability();
+  return getSandboxUnavailableReason(policy);
 }
 
 /** Hosts that are NOT a real egress target (loopback / the host-gateway alias the

@@ -26,6 +26,7 @@ import {
 import { shellHooks } from '../src/utils/shell';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 describe('SandboxViolationStore — unit', () => {
   it('records a violation, stamps a timestamp, and increments the total', () => {
@@ -193,7 +194,7 @@ describe('bashTool container-mode — E2E records a sandbox violation', () => {
   }
 
   it('records a network violation for a blocked container command', async () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+    fakeDockerDaemon(); // docker available
     mock.method(_bashHooks, 'execCommand', async () => ({
       stdout: '',
       stderr: 'curl: (6) Could not resolve host: example.com',
@@ -210,7 +211,7 @@ describe('bashTool container-mode — E2E records a sandbox violation', () => {
   });
 
   it('does NOT record when the operator allowlisted the violation for that command', async () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3'));
+    fakeDockerDaemon();
     mock.method(_bashHooks, 'execCommand', async () => ({
       stdout: '',
       stderr: 'curl: (6) Could not resolve host: example.com',

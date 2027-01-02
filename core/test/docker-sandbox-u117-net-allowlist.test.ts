@@ -29,6 +29,7 @@ import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
 
 import { isolateSandboxGrants } from './_isolate-sandbox-grants';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 isolateSandboxGrants();
 
@@ -136,7 +137,7 @@ describe('bashTool container-mode E2E — allowlist threads from the policy', ()
   }
 
   it('threads network.allowedHosts into the wrapped docker command', async () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+    fakeDockerDaemon(); // docker available
     let captured = '';
     mock.method(_bashHooks, 'execCommand', async (cmd: string) => {
       captured = cmd;

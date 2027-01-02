@@ -28,6 +28,7 @@ import { BARE_GIT_REPO_FILES } from '../src/tools/bash-sandbox';
 import { shellHooks } from '../src/utils/shell';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 let tmpProject: string;
 
@@ -118,7 +119,7 @@ describe('bashTool container-mode E2E — hardening threads into the wrapped com
 
   it('wraps a container command with no-new-privileges and ro-binds a planted marker', async () => {
     fs.writeFileSync(path.join(tmpProject, 'HEAD'), 'ref: refs/heads/main\n');
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+    fakeDockerDaemon(); // docker available
     let captured = '';
     mock.method(_bashHooks, 'execCommand', async (command: string) => {
       captured = command;

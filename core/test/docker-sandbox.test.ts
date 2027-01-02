@@ -17,6 +17,7 @@ import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
 
 import { isolateSandboxGrants } from './_isolate-sandbox-grants';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 isolateSandboxGrants();
 
@@ -94,7 +95,7 @@ describe('wrapWithDocker', () => {
 
 describe('bashTool container-mode integration', () => {
   it('wraps the command in `docker run` when sandbox mode is container and Docker is available', async () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+    fakeDockerDaemon(); // docker available
     let captured = '';
     mock.method(_bashHooks, 'execCommand', async (cmd: string) => {
       captured = cmd;
@@ -112,7 +113,7 @@ describe('bashTool container-mode integration', () => {
   });
 
   it('FAILS CLOSED (refuses, never runs on host) when container mode is set but Docker is unavailable', async () => {
-    mock.method(shellHooks, 'execSync', () => { throw new Error('no daemon'); }); // docker gone
+    fakeDockerDaemon(new Error('no daemon')); // docker gone
     const execSpy = mock.method(_bashHooks, 'execCommand', async () => ({ stdout: '', stderr: '', exitCode: 0 }));
     const result = await bashTool.execute(
       { command: 'echo should-not-run' },

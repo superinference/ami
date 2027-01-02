@@ -26,7 +26,7 @@ import {
   commandWillBeHostSandboxed,
 } from './bash-sandbox';
 import {
-  getDockerAvailability,
+  probeDockerAvailability,
   describeDockerUnavailable,
   annotateStderrWithSandboxFailures,
   wrapWithDocker,
@@ -323,7 +323,7 @@ const platformSandboxEnabled = isSandboxPlatformEnabled(context.sandbox?.enabled
 if (context.sandbox?.mode === 'container' && platformSandboxEnabled) {
   // Pass the abort signal so a user Ctrl-C during a hung daemon probe is
   // honored instead of blocking for the full probe timeout.
-  const availability = getDockerAvailability({ signal: context.abortSignal });
+  const availability = await probeDockerAvailability({ signal: context.abortSignal });
   if (!availability.available) {
     return {
       output:

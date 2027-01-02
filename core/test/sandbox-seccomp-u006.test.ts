@@ -23,6 +23,7 @@ import { shellHooks } from '../src/utils/shell';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import { validateEngineConfig, sanitizeEngineConfig } from '../src/types';
 import type { ToolContext } from '../src/types';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 let tmpProject: string;
 
@@ -107,7 +108,7 @@ describe('bash tool — threads seccomp profile from the policy into the contain
   it('passes SandboxPolicy.seccomp.profilePath through to the docker --security-opt flag', async () => {
     const profile = path.join(tmpProject, 'profile.json');
     fs.writeFileSync(profile, '{}');
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+    fakeDockerDaemon(); // docker available
     let captured = '';
     mock.method(_bashHooks, 'execCommand', async (command: string) => {
       captured = command;

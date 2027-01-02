@@ -31,6 +31,7 @@ import {
 import { shellHooks } from '../src/utils/shell';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext, SandboxPolicy } from '../src/types';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 let tmpProject: string;
 
@@ -217,7 +218,7 @@ describe('getSandboxUnavailableReason', () => {
 
 describe('bashTool container-mode E2E — network policy threads into the wrapped command', () => {
   it('threads network.deniedHosts + proxy ports from the policy into the docker command', async () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+    fakeDockerDaemon(); // docker available
     let captured = '';
     mock.method(_bashHooks, 'execCommand', async (cmd: string) => {
       captured = cmd;

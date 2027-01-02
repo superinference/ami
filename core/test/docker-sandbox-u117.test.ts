@@ -17,6 +17,7 @@ import { getDockerAvailability, describeDockerUnavailable, annotateStderrWithSan
 import { shellHooks } from '../src/utils/shell';
 import { bashTool, _bashHooks } from '../src/tools/bash';
 import type { ToolContext } from '../src/types';
+import { fakeDockerDaemon } from './docker-daemon-fake';
 
 let tmpProject: string;
 
@@ -203,7 +204,7 @@ describe('wrapWithDocker — TMPDIR pin', () => {
 
 describe('bashTool container-mode — cause-specific + annotated E2E', () => {
   it('fail-closed message names the real cause (CLI missing) instead of a generic one', async () => {
-    mock.method(shellHooks, 'execSync', () => { throw Object.assign(new Error('docker ENOENT'), { code: 'ENOENT' }); });
+    fakeDockerDaemon(Object.assign(new Error('docker ENOENT'), { code: 'ENOENT' }));
     const execSpy = mock.method(_bashHooks, 'execCommand', async () => ({ stdout: '', stderr: '', exitCode: 0 }));
     const result = await bashTool.execute(
       { command: 'echo nope' },
@@ -217,7 +218,7 @@ describe('bashTool container-mode — cause-specific + annotated E2E', () => {
   });
 
   it('fail-closed respects an already-aborted signal without probing docker', async () => {
-    const probeSpy = mock.method(shellHooks, 'execSync', () => Buffer.from('ok'));
+    const probeSpy = fakeDockerDaemon();
     mock.method(_bashHooks, 'execCommand', async () => ({ stdout: '', stderr: '', exitCode: 0 }));
     const ac = new AbortController();
     ac.abort();
@@ -232,7 +233,7 @@ describe('bashTool container-mode — cause-specific + annotated E2E', () => {
   });
 
   it('annotates a failed container command with a sandbox network-off explanation', async () => {
-    mock.method(shellHooks, 'execSync', () => Buffer.from('29.9.3')); // docker available
+    fakeDockerDaemon(); // docker available
     mock.method(_bashHooks, 'execCommand', async () => ({
       stdout: '',
       stderr: 'curl: (6) Could not resolve host: example.com',
