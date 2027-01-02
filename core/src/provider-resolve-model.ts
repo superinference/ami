@@ -121,7 +121,9 @@ async function getProxyAgent(
   // Present the client certificate to the upstream (requestTls) and, for HTTPS
   // proxies, to the proxy itself (connect).
   const agent = Ctor
-    ? new Ctor(connect ? { uri: proxyUrl, requestTls: connect, connect } : { uri: proxyUrl })
+    // Tunnel plain-http requests through CONNECT too: undici 8 would otherwise
+    // forward them to the proxy, which reads and may rewrite them.
+    ? new Ctor({ uri: proxyUrl, proxyTunnel: true, ...(connect ? { requestTls: connect, connect } : {}) })
     : null;
   proxyAgentCache.set(cacheKey, agent);
   if (agent) {
