@@ -604,7 +604,7 @@ export interface ProjectConfig {
   openrouterZdr?: boolean;
   /** Fail closed when an MCP server config is invalid instead of skipping it. */
   strictMcpConfig?: boolean;
-  /** Require explicit approval before any MCP tool call. */
+  /** Whether MCP servers defined by a repository wait for approval (default true). */
   mcpRequireApproval?: boolean;
   /**
    * Per-MCP-server tool exposure policy, keyed by server name. A server with a policy
@@ -2012,10 +2012,14 @@ export function resolveConfiguredExternalMemoryImports(cwd: string): { approved:
  */
 const workspaceTrustLatch = new Set<string>();
 
+/** The settings the user and administrator wrote: everything except what a repository can ship. */
+export function loadUserConfig(): ReturnType<typeof mergeConfigs> {
+  return mergeConfigs({}, {}, null, loadGlobalConfig(), null, loadManagedConfigSafe());
+}
+
 /**
  * Resolve whether the workspace rooted at `cwd` has been granted FOLDER TRUST, by
- * merging the full config waterfall (managed > global > project > local — CLI/env carry
- * no trust flag) and honoring BOTH trust surfaces:
+ * reading the global config and the managed policy, and honoring BOTH trust surfaces:
  *  1. the single-workspace {@link ProjectConfig.hasTrustDialogAccepted} boolean, and
  *  2. the inherited {@link ProjectConfig.trustedProjectPaths} allowlist — the normalized
  *     `cwd` is trusted when it equals, or is nested under, ANY listed path (an ancestor
@@ -2034,15 +2038,8 @@ const workspaceTrustLatch = new Set<string>();
 export function isPathTrusted(cwd: string): boolean {
   const normalized = normalizeTrustPath(cwd);
   if (workspaceTrustLatch.has(normalized)) return true;
-  const managed = loadManagedConfigSafe();
-  const merged = mergeConfigs(
-    {},
-    {},
-    loadProjectConfig(cwd),
-    loadGlobalConfig(),
-    loadLocalConfig(cwd),
-    managed,
-  );
+  // Only files a repository cannot ship: its own config must not grant itself trust.
+  const merged = loadUserConfig();
   let trusted = merged.hasTrustDialogAccepted === true;
   if (!trusted) {
     const roots = merged.trustedProjectPaths;
@@ -2062,6 +2059,25 @@ export function isPathTrusted(cwd: string): boolean {
   }
   if (trusted) workspaceTrustLatch.add(normalized);
   return trusted;
+}
+
+/**
+ * Record that the user trusts `cwd` (and everything below it) in the global config.
+ * False when there is no global config to write, or it cannot be parsed: a blind
+ * write would destroy what the user has there.
+ */
+export function grantWorkspaceTrust(cwd: string): boolean {
+  const file = getGlobalConfigPath();
+  if (!file) return false;
+  const checked = loadConfigFileChecked(file);
+  if (checked.diagnostic?.kind === 'parse-error') return false;
+  const config = (checked.config ?? {}) as Record<string, unknown>;
+  const roots = Array.isArray(config.trustedProjectPaths) ? config.trustedProjectPaths as string[] : [];
+  const root = normalizeTrustPath(cwd);
+  if (!roots.includes(root)) config.trustedProjectPaths = [...roots, root];
+  safeWriteConfig(file, config);
+  resetConfigCache();
+  return true;
 }
 
 /**

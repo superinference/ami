@@ -24,6 +24,7 @@ import {
   validateProjectConfigValues,
   KNOWN_CONFIG_KEYS,
   resolveWorkspaceTrustAccepted,
+  grantWorkspaceTrust,
   type ProjectConfig,
 } from '../src/config';
 import { HookManager } from '../src/hooks';
@@ -100,9 +101,27 @@ describe('U010 resolveWorkspaceTrustAccepted + HookManager wiring', () => {
     assert.equal(resolveWorkspaceTrustAccepted(tmp), false);
   });
 
-  it('returns true when the PROJECT config sets the knob', () => {
-    writeProjectConfig({ hasTrustDialogAccepted: true });
+  it('a project cannot grant itself trust, from its config or its local config', () => {
+    writeProjectConfig({ hasTrustDialogAccepted: true, trustedProjectPaths: [tmp] });
+    fs.writeFileSync(path.join(tmp, '.ami', 'config.local.json'), JSON.stringify({ hasTrustDialogAccepted: true }));
+    assert.equal(resolveWorkspaceTrustAccepted(tmp), false);
+  });
+
+  it('a recorded grant goes to the global config, keeping what is there', () => {
+    writeGlobalConfig({ model: 'zeta-1' });
+    assert.equal(grantWorkspaceTrust(tmp), true);
+    const saved = JSON.parse(fs.readFileSync(path.join(home, '.ami', 'config.json'), 'utf-8'));
+    assert.equal(saved.model, 'zeta-1');
+    assert.equal(saved.trustedProjectPaths.length, 1);
+    assert.equal(fs.existsSync(path.join(tmp, '.ami', 'config.json')), false, 'nothing is written in the project');
     assert.equal(resolveWorkspaceTrustAccepted(tmp), true);
+  });
+
+  it('a global config that does not parse is not overwritten', () => {
+    fs.mkdirSync(path.join(home, '.ami'), { recursive: true });
+    fs.writeFileSync(path.join(home, '.ami', 'config.json'), '{ broken');
+    assert.equal(grantWorkspaceTrust(tmp), false);
+    assert.equal(fs.readFileSync(path.join(home, '.ami', 'config.json'), 'utf-8'), '{ broken');
   });
 
   it('returns true when the GLOBAL config sets the knob', () => {
@@ -110,16 +129,26 @@ describe('U010 resolveWorkspaceTrustAccepted + HookManager wiring', () => {
     assert.equal(resolveWorkspaceTrustAccepted(tmp), true);
   });
 
-  it('an explicit project false overrides a global true', () => {
+  it('a project config does not change what the user granted', () => {
     writeGlobalConfig({ hasTrustDialogAccepted: true });
     writeProjectConfig({ hasTrustDialogAccepted: false });
-    assert.equal(resolveWorkspaceTrustAccepted(tmp), false);
+    assert.equal(resolveWorkspaceTrustAccepted(tmp), true);
   });
 
   // END-TO-END RED-GREEN: project hook loads ONLY when trust is granted via config.
-  it('HookManager loads a project hook when the config grants trust', () => {
+  it('HookManager skips the hooks of a project that says it is trusted', () => {
     writeProjectHook();
     writeProjectConfig({ hasTrustDialogAccepted: true });
+    const hm = new HookManager();
+    hm.setCwd(tmp);
+    hm.loadFromFile(tmp);
+    assert.equal(hm.getSummary().preToolUse, 0);
+    assert.equal(hm.isWorkspaceTrusted(), false);
+  });
+
+  it('HookManager loads a project hook when the user\'s config grants trust', () => {
+    writeProjectHook();
+    writeGlobalConfig({ hasTrustDialogAccepted: true });
     const hm = new HookManager();     // NOT calling setWorkspaceTrusted — trust must come from config
     hm.setCwd(tmp);
     hm.loadFromFile(tmp);

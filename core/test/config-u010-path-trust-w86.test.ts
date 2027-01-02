@@ -144,8 +144,7 @@ describe('U010 isPathTrusted — inheritance + latch', () => {
 
   it('still honors the single-workspace hasTrustDialogAccepted boolean (superset)', () => {
     const dir = fs.mkdtempSync(path.join(tmp, 'bool-'));
-    fs.mkdirSync(path.join(dir, '.ami'), { recursive: true });
-    fs.writeFileSync(path.join(dir, '.ami', 'config.json'), JSON.stringify({ hasTrustDialogAccepted: true }));
+    writeGlobalConfig({ hasTrustDialogAccepted: true });
     assert.equal(isPathTrusted(dir), true);
     assert.equal(resolveWorkspaceTrustAccepted(dir), true, 'alias resolves identically');
   });

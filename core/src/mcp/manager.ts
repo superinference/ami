@@ -962,7 +962,8 @@ export class McpManager extends EventEmitter {
    * helper for `name` may run.
    */
   isHeadersHelperTrusted(name: string): boolean {
-    if (this._serverScopes.get(name) !== 'project') return true;
+    const scope = this._serverScopes.get(name);
+    if (scope !== 'project' && scope !== 'local') return true;
     return this.getProjectMcpServerStatus(name) === 'approved';
   }
 

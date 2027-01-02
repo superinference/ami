@@ -418,13 +418,10 @@ export interface EngineConfig {
    */
   deniedMcpServers?: string[];
   /**
-   * M14 — opt-in gate for PROJECT-tier MCP servers (configs under cwd:
-   * `.ami/mcp.json` + `.mcp.json`). Default OFF/undefined: project MCP
-   * servers auto-connect exactly as before. When true, a NEW (not-yet-approved)
-   * project server is registered PENDING instead of auto-connecting; the user
-   * approves it via `/mcp approve`, and the approval persists to
-   * `<cwd>/.ami/approved-mcp.json`. User/global-tier configs are never
-   * gated.
+   * Servers a repository defines (`.mcp.json`, `.ami/mcp.json`, `.ami/mcp.local.json`)
+   * wait, pending, until the user approves them with `/mcp approve`; approvals are kept in
+   * the user's state directory. On unless set to false. User-wide servers and those given
+   * with `--mcp-config` are never gated.
    */
   mcpRequireApproval?: boolean;
   /** Maximum token budget for context management. Defaults to 100 000. */

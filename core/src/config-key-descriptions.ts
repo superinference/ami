@@ -91,7 +91,7 @@ export const CONFIG_KEY_DESCRIPTIONS: Record<keyof ProjectConfig, string> = {
   maxUsageLimitWaitMs:
     'Longest wait (ms) for a usage limit to reset before giving up.',
   maxWebSearchesPerSession: 'Maximum web_search calls per session.',
-  mcpRequireApproval: 'Ask before every MCP tool call.',
+  mcpRequireApproval: 'MCP servers defined by a repository wait for your approval. On by default; a project config cannot turn it off.',
   mcpServerToolPolicies:
     'Per-MCP-server tool allowlist, reviewed description overrides, and description tool-name prefix.',
   memoryCriticalRssBytes: 'Memory use (bytes) treated as critical.',

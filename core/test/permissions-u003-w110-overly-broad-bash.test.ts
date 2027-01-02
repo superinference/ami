@@ -102,7 +102,7 @@ test('G5: syncRulesFromDisk strips an overly-broad bash allow from a tiered proj
       JSON.stringify({ rules: [{ tool: 'bash', pattern: '*', action: 'allow' }] }),
     );
     const pm = new PermissionManager('ask');
-    const warnings = pm.syncRulesFromDisk(dir);
+    const warnings = pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.ok(!pm.getRules().some(r => r.tool === 'bash' && (r.pattern === '*' || r.pattern === undefined)),
       'blanket bash allow must be stripped on settings re-sync');
     assert.ok(pm.getStrippedOverlyBroadBashRules().length >= 1);

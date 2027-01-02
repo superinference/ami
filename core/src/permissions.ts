@@ -1768,7 +1768,7 @@ export class PermissionManager {
    * directories. Mirrors the credential write-guard so reads are no narrower than writes
    * (.aws/credentials, .git-credentials, .kube/config, .ssh keys, .env, .pem/.key, /etc…).
    */
-  private isForbiddenReadPath(resolved: string): boolean {
+  private isForbiddenReadPath(resolved: string, cwd?: string): boolean {
     if (isCredentialPath(resolved)) return true;
     const basename = path.basename(resolved).toLowerCase();
     const sensitiveNames = ['.env', 'id_rsa', 'id_ed25519', 'id_ecdsa', 'id_dsa'];
@@ -1792,10 +1792,22 @@ export class PermissionManager {
         // A single file under a readable system directory is an ordinary out-of-workspace read. A directory or a
         // glob there stays refused: a recursive search or a pattern would sweep up the secret files next to it.
         if (fResolved !== fSysDir && READABLE_SYSTEM_DIRECTORIES.includes(sysDir) && isSingleExistingFileOrPlain(resolved)) continue;
+        if (cwd !== undefined && this.isInProjectUnder(sysDir, resolved, cwd)) continue;
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * Whether `resolved` belongs to a project that itself lives below `sysDir` (/var/www/app, /opt/app,
+   * a macOS temporary directory under /var/folders, a mounted drive). The system-folder rule does not
+   * apply to the user's own project; kernel and boot folders stay refused, as do credential files.
+   */
+  private isInProjectUnder(sysDir: string, resolved: string, cwd: string): boolean {
+    if (['/proc', '/sys', '/dev', '/boot'].includes(sysDir)) return false;
+    const project = normalizeCaseForComparison(cwd.replace(/^\/private(?=\/var\/)/, ''));
+    return project.startsWith(normalizeCaseForComparison(sysDir) + path.sep) && this.isWithinWorkspace(resolved, cwd);
   }
 
   /**
@@ -1810,7 +1822,7 @@ export class PermissionManager {
   private isForbiddenAtAnyHop(filePath: string, cwd: string, precomputedHops?: readonly string[]): boolean {
     const expanded = expandPath(filePath, cwd);
     for (const hop of getPathsForPermissionCheck(expanded, 40, precomputedHops)) {
-      if (this.isForbiddenReadPath(hop)) return true;
+      if (this.isForbiddenReadPath(hop, cwd)) return true;
     }
     return false;
   }
@@ -1886,7 +1898,7 @@ export class PermissionManager {
    */
   isPathAllowed(filePath: string, cwd: string): boolean {
     const resolved = this.resolveForCheck(filePath, cwd);
-    if (this.isForbiddenReadPath(resolved)) return false;
+    if (this.isForbiddenReadPath(resolved, cwd)) return false;
     // Also inspect every symlink hop, not just the final realpath, so a forbidden
     // intermediate target in a symlink chain cannot be laundered behind an
     // innocuous final file. When the path needed no symlink resolution the hop
@@ -1919,7 +1931,7 @@ export class PermissionManager {
    */
   classifyReadAccess(filePath: string, cwd: string): 'allow' | 'deny' | 'prompt' {
     const resolved = this.resolveForCheck(filePath, cwd);
-    if (this.isForbiddenReadPath(resolved)) return 'deny';
+    if (this.isForbiddenReadPath(resolved, cwd)) return 'deny';
     // A forbidden target at ANY symlink hop (not only the final realpath) is a
     // hard deny — a chain cannot launder a credential/system path behind an
     // innocuous final file. A path that needed no symlink resolution skips the walk.
@@ -3418,7 +3430,7 @@ export class PermissionManager {
    * order-independent). Each loaded rule is tagged with its `source` tier. Returns
    * collected warnings. Mirrors the reference's destination-tiered rule merge.
    */
-  loadTieredRules(cwd: string): string[] {
+  loadTieredRules(cwd: string, options: { projectMayAllow?: boolean } = {}): string[] {
     const warnings: string[] = [];
     // Managed/enterprise (policySettings) is the highest-precedence tier and may
     // engage the managed-rules-only lockdown. Load it FIRST; if lockdown engages,
@@ -3448,7 +3460,10 @@ export class PermissionManager {
         if (Array.isArray(data.rules)) {
           for (const rule of data.rules) {
             const { rule: coerced, warning } = this._coerceRule(rule, tier);
-            if (coerced) this.rules.push(coerced);
+            // A committed file may always restrict; it grants only in a folder the user trusts.
+            if (coerced?.action === 'allow' && tier === 'projectSettings' && !options.projectMayAllow) {
+              warnings.push(`${tier}: an allow rule was ignored because this folder is not trusted`);
+            } else if (coerced) this.rules.push(coerced);
             else if (warning) warnings.push(`${tier}: ${warning}`);
           }
         }
@@ -3484,7 +3499,7 @@ export class PermissionManager {
    * adding a `deny`, a user widening `allow`) apply to the RUNNING session without a
    * restart. Safe to call repeatedly from a settings-change watcher.
    */
-  syncRulesFromDisk(cwd: string): string[] {
+  syncRulesFromDisk(cwd: string, options: { projectMayAllow?: boolean } = {}): string[] {
     const DISK_TIERS: ReadonlySet<PermissionRuleSource> = new Set<PermissionRuleSource>([
       'policySettings', 'localSettings', 'projectSettings', 'userSettings',
     ]);
@@ -3492,7 +3507,7 @@ export class PermissionManager {
     // A managed lockdown is re-derived from disk on reload; clearing it first lets a
     // now-removed policy file release the lockdown instead of leaving it latched on.
     this._managedRulesOnly = false;
-    const warnings = this.loadTieredRules(cwd);
+    const warnings = this.loadTieredRules(cwd, options);
     // Reconcile plan/auto-mode state against the just-reloaded settings: a mid-plan
     // toggle of `useAutoModeDuringPlan` strips/restores dangerous rules and flips the
     // realized auto state immediately, and a still-active auto mode re-strips the disk

@@ -173,6 +173,14 @@ describe('workspace-trust boundary for headersHelper', () => {
     assert.equal(mgr.isHeadersHelperTrusted('proj'), true);
   });
 
+  it('gates a server from the project\'s local file the same way', () => {
+    const mgr = new McpManager();
+    mgr.loadFromConfig(writeConfig(JSON.stringify({ mcpServers: { mine: { command: 'run' } } })), { scope: 'local', projectScoped: true });
+    assert.equal(mgr.isHeadersHelperTrusted('mine'), false);
+    mgr.setApprovedServers(['mine']);
+    assert.equal(mgr.isHeadersHelperTrusted('mine'), true);
+  });
+
   it('connectServer skips the helper (and records a warning) for an untrusted project server', async () => {
     const mgr = new McpManager();
     const fake = new FakeClient();

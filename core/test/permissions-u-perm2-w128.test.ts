@@ -52,7 +52,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
 
     // Operator enables useAutoModeDuringPlan on disk; the engine watcher re-syncs.
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
 
     // Reconciliation activated auto mode: the setting and realized state both flip,
     // and a safe non-read-only call is now screened-and-allowed instead of denied.
@@ -64,7 +64,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
   it('keeps read-only allowed and still blocks HIGH-risk calls while auto-during-plan is active', async () => {
     const pm = planManager();
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.isAutoModeActiveDuringPlan(), true);
     // Read-only tools: always allowed in plan mode.
     assert.equal(await pm.check('file_read', { file_path: path.join(dir, 'x.txt') }), 'allow');
@@ -77,13 +77,13 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
   it('deactivates auto-mode-during-plan when the setting is toggled back off mid-plan', async () => {
     const pm = planManager();
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.isAutoModeActiveDuringPlan(), true);
     assert.equal(await pm.check('bash', { command: 'ls' }), 'allow');
 
     // Operator disables it again; re-sync reconciles back to the read-only allowlist.
     writeProject(dir, { useAutoModeDuringPlan: false, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.getUseAutoModeDuringPlan(), false);
     assert.equal(pm.isAutoModeActiveDuringPlan(), false);
     assert.equal(await pm.check('bash', { command: 'ls' }), 'deny');
@@ -92,7 +92,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
   it('is a no-op when NOT in plan mode (reconciliation only applies while planning)', async () => {
     const pm = new PermissionManager('ask'); // not plan
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     // The desire is read from disk, but auto-during-plan is never REALIZED outside plan.
     assert.equal(pm.getUseAutoModeDuringPlan(), true);
     assert.equal(pm.isAutoModeActiveDuringPlan(), false);
@@ -104,7 +104,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
     pm.setMode('plan'); // prePlanMode === 'bypassPermissions'
     assert.equal(pm.getPrePlanMode(), 'bypassPermissions');
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.getUseAutoModeDuringPlan(), true);
     // Excluded: a dangerous entry mode must not silently gain the classifier.
     assert.equal(pm.isAutoModeActiveDuringPlan(), false);
@@ -116,7 +116,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
     const dangerous = { tool: 'bash', pattern: 'python:*', action: 'allow' };
     // Activate with a dangerous prefix-allow rule present on disk.
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [dangerous] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.isAutoModeActiveDuringPlan(), true);
     // The dangerous rule was stripped so it cannot bypass the classifier screen.
     assert.ok(!pm.getRules().some(r => r.tool === 'bash' && r.pattern === 'python:*' && r.action === 'allow'),
@@ -124,7 +124,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
 
     // Toggle off: the stripped rule is restored verbatim.
     writeProject(dir, { useAutoModeDuringPlan: false, rules: [dangerous] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.isAutoModeActiveDuringPlan(), false);
     assert.ok(pm.getRules().some(r => r.tool === 'bash' && r.pattern === 'python:*' && r.action === 'allow'),
       'dangerous python:* allow should be restored after deactivation');
@@ -133,13 +133,13 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
   it('re-strips disk-reintroduced dangerous rules on each sync while auto stays active', () => {
     const pm = planManager();
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.isAutoModeActiveDuringPlan(), true);
     // A dangerous rule is later added to disk; a re-sync re-adds then re-strips it
     // (the want && have "restripped" path).
     const dangerous = { tool: 'bash', pattern: 'node:*', action: 'allow' };
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [dangerous] });
-    assert.deepEqual(pm.syncRulesFromDisk(dir), []);
+    assert.deepEqual(pm.syncRulesFromDisk(dir, { projectMayAllow: true }), []);
     assert.ok(!pm.getRules().some(r => r.tool === 'bash' && r.pattern === 'node:*' && r.action === 'allow'),
       'disk-reintroduced dangerous rule must be re-stripped while auto stays active');
     assert.deepEqual(pm.transitionPlanAutoMode(), { restripped: true });
@@ -149,7 +149,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
     const pm = planManager();
     const dangerous = { tool: 'bash', pattern: 'python:*', action: 'allow' };
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [dangerous] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.isAutoModeActiveDuringPlan(), true);
     assert.ok(!pm.getRules().some(r => r.pattern === 'python:*'));
 
@@ -166,7 +166,7 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
     // local=false (highest precedence) must win over project=true.
     writeLocal(dir, { useAutoModeDuringPlan: false, rules: [] });
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     assert.equal(pm.getUseAutoModeDuringPlan(), false);
     assert.equal(pm.isAutoModeActiveDuringPlan(), false);
   });
@@ -175,12 +175,12 @@ describe('PermissionManager plan/auto reconciliation on settings sync (U-perm2 w
     const pm = planManager();
     writeProject(dir, { useAutoModeDuringPlan: true, rules: [] });
     // First sync activates.
-    pm.syncRulesFromDisk(dir);
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true });
     // A direct follow-up call with unchanged desire + active state re-strips.
     assert.deepEqual(pm.transitionPlanAutoMode(), { restripped: true });
     // Flip the in-memory desire off and reconcile → deactivated.
     writeProject(dir, { useAutoModeDuringPlan: false, rules: [] });
-    pm.syncRulesFromDisk(dir); // loads desire=false and deactivates
+    pm.syncRulesFromDisk(dir, { projectMayAllow: true }); // loads desire=false and deactivates
     assert.equal(pm.isAutoModeActiveDuringPlan(), false);
     // Now both desire and state are off → no-op.
     assert.deepEqual(pm.transitionPlanAutoMode(), {});
